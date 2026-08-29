@@ -1,9 +1,12 @@
 // Automated L3 flow (dashboard-owned) — CONNECT TO SERVER.
 // Injected by dash.run_l3_flutter(flow='connect'), then the Manager repo is restored byte-for-byte.
 //
-// Flow: launch → the app auto-configures the server+token from the --dart-defines → it connects
-//       over the selected transport and reaches Providers, then loads REAL backend data. Real data
-//       loading is the honest end-to-end proof of connect (a bare navigation-only green is a lie).
+// Flow: launch → the app auto-configures the server+token from the --dart-defines → it connects over
+//       the transport → open the SERVER DETAILS page and wait for real SERVER information to load
+//       (the ServerTextDetailsCard shows "General information" once the backend answered; it shows
+//       "No data" if the app never reached the server). This exercises the server/system endpoints —
+//       distinct from the `services` flow (which loads the service list) — so a green here is honest
+//       proof the app connected to the *server* over the transport.
 //
 // See providers_flow_test.dart for the hard-won notes (no pumpAndSettle; default frame policy;
 // restore ErrorWidget.builder; ffmpeg x11grab screenshots).
@@ -16,7 +19,7 @@ import 'package:integration_test/integration_test.dart';
 
 import 'package:selfprivacy/main.dart' as app;
 import 'package:selfprivacy/ui/pages/providers/providers.dart';
-import 'package:selfprivacy/ui/pages/services/services.dart';
+import 'package:selfprivacy/ui/pages/server/server_details.dart';
 
 Future<bool> pumpUntil(
   WidgetTester tester,
@@ -80,22 +83,21 @@ void main() {
           reason: 'App never reached the Providers screen — it could not connect to the backend '
               'over the transport within 180s.');
 
-      // Honest proof of connect: real backend data appears (not just the empty/default UI). The
-      // Providers page shows only Server/Domain/Backups cards (which render with defaults even
-      // offline — NOT proof of a connection), so we go to the Services tab and wait for a REAL
-      // service tile to load from the backend over the transport.
-      expect(find.text('Services'), findsWidgets, reason: 'no Services tab in the nav bar');
-      await tester.tap(find.text('Services').first);
-      expect(await pumpUntil(tester, find.byType(ServicesPage)), isTrue,
-          reason: 'Services screen did not appear after tapping the Services tab');
-      final dataLoaded = await pumpUntil(
-          tester,
-          find.textContaining(RegExp(r'Nextcloud|Matrix|Jitsi|Prometheus|Forgejo|Mail Server')),
+      // Open the Server details page (tap the "Server" card on Providers).
+      expect(find.text('Server'), findsWidgets, reason: 'no Server card on the Providers page');
+      await tester.tap(find.text('Server').first);
+      expect(await pumpUntil(tester, find.byType(ServerDetailsPage), timeout: const Duration(seconds: 30)),
+          isTrue,
+          reason: 'Server details page did not open');
+
+      // Honest proof of connection to the SERVER: real server information loads over the transport.
+      // ServerTextDetailsCard shows "General information" once server details arrive (else "No data").
+      final serverInfo = await pumpUntil(tester, find.text('General information'),
           timeout: const Duration(seconds: 90));
-      await shot(tester, 'connected');
-      expect(dataLoaded, isTrue,
-          reason: 'App reached the UI but never loaded real backend data within 90s — the '
-              'connection to the API over the transport is not actually working.');
+      await shot(tester, 'server-details');
+      expect(serverInfo, isTrue,
+          reason: 'Server details never loaded ("General information" absent) within 90s — the app '
+              'reached the UI but did not actually connect to the server over the transport.');
     } finally {
       ErrorWidget.builder = defaultErrorBuilder;
     }
