@@ -19,7 +19,7 @@
 
 ## Your deployment values (fill these for YOUR rig; shown with the current pcname box)
 ```
-FLAKE=/home/a/git/personal/selfprivacy/pcname-deploy      # the deploy flake (#pcname)
+FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer      # the deploy flake (#pcname)
 KEY=/home/a/.ssh/pcname_ed25519                            # ssh deploy key
 MAC=02:00:00:00:00:01                                      # target NIC MAC
 DOMAIN=your-domain.example                                         # public domain
@@ -49,7 +49,7 @@ Replace FLAKE/KEY/MAC/DOMAIN/IP with your values above.
 ./dash run install.lan-setup-0 --on lan-setup-0 \
   --ip 192.168.100.250 \
   --env NETBOOT=auto --env TRANSPORT=none \
-  --env FLAKE=/home/a/git/personal/selfprivacy/pcname-deploy \
+  --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
   --env MAC=02:00:00:00:00:01 \
   --env KEY=/home/a/.ssh/pcname_ed25519 \
   --env DOMAIN=your-domain.example
@@ -62,7 +62,7 @@ Via router R instead of a direct cable (target already on R, no netboot):
 ./dash run install.lan-setup-1 --on lan-setup-1 \
   --ip 192.168.1.202 \
   --env NETBOOT=off --env TRANSPORT=https \
-  --env FLAKE=/home/a/git/personal/selfprivacy/pcname-deploy \
+  --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
   --env MAC=02:00:00:00:00:01 \
   --env KEY=/home/a/.ssh/pcname_ed25519 \
   --env DOMAIN=your-domain.example

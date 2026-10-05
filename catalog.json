@@ -474,7 +474,7 @@
       "desc": "ONE chain: prepare a bootable installer USB on this device -> you boot+install it on the target -> stamp + verify. Prompts guide the manual steps.",
       "cwd": ".",
       "cmd": "tools/e2e_install_usb.sh",
-      "run": "# ONE-CHAIN usb install+verify (prompts for inserting/writing the USB and confirming the target install):\nUSB_DEV=/dev/sdX IP=192.168.1.202 MAC=02:00:00:00:00:01 KEY=~/.ssh/pcname_ed25519 DOMAIN=your-domain.example TRANSPORT=https \\\n  FLAKE=/home/a/git/personal/selfprivacy/pcname-deploy dev-dashboard/tools/e2e_install_usb.sh"
+      "run": "# ONE-CHAIN usb install+verify (prompts for inserting/writing the USB and confirming the target install):\nUSB_DEV=/dev/sdX IP=192.168.1.202 MAC=02:00:00:00:00:01 KEY=~/.ssh/pcname_ed25519 DOMAIN=your-domain.example TRANSPORT=https \\\n  FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer dev-dashboard/tools/e2e_install_usb.sh"
     }
   ]
 }
