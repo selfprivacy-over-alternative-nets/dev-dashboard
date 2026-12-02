@@ -26,8 +26,11 @@ if E["e9"].get("ss") == -30:
 put(d["edges"], {"id": "e_v4", "from": "inet", "to": "router", "kind": "pipe", "role": "tunnel", "color": "#eab308", "label": "IPv4 · blocked: no port-forward",
                    "_H": True, "so": 265, "ss": 50, "eo": 100, "blocked": True, "labelMid": True, "showWhen": {"method": ["cable", "wifi", "usb"], "reach": ["ipv6"]}})
 # FR143: the IPv6 views' backup device — right of the DuckDNS note, left of your friend's lookup line; its pipe drops into the internet's top
+# (FR161: a big laptop with a vault in it — the last three stamped copies of the server's state, the oldest burns when a new one comes in)
 put(d["nodes"], {"id": "backupdev6", "label": "SelfPrivacy\nbackup device", "nodeType": "device", "icon": "laptop", "color": "green",
-                   "x": 1045, "y": -20, "w": 137, "h": 167, "showWhen": {"reach": ["ipv6"], "scenario": ["restore"]}})
+                   "x": 1040, "y": -345, "w": 190, "h": 226, "showWhen": {"reach": ["ipv6"], "scenario": ["restore"]}})
+STAMP_NEW = "Dec 2 03:00"   # FR161: tonight's copy, and what the vault already holds (oldest first)
+ARCHIVE = lambda at: {"at": at, "keep": 3, "snaps": ["Nov 29 03:00", "Nov 30 03:00", "Dec 1 03:00"]}
 put(d["edges"], {"id": "e_backup6", "from": "backupdev6", "to": "inet", "kind": "pipe", "role": "tunnel", "color": "#8b949e", "label": "",
                    "so": 47.0, "eo": -26.9, "showWhen": {"reach": ["ipv6"], "scenario": ["restore"]}})   # (straight down from the laptop's right-hand edge, clear of its label)
 # FR149: DuckDNS — two friends: the phone you had (on IPv6) and a phone on an IPv4-only network, under the internet (clear of the step's caption
@@ -120,7 +123,7 @@ for nm in ("duckdns", "buy"):
     duck, host, bk, lk = nm == "duckdns", HOST[nm], BOOK[nm], LOOKUP[nm]
     # ---- first install (FR141 / FR144) ----
     if duck:
-        S(nm, "", 0, label="account", title="Claim a DuckDNS name, keep the token", show=["you", "duck", "e9"], texts={"domain": host, "ip": IP1},
+        S(nm, "", 0, label="account", title="Claim a DuckDNS name, keep the token", show=["you", "duck", "e9", "duckwarn"], texts={"domain": host, "ip": IP1},   # FR160: DuckDNS's limits in the picture from the first step
           caption="First you sign in at duckdns.org (with a GitHub, Google, … account) and claim a free name: yourname.duckdns.org. You also copy "
                   "your account's token. It is not used up, so you keep it in KeePass on your computer.",
           play=[{"run": "e9"}, {"pop": "name claimed ✓"}, {"get": "domain"}, {"get": "vault"}, {"open": "vault"}, {"copy": "token", "from": "duck", "in": "vault"},
@@ -197,25 +200,27 @@ for nm in ("duckdns", "buy"):
       caption="The opening you made named the old address, so for the new one the fire wall is shut again. Open it once more, by hand, for "
               "TCP 443 to the new address.", play=FW_AGAIN)
     # ---- restore a backup (FR143): like Tailscale's, over the internet with no company in between; the restored server has a new address ----
-    S(nm, "s", 0, label="backup", title="Back up to your backup device", texts=T2, gates={"router": {"firewall": 1}},
+    # FR161: a stamped copy of the server's state (a small laptop) — for DuckDNS with the KeePass vault of that moment (the token in it) on its
+    # screen — goes into the vault of the backup device, which keeps the last three and burns the oldest
+    S(nm, "s", 0, label="backup", title="Back up to your backup device", texts={**T2, "snap": STAMP_NEW}, gates={"router": {"firewall": 1}}, archive=ARCHIVE("backupdev6"),
       show=["you", "server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "inet", "e_v6", "backupdev6", "e_backup6"],
       **({"stored": [{"id": "vault", "at": "you", "inside": ["token"]}]} if duck else {}),
-      caption="Your server makes a backup. It goes out through your router (the fire wall only stops what comes in) and straight over the "
-              "internet to your SelfPrivacy backup device" + (", together with the KeePass vault that holds your DuckDNS token." if duck else "."),
-      play=[{"appear": "you", "foot": True}] + ([{"get": "vault", "from": "you"}] if duck else []) + [{"run": ["e_cable", "e_usb"]}, {"get": "backup", "from": "server"},
-            {"run": "e_v6"}, {"run": "e_backup6", "back": True}]
-           + ([{"put": "backup", "in": "backupdev6", "screen": "left"}, {"put": "vault", "in": "backupdev6", "screen": "right"}] if duck
-              else [{"put": "backup", "in": "backupdev6", "screen": True}]) + [{"wait": 0.8}])
+      caption="Every night your server makes a stamped copy of its state" + (", and your KeePass vault of that moment, with the DuckDNS token, goes in with it" if duck else "")
+              + ". It goes out through your router (the fire wall only stops what comes in) and straight over the "
+              "internet into the vault of your SelfPrivacy backup device, which keeps the last three: the oldest goes into the fire.",
+      play=[{"appear": "you", "foot": True}] + ([{"get": "vault", "from": "you"}] if duck else []) + [{"run": ["e_cable", "e_usb"]}, {"get": "snap", "from": "server"}]
+           + ([{"put": "vault", "in": "snap"}] if duck else []) + [{"run": "e_v6"}, {"run": "e_backup6", "back": True}, {"put": "snap", "in": "backupdev6"}, {"wait": 1.4}])
     S(nm, "s", 1, label="fire", title="Your server is lost", show=[],
       caption="Then disaster: your server burns down (or it is stolen, or it breaks). What it held is now only on your backup device.",
       play=[{"burn": "server"}, {"wait": 0.6}])
     S(nm, "s", 2, label="restore", title="Restore from the backup", show=[],
-      caption="You install again, from the backup device: the install light and the backup" + (" and the KeePass vault" if duck else "")
-              + " come back over the internet to where the server stood. The server is built up again and gets its data back from the backup"
-              + (" and the DuckDNS token from KeePass" if duck else "") + ". But it is a new install, so it probably has a new IPv6 address.",
-      play=[{"get": "light", "from": "backupdev6"}, {"get": "backup", "from": "backupdev6"}] + ([{"get": "token", "from": "backupdev6"}] if duck else [])
-           + [{"run": "e_backup6"}, {"run": "e_v6", "back": True}, {"hammer": 3, "at": "server"}, {"put": "backup", "in": "server"}]
-           + ([{"put": "token", "in": "server"}] if duck else [])
+      caption="You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00)" + (", with the KeePass vault inside," if duck else "")
+              + " come back over the internet to where the server stood. The server is built up again and gets its state back from the copy"
+              + (" and the DuckDNS token from that KeePass vault" if duck else "") + ". But it is a new install, so it probably has a new IPv6 address.",
+      play=[{"get": "light", "from": "backupdev6"}, {"get": "snap", "from": "backupdev6"}]
+           + [{"run": "e_backup6"}, {"run": "e_v6", "back": True}, {"hammer": 3, "at": "server"}] + ([{"take": "vault", "from": "snap"}] if duck else [])
+           + [{"put": "snap", "in": "server"}]
+           + ([{"open": "vault"}, {"take": "token", "from": "vault"}, {"put": "token", "in": "server"}, {"close": "vault"}] if duck else [])
            + [{"get": "ip", "from": "server"}, {"pop": "a NEW address"}, {"wait": 0.6}])
     if duck:
         S(nm, "s", 3, label="phonebook", title="The server writes its new address", show=["duck", "e_duck_srv"],

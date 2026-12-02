@@ -25,7 +25,23 @@ E["e_sharevm"]["showWhen"]["reach"] = ["tailscale", "ipv6"]
 SHARE_E = {"from": "you", "to": "friend", "kind": "plain", "role": "info", "dir": "to", "cost": "free", "label": "you send your friend the link", "_H": True, "eo": -640.5, "es": 100, "ef": 0}
 put(d["edges"], {"id": "e_sharecf", **SHARE_E, "so": -405, "ss": -10, "showWhen": {"method": ["cable", "wifi", "usb"], "reach": ["cloudflare"]}})
 put(d["edges"], {"id": "e_sharevmcf", **SHARE_E, "so": -452.5, "ss": -60, "showWhen": {"method": ["vm"], "reach": ["cloudflare"]}})   # (the VM views: your computer is a box around the server)
+# FR158: your line to Cloudflare the company (the account, the tunnel and its token — as e4 to Tailscale: down from your computer, along the
+# bottom under the router, up into Cloudflare's cloud); the token-box line e_cf_you / e_cf_tok stay in the whole view only
+put(d["edges"], {"id": "e4cf", "from": "you", "to": "relayCF", "kind": "plain", "role": "action", "dir": "both", "cost": "central", "label": "",
+                 "so": 648, "mo": 382, "eo": 21, "showWhen": {"method": ["cable", "wifi", "usb"], "reach": ["cloudflare"], "name": ["buy"]}})
+# FR160: what the free plan does and doesn't give this setup (Cloudflare's own pages, 2026-12-02) — in the picture from the first step on
+put(d["nodes"], {"id": "cfwarn", "nodeType": "info", "color": "red", "x": 1295, "y": -150, "w": 310, "h": 262, "showWhen": {"reach": ["cloudflare"], "name": ["buy"]},
+                 "label": "Free Cloudflare Tunnel = at a company\n"
+                          "• needs a Cloudflare account + a domain (€/yr)\n"
+                          "• the domain's nameservers move to Cloudflare:\n  its phonebook lives there from then on\n"
+                          "• Cloudflare ends the encryption: it can read\n  everything that passes\n"
+                          "• free plan: uploads max 100 MB; a request\n  is cut off after 125 s (error 524)\n"
+                          "• HTTPS only, no UDP: Jitsi's audio/video can't\n  go through the tunnel, only its web page\n"
+                          "• mostly video / big files: Cloudflare may limit\n  such a site (its terms)\n"
+                          "• a leaked token lets someone else run your\n  tunnel: refresh it on the tunnel's page"})
 NAME1, NAME2 = "pink-owl-sky.trycloudflare.com", "quiet-river-fog.trycloudflare.com"
+STAMP_NEW = "Dec 2 03:00"   # FR161: tonight's copy, and what the backup device's vault already holds (oldest first)
+ARCHIVE = {"at": "backupdev", "keep": 3, "snaps": ["Nov 29 03:00", "Nov 30 03:00", "Dec 1 03:00"]}
 N["trybook"]["entryWhen"] = {"scenario": {s: f"https://{NAME2}\n→ Cloudflare's relay, like: 98.76.54.32" for s in ("reinstall", "restore")}}   # a restart = a new random name
 INSTALL = ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable"]
 TUN = ["relayCF", "e_cf_up", "inet", "e_cf_run"]   # Cloudflare, the tunnel to it, and its way on to the internet
@@ -50,17 +66,20 @@ def S(nm, s, i, **k):
     steps.append({"id": f"{'cf' if nm == 'buy' else 'tc'}{s}{i}", "showWhen": W(nm, {"": "first", "r": "reinstall", "s": "restore"}[s]), **k})
 # ---------------- a bought domain + a Cloudflare Tunnel (FR145) ----------------
 T_BUY = {"domain": "yourdomain.org", "token": "tunnel token"}
-S("buy", "", 0, label="domain", title="Buy a domain, point it to Cloudflare", show=["you", "buy", "e8", "cfbook", "e_cf_move"], texts=T_BUY,
+S("buy", "", 0, label="domain", title="Buy a domain, point it to Cloudflare", show=["you", "buy", "e8", "cfbook", "e_cf_move", "cfwarn"], texts=T_BUY,
   caption="First you buy a domain at a registrar (€/yr). Then, once by hand, you point it to Cloudflare's phonebook: make a free Cloudflare "
           "account, add the domain, and at the registrar replace its nameservers with Cloudflare's two. From then on Cloudflare's phonebook "
           "answers for your domain (the switch can take up to a day).",
   play=[{"run": "e8"}, {"pop": "bought ✓ (€/yr)"}, {"run": "e_cf_move"}, {"pop": "nameservers → Cloudflare ✓"}, {"get": "domain"},
         {"put": "domain", "in": "cfbook", "copy": True}, {"run": "e_cf_move", "back": True}, {"run": "e8", "back": True}, {"wait": 0.6}])
-S("buy", "", 1, label="token", title="Make a tunnel, keep its token", show=["cftoken", "e_cf_you"],
-  caption="On Cloudflare's Tunnels page you make a tunnel and copy its token (eyJ…). Unlike a Tailscale key it is not used up, so you keep "
-          "it in KeePass on your computer.",
-  play=[{"run": "e_cf_you"}, {"pop": "tunnel made ✓"}, {"get": "vault"}, {"open": "vault"}, {"copy": "token", "from": "cftoken", "in": "vault"}, {"close": "vault"},
-        {"run": "e_cf_you", "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}])
+S("buy", "", 1, label="token", title="Make a tunnel, keep its token", show=["relayCF", "inet", "e_cf_run", "e4cf"],
+  caption="On Cloudflare's Tunnels page (in your account) you make a tunnel. Cloudflare keeps it, with your domain, and hands you its token "
+          "(eyJ…). Unlike a Tailscale key it is not used up, so you keep it in KeePass on your computer.",
+  # FR158: at Cloudflare — the ledge: safe A holds the tunnel's token (two copies: one stays, the tunnel exists there), the shelf your domain;
+  # Mario opens A, takes a copy, locks it in the KeePass vault and goes home with the vault; no fire: nothing is used up
+  play=[{"run": "e4cf"}, {"pop": "account ✓"}, {"scene": {"A": ["token", "token"], "S.top": "domain"}}, {"walk": "A"}, {"pop": "tunnel made ✓", "at": "A"},
+        {"open": "A"}, {"take": "token", "from": "A"}, {"close": "A"}, {"get": "vault"}, {"open": "vault"}, {"put": "token", "in": "vault"}, {"close": "vault"},
+        {"walk": "O"}, {"scene": False}, {"run": "e4cf", "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}])
 S("buy", "", 2, label="install", title="Install, then the tunnel dials out", show=INSTALL + TUN,
   caption="The installer bakes the domain into the install (the web server is built for api., cloud., … of exactly that name) and builds "
           "SelfPrivacy. At the end you paste the token: it goes to the server, which installs cloudflared and dials out to Cloudflare, four "
@@ -80,7 +99,7 @@ S("buy", "", 5, label="friend", title="A friend opens the link", show=["e_friend
           "that passes. It sends the request through a connection your server keeps open; nothing on your router opens. Gaps today: after a "
           "reboot the tunnel is gone until you run the finish step again; requests over 100 MB are refused.",
   play=jazz_call("cfbook", "e_cf_net"))
-S("buy", "r", 0, label="token", title="The token, the tunnel and the names are still yours", show=["you"], texts=T_BUY,
+S("buy", "r", 0, label="token", title="The token, the tunnel and the names are still yours", show=["you", "cfwarn"], texts=T_BUY,
   stored=[{"id": "vault", "at": "you", "inside": ["token"]}],
   caption="You install again. The token is still valid, and the tunnel, its five names and the phonebook records all stay in your Cloudflare "
           "account: the token comes out of KeePass on your computer.",
@@ -89,25 +108,29 @@ S("buy", "r", 1, label="install again", title="Install again, the same addresses
   caption="Paste the same token at the end: the server joins the same tunnel, the addresses stay the same and old links keep working. (A "
           "leaked token lets someone else run your tunnel: refresh it on the tunnel's page and run the finish step with the new one.)",
   play=INSTALL_PLAY([], True) + TOKEN_UP + [{"pop": "same tunnel ✓ — the same addresses"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
-S("buy", "s", 0, label="backup", title="Back up to your backup device", texts=T_BUY, stored=[{"id": "vault", "at": "you", "inside": ["token"]}],
-  show=["you"] + INSTALL + TUN + ["backupdev", "e_backup"],
-  caption="Your server makes a backup. It goes through the tunnel and Cloudflare over the internet to your SelfPrivacy backup device, together "
-          "with the KeePass vault that holds your tunnel token.",
-  play=[{"appear": "you", "foot": True}, {"get": "vault", "from": "you"}, {"run": ["e_cable", "e_usb"]}, {"get": "backup", "from": "server"},
-        {"run": "e_cf_up"}, {"run": "e_cf_run"}, {"run": "e_backup", "back": True},
-        {"put": "backup", "in": "backupdev", "screen": "left"}, {"put": "vault", "in": "backupdev", "screen": "right"}, {"wait": 0.8}])
+# FR161: a stamped copy of the server's state (a small laptop), with the KeePass vault of that moment (the token in it) on its screen, goes
+# into the vault of the backup device, which keeps the last three and burns the oldest
+S("buy", "s", 0, label="backup", title="Back up to your backup device", texts={**T_BUY, "snap": STAMP_NEW}, stored=[{"id": "vault", "at": "you", "inside": ["token"]}],
+  show=["you"] + INSTALL + TUN + ["backupdev", "e_backup", "cfwarn"], archive=ARCHIVE,
+  caption="Every night your server makes a stamped copy of its state, and your KeePass vault of that moment, with the tunnel token, goes in with "
+          "it. It goes through the tunnel and Cloudflare over the internet into the vault of your SelfPrivacy backup device, which keeps the last "
+          "three: the oldest goes into the fire.",
+  play=[{"appear": "you", "foot": True}, {"get": "vault", "from": "you"}, {"run": ["e_cable", "e_usb"]}, {"get": "snap", "from": "server"}, {"put": "vault", "in": "snap"},
+        {"run": "e_cf_up"}, {"run": "e_cf_run"}, {"run": "e_backup", "back": True}, {"put": "snap", "in": "backupdev"}, {"wait": 1.4}])
 S("buy", "s", 1, label="fire", title="Your server is lost", show=[],
   caption="Then disaster: your server burns down (or it is stolen, or it breaks). What it held is now only on your backup device.",
   play=[{"burn": "server"}, {"wait": 0.6}])
 S("buy", "s", 2, label="restore", title="Restore from the backup, the same tunnel", show=[],
-  caption="You install again from the backup device: the install light, the backup and the token come back the same way. The server is built "
-          "up again, gets its data back and joins the same tunnel with the same token: the same addresses, nothing to change.",
-  play=[{"get": "light", "from": "backupdev"}, {"get": "backup", "from": "backupdev"}, {"get": "token", "from": "backupdev"},
-        {"run": "e_backup"}, {"run": "e_cf_run", "back": True}, {"run": "e_cf_up", "back": True}, {"hammer": 3, "at": "server"}, {"put": "backup", "in": "server"},
-        {"put": "token", "in": "server", "copy": True}] + TOKEN_UP + [{"pop": "same tunnel ✓ — the same addresses"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
+  caption="You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault "
+          "inside, come back the same way. The server is built up again, gets its state back and joins the same tunnel with the token out of "
+          "that vault: the same addresses, nothing to change.",
+  play=[{"get": "light", "from": "backupdev"}, {"get": "snap", "from": "backupdev"},
+        {"run": "e_backup"}, {"run": "e_cf_run", "back": True}, {"run": "e_cf_up", "back": True}, {"hammer": 3, "at": "server"},
+        {"take": "vault", "from": "snap"}, {"put": "snap", "in": "server"}, {"open": "vault"}, {"take": "token", "from": "vault"},
+        {"put": "token", "in": "server", "copy": True}, {"close": "vault"}] + TOKEN_UP + [{"pop": "same tunnel ✓ — the same addresses"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
 # ---------------- the free quick tunnel (FR146) ----------------
 T1, T2 = {"domain": NAME1}, {"domain": NAME2}
-S("trycf", "", 0, label="install", title="Install, with a placeholder name", show=["you"] + INSTALL, texts=T1,
+S("trycf", "", 0, label="install", title="Install, with a placeholder name", show=["you", "trywarn"] + INSTALL, texts=T1,   # FR160: the quick tunnel's limits in the picture
   caption="Nothing to make beforehand: no account, no domain, no key. In the installer you choose Cloudflare ▸ free *.trycloudflare.com, and it "
           "builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name doesn't exist yet.",
   play=[{"get": "light"}, {"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"pop": "placeholder name: selfprivacy.box", "dur": 1.4}, {"wait": 0.6}])
@@ -128,7 +151,7 @@ S("trycf", "", 4, label="friend", title="A friend opens the link", show=["e_frie
           "connection your server keeps open. Limits: 200 requests at once, no live updates, no uptime guarantee. Gap today: every restart "
           "of the tunnel (a reboot, a crash) means a new random name, and after a reboot no tunnel until the finish step runs again.",
   play=jazz_call("trybook", "e_try_friend"))
-S("trycf", "r", 0, label="install again", title="Install again", show=["you"] + INSTALL, texts=T2,
+S("trycf", "r", 0, label="install again", title="Install again", show=["you", "trywarn"] + INSTALL, texts=T2,
   caption="You install again, with the placeholder name as before. A new quick tunnel means a new name, as with any restart.",
   play=[{"get": "light"}, {"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"pop": "placeholder name again", "dur": 1.2}, {"wait": 0.6}])
 S("trycf", "r", 1, label="tunnel", title="A new quick tunnel, a new name", show=TUN,
@@ -138,19 +161,21 @@ S("trycf", "r", 1, label="tunnel", title="A new quick tunnel, a new name", show=
         {"put": "domain", "in": "server", "copy": True}, {"wait": 0.6}])
 S("trycf", "r", 2, label="phonebook", title="Cloudflare writes the new name", show=["trybook", "e2"],
   caption="Cloudflare writes the new name in its phonebook; the old one is simply gone.", play=yoshi("trybook", "e2", False) + [{"wait": 0.4}])
-S("trycf", "s", 0, label="backup", title="Back up to your backup device", texts=T2, show=["you"] + INSTALL + TUN + ["backupdev", "e_backup"],
-  caption="Your server makes a backup. It goes through the quick tunnel and Cloudflare over the internet to your SelfPrivacy backup device. "
-          "(There is no token to keep: a quick tunnel has none.)",
-  play=[{"appear": "you", "foot": True}, {"run": ["e_cable", "e_usb"]}, {"get": "backup", "from": "server"}, {"run": "e_cf_up"}, {"run": "e_cf_run"},
-        {"run": "e_backup", "back": True}, {"put": "backup", "in": "backupdev", "screen": True}, {"wait": 0.8}])
+S("trycf", "s", 0, label="backup", title="Back up to your backup device", texts={**T2, "snap": STAMP_NEW}, show=["you", "trywarn"] + INSTALL + TUN + ["backupdev", "e_backup"],
+  archive=ARCHIVE,
+  caption="Every night your server makes a stamped copy of its state. It goes through the quick tunnel and Cloudflare over the internet into the "
+          "vault of your SelfPrivacy backup device, which keeps the last three: the oldest goes into the fire. (There is no token to keep: a quick "
+          "tunnel has none.)",
+  play=[{"appear": "you", "foot": True}, {"run": ["e_cable", "e_usb"]}, {"get": "snap", "from": "server"}, {"run": "e_cf_up"}, {"run": "e_cf_run"},
+        {"run": "e_backup", "back": True}, {"put": "snap", "in": "backupdev"}, {"wait": 1.4}])
 S("trycf", "s", 1, label="fire", title="Your server is lost", show=[],
   caption="Then disaster: your server burns down (or it is stolen, or it breaks). What it held is now only on your backup device.",
   play=[{"burn": "server"}, {"wait": 0.6}])
 S("trycf", "s", 2, label="restore", title="Restore from the backup, a new name", show=[],
-  caption="You install again from the backup device: the install light and the backup come back the same way, the server is built up again "
-          "and gets its data back. The new quick tunnel gets a new random name.",
-  play=[{"get": "light", "from": "backupdev"}, {"get": "backup", "from": "backupdev"}, {"run": "e_backup"}, {"run": "e_cf_run", "back": True}, {"run": "e_cf_up", "back": True},
-        {"hammer": 3, "at": "server"}, {"put": "backup", "in": "server"}, {"run": "e_cf_up"}, {"pop": "a NEW random name", "bad": True, "dur": 1.4}, {"get": "domain"},
+  caption="You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come back the same way, "
+          "the server is built up again and gets its state back. The new quick tunnel gets a new random name.",
+  play=[{"get": "light", "from": "backupdev"}, {"get": "snap", "from": "backupdev"}, {"run": "e_backup"}, {"run": "e_cf_run", "back": True}, {"run": "e_cf_up", "back": True},
+        {"hammer": 3, "at": "server"}, {"put": "snap", "in": "server"}, {"run": "e_cf_up"}, {"pop": "a NEW random name", "bad": True, "dur": 1.4}, {"get": "domain"},
         {"run": "e_cf_up", "back": True}, {"put": "domain", "in": "server", "copy": True}, {"wait": 0.6}])
 S("trycf", "s", 3, label="phonebook", title="Cloudflare writes the new name", show=["trybook", "e2"],
   caption="Cloudflare writes the new name in its phonebook; your friends need the new link.", play=yoshi("trybook", "e2", False) + [{"wait": 0.4}])

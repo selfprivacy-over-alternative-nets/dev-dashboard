@@ -5,16 +5,19 @@ c = sorted(glob.glob("/nix/store/*playwright-chromium/chrome-linux64/chrome"))
 d = json.load(open("docs/diagrams/setup-map.json"))
 VIEWS = [("cable", "0a", "portfwd", "buy"), ("cable", "0a", "ipv6", "duckdns"), ("wifi", "0d", "portfwd", "duckdns"), ("usb", "0c", "ipv6", "buy"), ("vm", None, "ipv6", "duckdns"), ("vm", None, "portfwd", "buy"),
          ("cable", "0a", "tailscale", None), ("cable", "0a", "cloudflare", "buy"), ("usb", "0c", "cloudflare", "trycf"), ("vm", None, "tailscale", None)]   # FR122
+VIEWS += [("cable", "0a", "ipv6", "duckdns", "first", "v6-mullvad"), ("cable", "0a", "ipv6", "duckdns", "first", "v6-route64"), ("usb", "0c", "ipv6", "buy", "first", "pf-nordvpn"),
+          ("usb", "0a", "portfwd", "duckdns", None, "v6pf-getpublicip")]   # FR153 / FR156: providers of the friend's side and the server's (the book and its lookup, with the tunnel's addresses)
 nums = lambda s: [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", s)]
 close = lambda a, b, tol: len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
 bad = 0
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"], **({"executable_path": c[0]} if c else {})); pg = b.new_page(viewport={"width": 1400, "height": 800}); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    for V in VIEWS:   # FR139: (method, net, reach, name[, scenario]) — a Tailscale view is in a scenario (first by default)
+    for V in VIEWS:   # FR139: (method, net, reach, name[, scenario[, vpn]]) — a Tailscale view is in a scenario (first by default)
         m, n, r, nm = V[:4]; scn = V[4] if len(V) > 4 else ("first" if r in ("tailscale", "ipv6", "cloudflare") else None)   # (FR143 / FR145: an IPv6 or Cloudflare view is in a scenario too)
-        st = {"method": m, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), "step": "all"}   # FR148: the whole view
-        h = f"setup-map;method={m}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "")
+        vpn = V[5] if len(V) > 5 else None   # FR153: left out = completed like a link (no VPN)
+        st = {"method": m, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), **({"vpn": vpn} if vpn else {}), "step": "all"}   # FR148: the whole view
+        h = f"setup-map;method={m}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "") + (f";vpn={vpn}" if vpn else "")
         pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#{h};step=all", wait_until="networkidle"); pg.wait_for_timeout(300)
         js = pg.evaluate("""() => { const g = [...document.querySelectorAll('.node')].find(x => x.querySelector('g[transform^="translate"] .pb-still'));
           const root = g && g.querySelector('g[transform^="translate"]');

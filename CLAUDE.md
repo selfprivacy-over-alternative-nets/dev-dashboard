@@ -9,8 +9,9 @@ Two things live here:
    `flow_requirements.md` (FR#, in the order they were asked; a later entry can change an earlier one — see their
    *Changed since* lines).
 
-## The story steps (setup-map: Tailscale, Direct IPv6 with DuckDNS or a bought domain, Cloudflare with a bought domain or the quick tunnel, Port-forward with DuckDNS or a bought domain)
-They are written by scripts, run from this folder in this order:
+## The story steps (setup-map: Tailscale, Direct IPv6 with DuckDNS or a bought domain, Cloudflare with a bought domain or the quick tunnel, Port-forward with DuckDNS or a bought domain — the two direct routes also at each VPN level)
+They are written by scripts, run from this folder in this order (all six, always — each one moves its own steps to the end, and a
+later one conditions what an earlier one wrote):
 
 ```
 python3 checks/fr124_steps_apply.py docs/diagrams/setup-map.json
@@ -18,22 +19,42 @@ python3 checks/fr139_scenarios_apply.py docs/diagrams/setup-map.json
 python3 checks/fr141_ipv6_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr145_cloudflare_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr152_portfwd_steps_apply.py docs/diagrams/setup-map.json
+python3 checks/fr153_vpn_steps_apply.py docs/diagrams/setup-map.json
 ```
 They keep the layout of items that already exist (`checks/keep_layout.py`), so a re-run never undoes an editor change.
 A link without `;step=` opens a story at its last step; `;step=all` is the whole view (FR148).
+Step mode draws only the union of the steps' `show` lists: a box that is in no list (a warning box, the token note) never shows in a
+story — put it in the first step's list (FR160). In a story step the USB stick is a plan track that moves only under a runner on its line
+(FR159; the NT10 loop is the whole view's). A restore story's first step declares the backup device's vault of stamped copies (`archive`:
+the box, `keep`, the stamps oldest first) and sets `texts.snap`, the new copy's stamp; the plays use `get snap from server`, `put vault in
+snap`, `put snap in backupdev` (the oldest burns), `get snap from backupdev`, `take vault from snap` (FR161). The `tswarn` / `trywarn` texts
+and the backup devices' size are set in the JSON by hand (the scripts keep an existing item's label and layout).
 A step's dash commands (`cmd` / `cmdWhen`, FR152) are literal strings the fr152 script builds from `catalog.json` the way the
 matrix does — never edit them by hand: change the catalog, re-run the script (`--check` says whether the file is current; so does
 `./dash setups --check`).
+The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
+Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
+month, the side it is for, ↗ its page) indented under it; a value is a provider (`vpn=pf-ovpn`, `vpn=v6-route64`; old level links are
+`aliases`). Offered in the Direct IPv6 box views (all) and the Port-forward box views (*Yes · IPv6* grayed); what a view doesn't offer is
+grayed and says why on hover (`groupWhy`, else `naWhy` — FR155: every toggle's *— n/a* explains itself). The last script writes the toggle,
+the VPN boxes and pipes (the server's tunnel `vpnsrv` / `e_vpn_up` / `e_vpn_run`, the friend's `mullvad` or another company's `vpnfriend`)
+and each provider's steps, slotted among the other scripts' steps (its `--check` is run by `./dash setups --check` too). A view's key and
+link list the toggles in their order (`…;scenario=first;vpn=off`); a state or link that leaves one out means its default
+(`gen_flow_svg.full_state`, as the editor does); a `showWhen` list may hold `null` = "the toggle reads n/a here" (the VM views).
+Its matrix twin is per LEVEL: the `--vpn off|v6|pf|v6pf` flag of `dash` (requirements.md req 191): dash checks the Mullvad app on this computer, this computer's IPv6 way out and a WireGuard tunnel on
+the box, and never records an address.
 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
-`parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_scenarios.py`, `parity_lines.py`, `parity_phonebook.py`, `overlap_scan.py`,
-`smoke_all_views.py` (each `python3 checks/<name>.py`), plus `./dash setups --check`. Pictures: `checks/frames_view.py`,
+`parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
+`overlap_scan.py`, `smoke_all_views.py` (each `python3 checks/<name>.py`), plus `./dash setups --check`. Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.
 Without a stick or a box (req 190): `python3 tools/test_install_args.py ./dash` (the install flags: `--to-usb`, `--domain`, `--wifi`,
 the drive overview + confirm, the fresh key, the full command) and `bash tools/test_install_lib.sh <installer.iso>` (the image
 re-mastered with the key, the read-back verify, discovery by key, the pins from git). The installer's key module lives in the
 backend repo: `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/sp-install-key.nix`.
+Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
+answers, the IPv6 way out, the box's tunnel, every decision of the level check, no address in the record).
 
 ## Rules
 - After editing `docs/diagrams/*.json` directly, ask the user to reload the editor tab before they save — a stale tab

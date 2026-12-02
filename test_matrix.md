@@ -35,6 +35,7 @@ until `./dash setups --check` says `aligned`. Full tables + diagram links: [`net
 | reach = Reach (× Name) | `--reach` [`--name`] | `onion` · `tailscale` · `cloudflare --name buy\|trycf` · `ipv6 --name buy\|duckdns` · `portfwd --name buy\|duckdns` · harness: `local` |
 | transport the app speaks | `--net` | `tor` (onion) · `chutney` (onion on a private test Tor, vm only) · `https` (every other reach) |
 | scenario = Scenario | — (not recordable yet: `dash` takes no `--scenario`, req 187) | `first` (every run so far — a valid run is always from scratch) · `reinstall` · `restore`, told for `tailscale` / `cloudflare` / `ipv6`; the matrix shows one Reach × Name × Scenario view at a time, picked in its toolbar |
+| vpn = VPN level | `--vpn` (an L3 flow over `--reach ipv6` or `portfwd` on a box; left out, `dash` derives `off|v6` from the Mullvad app on this computer and prints + records it; given, it is checked — req 191) | `off` (no VPN: on Direct IPv6 this computer needs IPv6 of its own) · `v6` (IPv6 through a VPN: Mullvad here, `mullvad tunnel set ipv6 on && mullvad connect`, and/or a tunnel on the box that lets IPv6 in) · `pf` (the box has a WireGuard tunnel to a VPN with a public IPv4 of its own) · `v6pf` (both); `portfwd` offers `off|pf|v6pf`; a run that recorded none went without; `n/a` on every other reach and on the VM |
 
 `--reach` is required for every L3 run. Valid L3 combinations today:
 
@@ -42,7 +43,7 @@ until `./dash setups --check` says `aligned`. Full tables + diagram links: [`net
 |---|---|---|
 | `vm` | `onion --net tor` · `onion --net chutney` · `local --net https` | runnable on this computer |
 | `vm` | `tailscale` / `cloudflare` / `ipv6` / `portfwd` | ○ diagram views, not wired for the VM yet |
-| a box (`cable-*`, `wifi-*`, `usb-*`) | `onion --net tor` · `cloudflare --name buy --net https` · `ipv6 --name buy\|duckdns --net https` · `portfwd --name buy\|duckdns --net https` | needs `--ip --key --token` |
+| a box (`cable-*`, `wifi-*`, `usb-*`) | `onion --net tor` · `cloudflare --name buy --net https` · `ipv6 --name buy\|duckdns --net https --vpn off\|v6\|pf\|v6pf` · `portfwd --name buy\|duckdns --net https --vpn off\|pf\|v6pf` | needs `--ip --key --token`; over `ipv6` with `off|v6` this computer needs an IPv6 way out — its own or Mullvad's — and with `pf|v6pf` the box its tunnel, or the run is refused before the app starts (req 191) |
 | a box | `tailscale` · `cloudflare --name trycf` | ○ one-hostname tunnels: no automated L3 yet — `./dash app --domain <HOST> --token <API_TOKEN> --apex`, then `./dash report … --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>` |
 | a box | `onion --net chutney` · `local --net https` | N/A (harness-only rows) |
 | any | greyed out: `onion --net tor+https` · `onion --net chutney+https` | can't run — kept in the matrix for reference; no diagram view, no test (`dash` refuses them) |
@@ -190,7 +191,10 @@ every value written out (what dash prints and records; pass any of them to skip 
            --ip 192.168.1.167 --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
 ```
 (Use the `--reach`/`--name` of the route you applied: `cloudflare --name buy`, `ipv6 --name buy|duckdns`,
-`portfwd --name buy|duckdns`.) Over `tailscale` / `cloudflare --name trycf` there is no automated L3 yet — drive the
+`portfwd --name buy|duckdns`. Over `ipv6` and `portfwd` add the run's VPN level, `--vpn off|v6|pf|v6pf` (`portfwd`:
+no `v6`): `v6` = IPv6 through a VPN — on an IPv4-only network this computer needs it: `mullvad tunnel set ipv6 on &&
+mullvad connect`; `pf` / `v6pf` = the box has a WireGuard tunnel to a VPN with a public IPv4 of its own — or leave it out
+and `dash` derives `off|v6` from the Mullvad app, prints what it found and records it, req 191.) Over `tailscale` / `cloudflare --name trycf` there is no automated L3 yet — drive the
 app and log each flow by hand:
 ```sh
 ./dash app --domain <HOST> --token <API_TOKEN> --apex

@@ -120,11 +120,12 @@ def setup_label(sid, cat=None):
     return (s or {}).get("label") or sid
 
 
-def diagram_view(setup=None, row=None, cat=None):
+def diagram_view(setup=None, row=None, cat=None, vpn=None):
     """The setup-diagram view key of a run ("method=cable;net=0a;reach=cloudflare;name=buy"), so a record
     links straight to flow.html#setup-map;<view>. "" when there is no such view: the harness test-vm (L1/L2),
     a future or greyed-out row, or a harness row whose reach isn't a diagram Reach (local https). A harness row
-    whose reach IS one (onion over chutney) maps to that reach's view — it simulates it."""
+    whose reach IS one (onion over chutney) maps to that reach's view — it simulates it. vpn (req 191): the VPN
+    toggle's value for this run, where the diagram offers one for the view ("…;reach=ipv6;name=duckdns;vpn=mullvad")."""
     cat = cat or load_catalog()
     if not setup or setup not in setup_ids(cat):
         return ""
@@ -137,6 +138,8 @@ def diagram_view(setup=None, row=None, cat=None):
         parts.append(f"reach={r['reach']}")
         if r.get("name"):
             parts.append(f"name={r['name']}")
+        if vpn and vpn in vpns_of(r["reach"], setup, cat):
+            parts.append(f"vpn={vpn}")
     return ";".join(parts)
 DIRECT_IFACE = os.environ.get("SP_NETBOOT_IFACE", "enp0s31f6")
 DIRECT_IP = "192.168.100.1"
@@ -534,10 +537,11 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
 
 def diagram_alignment(cat=None):
     """Compare the catalog's matrix axes with the setup diagram's toggles (docs/diagrams/setup-map.json):
-    Install/Network/Reach/Name/Scenario option values + labels, every toggle's default (= the catalog's first entry,
+    Install/Network/Reach/Name/Scenario/VPN option values + labels, every toggle's default (= the catalog's first entry,
     the matrix's default selection), which networks each install method offers, which names and which scenarios each
-    reach offers, and that every diagram (method, net) / (reach, name) view is a matrix setup / reach row. Returns a
-    list of mismatches ([] = aligned). The dashboard (app.js alignment) runs the same checks for its banner."""
+    reach offers, where the VPN toggle is offered (per reach and per install method, req 191), and that every diagram
+    (method, net) / (reach, name) view is a matrix setup / reach row. Returns a list of mismatches ([] = aligned). The
+    dashboard (app.js alignment) runs the same checks for its banner."""
     cat = cat or load_catalog()
     try:
         tg = {t["id"]: t for t in json.load(open(DIAGRAM_JSON))["meta"]["toggles"]}
@@ -546,10 +550,17 @@ def diagram_alignment(cat=None):
     sm = cat.get("setup_map") or {}
     out = []
 
-    def opts(tid):
-        return [(o["value"], o.get("label", "")) for o in (tg.get(tid) or {}).get("options", [])]
+    def opts(tid):   # FR156: a dropdown toggle (groups) offers LEVELS to the matrix: its options without a group, then its groups
+        t = tg.get(tid) or {}
+        if t.get("groups"):
+            return [(o["value"], o.get("label", "")) for o in t.get("options", []) if not o.get("group")] + [(g["value"], g.get("label", "")) for g in t["groups"]]
+        return [(o["value"], o.get("label", "")) for o in t.get("options", [])]
 
-    for tid, key in (("method", "methods"), ("net", "nets"), ("reach", "reaches"), ("name", "names"), ("scenario", "scenarios")):
+    def levels(tid, vals):   # the levels a list of a dropdown's values offers (a value without a group is its own level)
+        grp = {o["value"]: o.get("group") or o["value"] for o in (tg.get(tid) or {}).get("options", [])}
+        return {grp.get(v, v) for v in vals}
+
+    for tid, key in (("method", "methods"), ("net", "nets"), ("reach", "reaches"), ("name", "names"), ("scenario", "scenarios"), ("vpn", "vpns")):
         want, have = opts(tid), [(x["id"], x.get("label", "")) for x in sm.get(key, [])]
         if want != have:
             out.append(f"toggle '{tid}': diagram {want} ≠ catalog setup_map.{key} {have}")
@@ -592,6 +603,17 @@ def diagram_alignment(cat=None):
         want = [v for v, _ in opts("scenario") if v in (sw.get(r["id"]) or [])]
         if (r.get("scenarios") or []) != want:
             out.append(f"Reach={r['id']}: diagram scenarios {want} ≠ catalog scenarios {r.get('scenarios') or []}")
+    # VPN (req 191): the toggle is offered where EVERY list of its optionsWhen allows it — per Reach (catalog
+    # setup_map.reaches[].vpns) and per Install method (setup_map.methods[].vpns). A value a list doesn't name offers
+    # none; a toggle that doesn't depend on that axis offers all (as flow.js activeOptions reads it).
+    vw = (tg.get("vpn") or {}).get("optionsWhen") or {}
+    for dep, key, word in (("reach", "reaches", "Reach"), ("method", "methods", "Install")):
+        for x in sm.get(key, []):
+            want = [v for v, _ in opts("vpn") if dep not in vw or v in levels("vpn", (vw.get(dep) or {}).get(x["id"]) or [])]
+            if (x.get("vpns") or []) != want:
+                out.append(f"{word}={x['id']}: diagram VPN choices {want} ≠ catalog vpns {x.get('vpns') or []}")
+    for dep in sorted(set(vw) - {"reach", "method"}):
+        out.append(f"toggle 'vpn': the diagram makes it depend on '{dep}' too — the catalog knows only reach and method")
     return out
 
 
@@ -635,6 +657,13 @@ def cmd_setups(args):
         print(f"\n{BOLD}Scenarios{OFF} = the diagram's Scenario toggle: {' · '.join(scn)} — told for {told}  "
               f"{GREY}(every recorded run is a first install; the others are not recordable until dash takes "
               f"{sm.get('scenario_arg') or '--scenario'}){OFF}")
+    vp = [x["id"] for x in sm.get("vpns", [])]
+    if vp:   # req 191: the visitor's side — how the app on THIS computer reaches the box
+        told = ", ".join(r["id"] for r in sm.get("reaches", []) if r.get("vpns"))
+        inst = ", ".join(m["id"] for m in sm.get("methods", []) if m.get("vpns"))
+        print(f"\n{BOLD}VPN{OFF} = the diagram's VPN toggle: {' · '.join(vp)} — offered for --reach {told} on {inst} installs  "
+              f"{GREY}({sm.get('vpn_arg') or '--vpn'} says how THIS computer reaches the box; left out, dash asks the Mullvad app "
+              f"here and prints what it found; a run that recorded none went without a VPN){OFF}")
     for k, v in (cat.get("removed_setups") or {}).items():
         print(f"\n{GREY}removed: {k} — {v}{OFF}", end="")
     mism = diagram_alignment(cat)
@@ -651,6 +680,11 @@ def cmd_setups(args):
     if getattr(args, "check", False):   # FR152: the commands the setup diagram's steps show are this catalog's (the matrix twin's) commands
         sys.stdout.flush()
         rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr152_portfwd_steps_apply.py"), "--check", DIAGRAM_JSON])
+        if rc:
+            sys.exit(1)
+        # FR153: the VPN toggle and its story are what their script writes — an earlier step script re-run without it
+        # would leave both friends' last steps in the VPN view
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr153_vpn_steps_apply.py"), "--check", DIAGRAM_JSON])
         if rc:
             sys.exit(1)
 
@@ -995,6 +1029,225 @@ def resolve_reach(entry, net, setup, reach, name, cat=None, check_wired=True):
     if check_wired and lvl == "L3" and _setup_backend_kind(setup) not in (r.get("l3_wired") or []):
         return None, f"not wired yet — L3 over {r['label']} on --on {setup}: {r.get('desc', '')}"
     return r, None
+
+
+# ── VPN (req 191): the setup diagram's VPN toggle — four levels of what a VPN gives the setup ─────
+# off = nothing in between; v6 = IPv6 where it is missing (the visitor's device through a VPN with an IPv6 exit, such
+# as Mullvad on THIS computer, and/or the box through a tunnel that lets IPv6 in); pf = the box has a tunnel to a VPN
+# that gives it a public IPv4 of its own with inbound 443; v6pf = both from one tunnel. `--vpn <level>` names it; left
+# out, dash derives what it can see (the Mullvad app here) and refuses what it cannot tell apart (a tunnel on the box:
+# say which level). Every claim is checked before the app runs — the Mullvad app's state here, an IPv6 way out of this
+# computer, a WireGuard interface up on the box — and recorded, never an address (the Mullvad app prints this
+# computer's public IP and place; they stay out of every record).
+VPN_OFF = "off"
+SERVER_LEVELS = ("pf", "v6pf")   # the levels where the box itself has the tunnel
+
+
+def vpns_of(reach, setup, cat=None):
+    """The VPN choices the setup diagram offers for a view (its VPN toggle): the values BOTH its Reach and its Install
+    method list (catalog setup_map.reaches[].vpns / methods[].vpns — the toggle's two optionsWhen lists), in the
+    diagram's order. [] = the toggle reads "— n/a" there (every route but Direct IPv6, and the VM views)."""
+    cat = cat or load_catalog()
+    sm = cat.get("setup_map") or {}
+    r = next((x for x in sm.get("reaches", []) if x["id"] == reach), None)
+    s = setup_entry(setup, cat) if setup else None
+    m = next((x for x in sm.get("methods", []) if s and x["id"] == s.get("method")), None)
+    if not r or not m:
+        return []
+    return [v["id"] for v in sm.get("vpns", []) if v["id"] in (r.get("vpns") or []) and v["id"] in (m.get("vpns") or [])]
+
+
+def resolve_vpn(entry, row, setup, vpn, cat=None):
+    """(choices, None) or (None, why) — args only, no I/O. choices = the VPN values the diagram offers for this run's
+    view ([] = it has no VPN axis). --vpn is taken only where the diagram offers the toggle — an L3 flow (the app is
+    the visitor) over a reach and on a setup that list it — and must be one of its values."""
+    cat = cat or load_catalog()
+    reach = (row or {}).get("reach")
+    l3 = entry.get("level") == "L3"
+    offered = vpns_of(reach, setup, cat) if l3 and row and not row.get("harness") else []
+    if vpn and not offered:
+        sm = cat.get("setup_map") or {}
+        if not l3:
+            return None, f"{entry['id']} takes no --vpn (only an L3 flow has a visitor: the app on this computer)"
+        told = [r["id"] for r in sm.get("reaches", []) if r.get("vpns")]
+        if reach not in told:
+            return None, (f"--reach {reach} has no VPN choice in the diagram (the VPN toggle is offered for: "
+                          f"{' | '.join(told) or 'none'}) — drop --vpn {vpn}")
+        return None, f"the diagram offers no VPN in the {setup} view (no second, IPv4-only visitor is drawn there) — drop --vpn {vpn}"
+    if vpn and vpn not in offered:
+        return None, f"--vpn must be one of {' | '.join(offered)} (the diagram's VPN toggle), got {vpn}"
+    return offered, None
+
+
+def _find_dict_with(v, key, depth=0):
+    """The first dict inside v (depth-first) that has `key` — the Mullvad status JSON nests its location differently
+    when connected and when not."""
+    if isinstance(v, dict):
+        if key in v:
+            return v
+        for x in v.values():
+            r = _find_dict_with(x, key, depth + 1) if depth < 6 else None
+            if r is not None:
+                return r
+    elif isinstance(v, list):
+        for x in v:
+            r = _find_dict_with(x, key, depth + 1) if depth < 6 else None
+            if r is not None:
+                return r
+    return None
+
+
+def mullvad_state(run=None):
+    """What the Mullvad app on THIS computer says about its tunnel → (state, facts). state: "connected" |
+    "disconnected" | another word the app uses (connecting, disconnecting, error) | "absent" (no `mullvad` command
+    here) | "unknown" (it did not answer). facts holds NO address: {"exit": the visible exit is one of Mullvad's
+    (True / False / None = the app has not looked yet), "ipv6": the app sees an IPv6 exit address, "relay": the
+    server's public hostname}. Local only — `mullvad status --json`, else the first word of `mullvad status`; the
+    app itself asks Mullvad's connection check. `run(argv) → (exit code, stdout)` stands in for the CLI in tests."""
+    if run is None:
+        if not shutil.which("mullvad"):
+            return "absent", {}
+
+        def run(argv):
+            try:
+                r = subprocess.run(argv, capture_output=True, text=True, timeout=15)
+                return r.returncode, r.stdout or ""
+            except Exception:
+                return 1, ""
+    rc, out = run(["mullvad", "status", "--json"])
+    try:
+        d = json.loads(out) if rc == 0 else None
+    except Exception:
+        d = None
+    if isinstance(d, dict) and isinstance(d.get("state"), str):
+        loc = _find_dict_with(d.get("details"), "mullvad_exit_ip") or {}
+        facts = {"exit": loc.get("mullvad_exit_ip") if isinstance(loc.get("mullvad_exit_ip"), bool) else None,
+                 "ipv6": bool(loc.get("ipv6")), "relay": loc.get("hostname") if isinstance(loc.get("hostname"), str) else None}
+        return d["state"].lower(), facts
+    rc, out = run(["mullvad", "status"])   # an app without --json: its first word is the state
+    word = (out.strip().split() or [""])[0].lower().rstrip(":")
+    if rc != 0 or not word:
+        return "unknown", {}
+    return word, {"exit": None, "ipv6": False, "relay": None}
+
+
+def client_ipv6_way(host, port=443, timeout=8, connect=None):
+    """Can THIS computer open an IPv6 connection to host:port? → (state, errno name or ""). "ok"; "no-aaaa" (the name
+    has no IPv6 address); "no-route" (this computer has no IPv6 way out: an IPv4-only network and no VPN that brings
+    IPv6 — "Network is unreachable"); "blocked" (this computer's own firewall or VPN stops it); "refused" / "timeout" /
+    "unreachable" / "error" (a way out exists, the other end does not answer — the route's own trouble, which the app
+    run will show). `connect(sockaddr, timeout)` stands in for the socket in tests (raise OSError to fail)."""
+    import errno
+    try:
+        infos = socket.getaddrinfo(host, port, socket.AF_INET6, socket.SOCK_STREAM)
+    except socket.gaierror:
+        return "no-aaaa", ""
+
+    def real(sockaddr, tmo):
+        s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        s.settimeout(tmo)
+        try:
+            s.connect(sockaddr)
+        finally:
+            s.close()
+    last = ("no-aaaa", "")
+    for info in infos[:3]:
+        try:
+            (connect or real)(info[4], timeout)
+            return "ok", ""
+        except socket.timeout:
+            last = ("timeout", "ETIMEDOUT")
+        except OSError as ex:
+            name = errno.errorcode.get(ex.errno or 0, "")
+            last = ({"ENETUNREACH": "no-route", "EADDRNOTAVAIL": "no-route", "EPERM": "blocked", "EACCES": "blocked",
+                     "ECONNREFUSED": "refused", "ETIMEDOUT": "timeout", "EHOSTUNREACH": "unreachable"}.get(name, "error"), name)
+            if last[0] in ("no-route", "blocked"):
+                break   # this computer's side: the next address fares the same
+    return last
+
+
+def box_tunnel_up(target, box=None):
+    """Does the box have a WireGuard interface up — the server's side of a VPN level (its tunnel to the VPN)? True / False,
+    or None when the box did not answer. `box(cmd) -> stdout` stands in for the SSH call in tests."""
+    if box is None:
+        base = _ssh_base(target["key"]) + [f"root@{target['ip']}"]
+
+        def box(cmd):
+            try:
+                r = subprocess.run(base + [cmd], capture_output=True, text=True, timeout=30)
+                return (r.stdout or "").strip() if r.returncode == 0 else None
+            except Exception:
+                return None
+    out = box("ip -o link show type wireguard 2>/dev/null | awk -F': ' '{print $2}' | tr '\\n' ' '; echo _ok")
+    if out is None or "_ok" not in out:
+        return None
+    return out.replace("_ok", "").strip() != ""
+
+
+def verify_client_vpn(choices, vpn, host, state=None, way=None, tunnel=None, reach=None):
+    """(ok, value, evidence, why): the VPN level of an L3 run, checked against what dash can see (req 191) — the Mullvad
+    app on THIS computer (the visitor's side of `v6`), an IPv6 way out of this computer (a Direct IPv6 run needs one, from
+    the network or from a VPN), and a WireGuard tunnel up on the box (the server's side: `pf`, `v6pf`, or `v6` through
+    a tunnel that lets IPv6 in). `vpn` = what --vpn said (None = left out: then `off` or `v6` is DERIVED from the Mullvad
+    app here, and the caller prints it and writes it into the recorded command; a tunnel on the box cannot be told apart
+    by level, so that must be said). A claim the facts contradict is refused; so is a computer with no IPv6 way out on a
+    Direct IPv6 run — that is the diagram's friend on the IPv4-only phone, not a failure of the app or the route. `state`,
+    `way` and `tunnel` stand in for mullvad_state, client_ipv6_way and box_tunnel_up in tests."""
+    st, facts = (state or mullvad_state)()
+    on = st == "connected"
+    ev = {"mullvad": st}   # what the Mullvad app here said — its state, whether the exit it sees is Mullvad's, whether it sees an IPv6 exit, the server's name
+    if facts.get("exit") is not None:
+        ev["mullvad_exit"] = facts["exit"]
+    if on:
+        ev["exit_ipv6"] = bool(facts.get("ipv6"))
+    if facts.get("relay"):
+        ev["relay"] = facts["relay"]
+    tun = (tunnel or (lambda: None))()
+    ev["box_tunnel"] = tun
+    lv = " | ".join(choices)
+    if vpn is None:   # derived: what this computer shows; a tunnel on the box could be any of three levels — say which
+        if on and "v6" in choices:
+            vpn = "v6"
+        elif tun:
+            return False, None, ev, ("the box has a VPN tunnel up (a WireGuard interface) — say which level: --vpn pf or v6pf (a public "
+                                     "IPv4 of its own through it) or --vpn v6 (an IPv6 that lets visitors in through it)")
+        else:
+            vpn = VPN_OFF
+        ev["derived"] = True
+    else:
+        ev["derived"] = False
+    ev["vpn"] = vpn
+    if vpn == VPN_OFF:
+        if on:
+            return False, None, ev, "--vpn off, but this computer IS connected to Mullvad — say --vpn v6, or disconnect first: mullvad disconnect"
+        if tun:
+            return False, None, ev, f"--vpn off, but the box has a VPN tunnel up (a WireGuard interface) — say its level (--vpn {lv}), or take the tunnel down"
+    elif vpn == "v6":
+        if not on and not tun:
+            how = ("no `mullvad` command on this computer" if st == "absent" else f"the Mullvad app here says {st}")
+            return False, None, ev, (f"--vpn v6, but no VPN is in play: {how}, and the box has no tunnel up — say --vpn off, or connect here: "
+                                     "mullvad tunnel set ipv6 on && mullvad connect")
+        if on and facts.get("exit") is False:
+            return False, vpn, ev, "the Mullvad app says connected, but the exit it sees is not one of Mullvad's — check: mullvad status"
+    elif vpn in SERVER_LEVELS:
+        if tun is False:
+            return False, None, ev, f"--vpn {vpn}, but the box has no VPN tunnel up (no WireGuard interface) — put the provider's WireGuard config on the box first"
+        if tun is None:
+            return False, None, ev, f"--vpn {vpn}: could not read the box's network interfaces over SSH, so the tunnel cannot be confirmed"
+    if reach == "ipv6" and vpn not in SERVER_LEVELS:   # a Direct IPv6 link needs an IPv6 way out of this computer — the network's, or a VPN's
+        w, err = (way or client_ipv6_way)(host)
+        ev["client_ipv6"] = w + (f" ({err})" if err else "")
+        if w in ("no-route", "blocked"):
+            if on:
+                return False, vpn, ev, ("this computer is on Mullvad, but it has no IPv6 way out: IPv6 inside the tunnel is off (or blocked) — "
+                                        "switch it on and reconnect: mullvad tunnel set ipv6 on && mullvad reconnect")
+            if vpn == "v6":
+                return False, vpn, ev, ("the box's tunnel brings IPv6 to the box, not to this computer, which has no IPv6 way out — connect a VPN with "
+                                        "IPv6 here too: mullvad tunnel set ipv6 on && mullvad connect; or run from a network that has IPv6")
+            return False, vpn, ev, ("this computer has no IPv6 way out — its network is IPv4-only, so it can't open a Direct IPv6 link at all (the "
+                                    "diagram's friend on the IPv4-only phone). Use a VPN whose servers speak IPv6 and run again: mullvad tunnel set "
+                                    "ipv6 on && mullvad connect  (dash then files the run under --vpn v6); or run from a network that has IPv6")
+    return True, vpn, ev, ""
 
 
 def resolve_method(entry, method, cat=None):
@@ -1435,7 +1688,7 @@ def missing_local_cmd(cmd, run_dir):
     return None
 
 
-def run_entry(entry, config_label=None, net=None, method=None, record=False, server_log=None, shots=False, ip=None, extra_env=None, allow_dirty=False, reach=None, reach_name=None, cmd_full=None):
+def run_entry(entry, config_label=None, net=None, method=None, record=False, server_log=None, shots=False, ip=None, extra_env=None, allow_dirty=False, reach=None, reach_name=None, cmd_full=None, vpn=None):
     # Every run — `run`, `wrap`, `here`, the VM bring-up, the inner L3 recorder — first checks the matrix still
     # matches the setup diagram (req 183), so no result is ever filed under drifted axes.
     _gate = alignment_gate()
@@ -1501,6 +1754,22 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     if _r_err:
         print(f"{RED}reach{OFF}  {entry['id']} [on={method_tag} net={net_tag}] — {_r_err}")
         return None
+    # The diagram's VPN toggle for this run (req 191): which choices the view offers, and that --vpn is one of them —
+    # args-only here. For an app run (@flutter) the claim is checked against this computer before the app starts
+    # (_dispatch_l3); a wrapped command has no app run to check against, so the Mullvad app's own word is recorded.
+    _vpns, _v_err = resolve_vpn(entry, _row, method_tag, vpn, _cat)
+    if _v_err:
+        print(f"{RED}vpn{OFF}  {entry['id']} [on={method_tag} net={net_tag}] — {_v_err}")
+        return None
+    _vpn_val = None
+    if _vpns and cmd != "@flutter" and not entry.get("_no_gate"):   # a wrapped command: only the Mullvad app here can be asked
+        _mst = mullvad_state()[0]
+        if vpn == VPN_OFF and _mst == "connected":
+            print(f"{RED}vpn{OFF}  {entry['id']} [on={method_tag} net={net_tag}] — --vpn off, but the Mullvad app on this computer says: "
+                  f"connected — say --vpn v6, or disconnect first: mullvad disconnect")
+            return None
+        _vpn_val = vpn or ("v6" if _mst == "connected" and "v6" in _vpns else VPN_OFF)
+        print(f"{GREY}vpn: {_vpn_val}" + (" (as --vpn says; a wrapped command — not checked on the box)" if vpn else " (derived from the Mullvad app on this computer)") + f"{OFF}")
     if entry.get("reach_row") and _setup_backend_kind(method_tag) == "box":
         _miss = [n for n, v in (("--ip", ip or _env_get(extra_env, "IP")), ("--key", _env_get(extra_env, "KEY"))) if not v]
         if _miss:
@@ -1533,7 +1802,8 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         "backend": entry.get("backend", "-"), "method": method_tag,
         # the setup diagram's Reach + Name for this run (its matrix row) and the diagram view it belongs to
         "reach": (_row or {}).get("reach"), "reach_name": (_row or {}).get("name"), "reach_row": (_row or {}).get("id"),
-        "diagram_view": diagram_view(method_tag, (_row or {}).get("id"), _cat),
+        "vpn": _vpn_val,   # req 191: the diagram's VPN toggle — how the visitor (the app on this computer) reached the box; an app run fills it in once checked
+        "diagram_view": diagram_view(method_tag, (_row or {}).get("id"), _cat, vpn=_vpn_val),
         "records_video": bool(entry.get("records_video")),
         "config_label": config_label or ("dirty" if _dirty_repos else ""),
         "source": "automated", "behind_upstream": _behind,
@@ -1757,7 +2027,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         if base["forced"]:
             print(f"{AMBER}  FORCED past: {', '.join(base['forced_reasons'])} (--allow-dirty) — the run is recorded as forced{OFF}")
         return _dispatch_l3(entry, net, method_tag, ip, extra_env, allow_dirty, base,
-                            reach=base.get("reach"), reach_name=base.get("reach_name"))
+                            reach=base.get("reach"), reach_name=base.get("reach_name"), vpn=vpn, vpn_choices=_vpns)
 
     repo_dir = os.path.normpath(os.path.join(ROOT, entry["repo"])) if entry.get("repo") else ROOT
     # Where the command actually runs. Defaults to the repo dir so repo-relative cmds
@@ -2033,7 +2303,8 @@ def cmd_run(args):
     results = [run_entry(e, args.config, net=args.net, method=args.on,
                          record=args.record, server_log=args.server_log,
                          ip=args.ip, extra_env=args.env, allow_dirty=args.allow_dirty,
-                         reach=args.reach, reach_name=args.name, cmd_full=_prep["cmd_full"] if _prep else None) for e in entries]
+                         reach=args.reach, reach_name=args.name, cmd_full=_prep["cmd_full"] if _prep else None,
+                         vpn=getattr(args, "vpn", None)) for e in entries]
     refused = sum(1 for r in results if not r)
     results = [r for r in results if r]
     ok = sum(1 for r in results if r["status"] == "pass")
@@ -2055,7 +2326,7 @@ def cmd_wrap(args):
     e = dict(e)
     e["cmd"] = " ".join(args.cmd)
     rec = run_entry(e, args.config, net=args.net, method=args.on, record=args.record, server_log=args.server_log,
-                    reach=args.reach, reach_name=args.name)
+                    reach=args.reach, reach_name=args.name, vpn=getattr(args, "vpn", None))
     sys.exit(0 if rec and rec.get("status") in ("pass", "slow") else 1)
 
 
@@ -2077,6 +2348,14 @@ def cmd_report(args):
     _row, _err = resolve_reach(e, _net, _on, args.reach, args.name, cat, check_wired=False)
     if _err:
         sys.exit(f"reach: {_err}")
+    # req 191: a manual result says how the visitor reached the box where the diagram offers the VPN toggle — dash did
+    # not drive the app, so it can't find that out itself (a `run` derives it when --vpn is left out)
+    _vpns, _err = resolve_vpn(e, _row, _on, getattr(args, "vpn", None), cat)
+    if _err:
+        sys.exit(f"vpn: {_err}")
+    if _vpns and not args.vpn:
+        sys.exit(f"vpn: --vpn {'|'.join(_vpns)} is required for a manual result over --reach {_row['reach']} (the diagram's VPN "
+                 f"toggle): dash did not drive the app, so it can't see how the app reached the box")
     _repos = project_repo_states(entry_repos(e))
     _pins = flake_pins()
     _box = None
@@ -2100,7 +2379,8 @@ def cmd_report(args):
         "client": e.get("client", "-"), "transport": _net or "-",
         "backend": e.get("backend", "-"), "method": _on or "-",
         "reach": (_row or {}).get("reach"), "reach_name": (_row or {}).get("name"), "reach_row": (_row or {}).get("id"),
-        "diagram_view": diagram_view(_on, (_row or {}).get("id"), cat),
+        "vpn": args.vpn if _vpns else None,
+        "diagram_view": diagram_view(_on, (_row or {}).get("id"), cat, vpn=args.vpn if _vpns else None),
         "records_video": bool(e.get("records_video")),
         "config_label": args.config or "", "status": args.status,
         "source": "manual",   # self-attested (click-through/video), NOT an automated+verified run
@@ -2960,13 +3240,15 @@ def _doh(name, rtype):
         return []
 
 
-def verify_reach_route(target, row):
+def verify_reach_route(target, row, vpn=None):
     """(ok, evidence, why): does the box REALLY use the setup-diagram route this run claims (req 181)? Every box
     https row dials the same api.<domain>, so without this a pass over a port-forward would land green under
     ipv6-duckdns or cloudflare-buy. Name: duckdns ⇔ the box's domain is *.duckdns.org. Route: portfwd ⇔ public DNS
     A of api.<domain> = the box's public IPv4 (a global address); ipv6 ⇔ public AAAA = one of the box's global
     IPv6s; cloudflare ⇔ cloudflared-sp is active on the box and the name's public A records are global and NOT the
-    box's own public IPv4 (that would be a port-forward with cloudflared merely running)."""
+    box's own public IPv4 (that would be a port-forward with cloudflared merely running). vpn (req 191): with a public
+    IPv4 from a VPN (pf / v6pf) the A record is the VPN's address, which the box's own `curl ipify` shows only when the
+    tunnel is its default route — so then the A must be public, and (on Direct IPv6) present at all."""
     import ipaddress
     host = target["https_domain"]
     domain = host[4:] if host.startswith("api.") else host
@@ -2991,13 +3273,19 @@ def verify_reach_route(target, row):
         ev["box_public_ipv4"] = pub4
         if nonglobal:
             return False, ev, f"port-forward: public DNS A of {host} = {ev['a']} includes a non-public address {nonglobal}"
-        if not pub4 or pub4 not in ev["a"]:
+        if vpn in SERVER_LEVELS:   # the A is the VPN's public IPv4; what the box sees as its own depends on the tunnel's routing
+            if not ev["a"]:
+                return False, ev, f"port-forward through a VPN: {host} has no public A record (the VPN's IPv4)"
+        elif not pub4 or pub4 not in ev["a"]:
             return False, ev, f"port-forward: public DNS A of {host} = {ev['a'] or 'none'}, the box's public IPv4 = {pub4 or 'unknown'}"
     elif row.get("reach") == "ipv6":
         v6 = [x for x in box("ip -6 addr show scope global | awk '/inet6/{print $2}' | cut -d/ -f1").split() if x[:1] in "23"]
         ev["box_global_ipv6"] = v6
         if not ev["aaaa"] or not set(ev["aaaa"]) & set(v6):
             return False, ev, f"direct IPv6: public AAAA of {host} = {ev['aaaa'] or 'none'}, the box's global IPv6 = {v6 or 'none'}"
+        if vpn in SERVER_LEVELS:   # …and the IPv4 way in through the VPN: a public A
+            if not ev["a"] or nonglobal:
+                return False, ev, f"direct IPv6 + a VPN's IPv4: public DNS A of {host} = {ev['a'] or 'none'}" + (f" includes a non-public address {nonglobal}" if nonglobal else "")
     elif row.get("reach") == "cloudflare":
         ev["cloudflared"] = box("systemctl is-active cloudflared-sp")
         if ev["cloudflared"] != "active":
@@ -3014,7 +3302,7 @@ def verify_reach_route(target, row):
     return True, ev, ""
 
 
-def _dispatch_l3(entry, net, setup, ip, extra_env, allow_dirty, base, reach=None, reach_name=None):
+def _dispatch_l3(entry, net, setup, ip, extra_env, allow_dirty, base, reach=None, reach_name=None, vpn=None, vpn_choices=None):
     """Dispatch an L3 `@flutter` catalog entry: resolve the backend target from the setup/args and
     drive the recorded Flutter flow against it. Called by run_entry AFTER its gates (clean-state / pin /
     behind-upstream / box-identity) and its --reach/--name resolution have run for this entry — the
@@ -3034,9 +3322,29 @@ def _dispatch_l3(entry, net, setup, ip, extra_env, allow_dirty, base, reach=None
         return None
     pf = {"tor": _port_open("127.0.0.1", 9050)}
     if target["kind"] == "box" and net == "https":
-        # The route this run claims (req 181) and the TLS chain against the system CAs (req 101) — before the app runs.
         _row = next((x for x in load_catalog().get("reach_rows", []) if x["id"] == base.get("reach_row")), {})
-        _ok, _ev, _why = verify_reach_route(target, _row)
+        _vval = None
+        if vpn_choices:
+            # req 191: the run's VPN level — the diagram's VPN toggle. --vpn is checked against what dash can see (the Mullvad app
+            # here, the box's tunnel, this computer's IPv6 way out), or derived from it when left out. Refused before the app
+            # runs: that is the visitor's or the box's network, not an app or route failure.
+            _vok, _vval, _vev, _vwhy = verify_client_vpn(vpn_choices, vpn, target["https_domain"], tunnel=lambda: box_tunnel_up(target), reach=_row.get("reach"))
+            if not _vok:
+                print(f"{RED}vpn not verified{OFF}  {entry['id']} — {_vwhy}")
+                print("  nothing was run and nothing is recorded: this is about how the visitor and the box are connected — "
+                      "no false app failure is recorded.")
+                return None
+            print(f"{GREY}vpn: {_vval} ("
+                  + (f"derived — the Mullvad app on this computer says {_vev.get('mullvad')}" if _vev.get("derived")
+                     else "as --vpn says; checked")
+                  + f") · the box's tunnel: {_vev.get('box_tunnel')}"
+                  + (f" · IPv6 from this computer to {target['https_domain']}: {_vev.get('client_ipv6')}" if _vev.get("client_ipv6") else "") + OFF)
+            base["vpn"], base["vpn_evidence"] = _vval, _vev
+            base["diagram_view"] = diagram_view(setup, base.get("reach_row"), vpn=_vval)
+            if _vev.get("derived"):   # the recorded command stays the whole truth (req 190): the derived value written out
+                base["cmd_full"] = redact_cmdline((base.get("cmd_full") or " ".join(["./dash"] + sys.argv[1:])) + f" --vpn {_vval}")
+        # The route this run claims (req 181) and the TLS chain against the system CAs (req 101) — before the app runs.
+        _ok, _ev, _why = verify_reach_route(target, _row, vpn=_vval)
         base["reach_evidence"] = _ev
         _tls = _sh(f"curl -sS -o /dev/null --max-time 20 https://{target['https_domain']}/", timeout=30)
         if _tls.returncode in (35, 51, 58, 60, 77):
@@ -3072,11 +3380,12 @@ def _dispatch_l3(entry, net, setup, ip, extra_env, allow_dirty, base, reach=None
     _iid = _backend_install_id(target)
     if _iid:
         state_key = f"{state_key}-{_iid}"
+    _marks = {"forced": True, "forced_reasons": base.get("forced_reasons") or []} if base.get("forced") else {}
+    if base.get("vpn"):   # req 191: onto every attempt's record
+        _marks.update({k: base[k] for k in ("vpn", "vpn_evidence", "diagram_view", "cmd_full") if base.get(k)})
     rec = run_l3_flutter(address, target["token"], pf, net=net, socks_port=socks, flow=flow,
                          retries=retries, target=target, state_key=state_key,
-                         reach=reach, reach_name=reach_name,
-                         marks=({"forced": True, "forced_reasons": base.get("forced_reasons") or []}
-                                if base.get("forced") else None))
+                         reach=reach, reach_name=reach_name, marks=_marks or None)
     if rec:
         extra = {k: base[k] for k in ("box_stamp", "box_live", "box_stale", "box_state_hash",
                                       "box_method", "box_method_mismatch", "box_unverified", "repos", "pins", "closure",
@@ -3703,6 +4012,10 @@ def main():
     r.add_argument("--reach", help="the setup diagram's Reach for an L3 run (REQUIRED there): onion|tailscale|cloudflare|ipv6|portfwd, "
                                    "or local (harness: the VM's https on this computer)")
     r.add_argument("--name", help="the setup diagram's Name, required where the reach has one: cloudflare buy|trycf, ipv6/portfwd buy|duckdns")
+    r.add_argument("--vpn", help="the setup diagram's VPN toggle, the run's level: off|v6|pf|v6pf (v6 = IPv6 through a VPN: Mullvad on THIS computer and/or "
+                                  "a tunnel on the box; pf = the box has a tunnel to a VPN with a public IPv4 of its own; v6pf = both). Only for an L3 flow over "
+                                  "--reach ipv6 (all four) or portfwd (off|pf|v6pf) on a box. Left out, dash derives off|v6 from the Mullvad app here and prints "
+                                  "it; given, it is checked — the Mullvad app, this computer's IPv6 way out, a WireGuard tunnel on the box (req 191)")
     r.add_argument("--record", action="store_true", help="screen-record the client UI (local media)")
     r.add_argument("--server-log", help="shell cmd to fetch backend logs after the run (e.g. ssh ... journalctl)")
     r.add_argument("--ip", help="override the target IP for install runs (else the per-setup default; if unreachable the e2e auto-discovers the box on the LAN by MAC)")
@@ -3727,6 +4040,7 @@ def main():
     w.add_argument("--on")
     w.add_argument("--reach", help="the setup diagram's Reach (as for run; required for an L3 id)")
     w.add_argument("--name", help="the setup diagram's Name where the reach has one: buy|duckdns|trycf")
+    w.add_argument("--vpn", help="the setup diagram's VPN toggle (as for run): off|v6|pf|v6pf; left out, off|v6 from the Mullvad app's own word is recorded")
     w.add_argument("--record", action="store_true")
     w.add_argument("--server-log")
     w.add_argument("cmd", nargs=argparse.REMAINDER, help="-- then the command")
@@ -3742,6 +4056,8 @@ def main():
     rp.add_argument("--on", help="setup (as for run): cable-0a..usb-0c | vm")
     rp.add_argument("--reach", help="the setup diagram's Reach (as for run; required for an L3 flow)")
     rp.add_argument("--name", help="the setup diagram's Name where the reach has one: buy|duckdns|trycf")
+    rp.add_argument("--vpn", help="the setup diagram's VPN toggle — the run's level: off|v6|pf|v6pf. REQUIRED for a manual result over --reach "
+                                  "ipv6 or portfwd on a box (dash did not drive the app, so it can't find out)")
     rp.add_argument("--env")
     rp.add_argument("--host")
     rp.add_argument("--ip", help="box IP — read its deploy stamp and record THAT as the authoritative state")

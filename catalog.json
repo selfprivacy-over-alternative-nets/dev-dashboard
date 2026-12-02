@@ -35,13 +35,19 @@
   "setup_map": {
     "diagram": "setup-map",
     "url": "flow.html#setup-map",
-    "doc": "The matrix axes ARE the setup diagram's toggles (docs/diagrams/setup-map.json meta.toggles): setup (--on) = Install+Network, reach row (--reach/--name) = Reach+Name, scenarios = the Scenario toggle (reaches[].scenarios = the stories each Reach tells; the first entry of every list is the diagram's default = the matrix's default selection). scenario_arg = the dash flag that files a run under a scenario — null until dash takes one (req 187): a run that recorded no scenario is a first install (req 159). `./dash setups` checks they still match the diagram.",
+    "doc": "The matrix axes ARE the setup diagram's toggles (docs/diagrams/setup-map.json meta.toggles): setup (--on) = Install+Network, reach row (--reach/--name) = Reach+Name, scenarios = the Scenario toggle (reaches[].scenarios = the stories each Reach tells; the first entry of every list is the diagram's default = the matrix's default selection), vpns = the VPN toggle, four levels of what a VPN product gives the setup (reaches[].vpns and methods[].vpns = where the diagram offers it: Direct IPv6 all four, Port-forward without 'IPv6 only', the box views). scenario_arg = the dash flag that files a run under a scenario — null until dash takes one (req 187): a run that recorded no scenario is a first install (req 159). vpn_arg = the dash flag that says which level a run uses — the visitor's side is this computer (Mullvad), the server's side a WireGuard tunnel on the box: a run that recorded no vpn went without one (req 191). `./dash setups` checks they still match the diagram.",
     "methods": [
       {
         "id": "cable",
         "label": "LAN cable",
         "family": "lan",
         "install": "install.cable",
+        "vpns": [
+          "off",
+          "v6",
+          "pf",
+          "v6pf"
+        ],
         "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere."
       },
       {
@@ -49,6 +55,12 @@
         "label": "Wifi",
         "family": "lan",
         "install": "install.wifi",
+        "vpns": [
+          "off",
+          "v6",
+          "pf",
+          "v6pf"
+        ],
         "desc": "Your computer is on router R's wifi; the server netboots THROUGH R (needs R configured for network boot)."
       },
       {
@@ -56,6 +68,12 @@
         "label": "USB stick",
         "family": "usb",
         "install": "install.usb",
+        "vpns": [
+          "off",
+          "v6",
+          "pf",
+          "v6pf"
+        ],
         "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer)."
       },
       {
@@ -63,6 +81,7 @@
         "label": "VM",
         "family": "vm",
         "install": "install.vm",
+        "vpns": [],
         "desc": "The server is a VirtualBox VM on your own computer (build-and-run.sh). No cable, no router."
       }
     ],
@@ -99,6 +118,7 @@
           "reinstall",
           "restore"
         ],
+        "vpns": [],
         "desc": "Tailscale Funnel: the box dials OUT to Tailscale (a company); free https://selfprivacy.<tailnet>.ts.net, one hostname, CGNAT-proof."
       },
       {
@@ -114,6 +134,7 @@
           "reinstall",
           "restore"
         ],
+        "vpns": [],
         "desc": "Cloudflare Tunnel: the box dials OUT to Cloudflare (a company); a bought domain (named tunnel, all 5 subdomains) or a free random *.trycloudflare.com (one hostname)."
       },
       {
@@ -129,7 +150,13 @@
           "reinstall",
           "restore"
         ],
-        "desc": "Direct IPv6: friends connect straight to the box's public IPv6 (AAAA record) — no relay, no port-forward; IPv4-only friends can't reach it."
+        "vpns": [
+          "off",
+          "v6",
+          "pf",
+          "v6pf"
+        ],
+        "desc": "Direct IPv6: friends connect straight to the box's public IPv6 (AAAA record) — no relay, no port-forward; an IPv4-only friend can't reach it, unless a VPN brings IPv6 where it is missing — the friend's phone, or the server (a tunnel: no fire wall to open) — or gives the server a public IPv4 (the VPN toggle)."
       },
       {
         "id": "portfwd",
@@ -140,7 +167,12 @@
           "duckdns"
         ],
         "scenarios": [],
-        "desc": "Port-forward: open TCP 443 on your router to the box by hand + A records to your public IPv4 (needs router admin; dead behind CGNAT)."
+        "vpns": [
+          "off",
+          "pf",
+          "v6pf"
+        ],
+        "desc": "Port-forward: open TCP 443 on your router to the box by hand + A records to your public IPv4 (needs router admin; dead behind CGNAT). The VPN toggle: a VPN with a public IPv4 of your own does the port-forward instead — no router settings, works behind CGNAT."
       },
       {
         "id": "onion",
@@ -148,6 +180,7 @@
         "net": "tor",
         "names": [],
         "scenarios": [],
+        "vpns": [],
         "desc": "Tor onion service: always on, no company, no domain; friends need a Tor-capable client."
       }
     ],
@@ -185,7 +218,30 @@
         "desc": "the server is lost (burnt, stolen, broken); install again from the backup device, with the backup and the KeePass vault"
       }
     ],
+    "vpns": [
+      {
+        "id": "off",
+        "label": "No VPN",
+        "desc": "nothing between you and your friends but your router: on Direct IPv6 the visitor needs IPv6 of its own, on the port-forward route your router a public IPv4 and an open port"
+      },
+      {
+        "id": "v6",
+        "label": "Yes · IPv6",
+        "desc": "IPv6 where it is missing: the friend's phone gets an IPv6 exit (Mullvad, IVPN, AirVPN, OVPN, Proton Plus) and/or the server an IPv6 that lets visitors in through a tunnel (ROUTE64 free, Hoppy) — then nothing to open on the router. Direct IPv6 only"
+      },
+      {
+        "id": "pf",
+        "label": "Yes · port forwarding",
+        "desc": "a public IPv4 of the server's own through a tunnel, inbound TCP 443 itself (OVPN Public IPv4 add-on, NordVPN Dedicated Server, GetAStatic Pro): no router port-forward, works behind CGNAT; on Direct IPv6 it is the IPv4 way in for IPv4-only friends"
+      },
+      {
+        "id": "v6pf",
+        "label": "Yes · IPv6 + port forwarding",
+        "desc": "a public IPv4 AND IPv6 of the server's own through one tunnel (Hoppy, GetPublicIP): every friend gets in, nothing on the router"
+      }
+    ],
     "scenario_arg": null,
+    "vpn_arg": "--vpn",
     "box_args": " --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
   },
   "setups": [
@@ -434,7 +490,7 @@
       "l3_wired": [
         "box"
       ],
-      "desc": "AAAA record of a bought domain → the box's public IPv6; the app dials https://api.<domain> (this computer needs IPv6 too)."
+      "desc": "AAAA record of a bought domain → the box's public IPv6; the app dials https://api.<domain> (this computer needs IPv6 too: its own, or a VPN's — --vpn v6)."
     },
     {
       "id": "ipv6-duckdns",
@@ -446,7 +502,7 @@
       "l3_wired": [
         "box"
       ],
-      "desc": "<name>.duckdns.org AAAA → the box's public IPv6; the app dials https://api.<name>.duckdns.org."
+      "desc": "<name>.duckdns.org AAAA → the box's public IPv6; the app dials https://api.<name>.duckdns.org. This computer needs IPv6 too: its own, or a VPN's (--vpn v6)."
     },
     {
       "id": "portfwd-buy",
@@ -458,7 +514,7 @@
       "l3_wired": [
         "box"
       ],
-      "desc": "Router forwards TCP 443 to the box; A records of a bought domain → your public IPv4; the app dials https://api.<domain>."
+      "desc": "Router forwards TCP 443 to the box; A records of a bought domain → your public IPv4; the app dials https://api.<domain>. --vpn pf|v6pf: the box has a tunnel to a VPN with a public IPv4 of its own instead of the router's port-forward."
     },
     {
       "id": "portfwd-duckdns",
@@ -470,7 +526,7 @@
       "l3_wired": [
         "box"
       ],
-      "desc": "Router forwards TCP 443 to the box; <name>.duckdns.org → your public IPv4; the app dials https://api.<name>.duckdns.org."
+      "desc": "Router forwards TCP 443 to the box; <name>.duckdns.org → your public IPv4; the app dials https://api.<name>.duckdns.org. --vpn pf|v6pf: the box has a tunnel to a VPN with a public IPv4 of its own instead of the router's port-forward."
     },
     {
       "id": "local",
@@ -552,7 +608,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.connect.desktop --on vm --reach onion --net tor\n./dash run L3.connect.desktop --on vm --reach onion --net chutney\n./dash run L3.connect.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.connect.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.connect.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.connect.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.connect.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.connect.desktop --on vm --reach onion --net tor\n./dash run L3.connect.desktop --on vm --reach onion --net chutney\n./dash run L3.connect.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.connect.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.connect.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.connect.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.connect.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.login.desktop",
@@ -570,7 +626,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.login.desktop --on vm --reach onion --net tor\n./dash run L3.login.desktop --on vm --reach onion --net chutney\n./dash run L3.login.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.login.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.login.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.login.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.login.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.login.desktop --on vm --reach onion --net tor\n./dash run L3.login.desktop --on vm --reach onion --net chutney\n./dash run L3.login.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.login.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.login.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.login.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.login.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.services.desktop",
@@ -588,7 +644,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.services.desktop --on vm --reach onion --net tor\n./dash run L3.services.desktop --on vm --reach onion --net chutney\n./dash run L3.services.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.services.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.services.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.services.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.services.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.services.desktop --on vm --reach onion --net tor\n./dash run L3.services.desktop --on vm --reach onion --net chutney\n./dash run L3.services.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.services.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.services.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.services.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.services.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.providers.desktop",
@@ -606,7 +662,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.providers.desktop --on vm --reach onion --net tor\n./dash run L3.providers.desktop --on vm --reach onion --net chutney\n./dash run L3.providers.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.providers.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.providers.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.providers.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.providers.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.providers.desktop --on vm --reach onion --net tor\n./dash run L3.providers.desktop --on vm --reach onion --net chutney\n./dash run L3.providers.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.providers.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.providers.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.providers.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.providers.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.nextcloud.desktop",
@@ -624,7 +680,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.nextcloud.desktop --on vm --reach onion --net tor\n./dash run L3.nextcloud.desktop --on vm --reach onion --net chutney\n./dash run L3.nextcloud.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.nextcloud.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.nextcloud.desktop --on vm --reach onion --net tor\n./dash run L3.nextcloud.desktop --on vm --reach onion --net chutney\n./dash run L3.nextcloud.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.nextcloud.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.users.desktop",
@@ -642,7 +698,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.users.desktop --on vm --reach onion --net tor\n./dash run L3.users.desktop --on vm --reach onion --net chutney\n./dash run L3.users.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.users.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.users.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.users.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.users.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.users.desktop --on vm --reach onion --net tor\n./dash run L3.users.desktop --on vm --reach onion --net chutney\n./dash run L3.users.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.users.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.users.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.users.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.users.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.menus.desktop",
@@ -660,7 +716,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.menus.desktop --on vm --reach onion --net tor\n./dash run L3.menus.desktop --on vm --reach onion --net chutney\n./dash run L3.menus.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.menus.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.menus.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.menus.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.menus.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.menus.desktop --on vm --reach onion --net tor\n./dash run L3.menus.desktop --on vm --reach onion --net chutney\n./dash run L3.menus.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.menus.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.menus.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.menus.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.menus.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.addremove.desktop",
@@ -678,7 +734,7 @@
       "implemented": true,
       "cmd": "@flutter",
       "records_video": true,
-      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.addremove.desktop --on vm --reach onion --net tor\n./dash run L3.addremove.desktop --on vm --reach onion --net chutney\n./dash run L3.addremove.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.addremove.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.addremove.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.addremove.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.addremove.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
+      "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.addremove.desktop --on vm --reach onion --net tor\n./dash run L3.addremove.desktop --on vm --reach onion --net chutney\n./dash run L3.addremove.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first:\n./dash run L3.addremove.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.addremove.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>\n./dash run L3.addremove.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|v6|pf|v6pf>\n./dash run L3.addremove.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --token <API_TOKEN> --apex)"
     },
     {
       "id": "L3.connect.android",

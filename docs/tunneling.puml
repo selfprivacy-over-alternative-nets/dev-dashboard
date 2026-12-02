@@ -55,7 +55,7 @@ SRC ..> REG : paid
 
 legend bottom
 <b>Scores</b>   A safe · B reliable across reboot/IP-change · C free · D decentralised · E human-readable name
-<back:#CDEBC5>    </back> <b>direct IPv6 + DuckDNS</b> — A B C <b>D</b> E · no relay/port-forward · but needs public IPv6 on BOTH the box AND the visitor (~half of EU; low in .nl)
+<back:#CDEBC5>    </back> <b>direct IPv6 + DuckDNS</b> — A B C <b>D</b> E · no relay/port-forward · but needs public IPv6 on BOTH the box AND the visitor (~half of EU; low in .nl) — without it: a visitor through a VPN with an IPv6 exit (Mullvad), B through a tunnel that lets IPv6 in (ROUTE64, free); a VPN with a public IPv4 of B's own (OVPN Public IPv4, Hoppy) replaces the port-forward
 <back:#F7E7A6>    </back> <b>tunnel relay</b> — A B C · (E only with your OWN domain; free-host = random name) · behind-CGNAT, but NOT D; CF ToS caps video
 <back:#FFFFFF>    </back> <b>port-forward IPv4</b> — A B C D E · needs router admin + a real public IPv4 (dead under CGNAT)
 <b>.onion (Tor)</b> — A B C D · always works, no infra · but not E (56-char) and Tor-only

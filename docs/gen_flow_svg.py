@@ -1070,16 +1070,29 @@ def active_options(t, state):
     return opts
 
 
-def default_state(toggles):
-    state = {t["id"]: t.get("default") for t in toggles}
-    for _ in range(2):
+def full_state(toggles, given):
+    """FR153: a view named by SOME of its toggles, completed the way the editor completes a link (flow.js openDiagram +
+    normalizeToggles): a toggle left out gets its default, an old value its alias, a value the view doesn't offer the default
+    (else the first choice), a toggle that doesn't apply there None. The result is in toggle order (the view key's order);
+    other keys ("step") ride along. So a state written before a toggle existed still names the view it named."""
+    state = {t["id"]: given.get(t["id"], t.get("default")) for t in toggles}
+    for t in toggles:
+        alias = (t.get("aliases") or {}).get(state[t["id"]])
+        if alias:
+            state[t["id"]] = alias
+    for _ in range(2):   # two passes so dependent option lists settle
         for t in toggles:
             vals = [o["value"] for o in active_options(t, state)]
             if not vals:
                 state[t["id"]] = None
             elif state.get(t["id"]) not in vals:
                 state[t["id"]] = t.get("default") if t.get("default") in vals else vals[0]
+    state.update({k: v for k, v in given.items() if k not in state})
     return state
+
+
+def default_state(toggles):
+    return full_state(toggles, {})
 
 
 CANON = {}   # FR115: toggle id → {value: the first value of its sameLayout group}; set per diagram in render()
@@ -1162,20 +1175,39 @@ ACT_ITEMS = {   # what a runner can carry: how it looks and where it sits above 
     "token":   {"icon": "key", "color": "#f97316", "dx": -14, "dy": -32, "tag": "DuckDNS token"},   # FR141: a token that is not used up (DuckDNS)
     "idkey":   {"icon": "key", "color": "#3fb950", "dx": -14, "dy": -32, "tag": "own key"},
     "light":   {"light": True, "color": "#fff3a0", "dx": 20, "dy": -32},   # (FR140: right of the vault above its head)
-    "vault":   {"vault": "keepass", "color": "#c9d1d9", "dx": 0, "dy": -40},   # FR130: a small safe locked with the KeePass logo, above its head
+    "vault":   {"vault": "keepass", "color": "#c9d1d9", "dx": 0, "dy": -40, "holds": "vault"},   # FR130: a small safe locked with the KeePass logo, above its head (FR161: it holds things)
     "ip":      {"text": "Your SelfPrivacy IP address:\n192.42.69.314", "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR132: two lines, the last one at dy
     "domain":  {"text": "selfprivacy.tail1234.ts.net", "color": "#f97316", "dx": 0, "dy": -60},
     "answer":  {"book": True, "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR136: the address a book gives for a name — its text comes from the book's entry
     "answer4": {"book": True, "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR149: the IPv4 address a book gives an IPv4-only phone (`lookup` … `as`) — its text from the step's texts
     "jitsi":   {"img": "jitsi", "color": "#4aa3ff", "dx": 0, "dy": -40, "tag": "Jitsi call"},   # FR136: the call — the Jitsi Meet logo on a blue badge
-    "backup":  {"icon": "backup", "color": "#58a6ff", "dx": -24, "dy": -18},   # FR140: your server's SelfPrivacy backup (low on its left, clear of the vault)
+    "snap":    {"icon": "laptop", "color": "#3fb950", "dx": -26, "dy": -18, "tag": "backup", "holds": "snap"},   # FR161: a stamped copy of the server's state — a small laptop that holds the KeePass vault of that moment on its screen
+    "stick":   {"stick": True, "color": "#c9d1d9"},   # FR159: the USB stick — parked at one end of its line, or riding it under a runner (never carried)
     "olddomain": {"text": "old: selfprivacy.tail1234.ts.net", "color": "#8b949e", "dx": 0, "dy": -60},   # FR139: the old machine's name, still at Tailscale
     "oldip":   {"text": "old machine's IP address:\n192.42.69.314", "color": "#8b949e", "dx": 0, "dy": -100},   # FR139: …and its address (above your own IP)
+    "vpnconf": {"icon": "key", "color": "#2dd4bf", "dx": -14, "dy": -32, "tag": "VPN config"},   # FR153: the server's VPN configuration (a secret, kept in KeePass)
+    "ip4":     {"text": "Your public IPv4 (the VPN's):\n203.0.113.9", "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR153: the address a VPN with port forwarding gives your server (a documentation address)
 }
 VAULT = {"w": 34, "h": 28, "inset": 3, "lock": 14, "IN": {"x": -2, "y": 0, "s": 0.7}}   # FR135: the KeePass vault — mirrors flow.js VAULT
+SNAP = {"IN": {"x": 0, "y": -1.5, "s": 0.3}}   # FR161: where the vault lies inside a snap (on the small laptop's screen) — mirrors flow.js SNAP
+# FR161: the backup device's vault (the archive) — a big safe drawn in the laptop (over its screen, extended down to the hinge), the door open to the
+# left, the copies in slots from the top (the newest on top), a fire bowl at the bottom — mirrors flow.js ARCH / archGeo
+ARCH = {"ext": 1.2857, "inset": 4, "slot": 17, "top": 3, "OPEN": -0.35, "base": 0.55, "keep": 3}
+
+
+def arch_geo(scr):   # from the laptop's screen rect (x, y, w, h) — mirrors flow.js archGeo
+    x, y, w = scr[0], scr[1], scr[2]
+    h = scr[3] * ARCH["ext"]
+    ix, iy, iw, ih = x + ARCH["inset"], y + ARCH["inset"], w - 2 * ARCH["inset"], h - 2 * ARCH["inset"]
+    return {"x": x, "y": y, "w": w, "h": h, "ix": ix, "iy": iy, "iw": iw, "ih": ih, "fire": (ix + iw / 2, iy + ih - 2),
+            "slot": lambda i: (ix + 12, iy + ARCH["top"] + ARCH["slot"] * (i + 0.5))}
+
+
+def _norm_in(l):   # FR161: what lies inside a thing, nested (ids, or {id, inside}) — mirrors flow.js norm
+    return [{"id": x, "inside": []} if isinstance(x, str) else {"id": x["id"], "inside": _norm_in(x.get("inside"))} for x in (l or [])]
 BURN_FLAMES = [(-0.34, 0.65, 0), (-0.17, 0.85, 0.3), (0, 1, 0.55), (0.17, 0.85, 0.15), (0.34, 0.65, 0.45)]   # FR140 — mirrors flow.js BURN_FLAMES
-ACTORS = ["mario", "yoshi", "jazz", "cousin"]   # FR129: who acts — "who" in a step's script (mario when left out); sprite #ic-<who> (FR149: the cousin, on an IPv4-only phone)
-WALKERS = ["mario", "jazz", "cousin"]   # FR151: Tux, Big Buck Bunny, Ferris — their legs step between #ic-<who>-w1 / -w2 while they move (Yoshi only hops) — mirrors flow.js WALKERS
+ACTORS = ["mario", "yoshi", "jazz", "cousin", "mole"]   # FR129: who acts — "who" in a step's script (mario when left out); sprite #ic-<who> (FR149: the cousin, on an IPv4-only phone; FR153: Mullvad's mole, which does the VPN's work)
+WALKERS = ["mario", "jazz", "cousin", "mole"]   # FR151: Tux, Big Buck Bunny, Ferris (FR153: and the mole) — their legs step between #ic-<who>-w1 / -w2 while they move (Yoshi only hops) — mirrors flow.js WALKERS
 # FR128 / FR129: the scene the runners work in (a brick ledge, the fire bowl, two safes side by side, a shelf with two boards) — mirrors flow.js SCENE
 # FR132: the safes a safe's width further right, the shelf big enough to read (it ends left of the pipe from the internet, at x ≈ 304)
 SCENE = {"x0": -84, "x1": 284, "top": -72, "h": 12, "OPEN": -0.35, "safe": {"w": 44, "h": 52, "inset": 5, "lock": 17},
@@ -1346,6 +1378,34 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             inside = list(v.get("inside") or [])
             stored.append({"id": v["id"], "at": str(v["at"]), "x": slot[0], "y": slot[1], "s": slot[2], "inside": inside, "on": 0, "off": None})
             shown.append({"id": v["id"], "at": str(v["at"]), "x": slot[0], "y": slot[1], "s": slot[2], "inside": inside})
+    norm = _norm_in   # FR161: what lies inside a thing, nested; and what still lies in a held thing
+    live = lambda l: [{"id": v["id"], "inside": norm(v.get("inside"))} for v in (l or []) if v.get("off") is None]
+    # FR161: the backup device's vault (the archive) — its copies in their slots, as the step before left them, or as the story's first step says
+    AR = None
+    a0 = start.get("archive") if start else step.get("archive")
+    ascr = screen_at(str(a0["at"])) if a0 else None
+    if a0 and ascr:
+        AR = {"at": str(a0["at"]), "keep": a0.get("keep") or ARCH["keep"], "g": arch_geo(ascr), "rows": [], "fire": [[0, a0["fire"] if start else ARCH["base"]]]}
+        snaps = a0.get("snaps") or []
+        rows = a0["rows"] if start else [{"stamp": st, "slot": len(snaps) - 1 - i, "inside": []} for i, st in enumerate(snaps)]
+        for r in rows:
+            inst = new_inst("snap")
+            w, q = track(inst), AR["g"]["slot"](r["slot"])
+            w["stamp"], w["inside"] = r["stamp"], norm(r.get("inside"))
+            w_move(inst, 0, 0, [q])
+            w["vis"].append([0, None])
+            w["sc"].append([0, 1])
+            AR["rows"].append({"inst": inst, "slot": r["slot"], "stamp": r["stamp"], "inside": norm(r.get("inside")), "off": None})
+    STK = None   # FR159: the USB stick — parked where the step before left it (at first: the start of its line); it rides the line under a runner
+    usb_e = next((e for e in edges if e.get("kind") == "usb" and len(epoly.get(e["id"]) or []) >= 2), None)
+    if usb_e:
+        inst = new_inst("stick")
+        w = track(inst)
+        STK = {"e": usb_e, "inst": inst, "spot": start["stick"] if start and start.get("stick") else epoly[usb_e["id"]][0]}
+        w["R"] = (usb_e["usbS"] if _num(usb_e.get("usbS")) else USB_S) * (usb_e["lw"] if _num(usb_e.get("lw")) else line_width(role_of(usb_e), usb_e.get("kind")))   # as the whole view's stick (NT10 / NT12)
+        w_move(inst, 0, 0, [STK["spot"]])
+        w["vis"].append([0, None])
+        w["sc"].append([0, 1])
     if start and start.get("scene"):   # FR129: the scene the step before left standing — as it was, the doors shut, the fire out
         sc = {"g": scene_geo(start["scene"]["O"]), "t0": 0, "fadeIn": False, "t1": None, "doors": {"A": [], "B": []}, "lock": {}, "fire": [], "pops": [],
               "inside": [{"id": v["id"], "k": v["k"], "inst": None, "on": 0, "off": None, "x": v["x"], "y": v["y"], "s": v["s"]} for v in start["scene"]["inside"]]}
@@ -1414,6 +1474,10 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
                 turn(R, T + (c / L if L else 0) * dur, seq[j][0] - seq[j - 1][0])
                 c += _dist(seq[j - 1], seq[j])
             R["runs"].append([T, T + dur])
+            if STK and e["id"] == STK["e"]["id"]:   # FR159: the stick rides its line with the runner (from when the runner is on it)
+                Lp = _poly_len(p)
+                w_move(STK["inst"], T + dur * ((L - Lp) / L if L else 0), T + dur, p)
+                STK["spot"] = p[-1]
             T += dur
             R["dist"] += L
             R["kf"].append([T, R["dist"]])
@@ -1421,17 +1485,24 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
         elif a.get("get") is not None and a.get("from") is not None:   # FR136: a copy of what is shown on a box comes off it into its hand
             i = str(a["get"])
             v = next((x for x in shown if x["id"] == i and x["at"] == str(a["from"])), None) if R["spot"] and i in ACT_ITEMS else None
-            if not v and R["spot"] and i in ACT_ITEMS:   # FR138: out of the box itself (the light, the backup)
+            if not v and i == "snap" and AR and str(a["from"]) == AR["at"] and R["spot"]:   # FR161: a copy of the newest copy in the backup device's vault (the top slot), with what lies in it; its stamp comes along
+                rows = sorted([r for r in AR["rows"] if r["off"] is None], key=lambda r: r["slot"])
+                if rows:
+                    q = AR["g"]["slot"](rows[0]["slot"])
+                    v = {"x": q[0], "y": q[1], "s": 1, "inside": rows[0]["inside"]}
+                    texts["snap"] = rows[0]["stamp"]
+            if not v and R["spot"] and i in ACT_ITEMS:   # FR138: out of the box itself (the light, the copy)
                 b = box_at(str(a["from"]))
                 if b:
                     v = {"x": middle(b)[0], "y": middle(b)[1], "s": 0.3}
             if not v:
                 continue
-            if v.get("inside"):   # FR138: the vault's copy holds what the vault holds
-                R["inside"][i] = [{"id": x, "on": T + ACT["T"]["show"], "off": None} for x in v["inside"]]
+            if v.get("inside"):   # FR138: the vault's copy holds what the vault holds (FR161: nested — the snap's vault with its key)
+                R["inside"][i] = [{"id": x["id"], "on": T + ACT["T"]["show"], "off": None, "inside": x["inside"]} for x in norm(v["inside"])]
             inst = new_inst(i)
             w, t1 = track(inst), T + ACT["T"]["show"]
             turn(R, T, v["x"] - R["spot"][0])
+            w["inside"] = norm(v.get("inside"))
             w_move(inst, T, T, [(v["x"], v["y"])])
             w_move(inst, T, t1, [hand(R, i)])
             w["vis"].append([T, t1])
@@ -1491,7 +1562,7 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             b = box_at(str(a["appear"]))
             if not b or R["pts"]:
                 continue
-            R["spot"] = (b[0] + b[2] / 2, b[1] + b[3]) if a.get("foot") else middle(b)   # FR141: foot = at the box's bottom edge (Mario in front of your computer)
+            R["spot"] = (b[0] + b[2] / 2, b[1] + b[3]) if a.get("foot") else (b[0] + b[2] / 2, b[1]) if a.get("top") else middle(b)   # FR141: foot = at the box's bottom edge (Mario in front of your computer); FR153: top = on its top edge (the mole, out of the Mullvad badge)
             R["at"] = str(a["appear"])
             R["pts"].append(R["spot"])
             R["kf"].append([0, 0])
@@ -1518,6 +1589,60 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
         elif sc and a.get("walk") in ("O", "A", "B", "S") and R["spot"]:   # to a safe or the shelf, or back down to where the scene started
             q = sc["g"]["O"] if a["walk"] == "O" else sc["g"]["S"]["mark"] if a["walk"] == "S" else sc["g"][a["walk"]]["mark"]
             go_to(R, (q[0], q[1]), max(ACT["WALK"], _r1(_dist(R["spot"], q) / ACT["V"])))
+        elif a.get("put") == "snap" and AR and str(a.get("in")) == AR["at"] and R["spot"] and any(v[1] is None for v in R["items"].get("snap", [])):   # FR161: into the backup device's vault — on top; the older copies shift down a slot, the oldest falls into the fire, which flares
+            inst = inst_of(R, "snap")
+            w, t1, q0, inner = track(inst), T + 0.8, AR["g"]["slot"](0), live(R["inside"].get("snap"))
+            R["inst"].pop("snap", None)
+            drop(R, "snap", T)
+            turn(R, T, q0[0] - R["spot"][0])
+            w_move(inst, T, T, [hand(R, "snap")])
+            w["vis"].append([T, t1])
+            w["sc"].append([T, 1])
+            w_move(inst, T, t1, [q0])
+            for r in AR["rows"]:
+                if r["off"] is not None:
+                    continue
+                k, rw = r["slot"] + 1, track(r["inst"])
+                if k >= AR["keep"]:
+                    w_move(r["inst"], T, t1, [(AR["g"]["fire"][0], AR["g"]["fire"][1] - 10)])
+                    rw["sc"] += [[T, 1], [t1, 0.3]]
+                    rw["vis"][-1][1] = t1 + 0.1
+                    r["off"] = t1
+                else:
+                    w_move(r["inst"], T, t1, [AR["g"]["slot"](k)])
+                    r["slot"] = k
+            AR["fire"] = [k_ for k_ in AR["fire"] if k_[0] <= t1]
+            AR["fire"] += [[t1, ARCH["base"]], [t1 + 0.15, 1.6], [t1 + 0.6, 1.1], [t1 + 1.8, ARCH["base"]]]
+            ri = new_inst("snap")
+            rw = track(ri)
+            rw["stamp"] = str(texts["snap"]) if texts.get("snap") is not None else ""
+            rw["inside"] = inner
+            w_move(ri, t1, t1, [q0])
+            rw["vis"].append([t1, None])
+            rw["sc"].append([t1, 1])
+            AR["rows"].append({"inst": ri, "slot": 0, "stamp": rw["stamp"], "inside": inner, "off": None})
+            for v in R["inside"].get("snap", []):
+                if v.get("off") is None:
+                    v["off"] = T
+            T = t1 + 0.4
+        elif a.get("put") is not None and a["put"] in ACT_ITEMS and ACT_ITEMS.get(str(a.get("in") or ""), {}).get("holds") \
+                and any(v[1] is None for v in R["items"].get(str(a.get("in")), [])) and R["spot"]:   # FR161: into what it holds (the vault, the snap): it flies in from its hand and lies there, with what lay in it
+            i, into = a["put"], str(a["in"])
+            inst = inst_of(R, i)
+            w, h, t1, inner = track(inst), hand(R, into), T + ACT["T"]["putIn"], live(R["inside"].get(i))
+            IN = VAULT["IN"] if ACT_ITEMS[into].get("vault") else SNAP["IN"]
+            R["inst"].pop(i, None)
+            drop(R, i, T)
+            for v in R["inside"].get(i, []):
+                if v.get("off") is None:
+                    v["off"] = T
+            w_move(inst, T, T, [hand(R, i)])
+            w_move(inst, T, t1, [(h[0] + IN["x"], h[1] + IN["y"])])
+            w["vis"].append([T, t1])
+            w["sc"] += [[T, 1], [t1, IN["s"]]]
+            w["over"], w["inside"] = True, inner
+            R["inside"].setdefault(into, []).append({"id": i, "on": t1, "off": None, "inside": inner})
+            T = t1 + 0.1
         elif a.get("put") is not None and a["put"] in ACT_ITEMS and R["spot"]:   # into a keyhole ("A.lock"), a safe or onto a shelf board ("B", "S.top"), or into a box ("server")
             i, into = a["put"], str(a.get("in") or "")
             parts = into.split(".")
@@ -1583,18 +1708,21 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             sc["fire"] = [k_ for k_ in sc["fire"] if k_[0] <= T]
             sc["fire"] += [[T, v], [T + ACT["T"]["fire"], 1]]
             T += ACT["T"]["fire"]
-        elif a.get("take") is not None and a["take"] in ACT_ITEMS and R["spot"] and ACT_ITEMS.get(str(a.get("from") or ""), {}).get("vault"):   # FR138: out of the vault it holds (over the runner)
+        elif a.get("take") is not None and a["take"] in ACT_ITEMS and R["spot"] and ACT_ITEMS.get(str(a.get("from") or ""), {}).get("holds"):   # FR138: out of the vault it holds (over the runner) — FR161: or out of the snap it holds, with what lies in it
             box = str(a["from"])
             v = next((x for x in R["inside"].get(box, []) if x["id"] == a["take"] and x.get("off") is None), None)
             if not v:
                 continue
             h, inst = hand(R, box), new_inst(a["take"])
             w, t1 = track(inst), T + ACT["T"]["take"]
-            v["off"], w["over"] = T, True
-            w_move(inst, T, T, [(h[0] + VAULT["IN"]["x"], h[1] + VAULT["IN"]["y"])])
+            IN = VAULT["IN"] if ACT_ITEMS[box].get("vault") else SNAP["IN"]
+            v["off"], w["over"], w["inside"] = T, True, norm(v.get("inside"))
+            w_move(inst, T, T, [(h[0] + IN["x"], h[1] + IN["y"])])
             w_move(inst, T, t1, [hand(R, a["take"])])
             w["vis"].append([T, t1])
-            w["sc"] += [[T, VAULT["IN"]["s"]], [t1, 1]]
+            w["sc"] += [[T, IN["s"]], [t1, 1]]
+            if v.get("inside"):
+                R["inside"][a["take"]] = [{"id": x["id"], "on": t1, "off": None, "inside": x["inside"]} for x in norm(v["inside"])]
             carry(R, a["take"], t1)
             R["inst"][a["take"]] = inst
             T = t1
@@ -1808,7 +1936,7 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
         elif _num(a.get("wait")):
             T += max(0, a["wait"])
     all_ = [ACTS[who] for who in ACTORS if who in ACTS and ACTS[who]["pts"]]
-    if not all_ and not sc and not stored and not burns and not GT and not texts:   # (no runner, no scene, nothing stored on a screen, no gate and no texts — FR145: texts are handed on even where no runner moves)
+    if not all_ and not sc and not stored and not burns and not GT and not texts and not AR and not STK:   # (no runner, no scene, nothing stored on a screen, no gate, no texts, no archive and no stick — FR145: texts are handed on even where no runner moves)
         return None   # no runner and no scene in this step
     if _num(step.get("dur")):   # standing time
         T = max(T, step["dur"])
@@ -1823,7 +1951,7 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
         T += ACT["FADE"]
         for R in all_:
             R["kf"].append([T, R["dist"]])
-    out = {"T": T, "W": W, "scene": sc, "writes": writes, "reads": reads, "texts": texts, "last": last, "stored": stored, "burns": burns, "bounces": bounces, "gates": GT,
+    out = {"T": T, "W": W, "scene": sc, "writes": writes, "reads": reads, "texts": texts, "last": last, "stored": stored, "burns": burns, "bounces": bounces, "gates": GT, "archive": AR,
            "end": {"actors": {}, "scene": None, "texts": texts, "stored": [{k: v[k] for k in ("id", "at", "x", "y", "s", "inside")} for v in stored if v["off"] is None],
                    "gates": {h: {gn: _kv_at(kv, T) for gn, kv in hg.items()} for h, hg in GT.items()}},   # FR141: how the gates are left
            "actors": [{"who": R["who"], "pts": R["pts"], "L": _poly_len(R["pts"]), "kf": R["kf"], "runs": R["runs"], "acts": R["acts"], "pops": R["pops"],
@@ -1833,6 +1961,10 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             out["end"]["actors"][R["who"]] = {"spot": R["spot"], "at": R["at"], "face": R["facing"], "items": [i for i, ivs in R["items"].items() if any(v[1] is None for v in ivs)]}
     if sc and sc["t1"] is None:
         out["end"]["scene"] = {"O": sc["g"]["O"], "inside": [{"id": v["id"], "k": v["k"], "x": v["x"], "y": v["y"], "s": v["s"]} for v in sc["inside"] if v["off"] is None]}
+    if AR:   # FR161: the vault as this step leaves it
+        out["end"]["archive"] = {"at": AR["at"], "keep": AR["keep"], "fire": _kv_at(AR["fire"], T), "rows": [{"stamp": r["stamp"], "slot": r["slot"], "inside": r["inside"]} for r in AR["rows"] if r["off"] is None]}
+    if STK:   # FR159: where the stick is parked
+        out["end"]["stick"] = STK["spot"]
     return out
 
 
@@ -1890,22 +2022,35 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
         kv = [v for i, v in enumerate(kv0) if not (i + 1 < len(kv0) and kv0[i + 1][0] == v[0])]
         return [v for i, v in enumerate(kv) if not i or v[1] != kv[i - 1][1]]
 
-    def look(i, x, y, s, plain, ivs=None, opacity=None, box=None):   # a thing's look at (x, y), scaled: its icon (+ tag, unless plain), the vault (box: its door + inside), or its text
+    def look(i, x, y, s, plain, ivs=None, opacity=None, box=None):   # a thing's look at (x, y), scaled: its icon (+ tag, unless plain), the vault (box: its door + inside), the stick (box: its radius), or its text
         it = ACT_ITEMS[i]
         c, a = fade_kv(ivs) if ivs is not None else (opacity, "")
         o = [f'<g transform="translate({_f4(x)} {_f4(y)})' + (f' scale({_f4(s)})' if s != 1 else "") + f'" opacity="{0 if c is None else c}">']
+
+        def inside(IN):   # FR161: what lies in it — timed (held: fades in and out) or just there (nested, stored, in a slot) — mirrors flow.js look's inside
+            for v0 in (box or {}).get("inside") or []:
+                v = {"id": v0} if isinstance(v0, str) else v0
+                if v.get("on") is not None:
+                    o.append(look(v["id"], IN["x"], IN["y"], IN["s"], True, ivs=[[v["on"], v.get("off")]], box={"inside": v.get("inside")}))
+                else:
+                    o.append(look(v["id"], IN["x"], IN["y"], IN["s"], True, opacity=1, box={"inside": v.get("inside")}))
         if it.get("icon"):
             o.append(f'<use href="#ic-{it["icon"]}" x="-9" y="-9" width="18" height="18" style="color:{it["color"]}"/>')
+            if it.get("holds") == "snap":   # FR161: a snap holds the vault on its screen
+                inside(SNAP["IN"])
         elif it.get("light"):
             o.append(f'<circle r="9" fill="{it["color"]}" opacity="0.35"/><circle r="4.5" fill="#fffbe0"/>')
+        elif it.get("stick"):   # FR159: the USB stick, drawn like the whole view's moving stick (NT10)
+            r = box["r"] if box and box.get("r") else USB_S * 2
+            o.append(f'<circle r="{_f4(r)}" fill="#0b0e14" stroke="{it["color"]}" stroke-width="1.5"/>'
+                     f'<use href="#ic-usb" x="{_f4(-0.82 * r)}" y="{_f4(-0.82 * r)}" width="{_f4(1.64 * r)}" height="{_f4(1.64 * r)}" style="color:{it["color"]}"/>')
         elif it.get("vault"):   # FR135: a small safe — its inside, what lies in it, and its door (hinged left) with the KeePass logo as the lock
             V = VAULT
             iw, ih = V["w"] - 2 * V["inset"], V["h"] - 2 * V["inset"]
             lx, ly = iw - V["lock"] - 2, (ih - V["lock"]) / 2
             o.append(f'<rect x="{_f4(-V["w"] / 2)}" y="{_f4(-V["h"] / 2)}" width="{V["w"]}" height="{V["h"]}" rx="3" fill="#2d333b" stroke="{it["color"]}" stroke-width="1.5"/>'
                      f'<rect x="{_f4(-iw / 2)}" y="{_f4(-ih / 2)}" width="{iw}" height="{ih}" fill="#0b0e14"/>')
-            for v in (box or {}).get("inside") or []:
-                o.append(look(v["id"], V["IN"]["x"], V["IN"]["y"], V["IN"]["s"], True, ivs=[[v["on"], v.get("off")]]))
+            inside(V["IN"])
             o.append(f'<g transform="translate({_f4(-iw / 2)} {_f4(-ih / 2)})"><g>'
                      f'<rect x="0" y="0" width="{iw}" height="{ih}" fill="#3d444d" stroke="#c9d1d9" stroke-width="1"/>')
             src = images.get(it["vault"])
@@ -1981,8 +2126,24 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
         if bn["say"]:
             o.append(f'<text x="{_f4(bn["x"] + r)}" y="{_f4(bn["y"] + r + 14)}" text-anchor="end" fill="#ff5c5c" font-size="12" font-weight="700" opacity="0"{HALO}>{html.escape(bn["say"])}'
                      + fade_iv([[bn["t0"], bn["t1"]]]) + "</text>")
-    for v in P.get("stored") or []:   # FR138: what lies on a screen
-        o.append(look(v["id"], v["x"], v["y"], v["s"], True, ivs=[[v["on"], v["off"]]]))
+    for v in P.get("stored") or []:   # FR138: what lies on a screen (FR161: with what lies in it)
+        o.append(look(v["id"], v["x"], v["y"], v["s"], True, ivs=[[v["on"], v["off"]]], box={"inside": v.get("inside")}))
+    AR = P.get("archive")
+    if AR:   # FR161: the backup device's vault — a big safe in the laptop, its door open to the left, the fire bowl at the bottom (the copies in it are tracks) — mirrors flow.js
+        g = AR["g"]
+        kx, ky = g["iw"] / 2, g["ih"] / 2
+        fk = keyed(AR["fire"])
+        o.append(f'<g><rect x="{_f4(g["x"])}" y="{_f4(g["y"])}" width="{_f4(g["w"])}" height="{_f4(g["h"])}" rx="4" fill="#2d333b" stroke="#c9d1d9" stroke-width="1.5"/>'
+                 f'<rect x="{_f4(g["ix"])}" y="{_f4(g["iy"])}" width="{_f4(g["iw"])}" height="{_f4(g["ih"])}" fill="#0b0e14"/>'
+                 f'<g transform="translate({_f4(g["ix"])} {_f4(g["iy"])})"><g transform="scale({ARCH["OPEN"]} 1)">'   # the door, swung open past its hinge
+                 f'<rect x="0" y="0" width="{_f4(g["iw"])}" height="{_f4(g["ih"])}" fill="#3d444d" stroke="#c9d1d9" stroke-width="1"/>'
+                 f'<circle cx="{_f4(kx)}" cy="{_f4(ky)}" r="3.4" fill="#facc15"/>'
+                 f'<path d="M {_f4(kx - 1.8)} {_f4(ky + 1)} L {_f4(kx + 1.8)} {_f4(ky + 1)} L {_f4(kx + 3)} {_f4(ky + 9)} L {_f4(kx - 3)} {_f4(ky + 9)} Z" fill="#facc15"/></g></g>'
+                 f'<g transform="translate({_f4(g["fire"][0])} {_f4(g["fire"][1])})">'   # the fire bowl: a small fire that always burns, and flares when a copy falls in
+                 '<path d="M -13 -9 L 13 -9 L 9 0 L -9 0 Z" fill="#6e7681" stroke="#2d333b" stroke-width="1.2"/><g transform="translate(0 -9)">'
+                 + ('<g>' + anim(attributeName="transform", type="scale", values=";".join(f"{_f4(v[1])} {_f4(v[1])}" for v in fk), keyTimes=";".join(tk(v[0]) for v in fk))
+                    if varies(fk) else f'<g transform="scale({_f4(fk[0][1]) if fk else 0})">')
+                 + flame_svg(-6, 0, 1.2, 0) + flame_svg(0, 0, 1.7, 0.3) + flame_svg(6, 0, 1.2, 0.55) + "</g></g></g></g>")
     sc = P["scene"]
     if sc:   # FR128 / FR129: the ledge, the safes, the fire bowl and the shelf — they fade in when the scene starts and out when it ends
         g, s = sc["g"], SCENE["safe"]
@@ -2041,7 +2202,10 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
         o.append("<g>")
         if varies(rk):
             o.append(anim(attributeName="transform", type="rotate", values=";".join(_f4(v[1]) for v in rk), keyTimes=";".join(tk(v[0]) for v in rk)))
-        o.append(look(w["id"], 0, 0, 1, True, opacity=1) + "</g></g></g>")
+        o.append(look(w["id"], 0, 0, 1, True, opacity=1, box={"inside": w.get("inside"), "r": w.get("R")}))
+        if w.get("stamp"):   # FR161: a copy's stamp, right of it in the vault
+            o.append(f'<text x="13" y="3.5" text-anchor="start" fill="#9aa3ad" font-size="10"{HALO}>{html.escape(w["stamp"])}</text>')
+        o.append("</g></g></g>")
     for w in P["W"].values():   # (FR135: what lands in a vault a runner holds goes over the runner)
         if not w.get("over"):
             track_svg(w)
@@ -2158,7 +2322,7 @@ def render(d):
     images = (d.get("meta") or {}).get("images") or {}   # FR114: uploaded pictures used as icons
     GH.clear()   # FR118: crossings are recomputed for this view
     toggles = (d.get("meta") or {}).get("toggles", [])
-    state = dict(default_state(toggles))
+    state = full_state(toggles, dict(default_state(toggles)))   # FR153: a state that names only some toggles (render_state.py, the checks) is completed like a link
     global STEP_SET   # FR124: render_state.py may ask for one step of this view's story ("step": i in the state)
     step = state.pop("step", None)
     steps_now = [s for s in d.get("steps") or [] if when_ok(s.get("showWhen"), state)]
@@ -2321,14 +2485,15 @@ def render(d):
             if badge:   # FR89: a large badge ON the line says what the arrow is (mirrors flow.js)
                 o.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{EBADGE / 2 + 5:g}" fill="#0b0e14" stroke="{line_color(e) or "#6e7681"}" stroke-width="2"/>'
                          f'<use href="#ic-{badge}" x="{mx - EBADGE / 2:.1f}" y="{my - EBADGE / 2:.1f}" width="{EBADGE}" height="{EBADGE}" style="color:#c9d1d9"/>')
-            if kind == "usb":
+            if kind == "usb" and step is None:   # (FR159: in a story step the stick moves only with a runner — actor_plan)
                 o.append(usb_trip_svg(poly, a, b, (e["usbS"] if isinstance(e.get("usbS"), (int, float)) else USB_S) * lw))   # NT10 / NT12
-        if e.get("label"):
+        elab = label_of(e, state)   # FR153: a line's label per view too (labelWhen, like a box's) — mirrors flow.js
+        if elab:
             dy = 18 if tube else (EBADGE / 2 + 12 if badge else 4)
             halo = HALO if badge else ""
             xy = f'x="{mx + aside:.1f}" y="{my + 4:.1f}" text-anchor="start"' if aside else f'x="{mx:.1f}" y="{my - dy:.1f}" text-anchor="middle"'
-            labels[e["id"]] = (mx + aside, my + 4, "start", e["label"]) if aside else (mx, my - dy, "middle", e["label"])   # FR147: where it is, for a step to light it up
-            o.append(f'<text {xy} font-size="11"{halo} fill="{FG if tube else DIM}">{html.escape(e["label"])}</text>')
+            labels[e["id"]] = (mx + aside, my + 4, "start", elab) if aside else (mx, my - dy, "middle", elab)   # FR147: where it is, for a step to light it up
+            o.append(f'<text {xy} font-size="11"{halo} fill="{FG if tube else DIM}">{html.escape(elab)}</text>')
         wrap_new(e["id"], mark)   # FR125
         if e.get("z") == "front":
             front.extend(o[mark:])

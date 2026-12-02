@@ -14,3 +14,14 @@ def put(items, obj):
             return new
     items.append(obj)
     return obj
+
+
+def same_story(before, after, mine):
+    """A script's --check: is the diagram `before` what the script writes (`after` = before, run through the script)? Compared by
+    content, not by bytes: the script's own steps (mine(step id) is true) in their order, every other step in its order, and the
+    rest of the diagram — so the answer does not depend on which step script ran last (each one moves its steps to the end)."""
+    def split(d):
+        own = [s for s in d.get("steps") or [] if mine(s["id"])]
+        rest = [s for s in d.get("steps") or [] if not mine(s["id"])]
+        return own, rest, {k: v for k, v in d.items() if k != "steps"}
+    return split(before) == split(after)

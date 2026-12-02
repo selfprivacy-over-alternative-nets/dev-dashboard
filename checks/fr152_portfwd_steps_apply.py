@@ -7,7 +7,7 @@ Run from dev-dashboard AFTER fr124, fr139, fr141 and fr145:
     python3 checks/fr152_portfwd_steps_apply.py --check docs/diagrams/setup-map.json   # writes nothing; exit 1 when the file's commands or steps drifted from the catalog
 Re-runnable: it replaces what it wrote before (the steps whose id starts with "pf")."""
 import json, os, re, sys
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); from keep_layout import put   # an editor change to an item survives a re-run
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); from keep_layout import put, same_story   # an editor change to an item survives a re-run
 ROOT = os.path.dirname(HERE)
 FLOWS = ["connect", "login", "services", "providers", "nextcloud", "users", "menus"]   # the L3 proof in one line; L3.addremove.desktop on its own (it adds and removes a user)
 VM_REACH = "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"   # the matrix's words (app.js niCell) for a make-reachable cell on the VM
@@ -29,6 +29,10 @@ def matrix_cmds(cat, s, nm):   # this view's cells, as app.js cellCmd0 prints th
     reach = VM_REACH if kind == "vm" else view_cmd(rch["cmd_template"].replace("{setup}", setup), nm)
     row = next(r for r in cat["reach_rows"] if r["id"] == f"portfwd-{nm}")
     tail = f" --on {setup} --reach portfwd --name {nm} --net {row['net']}" + ((cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>") if kind == "box" else "")
+    sm = cat["setup_map"]   # FR153 / req 191: where the diagram offers the VPN toggle for this view, the matrix's app-flow cells end in its value (the default: off)
+    vp = [v["id"] for v in sm.get("vpns", []) if v["id"] in (next(r for r in sm["reaches"] if r["id"] == "portfwd").get("vpns") or [])
+          and v["id"] in (next(m for m in sm["methods"] if m["id"] == s["method"]).get("vpns") or [])]
+    tail += f" {sm['vpn_arg']} {vp[0]}" if vp and sm.get("vpn_arg") else ""
     if kind in (row.get("l3_wired") or []):
         l3 = ["./dash run " + " ".join(f"L3.{f}.desktop" for f in FLOWS) + tail, "./dash run L3.addremove.desktop" + tail]
     else:
@@ -80,7 +84,7 @@ def build(d, cat):
         cmd_reach = when_by_setup(cat, lambda s: matrix_cmds(cat, s, nm)[1])
         cmd_l3 = when_by_setup(cat, lambda s: matrix_cmds(cat, s, nm)[2])
         if duck:
-            S(nm, 0, label="account", title="Claim a DuckDNS name, keep the token", show=["you", "duck", "e9"], texts={"domain": host, "ip": IP},
+            S(nm, 0, label="account", title="Claim a DuckDNS name, keep the token", show=["you", "duck", "e9", "duckwarn"], texts={"domain": host, "ip": IP},   # FR160: DuckDNS's limits in the picture
               caption="First you sign in at duckdns.org (with a GitHub, Google, … account) and claim a free name: yourname.duckdns.org. You also copy "
                       "your account's token: the server will need it to keep your entry up to date. It is not used up, so you keep it in KeePass on your computer.",
               play=[{"run": "e9"}, {"pop": "name claimed ✓"}, {"get": "domain"}, {"get": "vault"}, {"open": "vault"}, {"copy": "token", "from": "duck", "in": "vault"},
@@ -117,8 +121,13 @@ def build(d, cat):
                   + " and gets your router's public IPv4 address" + ("" if duck else " (the A record you wrote)") + ", so the call arrives at your router, "
                   "which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: "
                   + ("the DuckDNS timer is yours to add; " if duck else "a new public address (home connections get one now and then) means editing the five records again by hand; ")
-                  + "a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT.",
+                  + "a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: "
+                  "Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",   # FR153
           play=friend(bk, lk))
+    old = {s["id"]: s for s in d["steps"]}   # FR153: the VPN script conditions these steps on its toggle (showWhen.vpn) — that survives a re-run, like a layout
+    for s in steps:
+        if (old.get(s["id"]) or {}).get("showWhen", {}).get("vpn") is not None:
+            s["showWhen"]["vpn"] = old[s["id"]]["showWhen"]["vpn"]
     d["steps"] = [s for s in d["steps"] if not s["id"].startswith("pf")] + steps
     return [s["id"] for s in steps]
 
@@ -135,8 +144,8 @@ if __name__ == "__main__":
     d = json.loads(before)
     ids = build(d, cat)
     after = dumps(d)
-    if check:   # the file holds exactly what this script writes from catalog.json — else a command (or a step) drifted
-        if after == before:
+    if check:   # the file holds exactly what this script writes from catalog.json — else a command (or a step) drifted (FR153: by content — a later step script moves its own steps to the end)
+        if same_story(json.loads(before), d, lambda i: i.startswith("pf")):
             print(f"step commands aligned — the {len(ids)} port-forward steps in {os.path.relpath(p)} are what catalog.json gives.")
             sys.exit(0)
         old = {s["id"]: s for s in json.loads(before)["steps"]}

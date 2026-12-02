@@ -2,11 +2,11 @@
 
 // The test matrix, aligned with the setup diagram (flow.html#setup-map, data docs/diagrams/setup-map.json):
 //   columns = setups = the diagram's Install × Network views (cable-0a … usb-0c, vm), every one, always  [× local | ci]
-//   rows    = the tests of ONE Reach × Name × Scenario view (+ the harness-only / greyed-out / future rows the diagram
-//             doesn't have), picked in the toolbar with the diagram's own toggles — single-select, like the diagram
-//             (reqs 185–187)
-// The URL is the diagram's (#method=…;net=…;reach=…;name=…;scenario=…): method/net mark the column of the view you
-// came from (◧), they never hide columns; ▦ opens a diagram view.
+//   rows    = the tests of ONE Reach × Name × Scenario × VPN view (+ the harness-only / greyed-out / future rows the
+//             diagram doesn't have), picked in the toolbar with the diagram's own toggles — single-select, like the
+//             diagram (reqs 185–187; VPN = the visitor's side, req 191)
+// The URL is the diagram's (#method=…;net=…;reach=…;name=…;scenario=…;vpn=…): method/net mark the column of the view
+// you came from (◧), they never hide columns; ▦ opens a diagram view.
 const ENVS = ["local", "ci"];
 const GLYPH = { pass: "🟢", slow: "🟠", fail: "🔴", skip: "⚪" };
 const IS_PAGES = location.hostname.endsWith("github.io");
@@ -16,11 +16,12 @@ const DIAGRAM_JSON = "docs/diagrams/setup-map.json";
 let CATALOG = null;
 let RECORDS = [];
 let ALIGN = null;          // [] = matrix matches the diagram; else the mismatches
+let DIAG = null;           // the setup diagram's JSON (its toggles: alignment, and FR155's n/a explanations)
 const OPEN = new Set();    // open cell ids
 const FOLD = new Set();    // folded reach groups
-// The selection = the diagram's toggles (req 185): reach / name / scenario pick the row group shown (one view at a time,
-// like the diagram); method / net mark the column of the diagram view you came from (req 186 — never a filter).
-const SEL = { method: null, net: null, reach: null, name: null, scenario: null };
+// The selection = the diagram's toggles (req 185): reach / name / scenario / vpn pick the row group shown (one view at a
+// time, like the diagram); method / net mark the column of the diagram view you came from (req 186 — never a filter).
+const SEL = { method: null, net: null, reach: null, name: null, scenario: null, vpn: null };
 // The harness's own client filter (desktop / android flows): a set of the HIDDEN values.
 const HIDE = { client: new Set() };
 
@@ -45,6 +46,7 @@ async function boot() {
     RECORDS = jsonl.split("\n").filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)
       .filter((r) => { const k = r.run_id || JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true; });
     ALIGN = diag ? alignment(diag) : ["could not load " + DIAGRAM_JSON];
+    DIAG = diag;
   } catch (e) {
     $("appmatrix").innerHTML = `<div class="empty">Could not load data (${e}). Serve with <b>./dash serve</b>.</div>`;
     return;
@@ -107,20 +109,25 @@ function cellDiagram(setupId, row) {
     if (row.future || row.greyed || !SM().reaches.some((x) => x.id === row.reach)) return "";
     parts.push(`reach=${row.reach}`); if (row.name) parts.push(`name=${row.name}`);
     if (SEL.scenario && scenariosOf(row.reach).length) parts.push(`scenario=${SEL.scenario}`);   // the view's story (req 187)
+    if (SEL.vpn && vpnsFor(row.reach, setupId).includes(SEL.vpn)) parts.push(`vpn=${SEL.vpn}`);   // …and its visitor (req 191)
   }
   return `${diagUrl()};${parts.join(";")}`;
 }
-// A reach row's own diagram view (catalog reach_rows[].diagram) in the selected scenario — "" when it has none
-const rowDiagram = (row) => row.diagram ? row.diagram + (SEL.scenario && scenariosOf(row.reach).length ? `;scenario=${SEL.scenario}` : "") : "";
+// A reach row's own diagram view (catalog reach_rows[].diagram) in the selected scenario (and VPN) — "" when it has none
+const rowDiagram = (row) => row.diagram ? row.diagram + (SEL.scenario && scenariosOf(row.reach).length ? `;scenario=${SEL.scenario}` : "")
+  + (SEL.vpn && vpnsOf(row.reach).length && !/method=vm/.test(row.diagram) ? `;vpn=${SEL.vpn}` : "") : "";
 const dLink = (href, title) => href ? `<a class="dlink" href="${esc(href)}" target="_blank" title="${esc(title || "open this view of the setup diagram")}">▦</a>` : "";
 
 // Compare the catalog's axes with the diagram's toggles — the same check as `./dash setups --check`.
 function alignment(diag) {
   const out = [];
   const tg = {}; for (const t of ((diag.meta || {}).toggles || [])) tg[t.id] = t;
-  const opts = (tid) => ((tg[tid] || {}).options || []).map((o) => [o.value, o.label || ""]);
+  // FR156: a dropdown toggle (groups) offers LEVELS to the matrix: its options without a group, then its groups
+  const opts = (tid) => (tg[tid] || {}).groups ? [...((tg[tid].options || []).filter((o) => !o.group).map((o) => [o.value, o.label || ""])), ...tg[tid].groups.map((g) => [g.value, g.label || ""])]
+    : ((tg[tid] || {}).options || []).map((o) => [o.value, o.label || ""]);
+  const levels = (tid, vals) => { const grp = {}; for (const o of ((tg[tid] || {}).options || [])) grp[o.value] = o.group || o.value; return new Set(vals.map((v) => grp[v] || v)); };
   const sm = SM();
-  for (const [tid, key] of [["method", "methods"], ["net", "nets"], ["reach", "reaches"], ["name", "names"], ["scenario", "scenarios"]]) {
+  for (const [tid, key] of [["method", "methods"], ["net", "nets"], ["reach", "reaches"], ["name", "names"], ["scenario", "scenarios"], ["vpn", "vpns"]]) {
     const want = JSON.stringify(opts(tid)), have = JSON.stringify((sm[key] || []).map((x) => [x.id, x.label || ""]));
     if (want !== have) out.push(`toggle '${tid}': diagram ${want} ≠ catalog ${have}`);
     // the matrix's default selection = the catalog's first entry, so it must be the diagram's default (req 187)
@@ -162,6 +169,16 @@ function alignment(diag) {
     const have = ((sm.reaches || []).find((x) => x.id === r) || {}).scenarios || [];
     if (JSON.stringify(have) !== JSON.stringify(want)) out.push(`Reach=${r}: diagram scenarios ${JSON.stringify(want)} ≠ catalog scenarios ${JSON.stringify(have)}`);
   }
+  // VPN (req 191): the toggle is offered where EVERY list of its optionsWhen allows it — per Reach (catalog reaches[].vpns) and
+  // per Install method (methods[].vpns); a value a list doesn't name offers none, a toggle that doesn't depend on that axis all
+  const vw = (tg.vpn || {}).optionsWhen || {};
+  for (const [dep, key, word] of [["reach", "reaches", "Reach"], ["method", "methods", "Install"]]) {
+    for (const x of (sm[key] || [])) {
+      const want = opts("vpn").map((o) => o[0]).filter((v) => !(dep in vw) || levels("vpn", (vw[dep] || {})[x.id] || []).has(v));
+      if (JSON.stringify(x.vpns || []) !== JSON.stringify(want)) out.push(`${word}=${x.id}: diagram VPN choices ${JSON.stringify(want)} ≠ catalog vpns ${JSON.stringify(x.vpns || [])}`);
+    }
+  }
+  for (const dep of Object.keys(vw).filter((k) => k !== "reach" && k !== "method").sort()) out.push(`toggle 'vpn': the diagram makes it depend on '${dep}' too — the catalog knows only reach and method`);
   return out;
 }
 
@@ -182,14 +199,20 @@ const reachOpt = (id) => reachOpts().find((x) => x.id === id);
 // The Names / Scenarios the diagram offers for a reach (none = the toggle reads "— n/a" there, as in the diagram)
 const namesOf = (reach) => { const r = reachOpt(reach); return SM().names.filter((n) => r && (r.names || []).includes(n.id)); };
 const scenariosOf = (reach) => { const r = reachOpt(reach); return (SM().scenarios || []).filter((x) => r && (r.scenarios || []).includes(x.id)); };
+// VPN (req 191): the visitor's side. The toolbar offers what the Reach offers; a CELL has the choice only where its setup's
+// Install method offers it too (the diagram draws the second, IPv4-only visitor in the box views, not in the VM's)
+const vpnsOf = (reach) => { const r = reachOpt(reach); return (SM().vpns || []).filter((x) => r && (r.vpns || []).includes(x.id)); };
+const vpnsFor = (reach, setupId) => { const s = SETUPS().find((x) => x.id === setupId), m = s && SM().methods.find((x) => x.id === s.method);
+  return vpnsOf(reach).map((x) => x.id).filter((v) => m && (m.vpns || []).includes(v)); };
 // Like the diagram's normalizeToggles: an unknown value falls back to the default (= the catalog's first entry, checked
 // against the diagram's default by alignment()); a toggle the reach doesn't offer is null; a method/net that is no
 // setup column marks nothing.
 function normalizeSel() {
   if (!reachOpt(SEL.reach)) SEL.reach = (reachOpts()[0] || {}).id || null;
-  const names = namesOf(SEL.reach), scns = scenariosOf(SEL.reach);
+  const names = namesOf(SEL.reach), scns = scenariosOf(SEL.reach), vpns = vpnsOf(SEL.reach);
   SEL.name = names.length ? (names.some((n) => n.id === SEL.name) ? SEL.name : names[0].id) : null;
   SEL.scenario = scns.length ? (scns.some((x) => x.id === SEL.scenario) ? SEL.scenario : scns[0].id) : null;
+  SEL.vpn = vpns.length ? (vpns.some((x) => x.id === SEL.vpn) ? SEL.vpn : vpns[0].id) : null;
   const m = SM().methods.find((x) => x.id === SEL.method);
   if (!m) { SEL.method = SEL.net = null; return; }
   const mine = SETUPS().filter((x) => x.method === m.id);
@@ -203,8 +226,13 @@ const TOGGLES = () => [
   { id: "reach", label: "reach", title: "the setup diagram's Reach toggle (+ greyed: local https, the harness's test-only route) — picks the row group shown", opts: reachOpts() },
   { id: "name", label: "name", title: "the setup diagram's Name toggle — the Names this Reach offers (— n/a: none, as in the diagram)", opts: namesOf(SEL.reach) },
   { id: "scenario", label: "scenario", title: "the setup diagram's Scenario toggle — the stories this Reach tells (— n/a: none, as in the diagram)", opts: scenariosOf(SEL.reach) },
+  { id: "vpn", label: "vpn", title: "the setup diagram's VPN toggle — what a VPN gives the setup: IPv6 where it is missing (the visitor's phone, the box), a public IPv4 of the box's own through a tunnel, or both; offered for Direct IPv6 and Port-forward (— n/a: the other routes need none)", opts: vpnsOf(SEL.reach) },
 ];
 const CLIENTS = [{ id: "desktop", label: "desktop" }, { id: "android", label: "android" }];
+// FR155: why a toggle reads "— n/a" for the selection — the diagram's own text (meta.toggles[].naWhy = {toggle: {value: text}})
+const naPick = (w) => { for (const dep in (w || {})) { const v = (w[dep] || {})[SEL[dep]]; if (typeof v === "string") return v;   // (nested like flow.js pickWhen)
+  if (v && typeof v === "object") { const r = naPick(v); if (r) return r; } } return ""; };
+const naText = (tid) => { const t = ((DIAG && DIAG.meta && DIAG.meta.toggles) || []).find((x) => x.id === tid); return naPick(t && t.naWhy); };
 function readHash() {
   for (const k in SEL) SEL[k] = null;
   HIDE.client.clear();
@@ -219,19 +247,20 @@ function readHash() {
 }
 function writeHash() {
   const parts = [];
-  for (const k of ["method", "net", "reach", "name", "scenario"]) if (SEL[k] != null) parts.push(`${k}=${SEL[k]}`);   // the diagram's keys, in its order
+  for (const k of ["method", "net", "reach", "name", "scenario", "vpn"]) if (SEL[k] != null) parts.push(`${k}=${SEL[k]}`);   // the diagram's keys, in its order
   if (HIDE.client.size) parts.push(`client=${CLIENTS.filter((c) => !HIDE.client.has(c.id)).map((c) => c.id).join(",")}`);
   history.replaceState(null, "", parts.length ? "#" + parts.join(";") : location.pathname + location.search);
 }
-// The diagram view of the selection: the marked column (else the diagram's own default Install × Network) + reach/name/scenario
-const viewLink = () => `${diagUrl()};${["method", "net", "reach", "name", "scenario"].filter((k) => SEL[k] != null).map((k) => `${k}=${SEL[k]}`).join(";")}`;
+// The diagram view of the selection: the marked column (else the diagram's own default Install × Network) + reach/name/scenario/vpn
+// (vpn only where that column's Install offers it — the VM views have none)
+const viewLink = () => `${diagUrl()};${["method", "net", "reach", "name", "scenario", "vpn"].filter((k) => SEL[k] != null && (k !== "vpn" || !hlSetup() || vpnsFor(SEL.reach, hlSetup()).includes(SEL.vpn))).map((k) => `${k}=${SEL[k]}`).join(";")}`;
 const chipCls = (o, on) => `nettab ${on ? "on" : ""} ${o.harness ? "harness" : ""} ${o.future ? "fut" : ""} ${o.greyed ? "greyed" : ""} ${o.offdiag ? "offdiag" : ""}`;
 const chipTitle = (o, how) => (o.desc || o.label) + (o.harness ? " — greyed: harness-only, not a diagram option (its tests still run)" : o.future ? " — roadmap, not wired yet" : o.greyed ? " — greyed out: " + o.greyed : "") + how;
 function buildToggles() {
   $("toggles").innerHTML = TOGGLES().map((t) =>
     `<span class="ctl" title="${esc(t.title)}"><label>${esc(t.label)}</label><span class="chips">` +
     (t.opts.length ? t.opts.map((o) => `<span class="${chipCls(o, SEL[t.id] === o.id)}" data-t="${t.id}" data-v="${esc(o.id)}" title="${esc(chipTitle(o, " · click to show this view"))}">${esc(o.label)}</span>`).join("")
-      : `<span class="na" title="the diagram offers no ${esc(t.label)} for this reach">— n/a</span>`) +
+      : `<span class="na" title="${esc(naText(t.id) || "the diagram offers no " + t.label + " for this reach")}">— n/a</span>`) +
     `</span></span>`).join("") +
     `<span class="ctl" title="which app the L3 flows drive — show/hide"><label>client</label><span class="chips">` +
     CLIENTS.map((c) => `<span class="nettab ${HIDE.client.has(c.id) ? "" : "on"}" data-c="${c.id}" title="${esc(c.label)} flows · click to show/hide">${esc(c.label)}</span>`).join("") + `</span></span>` +
@@ -253,6 +282,10 @@ const scnWired = () => !!SM().scenario_arg;
 const scnLabel = () => (((SM().scenarios || []).find((x) => x.id === SEL.scenario) || {}).label || SEL.scenario);
 const scenarioBlock = () => (SEL.scenario && SEL.scenario !== "first" && !scnWired())
   ? `not wired into dash yet — a "${scnLabel()}" run can't be filed: dash takes no --scenario (every recorded run is a first install, req 159)` : "";
+// VPN (req 191): how the visitor of a run — the app on the test computer — reached the box. dash checks and records it
+// (catalog setup_map.vpn_arg = its flag); a run that recorded none went without a VPN.
+const vpnOf = (r) => r.vpn || ((SM().vpns || [])[0] || {}).id || "off";
+const vpnLabel = () => (((SM().vpns || []).find((x) => x.id === SEL.vpn) || {}).label || SEL.vpn);
 
 // ── commit / config filters ──────────────────────────────────────────────────
 const commitKey = (r) => `${r.repo} ${r.commit}`;
@@ -312,9 +345,12 @@ function cellCmd0(e, setupId, row) {
   }
   return `./dash run ${e.id}`;
 }
-// + the scenario flag on every dash line, once dash takes one (catalog setup_map.scenario_arg; req 187)
+// + the scenario flag on every dash line, once dash takes one (catalog setup_map.scenario_arg; req 187); + the VPN flag on
+// an L3 flow's dash lines where the diagram offers the VPN toggle for that cell (catalog setup_map.vpn_arg; req 191)
 function cellCmd(e, setupId, row) {
-  const c = cellCmd0(e, setupId, row);
+  let c = cellCmd0(e, setupId, row);
+  if (e && e.level === "L3" && row && SM().vpn_arg && SEL.vpn && vpnsFor(row.reach, setupId).includes(SEL.vpn))
+    c = c.replace(/^(\.\/dash (run|report) .*)$/gm, `$1 ${SM().vpn_arg} ${SEL.vpn}`);
   return scnWired() && SEL.scenario ? c.replace(/^(\.\/dash (run|report) .*)$/gm, `$1 ${SM().scenario_arg} ${SEL.scenario}`) : c;
 }
 
@@ -339,7 +375,7 @@ function render() {
 
 function renderAlign() {
   const el = $("alignbanner"); if (!el) return;
-  if (!ALIGN || !ALIGN.length) { el.className = "alignbanner ok"; el.innerHTML = `✓ matrix axes = the <a href="${esc(diagUrl())}" target="_blank">setup diagram</a>'s toggles (Install × Network → setup columns, Reach × Name × Scenario → the row group shown)`; return; }
+  if (!ALIGN || !ALIGN.length) { el.className = "alignbanner ok"; el.innerHTML = `✓ matrix axes = the <a href="${esc(diagUrl())}" target="_blank">setup diagram</a>'s toggles (Install × Network → setup columns, Reach × Name × Scenario × VPN → the row group shown)`; return; }
   el.className = "alignbanner bad";
   el.innerHTML = `⚠ the matrix no longer matches the <a href="${esc(diagUrl())}" target="_blank">setup diagram</a> — update catalog.json / networks.md / test_matrix.md (see <code>./dash setups --check</code>):<br>` + ALIGN.map(esc).join("<br>");
 }
@@ -480,7 +516,8 @@ function renderAppMatrix(idx, states) {
         if (!(t.networks || []).includes(row.net)) { tds += npCell(`the ${client} flows don't run over ${row.net}`, hc(s)); continue; }
         if (env === "ci") { tds += npCell("app tests can't run on CI — need VirtualBox / real hardware / Tor", hc(s)); continue; }
         if (block) { states.push("todo"); tds += niCell(block, hc(s)); continue; }
-        const runs = runsFor(idx, t.id, row.id, s.id, env);
+        const vp = SEL.vpn && vpnsFor(row.reach, s.id).includes(SEL.vpn);   // req 191: this cell has the VPN axis → only the runs whose visitor came that way
+        const runs = runsFor(idx, t.id, row.id, s.id, env).filter((r) => !vp || vpnOf(r) === SEL.vpn);
         const wired = (row.l3_wired || []).includes(kindOf(s));
         states.push(runs.length ? runs[0].status : (t.implemented === false || !wired ? "todo" : "norun"));
         const cid = `${t.id}|${s.id}|${row.id}|${env}`;
@@ -496,7 +533,8 @@ function renderAppMatrix(idx, states) {
   for (const row of rows) {
     const folded = FOLD.has(row.id);
     const gr = row.greyed ? " greyed" : "";
-    const scn = SEL.scenario && scenariosOf(row.reach).length ? ` · scenario: ${esc(scnLabel())}${block ? " — not recordable yet (dash takes no --scenario)" : ""}` : "";
+    const scn = (SEL.scenario && scenariosOf(row.reach).length ? ` · scenario: ${esc(scnLabel())}${block ? " — not recordable yet (dash takes no --scenario)" : ""}` : "")
+      + (SEL.vpn && vpnsOf(row.reach).length ? ` · vpn: ${esc(vpnLabel())} (the app flows' visitor${SM().vpn_arg ? ": " + esc(SM().vpn_arg + " " + SEL.vpn) : ""})` : "");
     body += `<tr class="group reachgrp${gr}" data-fold="${esc(row.id)}"><td colspan="${total}" title="${esc(row.desc + (row.greyed ? "\n\ngreyed out: " + row.greyed : "") + (block ? "\n\n" + block : ""))}"><span class="caret">${folded ? "▸" : "▾"}</span> ` +
       `reach: ${esc(row.label)} ${dLink(rowDiagram(row), row.harness ? "nearest diagram view (this row is harness-only)" : "open this Reach view of the setup diagram")}` +
       `<small> — ${row.future ? "roadmap, no flags yet" : row.greyed ? esc(row.greyed) : esc("--reach " + row.reach + (row.name ? " --name " + row.name : "") + " --net " + row.net)}${scn}</small></td></tr>`;
@@ -509,7 +547,7 @@ function renderAppMatrix(idx, states) {
     body += applyRow(row);
     for (const client of ["desktop", "android"]) if (!HIDE.client.has(client)) body += flowRows(row, client);
   }
-  const head = `<div class="grouphead">setups × reach — install · make reachable · app flows (L3) <small>— columns = the setup diagram's Install × Network views (all of them; ◧ = the one you came from), rows = the tests of the Reach × Name × Scenario view picked above (▦ opens that view). N/A = not meant to run here (hover for why), ○ = valid but not automated yet. Click a cell for its exact command, runs, logs &amp; video.</small></div>`;
+  const head = `<div class="grouphead">setups × reach — install · make reachable · app flows (L3) <small>— columns = the setup diagram's Install × Network views (all of them; ◧ = the one you came from), rows = the tests of the Reach × Name × Scenario × VPN view picked above (▦ opens that view). N/A = not meant to run here (hover for why), ○ = valid but not automated yet. Click a cell for its exact command, runs, logs &amp; video.</small></div>`;
   if (!rows.length) { $("appmatrix").innerHTML = head + `<div class="empty">No matrix row for reach <b>${esc(SEL.reach)}</b> — pick another reach above.</div>`; return; }
   $("appmatrix").innerHTML = head + `<table class="mtx"><thead>${h1}${h2}${h3}</thead><tbody>${body}</tbody></table>`;
   $("appmatrix").querySelectorAll("tr.reachgrp").forEach((tr) => tr.addEventListener("click", (ev) => {
@@ -588,6 +626,16 @@ function provenanceHtml(r) {
     `<span class="provbody"> — ${esc(info.blurb)}. The app reached the backend at ` +
     `<code>${esc(r.dial_domain)}</code> ${how}.</span></div>`;
 }
+// req 191: the run's VPN level — the diagram's VPN toggle — as dash checked it (the Mullvad app on the test computer, the box's tunnel,
+// that computer's IPv6 way out); never an address
+function vpnHtml(r) {
+  const ev = r.vpn_evidence; if (!r.vpn || !ev) return "";
+  const what = { off: "no VPN", v6: "IPv6 through a VPN", pf: "a public IPv4 of the box's own through a VPN tunnel", v6pf: "a public IPv4 + IPv6 of the box's own through a tunnel" }[r.vpn] || esc(labelOf(SM().vpns, r.vpn));
+  return `<div class="prov"><span class="provhead">🧭 VPN level: ${esc(r.vpn)}</span><span class="provbody"> — ${what}` +
+    ` (${ev.derived ? "derived: " : "as --vpn said; "}the Mullvad app on the test computer said <code>${esc(ev.mullvad || "?")}</code>${ev.relay ? ", " + esc(ev.relay) : ""}` +
+    `${ev.box_tunnel != null ? "; a WireGuard tunnel on the box: <code>" + esc(String(ev.box_tunnel)) + "</code>" : ""}).` +
+    `${ev.client_ipv6 ? " IPv6 from that computer to the box: <code>" + esc(ev.client_ipv6) + "</code>." : ""}</span></div>`;
+}
 function runDetail(r) {
   const media = (label, p) => !p ? "" : (IS_PAGES ? `<span class="local">${label} (local only)</span>` : `<a href="${esc(p)}" target="_blank">${label}</a>`);
   const a = r.artifacts || {};
@@ -610,9 +658,9 @@ function runDetail(r) {
   return `<div class="runline"><span class="head">${GLYPH[r.status] || "⚪"} ${esc(r.status)}${r.duration_s ? " · " + fmtDur(r.duration_s) : ""}</span> ` +
     `<span class="meta">· ${esc(fmtWhen(r.ts))} · ${esc(r.env)} · ${esc(r.repo)}@${esc(r.commit)}${r.dirty ? " (dirty " + esc(r.diff_hash) + ")" : ""}` +
     `${r.config_label ? " · " + esc(r.config_label) : ""}${setup && setup !== "-" ? " · " + esc(setup) + (setup !== r.method ? " (recorded as " + esc(r.method) + ")" : "") : ""}` +
-    `${row ? " · " + esc(row) : ""}${r.transport && r.transport !== "-" ? " · " + esc(r.transport) : ""}</span>` +
+    `${row ? " · " + esc(row) : ""}${r.transport && r.transport !== "-" ? " · " + esc(r.transport) : ""}${r.vpn ? " · vpn: " + esc(r.vpn) : ""}</span>` +
     (r.forced ? `<div class="err">FORCED past: ${esc((r.forced_reasons || []).join(", "))} (--allow-dirty) — not a clean pass</div>` : "") +
-    provenanceHtml(r) +
+    provenanceHtml(r) + vpnHtml(r) +
     // req 190: the dash command this run was started with, every derived value written out (repeat it anywhere from this line)
     (r.cmd_full ? `<div class="runlabel">ran as — every value written out:</div><pre class="runcmd">${esc(r.cmd_full)}</pre>` : "") +
     (r.found && Object.keys(r.found).length ? `<div class="meta">found on the LAN during the run: <code>${esc(Object.entries(r.found).map(([k, v]) => k + "=" + v).join(" "))}</code></div>` : "") +
@@ -636,6 +684,7 @@ function renderLegend() {
   $("legend").innerHTML =
     `<b>Axes = the <a href="${esc(diagUrl())}" target="_blank">setup diagram</a>:</b> a column is a <b>setup</b> (<code>--on</code>) = one Install × Network view (<code>cable-0a</code> … <code>usb-0c</code>, <code>vm</code>) — every view is a column, always; the rows are the tests of <b>one</b> Reach × Name × Scenario view, picked in the toolbar with the diagram's own toggles, one at a time like the diagram (a <b>reach</b> = <code>--reach</code> [<code>--name</code>], plus the transport the app speaks, <code>--net</code>). The URL is the diagram's (<code>#method=…;net=…;reach=…;name=…;scenario=…</code>): <code>method</code>/<code>net</code> mark the column you came from (<b>◧</b>; click a column header to move it), they never hide columns. <b>▦</b> opens the matching diagram view. Harness-only rows (chutney, local https) and the <code>test-vm</code> exist only in the test harness, not in the diagram; the one Reach option the diagram doesn't have, <span class="nettab offdiag">local https</span>, is greyed but its tests run (the only https test without a box). <span class="greyed">Greyed-out rows</span> (Tor + https, chutney + https, under .onion) are kept for reference but can't run: no diagram view, no test (hover for why).<br>` +
     `<b>Scenario</b> (First install · Reinstall · Restore a backup — where the diagram tells that story): a run that recorded no scenario is a <b>first install</b>, every valid run being from scratch (req 159), so today's runs sit under First install; Reinstall / Restore cells read <b>○ not wired</b> until <code>dash</code> takes a <code>--scenario</code> (req 187).<br>` +
+    `<b>VPN</b> (No VPN · Yes, IPv6 · Yes, port forwarding · Yes, IPv6 + port forwarding — where the diagram offers it: Direct IPv6 and Port-forward, the box setups): what a VPN gives the setup — IPv6 where it is missing (the visitor's phone through Mullvad, the box through a tunnel that lets IPv6 in), a public IPv4 of the box's own through a tunnel (inbound 443 itself), or both. <code>dash</code> checks a run's level before the app runs (<code>--vpn off|v6|pf|v6pf</code>: the Mullvad app on the test computer, that computer's IPv6 way out, a WireGuard tunnel on the box; left out, off|v6 is derived and printed) and records it, so the app-flow cells show the runs of the chosen level only; install and make-reachable rows are the same for every level (no dash step sets a tunnel up yet). A run that recorded none went without a VPN (req 191).<br>` +
     `<b>🟢 pass</b> · <b>🟠 slow</b> · <b>🔴 fail</b> — each shows its duration; <b>!</b> = forced past a gate with <code>--allow-dirty</code> (not a clean pass); <b>hover a run</b> for when · commit · dirty-config, or <b>click</b> to unfold the exact command, error, logs &amp; video. Multiple runs stack newest-first.<br>` +
     `<b>○ not automated yet</b> — a valid combination with no automated test (not written, or not wired into dash for that backend). &nbsp; <b>· not run</b> — test exists &amp; the combo is valid, but no run recorded for this commit/config/env. &nbsp; <b>N/A</b> — this combo isn't meant to run (hover for why: CI can't drive the app/install; harness-only rows are VM-only; greyed-out rows).<br>` +
     `By default each cell shows only its <b>most recent</b> run (older ones as <b>+N</b>); tick <b>all runs</b> up top to stack the full history. Pick a <b>commit</b> then a <b>config</b> to compare clean vs dirty. Videos/logs are local-only (<code>./dash serve</code>); on Pages they're placeholders.`;

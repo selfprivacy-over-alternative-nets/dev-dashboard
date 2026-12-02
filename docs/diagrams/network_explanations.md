@@ -236,6 +236,38 @@ across the internet, through the opening in your router's fire wall, to the serv
 encryption with its own certificate. No relay sees the traffic. A friend on an IPv4-only network (still many
 offices, hotels and some providers) gets no usable address and can't open the link.
 
+**Unless a VPN brings IPv6 where it is missing** — the diagram's VPN toggle, level *Yes · IPv6*
+([reach = Direct IPv6, VPN = IPv6](../../flow.html#setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;vpn=v6)). On the
+friend's phone: the phone sends everything through an encrypted tunnel to the VPN company, over IPv4, and the company's
+server sends it on over IPv6: it looks up the name, gets your server's IPv6 address and comes in. On your server, when
+your home has no IPv6: a tunnel to a provider that routes an IPv6 block to it — ROUTE64 (free, run by volunteers, a
+routed /56 over WireGuard, works behind CGNAT) or Hoppy ($8 a month) — and visitors come in through that tunnel, so
+there is nothing to open on your router either. With Mullvad, for the friend's phone:
+- the account is a number (no e-mail address) and costs €5 a month, for up to 5 devices;
+- IPv6 inside the tunnel must be on (the setting *In-tunnel IPv6*, `mullvad tunnel set ipv6 on`): an Android phone has
+  it on by default, on Windows and Linux it is off by default. Mullvad's Mac app gives no IPv6 unless the Mac's own
+  network has it, so there it does not help; for an iPhone Mullvad's guide doesn't say;
+- your server sees Mullvad's exit address, not your friend's. Mullvad can see which server your friend connects to,
+  not what is said: the encryption still ends on your server. Its policy is to log none of it;
+- it is a company again, but on your friend's side and of your friend's choosing: your server needs nothing for it.
+
+**Mullvad is no way in to your server.** A VPN like this only gives a way out: Mullvad removed port forwarding on
+2023-07-01, so nobody can reach a server that sits behind it. The other two levels of the diagram's VPN toggle are for the
+server's side and need inbound TCP 443 itself (the app and browsers open `https://api.yourdomain.org`, no port number)
+on an address that doesn't change. Most VPNs that forward ports give a random or high port (AirVPN: 2048 and up;
+Windscribe: 1024–45000; PIA and Proton: a random port). On the providers' own pages (read 2026-11-12) only these give
+443 — level *Yes · port forwarding*
+([view](../../flow.html#setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;vpn=pf)): OVPN with its *Public IPv4*
+add-on (€4/month on top of a plan from €4.22: a static IPv4 of your own, all ports open — but its terms say personal and
+non-commercial use, and not "to provide… any service to any person"), NordVPN's *Dedicated Server* add-on (about
+$12/month on top of a plan; you choose the ports; 443 is not reserved but not confirmed) and GetAStatic Pro ($6/month, a
+static IPv4 over WireGuard, unlimited ports); and level *Yes · IPv6 + port forwarding*
+([view](../../flow.html#setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;vpn=v6pf)), a static-IP service over
+WireGuard with both addresses and all ports: Hoppy ($8/month, an IPv4 + an IPv6 /56), GetPublicIP ($8.99/month, an IPv4
++ an IPv6). On the port-forward route the same two levels replace the router's port-forward
+([view](../../flow.html#setup-map;method=usb;net=0a;reach=portfwd;name=duckdns;vpn=pf)). No dash step sets such a tunnel
+up on the server yet: it is done by hand with the provider's WireGuard config.
+
 ### Gaps in this project today
 - **The web server only listens on IPv4.** Every site on the server is set to `0.0.0.0:443`
   (`selfprivacy-altnet-deployer/clearnet-https.nix`, and the core modules in
@@ -272,7 +304,13 @@ offices, hotels and some providers) gets no usable address and can't open the li
   lasts 90 days, and today it is renewed by hand (see the gaps).
 
 Sources: [DuckDNS spec](https://www.duckdns.org/spec.jsp) (`ipv6=` update, shared TXT record); Let's Encrypt:
-[Challenge types](https://letsencrypt.org/docs/challenge-types/).
+[Challenge types](https://letsencrypt.org/docs/challenge-types/). Mullvad (read 2026-11-12):
+[using the app](https://mullvad.net/en/help/using-mullvad-vpn-app) (In-tunnel IPv6, the Mac note),
+[on Android](https://mullvad.net/en/help/using-mullvad-vpn-on-android), [the CLI](https://mullvad.net/en/help/how-use-mullvad-cli),
+[pricing](https://mullvad.net/en/pricing) (€5, 5 devices, no port forwarding),
+[port forwarding removed](https://mullvad.net/en/blog/removing-the-support-for-forwarded-ports),
+[exit addresses](https://mullvad.net/en/blog/exit-ip-fingerprinting-between-vpn-servers),
+[no-logging policy](https://mullvad.net/en/help/no-logging-data-policy).
 
 ## ipv6-buy
 
@@ -299,7 +337,9 @@ the phonebook by hand. Diagram:
 ### When a friend opens the link
 Your friend's phone asks the registrar's phonebook and gets your server's IPv6 address. It connects straight to
 your server through the opening in the router's fire wall, and the server ends the encryption with its own
-certificate. No relay sees the traffic. A friend on an IPv4-only network can't open the link.
+certificate. No relay sees the traffic. A friend on an IPv4-only network can't open the link — unless that friend
+uses a VPN whose servers speak IPv6, as with DuckDNS ([ipv6-duckdns](#ipv6-duckdns), *When a friend opens the link*;
+diagram: [reach = Direct IPv6, name = buy, VPN = Mullvad](../../flow.html#setup-map;method=cable;net=0a;reach=ipv6;name=buy;vpn=mullvad)).
 
 ### Gaps in this project today
 - The first two gaps of [ipv6-duckdns](#ipv6-duckdns) apply here too: the web server only listens on IPv4, and
