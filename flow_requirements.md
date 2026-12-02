@@ -845,7 +845,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   - **`trywarn`** (Cloudflare + trycf), from Cloudflare's own Quick-Tunnel docs: for **testing only**; **random
     name that changes on every restart** (shared links stop working); **no uptime guarantee**; **max 200
     requests at once** (more → error 429); **no SSE** (live push updates); **no bandwidth or time cap is
-    published** — so no MB/duration limit is claimed.
+    published** — so no MB/duration limit is claimed. *Changed since:* the box also names the free plan's limits that bind every
+    Cloudflare way in (100 MB uploads, a request cut off after 125 s, no UDP) and is in the quick-tunnel stories' first steps (FR160).
   - **`duckwarn`** (IPv6 / Port-forward + duckdns), from duckdns.org's FAQ/spec: **volunteer/donation-run, no
     uptime guarantee**; only *yourname.duckdns.org* (no own domain); **one TXT value at a time** (certificates
     issued one name per step); **~5 names per account** (reported by third parties, not on duckdns.org — marked
@@ -891,6 +892,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   matrix. / meet. services** (handover 11: single-hostname tunnels serve the API only); **bandwidth limits (not
   published)**, still **beta**; a new name can take **~10 min** to work (DNS); **reinstall → new name, old links
   stop working** until the box keeps its Tailscale state (handover 13 node-sprawl). Verified live, no overlaps.
+  *Changed since:* its text is FR160's (the Personal plan: 6 users, devices unlimited, $8 / $18 a user a month above it; the three
+  public ports, HTTPS only; the relay can't read the traffic; the reinstall line is gone — the stories tell it) and it is in the
+  Tailscale stories' first steps, so step mode shows it (FR160).
 - **FR112. Moving / zooming the whole diagram is a saved change.** (User, on `setup-map;method=cable;net=0a;reach=tailscale`:
   *when I drag the whole system down and right the save button does not become orange; if I change something else too
   and save, the next reload still shows the system at its original place, and the zoom level is not saved either.*)
@@ -1205,7 +1209,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   all views open; frames of the whole scene looked at (key into the lock, door open with the key, fire, the throw,
   green key, IP in / domain out, *ip stored ✓*, the way back). *Changed since:* the *ip stored ✓* sign became a shelf
   and the fire moved left of the safes (FR129); the IP reads *Your SelfPrivacy IP address: 192.42.69.314* and the
-  safes sit a safe's width further right (FR132).
+  safes sit a safe's width further right (FR132); space pauses / plays on, and ← / → jump 2 s like a click on ⏪ / ⏩ (FR154).
 - **FR129. Step 1 stores the IP and a copy of the domain on Tailscale's shelf; in step 2 Yoshi writes the phonebook.**
   (User: *instead of showing "ip stored", show it stores the ip in a shelf, and put on the top shelf a COPY of the domain
   it gets out of the vault (or just show the domain twice in the vault, put one on the shelf and let Mario bring one with
@@ -1363,7 +1367,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   ⏸ / ⏪ / ⏩ as before, ☐ in step from the caption, the double-click edit with Esc / Enter and Backspace not reaching the
   editor, ✕ to the whole view, no Steps group), `parity_steps.py`, all views open; screenshots of the top bar, the
   whole view's button, the caption box and the caption being edited looked at.
-  *Changed since:* a link without a step opens a story at its last step; ✕ goes to the whole view, now `;step=all` (FR148).
+  *Changed since:* a link without a step opens a story at its last step; ✕ goes to the whole view, now `;step=all` (FR148). The buttons moved
+  from the caption's top row to its last row, bottom-right, on the same pixels in every step; held ← / → = ⏮ / ⏭ (FR154).
 - **FR138. The vault stays on Your computer's screen; Mario goes home after handing over the address.** (User: *when
   Mario returns the vault to "your computer", ensure the vault is stored on the screen of "your computer", so that it
   doesn't disappear. Ensure Mario returns from your friend's phone to your computer once he dropped off the hostname —
@@ -1420,6 +1425,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `ui_scenarios.py` (the toggle only in Tailscale views, hash, each scenario's first caption, the backup device only when
   restoring, the hidden note hidden in all three), overlap scan, all views open; frames of the closet being cleaned out,
   the backup and vault reaching the backup laptop's screen, the server burning, and the restore looked at.
+  *Changed since:* the backup device is a big laptop with a vault in it that keeps the last three stamped copies of the server's
+  state and burns the oldest; a backup is a small laptop (`snap`) with the KeePass vault of that moment on its screen, not an icon
+  on the big laptop's screen; the restore takes a copy of the newest out of the vault (FR161).
 - **FR141. The Direct IPv6 + DuckDNS route told in steps, like the Tailscale story.** (User: *give the Direct IPv6 + DuckDNS
   route the same step-by-step story the Tailscale route has, reusing its engine and improvements, so the route's real
   behaviour and its gaps become visible … take the Tailscale diagram as a starting point for the DuckDNS free option.*)
@@ -1530,6 +1538,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   views switched through the three scenarios; the route without a story, port-forward, still has no choices), `ui_steps.py`,
   overlap scan, `./dash setups --check`, all views open; editor frames of every step looked at.
   *Changed since:* the hand-over is in the share step and the gaps step is gone; the gaps close the friend's caption (FR148).
+  *Changed since:* step 1 runs your line to Cloudflare the company and takes the token out of a safe there, as the Tailscale story
+  does; the token box and its dashed lines stay in the whole view only (FR158). The free plan's limits are a warning box in the
+  story's first steps (FR160); the restore story uses the backup device's vault of copies (FR161).
 - **FR146. The free quick tunnel told in steps: nothing beforehand, a random name, a new name at every restart.** (User: *now
   do the same for cloudflare* — the `name=trycf` views.) **0 install** — no account, no domain, no key: the light down the cable,
   the laptop hammered up, *placeholder name: selfprivacy.box*. **1 tunnel** — Mario runs the tunnel to Cloudflare (*quick
@@ -1688,6 +1699,313 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   gates opening and of Jazz through them looked at.
   *Changed since:* the USB views' install line is the new user's `./dash run install --to-usb <USB_STICK_PATH> --domain …` (req 190):
   the diagram shows that short form, the matrix's run detail the filled-in one; `--domain` replaced `--env DOMAIN=` in every install template.
+  *Changed since:* the two friend steps' captions end with what a VPN does and does not change on this route (FR153); the script's
+  `--check` compares by content, since a later step script now runs after it.
+
+- **FR153. "Use a VPN": a VPN toggle with four levels — what a VPN product gives this setup — each drawn where it helps; Mullvad's mole
+  does the VPN's work.** (User: *I want to add an option for "use vpn". For example Mullvad VPN supports IPv6 exit. That may impact /
+  simplify some of the diagrams / requirements, e.g. `setup-map;method=usb;net=0a;reach=portfwd;name=duckdns;step=5`. I do not know
+  whether the vpn option should be a "network" variable, or a "name" variable for some chosen network variables. You decide, then
+  implement it and update the diagram / visualisations accordingly; use the Mullvad mole icon for the vpn tasks if it needs to do
+  anything.* Then: *if the user selects vpn, show the options No / Yes (IPv6 & port forwarding) / Yes (IPv6 only) / Yes (port forwarding
+  only) / Yes (and any other functionality that may be valuable for this setup); for each option show the available list of providers,
+  with their price per month and exactly which tier / plan is required, with a deep link; for each functionality level update the diagrams
+  to show how the functionality resolves the issues; take into account that a user can also buy one VPN and use it for both the server to
+  the internet and the friend's phone to the server at the same time, for some plans (e.g. Mullvad).*)
+  **Where it belongs** (*decided by Claude with the user away, kept at the second ask*): a sixth toggle of its own, **VPN** — not a Network
+  value (how your server is wired) nor a Name value (what it is called) — whose values are the LEVELS of what a VPN product gives: *No VPN*
+  (`off`, the default) · *Yes · IPv6* (`v6`) · *Yes · port forwarding* (`pf`) · *Yes · IPv6 + port forwarding* (`v6pf`). It is offered where
+  it changes the picture: the two direct routes, the ones your own network stands in the way of, in the box views — Direct IPv6 (all four)
+  and Port-forward (without *IPv6 only*: IPv6 alone changes nothing on an IPv4 route); *— n/a* everywhere else (Tailscale, Cloudflare and
+  .onion get every visitor in already; the VM views have no router). The fifth option the user named, *any other functionality*, is not a
+  level of its own: what else a VPN brings — your home address out of DNS, CGNAT crossed, the server usable on the move, one account on
+  several devices, a fixed address that never needs a phonebook update — comes with these levels and is said in their fine print; a fifth
+  value would not change the picture.
+  **What each level is, and why it sits where it sits.** A VPN like Mullvad's gives a way OUT only — in over IPv4, out over IPv6 too — and
+  no way in (Mullvad removed port forwarding on 2023-07-01), so: `v6` = IPv6 where it is missing, on the FRIEND's phone (an IPv6 exit: the
+  IPv4-only friend of FR149 / FR150 gets in) and/or on the SERVER (a tunnel that lets IPv6 IN — ROUTE64, Hoppy: then there is no fire wall
+  to open and CGNAT doesn't matter; a home that already has IPv6 needs no tunnel, the caption says so). `pf` = the server gets a public
+  IPv4 of its own through a tunnel, with inbound TCP 443 itself — the app and browsers open `https://api.<domain>` with no port number, so
+  a random or high port is no use: on the port-forward route it replaces the router's port-forward (no router settings, behind CGNAT too);
+  on Direct IPv6 it is the IPv4 way in for the IPv4-only friend, the IPv6 friend still going direct. `v6pf` = both from one tunnel (a
+  static-IP service over WireGuard): every friend gets in, nothing on the router at all. Friends need nothing for `pf` / `v6pf`. The user's
+  one-account point holds on the friend's side of `v6` (Mullvad: 5 devices on one account, so the owner's own phone and friends' can share
+  it); no single product verified does both sides — Mullvad lets nobody in, the server's side is ROUTE64 or Hoppy — so the caption and the
+  fine print say which product does which side.
+  **The port-forward view the user asked about:** a VPN does not take its router work away by itself; only `pf` does, by moving the
+  port-forward to the VPN (and only that gets past CGNAT). The story without a VPN keeps its router step; its last caption says what a VPN
+  would change.
+  **The pictures** (`checks/fr153_vpn_steps_apply.py`, run SIXTH): the server's VPN is **`vpnsrv`** — a relay like Cloudflare's, below and
+  right of the router, labelled per level (*VPN that lets IPv6 in (ROUTE64 · Hoppy)* / *VPN with a public IPv4 of your own (a company)* /
+  *A public IPv4 + IPv6 of your own (a company)*) — with the teal tunnel **`e_vpn_up`** out of the server through the router's lane (the
+  gates stay shut; its label per level too: *VPN tunnel · IPv6 in* / *· IPv4 in* / *· IPv4 + IPv6 in* — a line's label can follow the view
+  now, `labelWhen` on an edge as on a box) and **`e_vpn_run`** up into the internet; the friend's VPN is **`mullvad`** (the mole badge) with
+  `e_vpn_in` / `e_vpn_out`, in `v6` only. What goes with a level: the direct IPv6 way `e_v6` (kept for `pf`: the IPv6 friend still goes
+  direct), the blocked IPv4 way `e_v4`, the IPv4-only phone's own pipe (`v6` only: its traffic goes through Mullvad), the router's
+  port-forward `e_pf_b` and your line to its note. The notes follow the level (`labelWhen`): the IPv6 note (*an IPv4-only friend needs a
+  VPN with IPv6* / *gets in over the VPN's IPv4*), the fire-wall note (*Direct IPv6 through a tunnel — nothing to open on your router: the
+  tunnel goes outwards, and visitors come in through it; works on the move too*), the router note (*No router settings: the VPN's public
+  IPv4 forwards 443 to your server through the tunnel — behind CGNAT too*). The phonebooks' entries carry the tunnel's addresses per level
+  and per scenario (nested `entryWhen`, FR143's way: the tunnel's addresses do not change after a reinstall); on DuckDNS with `pf` on the
+  port-forward route the server's updater line is hidden (the VPN's IPv4 never changes: set once, by hand). Addresses are documentation
+  ones only: *203.0.113.9*, *2001:db8:64::1*.
+  **The fine print with the providers** — one box per level, top right (`vpnnote_v6`, `vpnnote_pf`, `vpnnote_v6pf`): each line a provider
+  with its exact plan and price, and at the bottom the plans' pages as **links** (a box may end in `links: [{text, href}]`, drawn as blue
+  lines in both renderers; in the editor a click opens the page in a new tab and selects nothing). As the providers' own pages said on
+  2026-11-12 (read by three research agents; what a site refused to serve is marked): **`v6`**, for the friend's phone — Mullvad €5/mo (the
+  one plan, 5 devices), IVPN Standard $6/mo (5 devices; its terms forbid sharing an account), AirVPN €7/mo or €49/yr (5 connections), OVPN
+  from €4.22/mo (4–7 devices), Proton VPN Plus $9.99/mo (10 devices; not on a Mac or an iPhone), Windscribe Pro $9/mo (some locations); the
+  setting *In-tunnel IPv6* is on by default on Android, off on Windows / Linux, no use on a Mac (Mullvad); for the server — ROUTE64 (free,
+  non-profit, a routed /56 over WireGuard, behind CGNAT too, best effort, no SLA) and Hoppy ($8/mo). **`pf`** — OVPN's Public IPv4 add-on
+  (€4/mo on top of a plan from €4.22/mo: a static IPv4 of your own, all ports, one device at a time; its terms say personal, non-commercial
+  use and not "to provide any service to any person" — ask them before relying on it), NordVPN's Dedicated Server add-on (about $12/mo on
+  top of a plan, from a June 2026 press release — its product page refused automated reading; you choose the ports; 443 is not on its
+  reserved list but not confirmed), GetAStatic Pro ($6/mo: unlimited open ports, 5 devices per IP; US, NL, SG). **`v6pf`** — Hoppy ($8/mo
+  1 TB, $16/mo 3 TB: a static IPv4 + an IPv6 /56, no ports blocked) and GetPublicIP ($8.99/mo per IP: an IPv4 + an IPv6, all ports,
+  32 locations). Cannot do `pf`: Mullvad, IVPN, CyberGhost, Surfshark, ExpressVPN and NordVPN's plain Dedicated IP (no forwarding at all);
+  AirVPN (ports ≥ 2048), Windscribe (1024–45000, a static IP shared by a handful), PIA (a random port, renewed every 15 minutes), Proton
+  (a random port, a 60-second lease), hide.me (dynamic, none under 10000); Perfect Privacy shut down in January 2026. Pages: Mullvad
+  [pricing](https://mullvad.net/en/pricing), [the app](https://mullvad.net/en/help/using-mullvad-vpn-app),
+  [Android](https://mullvad.net/en/help/using-mullvad-vpn-on-android), [port forwarding removed](https://mullvad.net/en/blog/removing-the-support-for-forwarded-ports),
+  [brand policy](https://mullvad.net/en/help/policy-brand-rights); IVPN [plans](https://www.ivpn.net/en/pricing/),
+  [devices](https://www.ivpn.net/knowledgebase/general/how-many-devices-or-simultaneous-connections-can-i-have-to-ivpn/),
+  [IPv6](https://www.ivpn.net/knowledgebase/general/do-you-support-ipv6/); AirVPN [plans](https://airvpn.org/plans/),
+  [port forwarding](https://airvpn.org/faq/port_forwarding/); OVPN [pricing](https://www.ovpn.com/en/pricing),
+  [Public IPv4](https://www.ovpn.com/en/features/public-ipv4), [terms](https://www.ovpn.com/en/tos); Proton [pricing](https://protonvpn.com/pricing),
+  [IPv6](https://protonvpn.com/support/prevent-ipv6-vpn-leaks), [port forwarding](https://protonvpn.com/support/port-forwarding); Windscribe
+  [Pro](https://windscribe.com/upgrade), [static IPs](https://windscribe.com/features/static-ips),
+  [port forwarding](https://windscribe.com/knowledge-base/articles/setting-up-port-forwarding); PIA
+  [dedicated IP](https://www.privateinternetaccess.com/vpn-features/dedicated-ip-vpn); NordVPN
+  [Dedicated Server](https://support.nordvpn.com/hc/en-us/articles/46022896056593), [set-up](https://support.nordvpn.com/hc/en-us/articles/46024893948305);
+  ROUTE64 [home](https://route64.org/), [terms](https://route64.org/terms/); Hoppy [pricing](https://hoppy.network/pricing/),
+  [FAQ](https://hoppy.network/docs/frequently-asked-questions/); GetPublicIP [a public IP behind CGNAT](https://getpublicip.com/cgnat-public-ip);
+  GetAStatic [plans](https://getastatic.com/).
+  **The stories** (steps 0 and 1 are each route's own; the VPN's steps slot in between them in file order, per level; a link without `;vpn=`
+  is the story without a VPN, as before): **vpn account** — you take the plan on the provider's website and download its WireGuard config,
+  a secret (`vpnconf`, a teal key *VPN config*) to keep in KeePass; the fine print appears. **tunnel** — the config goes down the cable into
+  the server; Tux takes a copy up the tunnel through the router's lane to the VPN box (*tunnel up ✓*), and **the mole**, out on top of the
+  box, hands back the address that is now the server's: the `ip4` card *Your public IPv4 (the VPN's): 203.0.113.9* (for `v6pf` with the IPv6
+  too), or for `v6` the `ip` card re-read *Your IPv6 through the tunnel: 2001:db8:64::1*; the old home-address card goes back into the server
+  where it is no longer needed; the step carries the line *# not wired: no dash step puts a VPN tunnel on the box yet*. The notes that
+  nothing needs opening show from here. **phonebook** — DuckDNS: the server's updater sends the tunnel's IPv6 as before (`v6`, `v6pf`; its own
+  IPv6 for `pf`), the VPN's IPv4 you set on the website by hand, once; a bought domain: the records by hand. **fire wall** — only for `pf` on
+  Direct IPv6 (the IPv6 friend still goes direct); its DuckDNS A-by-hand step comes after it, so only the VPN's card goes into the book.
+  **share** as before. **vpn** (`v6` only) — the IPv4-only friend switches Mullvad on (the first version's step). **friends** — `v6`: Jazz
+  over IPv6 and the mole in the cousin's place both come in through the server's tunnel; `pf`: Jazz direct through the open fire wall, the
+  cousin through the VPN's IPv4 and the tunnel; `v6pf`: both through the tunnel; on the port-forward route the one friend through the VPN.
+  **Reinstall / restore**: the config comes back (from KeePass, from the backup device) and the tunnel is up again — *the same address*, so no
+  phonebook and no fire wall (`v6`, `v6pf`; their backup and restore travel through the tunnel: the fire wall was never opened); for `pf` the
+  IPv4 side is unchanged and the server's own IPv6 is new, so the phonebook and fire-wall steps follow as without a VPN. The VM views are
+  untouched (no toggle there).
+  **Engine, both renderers:** `labelWhen` on an edge; `links` on a box; the carried things `vpnconf` and `ip4`; `{"appear": box, "top": true}`
+  (a runner comes out on a box's top edge); `docs/gen_flow_svg.py full_state()` (a state naming only some toggles is completed the way the
+  editor completes a link); a `showWhen` list may hold `null` next to values — *the toggle reads n/a here* (the VM views) — which both
+  `whenMatches` and `when_ok` take as a value. **Scripts:** `fr139` replaces the Scenario toggle in place (a view's key lists the toggles in
+  their order, `…;scenario=first;vpn=off`); `fr152` keeps a `showWhen.vpn` a later script put on its steps, as it keeps a layout; the
+  `--check` of `fr152` and `fr153` compares by content (`keep_layout.same_story`); `./dash setups --check` runs both; the port-forward
+  stories' L3 lines end in `--vpn off` now, as the matrix's cells do. **The mole** (`docs/icons.svg`): `ic-mullvad` (the badge) and the runner
+  `ic-mole` with two walk frames, drawn for this diagram after Mullvad's logo — not the official file (GPL-3.0 in Mullvad's app repository;
+  Mullvad's brand policy reserves the logo and asks for permission for commercial use — say if you would rather use the official file, or
+  drop the likeness); it is the VPN's worker on every provider's box. **Not built:** no dash step puts the tunnel on the box (the tunnel step
+  says so); the backend's web server still listens on IPv4 only, so even the IPv6 calls shown are refused today
+  (`docs/diagrams/network_explanations.md` § ipv6-duckdns). **Its matrix twin** — the four levels as an axis, `./dash run … --vpn
+  off|v6|pf|v6pf`, the box's tunnel checked — is `requirements.md` req 191.
+  **Checks:** `checks/ui_vpn.py` (the four levels in the editor: the group per route, each level's picture and story, the notes, a link
+  opening its page in a new tab, the scenarios kept, ◧; and in the matrix: the group, `--vpn <level>` on the cells that have the choice, the
+  runs filed per level); `parity_steps.py` (+ 33 views of the levels' steps, every runner animation the same in the editor and the SVG);
+  `parity_lines.py` / `parity_phonebook.py` (+ the levels' views, the tunnel's labels, the books with the tunnel's addresses);
+  `parity_cmds.py`; `ui_scenarios.py` (an IPv6 box view's link carries `;vpn=off`); `overlap_scan.py`; `smoke_all_views.py` (every view the
+  editor offers).
+  Verified (2026-11-12, the whole suite on the final state): `parity_steps.py` (147 views, 0 problems — the levels' steps' runner
+  animations, books and gates the same in the editor and the SVG, every earlier story unchanged), `ui_vpn.py` (47 checks), `ui_steps.py`,
+  `ui_scenarios.py`, `parity_lines.py`, `parity_phonebook.py`, `parity_cmds.py`, the overlap scan (378 states, no boxes overlap in any),
+  `smoke_all_views.py` (767 views, 0 errors), `./dash setups --check` (*aligned* · *step commands aligned* · *VPN story aligned*); the six
+  scripts run again leave the diagram byte-for-byte unchanged, and run on the committed diagram (no VPN toggle yet) they give exactly this
+  file; the docs SVGs re-rendered (the same but for the four sprites; `tunneling.svg` with its legend); frames of the tunnel step, the
+  levels' friends steps, the port-forward friend through the VPN and the restore through the tunnel looked at in the static picture, the
+  four whole views and the fine print with its links in the editor, the matrix page at each level. Nothing here runs a real VPN: the
+  facts are the providers' own pages, and the real check — an app run at any level — is req 191's, still to do.
+  *Changed since:* the toggle's values are the PROVIDERS now, each under its level, picked from one dropdown (FR156); the levels stay the
+  dropdown's headers, the matrix's axis and `dash --vpn`'s values. Each provider is drawn on the one side it serves: a friend's VPN with an
+  IPv6 exit (Mullvad: its mole badge `mullvad`; IVPN, AirVPN, OVPN, Proton VPN: a box of the company's own, `vpnfriend` with `e_vpnf_in` /
+  `e_vpnf_out`, and the cousin switching it on themselves), or the server's tunnel `vpnsrv` labelled with the provider (ROUTE64: IPv6 in, the
+  IPv4-only friend still bounces off the router and the caption says what would get them in; OVPN Public IPv4 / NordVPN Dedicated Server /
+  GetAStatic: IPv4 in, the IPv6 friend still direct; Hoppy / GetPublicIP: both). So no view needs two VPNs: a server tunnel with a public
+  IPv4 lets every friend in without one, and the one-account point is the friend-side plans' devices (*you can lend a friend one*). The
+  three fine-print boxes and their links are gone (the dropdown carries each provider's plan, price, side and page; the `links` box
+  field went with them, from both renderers); the reinstall's tunnel
+  step is titled *The tunnel again: the same address*, as the restore's is. A link with an old level value opens a provider of that level
+  (`aliases`: `v6`, `mullvad` → Mullvad, `pf` → OVPN Public IPv4, `v6pf` → Hoppy). The script writes 92 steps.
+
+- **FR155. Hovering a toggle that offers no choice says why.** (User: *If I hover over n/a with the mouse I want a short textbox to pop up
+  that explains why that option does not add value for the given configuration (for vpn), whereas for name I want it to explain why the
+  option is not available. E.g. in `setup-map;method=cable;net=0a;reach=tailscale;scenario=first;step=4`.*) A toggle may carry `naWhy`,
+  resolved per view the way `labelWhen` is (`{toggle: {value: text}}`, nested for a second toggle — the VM views of the direct routes:
+  `reach → ipv6 → method → vm`); where the toggle offers nothing, its *— n/a* gets `cursor: help` and, on hover, the editor's help box
+  (*Name — n/a*, then the text), gone when the mouse leaves; the matrix page puts the same text in the n/a's `title`. The texts: VPN — why no
+  level adds anything there (Tailscale's relay / Cloudflare's tunnel already let every friend in, behind CGNAT too; .onion comes in
+  through Tor; the VM views have no router and no IPv4-only friend); Name — why there is no choice (Tailscale Funnel serves only the name it
+  gives; a .onion address is made from the server's own key); Scenario — no story yet (.onion) or only the first install told (port-forward);
+  Network — the VM uses your computer's network. The VPN's own n/a is its dimmed dropdown since FR156 (the same text on its button).
+  **Check:** `checks/ui_na_help.py` (every case: no box before the hover, the right text on it, gone after; the bar rebuilt by a click keeps
+  it; the matrix's titles are the diagram's texts). Verified 2026-11-12: 38 checks, 0 problems.
+
+- **FR156. The VPN toggle is one dropdown: the four options, the providers indented under each, what doesn't apply grayed with the reason
+  on hover.** (User: *You now have a long box explaining the vpn options. I want 1 dropdown with the 4 options, e.g. no vpn, yes ipv6, yes
+  port forwarding and yes ipv6+port forwarding, and below each of them I want indented the provider, plan and cost per month as an option to
+  select. You're never able to select conceptually only the option "yes port forwarding" itself, only the actual providers below it. Also
+  if a conceptual option like "yes ipv6" is not applicable / adding value for the given setup, you need to gray it out in that dropdown, and
+  if the user hovers over it (or its actual company options), it should explain in a pop-up text why that option is not applicable.*)
+  **The toggle** (`kind: "select"`, written by `checks/fr153_vpn_steps_apply.py`): `groups` = the three levels (`v6`, `pf`, `v6pf`, each
+  with a `help`), `options` = *No VPN* (`off`, no group) and the providers (eleven; fourteen since FR157), each `{value, group, label: "provider · plan · price a
+  month", side: "your friend's phone" | "your server", help, href}` — `v6`: Mullvad · one plan · €5/mo, IVPN · Standard · $6/mo, AirVPN · 1
+  month · €7/mo, OVPN · 36 months · €4.22/mo, Proton VPN · Plus · $9.99/mo (friend's phone), ROUTE64 · IPv6 tunnel · free (server); `pf`:
+  OVPN · Public IPv4 add-on · €4/mo + plan from €4.22/mo, NordVPN · Dedicated Server add-on · ≈$12/mo + plan, GetAStatic · Pro · $6/mo;
+  `v6pf`: Hoppy · Standard · $8/mo, GetPublicIP · per IP · $8.99/mo (the facts and their pages: FR153). `optionsWhen` offers them per view
+  as the levels were (Direct IPv6: all; Port-forward: No VPN + `pf` + `v6pf`; elsewhere nothing); `groupWhy` says why a level is grayed
+  where the toggle itself applies (*Yes · IPv6* on the port-forward route: every friend already gets in over IPv4 — IPv6 alone adds
+  nothing); else the toggle's `naWhy` (FR155) is the reason. All providers share one layout (`sameLayout`), so a view's key canonicalises to
+  `vpn=off` as before.
+  **The editor** (`flow.js` `selectToggle` / `openSel`, `flow.html` `.selbtn` / `.selpanel`): in the toggle bar a button *No VPN ▾* or
+  *Yes · port forwarding: OVPN · Public IPv4 add-on · … ▾*; a click opens a panel under it: *No VPN*, then each level's header (small caps,
+  never a choice — a click on it does nothing) with its providers indented under it, each row the label, the side it is for and ↗ (its page
+  in a new tab; picks nothing); ✓ on the current one. A provider picked closes the panel and changes the view like a toggle button (the
+  step kept, a story's last step to the new story's last, FR148). What the view doesn't offer is grayed (`.off`, `cursor: help`): its
+  header and its providers, and hovering any of them shows the help box beside the panel — *Yes · IPv6 — not applicable here* and the
+  reason; a grayed provider can't be picked. A provider or a live header hovered says what it gives. In a view where the toggle doesn't
+  apply at all (Tailscale, Cloudflare, .onion, the VM), the button is dimmed and says why on hover, the three levels and all providers are
+  grayed with the view's reason, and *No VPN* is the current one (the picture is the one without a VPN). Escape or a click elsewhere closes
+  the panel; on a short window it scrolls within the space below its button. The static renderer has no toggle bar: nothing to mirror there (a state names its provider, `full_state` resolves aliases).
+  **The matrix stays per level:** ◧ maps the provider to its level (`vpn=pf` for OVPN Public IPv4), the matrix's chips are the four levels
+  (the dropdown's headers), `dash --vpn off|v6|pf|v6pf` unchanged (req 191); its alignment check compares the catalog's levels with the
+  toggle's groups (`./dash setups --check`, `app.js`).
+  **Checks:** `checks/ui_vpn.py` (rewritten: the panel's order and indentation, labels, sides and links; a header picks nothing; hover help
+  beside the panel; Escape / click elsewhere; ↗ opens the page and picks nothing; each role's picture and story — Mullvad with the mole,
+  IVPN's own box, ROUTE64, OVPN Public IPv4's 9 steps, Hoppy and its restore; old level links; the port-forward route's grayed *Yes ·
+  IPv6* with its reason on the header and on its providers, unpickable; the six views where nothing applies; the matrix per level);
+  `ui_na_help.py` (the VPN's dimmed button); `parity_steps.py` / `parity_lines.py` / `parity_phonebook.py` (their VPN views name providers
+  of every role now, and one old level link).
+  Verified (2026-11-12, the final state): `ui_vpn.py` 101 checks, `ui_na_help.py` 38, `ui_steps`, `ui_scenarios`, `ui_controls`,
+  `parity_steps` (152 views), `parity_lines`, `parity_phonebook`, `parity_cmds` — 0 problems each; the overlap scan 864 states, no boxes
+  overlap; `smoke_all_views.py` 1739 views, 0 errors; `./dash setups --check` aligned; the six scripts idempotent. Looked at: the open
+  dropdown on Direct IPv6, on port-forward (*Yes · IPv6* grayed, its reason on hover) and on Tailscale (all levels grayed, *No VPN*
+  current), IVPN's and ROUTE64's whole views, the panel in a 500 px window.
+
+- **FR157. Your own small server as the tunnel's far end: three rented servers under *Yes · IPv6 + port forwarding*.** (User, asking
+  whether OVPN's €4 + €4.22 belongs under *IPv6 + port forwarding* — it doesn't: its add-on is a fixed IPv4 only, and OVPN documents no
+  inbound IPv6, its IPv6 changing on every connect — then pasting the OpenVPN project's IPv6 page: *is this enough?* — no, that page is the
+  software's, not OVPN's; but it shows how to do it yourself — then: *Continue*, on the offer to add rented servers as options.) A small
+  server (VPS) with a public IPv4 and IPv6 does what Hoppy and GetPublicIP sell: your server dials out to it over WireGuard and it forwards
+  TCP 443 on both its addresses down the tunnel; a routed IPv6 block lets your server have IPv6 addresses of its own instead. You set it up
+  and keep it updated yourself (no dash step does it, as for every provider). As the providers' own pages said on 2026-12-02 (read by two
+  research agents):
+  - **netcup · VPS pico, 12 months · €2.21/mo** — VPS pico G11.5s, €2.21 a month incl. 19% VAT, 12-month minimum, billed yearly, no setup
+    fee, Nuremberg only, one per customer; a public IPv4 and an IPv6 /64; no traffic cap (throttled to 100 Mbit/s when the last 24 hours
+    average more). [page](https://www.netcup.com/en/server/vps/vps-pico-g11.5s-iv-12m-nue)
+  - **DigitalOcean · Basic Droplet 512 MiB · $4/mo** — billed per second (at most 672 h a month), tax added in some countries; its own
+    public IPv4 and 16 IPv6 addresses; 500 GiB out a month, $0.01 per GiB more, inbound free; its policy forbids open proxies, not your own
+    tunnel. [page](https://www.digitalocean.com/pricing/droplets)
+  - **Linode (Akamai) · Nanode 1 GB · $5/mo** — no term; one public IPv4 and one IPv6 address, plus a routed /64 or /56 you add yourself in
+    Cloud Manager (the one that documents a routed block for your server's own addresses); 1 TB out, $0.005 per GB more.
+    [page](https://www.akamai.com/cloud/pricing/cpu) (it refuses scripted reads; a browser opens it).
+  **Left out**, and why: Hetzner Cloud (CPX02 €6.49/mo excl. VAT in Germany, €5.49 in Helsinki; the cheaper CX23 *currently not
+  available*) — dearer than Hoppy; OVHcloud VPS-1 (the page says from €4.53 incl. VAT, its order API €6.49 / €5.52 on 12 months — unclear;
+  one IPv6 address, /128); IONOS VPS S+ (€5/mo + €10 setup, an IPv6 /80); Scaleway Stardust (about €0.43 + €3.65 for the IPv4 + storage,
+  its own docs say the /64 is routed; most of its pages refused reading); Contabo Cloud VPS 4 (€4.40 only on 24 months); Vultr ($3.50 in
+  one location, $5 elsewhere; its pages refused reading, prices from its API); AWS Lightsail ($5, one IPv6 address); Oracle Cloud's Always
+  Free (free, a public IPv4 and a /64 subnet — but a credit card is required, and an instance whose CPU, network and memory stay under 20%
+  for 7 days *may be reclaimed*: a relay for one home server would look idle).
+  **The picture:** each is a `v6pf` provider (`v6pf-netcup`, `v6pf-digitalocean`, `v6pf-linode`), drawn and told like Hoppy — the account
+  step says you rent it and set it up yourself, its box reads *netcup · your own VPS (you run it)*. Two shared texts now fit both kinds:
+  the tunnel step's *tunnel up ✓ IPv4 + IPv6 come in through it* (was *all ports, both ways* — a VPS forwards what you choose), and the
+  port-forward friend's caption *whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not
+  what*; the level's help: *a public IPv4 and IPv6 for your server — from a service, or from a small server you rent and run yourself*.
+  The matrix and dash are unchanged (still level `v6pf`). The script writes 104 VPN steps.
+  **Checks:** `ui_vpn.py` (+ the three servers under their level, netcup's picture; its click-elsewhere point now follows the panel's size);
+  `parity_steps.py` (+ netcup's account, tunnel and friends steps, Linode on the port-forward route) and `parity_lines.py` (+ DigitalOcean).
+  Verified (2026-12-02, the final state): `ui_vpn.py` 103 checks, `ui_na_help`, `ui_steps`, `ui_scenarios`, `ui_controls`, `parity_steps`
+  (156 views), `parity_lines`, `parity_phonebook`, `parity_cmds` — 0 problems each; overlap scan 1080 states, no boxes overlap;
+  `smoke_all_views.py` 2171 views, 0 errors; `./dash setups --check` aligned; the six scripts idempotent; `test_vpn_gate.py` (101) and the
+  other dash tests pass; the docs SVGs = HEAD's but for the sprites. Looked at: the open dropdown with the three servers and netcup's help,
+  netcup's account step and whole view.
+
+- **FR158. Cloudflare's token comes from the company, not from a dashed line to a note.** (User, on
+  `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first;step=5`: *the Cloudflare token is fetched via a dashed line
+  instead of from the company icon bottom right, as with Tailscale; I don't know the exact Cloudflare steps regarding the safes, the fire
+  and the shelf.*) **The line:** `e4cf`, your computer ↔ Cloudflare's cloud, routed like Tailscale's `e4` (down from the laptop, along the
+  bottom under the router, up into the cloud: `so` 648, `mo` 382, `eo` 21), box views of the bought-domain route only; the token box
+  `cftoken` and its dashed lines `e_cf_you` / `e_cf_tok` are no longer in any step's `show` list, so step mode never draws them (the
+  whole view keeps them). **Step 1 token** (my call on what happens at the company): Mario runs `e4cf` to Cloudflare (*account ✓*);
+  the ledge appears (FR128) — **safe A holds two copies of the tunnel token** (one stays: the tunnel exists at Cloudflare; one is for
+  you), **the shelf's top board your domain** (added to the account in step 0), **safe B empty, the fire bowl out** — a tunnel token is
+  not used up, unlike Tailscale's one-time key, so nothing is burned and nothing needs a key to open: *tunnel made ✓* above A, A opens,
+  Mario takes a token, shuts A, a KeePass vault appears, he opens it and **puts the token in** (`{"put": "token", "in": "vault"}` — new:
+  into what he holds, FR161's `holds`), shuts it, walks down, the scene fades, he runs home and the vault goes onto your computer's
+  screen as before. The step shows Cloudflare, the internet and the way between them from here on (as `ts0`). Scripts:
+  `checks/fr145_cloudflare_steps_apply.py` (`put`s the line; the step).
+- **FR159. The USB stick moves only when it really goes from one computer to the other.** (User: *the USB stick light keeps going up
+  and down all the time; it must only move when it really goes from the controller PC to the target PC, and back when it really goes
+  back, e.g. with the password from the built SelfPrivacy device.*) The NT10 loop (`usbTrip`) is drawn in the **whole view only**
+  (`step=all`, no story). In a **story step** the stick is a **plan track** (`stick` in `ACT_ITEMS`: the `ic-usb` badge in a dark
+  circle, the radius `usbS` × the line's width as NT12): it is **parked** at the start of the USB line when a story begins (the
+  controller computer's side) and **rides the line under the runner** whenever a runner runs that line (`{"run": "e_usb"}`, with or
+  without `back` — the stick's own motion starts when the runner reaches its line, so a `run` of several lines works), from one end to
+  the other, and **stays where it was left** into the next steps (`end.stick`): to the server with the install light (the install step),
+  back to your computer when Mario goes home (the keep-the-key step, the share step), to the server again in a restore. The plan is
+  never empty where a USB line is drawn (the stick's track alone counts). Mirrored in `docs/gen_flow_svg.py` (`STK`, `track_svg`'s
+  stick look, the `usb_trip_svg` guard). Checked by `parity_steps.py` in every USB view (the stick's track is one more animateMotion).
+- **FR160. The limits per plan are back in the stories, with the numbers.** (User: *the disadvantages of the methods disappeared from
+  the overview — Tailscale and Cloudflare, which has free vs buy-a-domain; I want again a small window with warnings naming the
+  limitations per tier / subscription / choice that affect SelfPrivacy use; I don't know the numbers.*) The warning boxes (FR107 /
+  FR111) existed but no step's `show` list named them, so step mode (the union of the `show` lists) never drew them. Now the first
+  step of every scenario shows its route's box — `tswarn` (ts0, tsr0 via ts0's list, tsb0), new **`cfwarn`** (cf0, cfr0, cfs0),
+  `trywarn` (tc0, tcr0, tcs0), `duckwarn` (v6d0, pfd0) — so it stays in the picture through the story. Their texts, from the
+  companies' own pages read on 2026-12-02 (Tailscale: Funnel docs + pricing; Cloudflare: plan limits, 524 timeout, Quick-Tunnel docs,
+  CDN terms; the `tswarn` / `trywarn` texts are set by hand in the JSON — the scripts keep an existing box's label; the reinstall line
+  of the old `tswarn` is gone, the stories tell it):
+  - **`tswarn` — Free Tailscale Funnel = at a company:** needs a Tailscale account (Google/GitHub/… login); **Personal plan: free for
+    up to 6 users, devices unlimited; Standard $8 · Premium $18 a user a month**; address `selfprivacy.<tailnet>.ts.net` (no own
+    domain); switch Funnel on once, in your browser; still beta; **one name only → the app's API**, not the cloud. / git. / matrix. /
+    meet. services; **public ports 443 · 8443 · 10000 only, HTTPS only**; **bandwidth limited (no number published)**: not for big
+    files or video; a new name can take ~10 min to work; the relay passes your traffic on but can't read it (the encryption ends on
+    your server).
+  - **`cfwarn` — Free Cloudflare Tunnel = at a company** (new, bought-domain route, at `tswarn`'s spot): needs a Cloudflare account +
+    a domain (€/yr); the domain's nameservers move to Cloudflare (its phonebook lives there from then on); **Cloudflare ends the
+    encryption: it can read everything that passes**; **free plan: uploads max 100 MB; a request is cut off after 125 s (error
+    524)**; **HTTPS only, no UDP: Jitsi's audio/video can't go through the tunnel**, only its web page; mostly video / big files:
+    Cloudflare may limit such a site (its terms); a leaked token lets someone else run your tunnel: refresh it on the tunnel's page.
+  - **`trywarn` — Free quick tunnel = for TESTING only:** as FR107 (random name on every restart, no uptime guarantee, 200 requests
+    at once, no SSE, no cap published) + **the free plan's limits too: 100 MB uploads, 125 s, no UDP (Jitsi video)**.
+  - **`duckwarn`**: unchanged (FR107), now shown by the DuckDNS stories' first step.
+  (Upload sizes: 100 MB Free and Pro, 200 MB Business, up to 5 GB Enterprise; only the free one is named.)
+- **FR161. The backup device is a vault of stamped copies; the oldest burns; a restore takes the newest out.** (User: *a big laptop
+  with a big vault in it, in which small laptops with a date stamp are stored as backups — a copy of the state made at a certain
+  time; a small fire at the bottom of the vault, the oldest laptop burned each time: backups are not infinite; at restore show what
+  is fetched from the vault, including the KeePass data of that moment that sits inside the backed-up laptop, and that it is put back
+  to restore the setup.*) **The box:** `backupdev` / `backupdev6` grew to 190 × 226 (`backupdev` at (1000, −95), `backupdev6` at
+  (1040, −345), above the DuckDNS book — layout keys are kept by the scripts, so these are JSON edits). **The vault (archive):** drawn
+  in the big laptop over its screen, extended down to the hinge (`ARCH`: a dark safe body, its door swung open to the left with the
+  yellow keyhole, three **slots** top to bottom, a **fire bowl** at the bottom with three flames that flare up when a copy falls in);
+  a story's first step declares it — `"archive": {"at": "backupdev", "keep": 3, "snaps": ["Nov 29 03:00", "Nov 30 03:00", "Dec 1
+  03:00"]}` (oldest first) — and every later step gets it from the step before (`end.archive`: the rows, their slots, what lies in
+  them, the fire's level). **The copy:** `snap`, a small green laptop (*backup* tag) carried low on Mario's left, with a **date stamp**
+  beside it (`texts.snap`, *Dec 2 03:00* in the stories: *every night at the time you set, 03:00 here*) and **what lies in it drawn on
+  its screen** (`holds: "snap"`: the KeePass vault, with the server's key in it — nested `inside`, both renderers). **Backup step** (every
+  route's restore scenario): the copy comes out of the server (`{"get": "snap", "from": "server"}`), the vault is filled as before and
+  **put in the copy** (`{"put": "vault", "in": "snap"}`), the copy travels the route to the backup device and **goes into the vault**
+  (`{"put": "snap", "in": "backupdev"}`): it flies to the top slot, the older copies shift down one slot, **the one past `keep` drops
+  into the fire** (shrinks, fades, the flames flare) — *backups are not kept for ever*. **Restore step:** the light and **a copy of the
+  newest copy** come out of the vault (`{"get": "snap", "from": "backupdev"}` — the row stays; the stamp comes along), back the route;
+  at the rebuilt server Mario **takes the vault out of the copy** (`{"take": "vault", "from": "snap"}`), puts the copy in the server
+  (its state), opens the vault and puts back what it held: the server's own key (Tailscale — *the same machine*), the DuckDNS token
+  (IPv6 + DuckDNS), the tunnel token (Cloudflare — *the same tunnel*); the quick-tunnel and bought-domain-IPv6 copies hold no vault.
+  The VPN script's restore copies (`vp*s0` / `vp*s2`) inherit all of it (their caption substrings unchanged). Engine: `ARCH`, `archGeo`,
+  the archive init, `put … in <held thing>`, `take … from <held thing>` (generalised from the vault), `get snap from <archive box>`,
+  `put snap in <archive box>`, nested `inside` on tracks and stored things, `end.archive` — in `flow.js` and `docs/gen_flow_svg.py`.
+  **Checks** (2026-12-02, the final state): `parity_steps.py` 157 views, 0 problems, no page errors; the rest of the suite and
+  `./dash setups --check` as the handover says. Looked at: the copy going into the vault and *Nov 29* falling into the fire, the
+  restore's copy coming out with its stamp, the vault and the key at the rebuilt server, Cloudflare's safe scene, the stick parked and
+  riding, the four warning boxes in their first steps, the three restore views whole.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 
@@ -1748,7 +2066,8 @@ text balloon or line offset in the diagram JSON is touched; only how links are d
   (55–90 %) and waits at the start. Plain SVG `<animateMotion>` along the drawn route (follows any re-routing), the
   same markup in the live page and the static SVG (`usb_trip_svg`); not clickable; hidden when the viewer prefers
   reduced motion (CSS media query, also inside the static SVG). Verified with the SVG timeline paused at 0.3 /
-  0.9 / 1.7 / 2.6 / 3.1 / 4.2 / 5.6 s.
+  0.9 / 1.7 / 2.6 / 3.1 / 4.2 / 5.6 s. *Changed since:* the loop runs in the whole view only; in a story step the stick moves only
+  under a runner on its line, and stays where it was left (FR159).
 - **NT11. A LAN link's sleeve is drawn as a LAN cable** *(look superseded by NT13)*. (User: *change the encapsulating LAN tunnel to an
   encapsulating LAN cable*; agreed reasoning: a cable with RJ45 plugs is recognised without a legend, while a pipe
   around a pipe reads as "a tunnel inside a tunnel".) For `kind` `cable` / `lan` the NT1 sleeve is no longer a

@@ -79,7 +79,7 @@ d.run_l3_flutter = lambda *a, **k: (calls.append(k), {"run_id": "x", "status": "
 entry = {"id": "L3.connect.desktop", "client": "desktop"}
 def dispatch(route_ok, tls_rc, allow):
     calls.clear()
-    d.verify_reach_route = lambda t, r: (route_ok, {"host": "api.example.nl"}, "" if route_ok else "port-forward: mismatch")
+    d.verify_reach_route = lambda t, r, vpn=None: (route_ok, {"host": "api.example.nl"}, "" if route_ok else "port-forward: mismatch")
     d._sh = lambda cmd, timeout=None: types.SimpleNamespace(returncode=tls_rc, stdout="", stderr="SSL certificate problem" if tls_rc else "")
     base = {"reach_row": "portfwd-buy", "state_hash": "s"}
     with contextlib.redirect_stdout(io.StringIO()) as out:

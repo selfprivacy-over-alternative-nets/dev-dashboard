@@ -1,7 +1,7 @@
 # anchors.py '<state json>' id… → each node's anchor box (the drawn icon / book) in that view
 import sys, json
 sys.path.insert(0, "docs"); import gen_flow_svg as G
-st = json.loads(sys.argv[1]); d = json.load(open("docs/diagrams/setup-map.json"))
+d = json.load(open("docs/diagrams/setup-map.json")); st = G.full_state(d["meta"]["toggles"], json.loads(sys.argv[1]))   # FR153: a state that names only some toggles is completed like a link
 nodes = d["nodes"]; by = {n["id"]: n for n in nodes}
 vis = [n for n in nodes if G.shown(n, st)]; ids = {n["id"] for n in vis}
 for i in sys.argv[2:]:

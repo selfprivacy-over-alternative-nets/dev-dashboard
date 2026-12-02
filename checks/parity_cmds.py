@@ -22,7 +22,7 @@ with sync_playwright() as p:
     cell = lambda eid, setup, row=None: pg.evaluate("([e, s, r]) => cellCmd([...CATALOG.installs, ...CATALOG.reaches, ...CATALOG.tests].find(x => x.id === e), s, r ? CATALOG.reach_rows.find(x => x.id === r) : undefined)", [eid, setup, row])
     for s in cat["setups"]:
         for nm in ("duckdns", "buy"):
-            st = {"method": s["method"], "net": s.get("net"), "reach": "portfwd", "name": nm, "scenario": None}
+            st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "portfwd", "name": nm})   # (FR153: completed like a link)
             steps = [x for x in d["steps"] if G.when_ok(x.get("showWhen"), st)]
             view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=portfwd;name={nm}"
             check(len(steps) == 6, f"{view}: a six-step story ({len(steps)})")

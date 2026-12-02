@@ -11,16 +11,23 @@ SC = ["first", "reinstall", "restore"]
 # the Scenario toggle — Tailscale views only; all three share one layout, so a box hidden in a view stays hidden in all three
 tg = {"id": "scenario", "label": "Scenario", "default": "first",
       "options": [{"label": "First install", "value": "first"}, {"label": "Reinstall", "value": "reinstall"}, {"label": "Restore a backup", "value": "restore"}],
-      "optionsWhen": {"reach": {"tailscale": SC}}, "sameLayout": [SC]}
-d["meta"]["toggles"] = [t for t in d["meta"]["toggles"] if t["id"] != "scenario"] + [tg]
+      "optionsWhen": {"reach": {"tailscale": SC}}, "sameLayout": [SC],
+      # FR155: why the toggle reads "— n/a" (hover): the routes with no story per scenario
+      "naWhy": {"reach": {"portfwd": "Not available: only the first install is told for the port-forward route so far — its reinstall and restore stories are not drawn yet.",
+                          "onion": "Not available: the .onion route has no story yet, so there is nothing to tell per scenario."}}}
+_tgs = d["meta"]["toggles"]   # (FR153: replaced IN PLACE — a view's key lists the toggles in their order, so a re-run must not move this one behind a later toggle)
+d["meta"]["toggles"] = [tg if t["id"] == "scenario" else t for t in _tgs] if any(t["id"] == "scenario" for t in _tgs) else _tgs + [tg]
 # a Tailscale view's key now ends in ;scenario=first (FR113 hideIn)
 for o in d["nodes"] + d["edges"]:
     if o.get("hideIn"):
         o["hideIn"] = [k + ";scenario=first" if "reach=tailscale" in k and "scenario=" not in k else k for k in o["hideIn"]]
 when = lambda s: {"reach": ["tailscale"], "scenario": [s]}
-# FR140: your SelfPrivacy backup device — a laptop above the internet (left of your friend's lookup line), on its own pipe
+# FR140: your SelfPrivacy backup device — a laptop above the internet (left of your friend's lookup line), on its own pipe; FR161: a big one, with
+# a vault in it that keeps the last three stamped copies of the server's state and burns the oldest
 put(d["nodes"], {"id": "backupdev", "label": "SelfPrivacy\nbackup device", "nodeType": "device", "icon": "laptop", "color": "green",
-                 "x": 1000, "y": -10, "w": 137, "h": 167, "showWhen": when("restore")})
+                 "x": 1000, "y": -95, "w": 190, "h": 226, "showWhen": when("restore")})
+STAMP_NEW = "Dec 2 03:00"   # FR161: tonight's copy, and what the vault already holds (oldest first) — the stamps the story shows
+ARCHIVE = {"at": "backupdev", "keep": 3, "snaps": ["Nov 29 03:00", "Nov 30 03:00", "Dec 1 03:00"]}
 put(d["edges"], {"id": "e_backup", "from": "backupdev", "to": "inet", "kind": "pipe", "role": "tunnel", "color": "#8b949e", "label": "", "_H": True,   # out of its right side, into
                  "showWhen": when("restore")})   # the internet's left (clear of the label and of your friend's lookup line, which comes down into its top)
 # the first install is one scenario of three
@@ -50,27 +57,32 @@ d["steps"] += [
      "caption": "Tailscale's helper writes your name in its phonebook again. It points to Tailscale's relay, which now passes "
                 "visitors on to your new server.",
      "play": copy.deepcopy(S["ts2"]["play"])},
-    # FR140: restore from a backup — the backup and a KeePass vault with the server's own key go through Tailscale over the
-    # internet to the backup device's screen; the server burns down; the install light, the backup and the vault come back
-    # from the backup device, the server is built up again and gets its data and its own key back: the same machine
+    # FR140 / FR161: restore from a backup — a stamped copy of the server's state (a small laptop), with the KeePass vault of that moment
+    # (the server's own key in it) on its screen, goes through Tailscale over the internet into the vault of the backup device, which
+    # keeps the last three and burns the oldest; the server burns down; the install light and a copy of the newest copy come back from
+    # the vault, the server is built up again and gets its state and its own key back: the same machine
     {"id": "tsb0", "showWhen": when("restore"), "label": "backup", "title": "Back up to your backup device",
-     "show": ["you", "server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up", "relayTS", "e_ts_run", "inet", "backupdev", "e_backup"],
-     "caption": "Your SelfPrivacy server makes a backup, and you lock a copy of its own key in a KeePass vault (planned: round0 R2). "
-                "Both go through Tailscale over the internet to your SelfPrivacy backup device, which keeps them on its screen.",
-     "play": [{"run": ["e_cable", "e_usb"]}, {"appear": "server"}, {"get": "backup", "from": "server"},
-              {"get": "vault"}, {"open": "vault"}, {"copy": "idkey", "from": "server", "in": "vault"}, {"close": "vault"},
+     "show": ["you", "server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up", "relayTS", "e_ts_run", "inet", "backupdev", "e_backup", "tswarn"],
+     "texts": {"snap": STAMP_NEW}, "archive": ARCHIVE,
+     "caption": "Every night at the time you set (03:00 here) your SelfPrivacy server makes a stamped copy of its state, and your KeePass vault of "
+                "that moment — with a copy of the server's own key (planned: round0 R2) — goes in with it. The copy goes through Tailscale over the "
+                "internet into the vault of your SelfPrivacy backup device, which keeps the last three: when a new one comes in, the oldest goes "
+                "into the fire. Backups are not kept for ever.",
+     "play": [{"run": ["e_cable", "e_usb"]}, {"appear": "server"}, {"get": "snap", "from": "server"},
+              {"get": "vault"}, {"open": "vault"}, {"copy": "idkey", "from": "server", "in": "vault"}, {"close": "vault"}, {"put": "vault", "in": "snap"},
               {"run": "e_ts_up"}, {"run": "e_ts_run"}, {"run": "e_backup", "back": True},
-              {"put": "backup", "in": "backupdev", "screen": "left"}, {"put": "vault", "in": "backupdev", "screen": "right"}, {"wait": 0.8}]},
+              {"put": "snap", "in": "backupdev"}, {"wait": 1.4}]},
     {"id": "tsb1", "showWhen": when("restore"), "label": "fire", "title": "Your server is lost", "show": [],
      "caption": "Then disaster: your server burns down (or it is stolen, or it breaks). What it held is now only on your backup device.",
      "play": [{"burn": "server"}, {"wait": 0.6}]},
     {"id": "tsb2", "showWhen": when("restore"), "label": "restore", "title": "Restore from the backup", "show": [],
-     "caption": "You install again, from the backup device: the install light, the backup and the KeePass vault go back to where "
-                "the server stood. The server is built up again and gets its data back from the backup and its own key from KeePass, "
-                "so Tailscale knows it as the same machine: the same name and address, nothing to clean out.",
-     "play": [{"get": "light", "from": "backupdev"}, {"get": "backup", "from": "backupdev"}, {"get": "vault", "from": "backupdev"},
+     "caption": "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come out of its "
+                "vault and go back the same way, to where the server stood. The server is built up again and gets its state back from the copy; "
+                "the KeePass vault that was inside gives back its own key, so Tailscale knows it as the same machine: the same name and address, "
+                "nothing to clean out.",
+     "play": [{"get": "light", "from": "backupdev"}, {"get": "snap", "from": "backupdev"},
               {"run": "e_backup"}, {"run": "e_ts_run", "back": True}, {"run": "e_ts_up", "back": True},
-              {"hammer": 3, "at": "server"}, {"put": "backup", "in": "server"},
+              {"hammer": 3, "at": "server"}, {"take": "vault", "from": "snap"}, {"put": "snap", "in": "server"},
               {"open": "vault"}, {"take": "idkey", "from": "vault"}, {"put": "idkey", "in": "server"}, {"close": "vault"}, {"wait": 1}]},
 ]
 json.dump(d, open(p, "w"), indent=2, ensure_ascii=False, sort_keys=True)

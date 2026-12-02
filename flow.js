@@ -23,7 +23,7 @@
   };
   const COLOR_KEYS = Object.keys(PALETTE);
   const ICONS = ["laptop", "server", "router", "cloud", "phone", "usb", "ethernet", "wifi", "safe", "relay",
-    "tor", "onion", "gear", "block", "pipe", "gate", "warn", "tag", "cart", "tornode", "doc", "port", "barrier", "key", "mario", "yoshi", "jazz", "cousin"];
+    "tor", "onion", "gear", "block", "pipe", "gate", "warn", "tag", "cart", "tornode", "doc", "port", "barrier", "key", "mario", "yoshi", "jazz", "cousin", "mullvad", "mole"];
   const EDGE_KINDS = ["plain", "cable", "wifi", "usb", "lan", "internet", "tunnel", "tor"];
 
   const $ = (id) => document.getElementById(id);
@@ -599,6 +599,7 @@
   // FR122: the entry text, per view: n.entryWhen = { toggle: { value: "entry" } } (like optionsWhen), else n.entry
   // FR141: a value may itself be { toggle: { value: entry }, entry: fallback } — the entry by one more toggle (the scenario)
   const isStr = (v) => typeof v === "string";
+  const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));   // FR155: a text into the help box
   const pickWhen = (w, fb, ok = isStr) => { for (const t in w) { if (t === fb) continue; const v = (w[t] || {})[S.toggle[t]];   // {toggle: {value: text}} (FR141: nested; `fb` = the fallback key; FR152: `ok` says what counts as a value)
       if (ok(v)) return v; if (v && typeof v === "object" && !Array.isArray(v)) { const r = pickWhen(v, fb, ok); if (r != null) return r; } }
     return ok(w[fb]) ? w[fb] : null; };
@@ -1117,22 +1118,32 @@
     token:   { icon: "key", color: "#f97316", dx: -14, dy: -32, tag: "DuckDNS token" },   // FR141: a token that is not used up (DuckDNS)
     idkey:   { icon: "key", color: "#3fb950", dx: -14, dy: -32, tag: "own key" },
     light:   { light: true, color: "#fff3a0", dx: 20, dy: -32 },   // (FR140: right of the vault above its head)
-    vault:   { vault: "keepass", color: "#c9d1d9", dx: 0, dy: -40 },   // FR130: a small safe locked with the KeePass logo, above its head
+    vault:   { vault: "keepass", color: "#c9d1d9", dx: 0, dy: -40, holds: "vault" },   // FR130: a small safe locked with the KeePass logo, above its head (FR161: it holds things — `put … in vault`)
     ip:      { text: "Your SelfPrivacy IP address:\n192.42.69.314", color: "#9aa3ad", dx: 0, dy: -74 },   // FR132: two lines, the last one at dy
     domain:  { text: "selfprivacy.tail1234.ts.net", color: "#f97316", dx: 0, dy: -60 },
     answer:  { book: true, color: "#9aa3ad", dx: 0, dy: -74 },   // FR136: the address a book gives for a name — its text comes from the book's entry
     answer4: { book: true, color: "#9aa3ad", dx: 0, dy: -74 },   // FR149: the IPv4 address a book gives an IPv4-only phone (`lookup` … `as`) — its text from the step's texts
     jitsi:   { img: "jitsi", color: "#4aa3ff", dx: 0, dy: -40, tag: "Jitsi call" },   // FR136: the call — the Jitsi Meet logo on a blue badge
-    backup:  { icon: "backup", color: "#58a6ff", dx: -24, dy: -18 },   // FR140: your server's SelfPrivacy backup (low on its left, clear of the vault)
+    snap:    { icon: "laptop", color: "#3fb950", dx: -26, dy: -18, tag: "backup", holds: "snap" },   // FR161: a stamped copy of the server's state — a small laptop (low on its left, clear of the vault) that holds the KeePass vault of that moment on its screen
+    stick:   { stick: true, color: "#c9d1d9" },   // FR159: the USB stick — parked at one end of its line, or riding it under a runner (never carried; drawn like the whole view's moving stick)
     olddomain: { text: "old: selfprivacy.tail1234.ts.net", color: "#8b949e", dx: 0, dy: -60 },   // FR139: the old machine's name, still at Tailscale
     oldip:   { text: "old machine's IP address:\n192.42.69.314", color: "#8b949e", dx: 0, dy: -100 },   // FR139: …and its address (above your own IP)
+    vpnconf: { icon: "key", color: "#2dd4bf", dx: -14, dy: -32, tag: "VPN config" },   // FR153: the server's VPN configuration (a secret, kept in KeePass)
+    ip4:     { text: "Your public IPv4 (the VPN's):\n203.0.113.9", color: "#9aa3ad", dx: 0, dy: -74 },   // FR153: the address a VPN with port forwarding gives your server (a documentation address)
   };
   // FR135: the KeePass vault — a small safe (size, door inset), its door hinged left and locked with the KeePass logo (lock = the
   // logo's size); IN = where a thing lies inside it and how small (mirrored in docs/gen_flow_svg.py VAULT)
   const VAULT = { w: 34, h: 28, inset: 3, lock: 14, IN: { x: -2, y: 0, s: 0.7 } };
+  const SNAP = { IN: { x: 0, y: -1.5, s: 0.3 } };   // FR161: where a thing (the vault) lies inside a snap — on the small laptop's screen — and how small (mirrored in gen_flow_svg.py SNAP)
+  // FR161: the backup device's vault (the archive) — a big safe drawn IN the laptop (over its screen, extended down to the hinge), its door
+  // swung open to the left, the copies in slots from the top (the newest on top, `keep` of them), a fire bowl at the bottom that always burns
+  // a little and flares when the oldest copy falls in. Geometry from the laptop's screen rect (mirrored in gen_flow_svg.py ARCH / arch_geo).
+  const ARCH = { ext: 1.2857, inset: 4, slot: 17, top: 3, OPEN: -0.35, base: 0.55, keep: 3 };
+  const archGeo = (scr) => { const h = scr.h * ARCH.ext, ix = scr.x + ARCH.inset, iy = scr.y + ARCH.inset, iw = scr.w - 2 * ARCH.inset, ih = h - 2 * ARCH.inset;
+    return { x: scr.x, y: scr.y, w: scr.w, h, ix, iy, iw, ih, fire: { x: ix + iw / 2, y: iy + ih - 2 }, slot: (i) => ({ x: ix + 12, y: iy + ARCH.top + ARCH.slot * (i + 0.5) }) }; };
   const BURN_FLAMES = [[-0.34, 0.65, 0], [-0.17, 0.85, 0.3], [0, 1, 0.55], [0.17, 0.85, 0.15], [0.34, 0.65, 0.45]];   // FR140: x (of the width), size, flicker phase
-  const ACTORS = ["mario", "yoshi", "jazz", "cousin"];   // FR129: who acts — "who" in a step's script (mario when left out); sprite #ic-<who> (FR149: the cousin, on an IPv4-only phone)
-  const WALKERS = ["mario", "jazz", "cousin"];   // FR151: Tux, Big Buck Bunny, Ferris — their legs step between #ic-<who>-w1 / -w2 while they move (Yoshi only hops)
+  const ACTORS = ["mario", "yoshi", "jazz", "cousin", "mole"];   // FR129: who acts — "who" in a step's script (mario when left out); sprite #ic-<who> (FR149: the cousin, on an IPv4-only phone; FR153: Mullvad's mole, which does the VPN's work)
+  const WALKERS = ["mario", "jazz", "cousin", "mole"];   // FR151: Tux, Big Buck Bunny, Ferris (FR153: and the mole) — their legs step between #ic-<who>-w1 / -w2 while they move (Yoshi only hops)
   // FR128 / FR129: the scene the runners work in — a brick ledge above the box where it starts (Tailscale), the fire bowl, two safes
   // side by side (a gap between them) and a shelf with two boards; geometry relative to the spot it started on (mirrored in
   // docs/gen_flow_svg.py SCENE): the ledge (x range, top, height); a safe (size, door inset, keyhole height); per safe its left edge,
@@ -1207,6 +1218,25 @@
     if (!start) for (const v of step.stored || []) { const scr = screenAt && ACT_ITEMS[v.id] ? screenAt(String(v.at)) : null; if (!scr) continue;   // FR141: a story may start with things already on a screen
       const slot = slotOn(scr, v.screen, v.id), inside = [].concat(v.inside || []);
       stored.push({ id: v.id, at: String(v.at), x: slot.x, y: slot.y, s: slot.s, inside, on: 0, off: null }); shown.push({ id: v.id, at: String(v.at), x: slot.x, y: slot.y, s: slot.s, inside }); }
+    // FR161: what lies inside a thing, nested (ids, or {id, inside}); and what still lies in a held thing
+    const norm = (l) => (l || []).map((x) => typeof x === "string" ? { id: x, inside: [] } : { id: x.id, inside: norm(x.inside) });
+    const live = (l) => (l || []).filter((v) => v.off == null).map((v) => ({ id: v.id, inside: norm(v.inside) }));
+    // FR161: the backup device's vault (the archive) — its copies in their slots, as the step before left them, or as the story's first step
+    // says (`archive`: the box, how many it keeps, the stamps of what is in it, oldest first); each copy is a track that never moved yet
+    let AR = null;
+    const a0 = start ? start.archive : step.archive, ascr = a0 && screenAt ? screenAt(String(a0.at)) : null;
+    if (a0 && ascr) {
+      AR = { at: String(a0.at), keep: a0.keep || ARCH.keep, g: archGeo(ascr), rows: [], fire: [[0, start ? a0.fire : ARCH.base]] };
+      const rows = start ? a0.rows : (a0.snaps || []).map((stamp, i, l) => ({ stamp, slot: l.length - 1 - i, inside: [] }));
+      for (const r of rows) { const inst = newInst("snap"), w = track(inst), q = AR.g.slot(r.slot); w.stamp = r.stamp; w.inside = norm(r.inside);
+        wMove(inst, 0, 0, [q]); w.vis.push([0, null]); w.sc.push([0, 1]); AR.rows.push({ inst, slot: r.slot, stamp: r.stamp, inside: norm(r.inside), off: null }); }
+    }
+    // FR159: the USB stick — parked where the step before left it (at first: the start of its line); it rides the line under a runner
+    let STK = null;
+    const usbE = S.data.edges.find((e) => e.kind === "usb" && epoly[e.id] && epoly[e.id].length >= 2);
+    if (usbE) { const inst = newInst("stick"), w = track(inst); STK = { e: usbE, inst, spot: start && start.stick ? start.stick : epoly[usbE.id][0] };
+      w.R = (typeof usbE.usbS === "number" ? usbE.usbS : USB_S) * (typeof usbE.lw === "number" ? usbE.lw : lineWidth(roleOf(usbE), usbE.kind));   // as the whole view's stick (NT10 / NT12)
+      wMove(inst, 0, 0, [STK.spot]); w.vis.push([0, null]); w.sc.push([0, 1]); }
     if (start && start.scene) {   // FR129: the scene the step before left standing — as it was, the doors shut, the fire out
       sc = { g: sceneGeo(start.scene.O), t0: 0, fadeIn: false, t1: null, doors: { A: [], B: [] }, lock: {}, fire: [], pops: [],
         inside: start.scene.inside.map((v) => ({ id: v.id, k: v.k, inst: null, on: 0, off: null, x: v.x, y: v.y, s: v.s })) };
@@ -1232,14 +1262,19 @@
         const dur = Math.min(ACT.MAX, Math.max(ACT.MIN, r1(L / ACT.V)));
         for (let j = 1, c = 0; j < seq.length; j++) {   // each stretch that goes left or right turns it that way
           turn(R, T + (L ? c / L : 0) * dur, seq[j].x - seq[j - 1].x); c += Math.hypot(seq[j].x - seq[j - 1].x, seq[j].y - seq[j - 1].y); }
-        R.runs.push([T, T + dur]); T += dur; R.dist += L; R.kf.push([T, R.dist]);
+        R.runs.push([T, T + dur]);
+        if (STK && e.id === STK.e.id) { const Lp = polyLen(p); wMove(STK.inst, T + dur * (L ? (L - Lp) / L : 0), T + dur, p); STK.spot = p[p.length - 1]; }   // FR159: the stick rides its line with the runner (from when the runner is on it)
+        T += dur; R.dist += L; R.kf.push([T, R.dist]);
         R.spot = p[p.length - 1]; R.at = a.back ? e.from : e.to;
       } else if (a.get != null && a.from != null) {   // FR136: a copy of what is shown on a box comes off it into its hand
         const id = String(a.get); let v = R.spot && ACT_ITEMS[id] && shown.find((x) => x.id === id && x.at === String(a.from));
-        if (!v && R.spot && ACT_ITEMS[id]) { const b = boxAt(String(a.from)); if (b) v = { ...middle(b), s: 0.3 }; }   // FR138: out of the box itself (the light, the backup)
+        if (!v && id === "snap" && AR && String(a.from) === AR.at && R.spot) {   // FR161: a copy of the newest copy in the backup device's vault (the top slot), with what lies in it; its stamp comes along
+          const row = AR.rows.filter((r) => r.off == null).sort((p, q) => p.slot - q.slot)[0];
+          if (row) { const q = AR.g.slot(row.slot); v = { x: q.x, y: q.y, s: 1, inside: row.inside }; texts.snap = row.stamp; } }
+        if (!v && R.spot && ACT_ITEMS[id]) { const b = boxAt(String(a.from)); if (b) v = { ...middle(b), s: 0.3 }; }   // FR138: out of the box itself (the light, the copy)
         if (!v) continue;
-        if (v.inside && v.inside.length) R.inside[id] = v.inside.map((x) => ({ id: x, on: T + ACT.T.show, off: null }));   // FR138: the vault's copy holds what the vault holds
-        const inst = newInst(id), w = track(inst), t1 = T + ACT.T.show; turn(R, T, v.x - R.spot.x);
+        if (v.inside && v.inside.length) R.inside[id] = norm(v.inside).map((x) => ({ id: x.id, on: T + ACT.T.show, off: null, inside: x.inside }));   // FR138: the vault's copy holds what the vault holds (FR161: nested — the snap's vault with its key)
+        const inst = newInst(id), w = track(inst), t1 = T + ACT.T.show; turn(R, T, v.x - R.spot.x); w.inside = norm(v.inside);
         wMove(inst, T, T, [{ x: v.x, y: v.y }]); wMove(inst, T, t1, [hand(R, id)]); w.vis.push([T, t1]); w.sc.push([T, v.s], [t1, 1]);
         carry(R, id, t1); R.inst[id] = inst; T = t1 + 0.2;
       } else if (a.get != null) { for (const id of [].concat(a.get)) if (ACT_ITEMS[id]) carry(R, id, T); T += ACT.T.get;
@@ -1264,7 +1299,7 @@
           w.sc.push([blows.length ? blows[blows.length - 1] + 0.3 : t0, 1.3], [t1 - 0.05, 0.3]); w.vis[w.vis.length - 1][1] = t1; }   // …and sinks into the finished box
         T = t1;
       } else if (a.appear != null) { const b = boxAt(String(a.appear)); if (!b || R.pts.length) continue;   // FR129: it comes out of a box (Yoshi, out of the Tailscale cloud)
-        R.spot = a.foot ? { x: b.x + b.w / 2, y: b.y + b.h } : middle(b); R.at = String(a.appear);   // FR141: foot = at the box's bottom edge (Mario in front of your computer)
+        R.spot = a.foot ? { x: b.x + b.w / 2, y: b.y + b.h } : a.top ? { x: b.x + b.w / 2, y: b.y } : middle(b); R.at = String(a.appear);   // FR141: foot = at the box's bottom edge (Mario in front of your computer); FR153: top = on its top edge (the mole, out of the Mullvad badge)
         R.pts.push(R.spot); R.kf.push([0, 0]); R.op.push([T, 0], [T + ACT.T.scene, 1]); T += ACT.T.scene;
       } else if (a.vanish && R.pts.length) { R.op.push([T, 1], [T + ACT.T.scene, 0]); R.gone = true; T += ACT.T.scene;   // …and goes back in
       } else if (a.scene === false) { if (sc && sc.t1 == null) sc.t1 = T + 0.6; T += ACT.T.unscene;   // FR129: the scene fades away
@@ -1276,6 +1311,25 @@
       } else if (sc && ["O", "A", "B", "S"].includes(a.walk) && R.spot) {   // to a safe or the shelf, or back down to where the scene started
         const q = a.walk === "O" ? sc.g.O : a.walk === "S" ? sc.g.S.mark : sc.g[a.walk].mark;
         goTo(R, { x: q.x, y: q.y }, Math.max(ACT.WALK, r1(Math.hypot(q.x - R.spot.x, q.y - R.spot.y) / ACT.V)));
+      } else if (a.put === "snap" && AR && String(a.in) === AR.at && R.spot && (R.items.snap || []).some((v) => v[1] == null)) {   // FR161: into the backup device's vault — on top; the older copies shift down a slot, the oldest falls into the fire, which flares
+        const inst = instOf(R, "snap"), w = track(inst), t1 = T + 0.8, q0 = AR.g.slot(0), inner = live(R.inside.snap);
+        delete R.inst.snap; drop(R, "snap", T); turn(R, T, q0.x - R.spot.x);
+        wMove(inst, T, T, [hand(R, "snap")]); w.vis.push([T, t1]); w.sc.push([T, 1]); wMove(inst, T, t1, [q0]);
+        for (const r of AR.rows) { if (r.off != null) continue; const k = r.slot + 1, rw = track(r.inst);
+          if (k >= AR.keep) { wMove(r.inst, T, t1, [{ x: AR.g.fire.x, y: AR.g.fire.y - 10 }]); rw.sc.push([T, 1], [t1, 0.3]); rw.vis[rw.vis.length - 1][1] = t1 + 0.1; r.off = t1; }
+          else { wMove(r.inst, T, t1, [AR.g.slot(k)]); r.slot = k; } }
+        AR.fire = AR.fire.filter((k) => k[0] <= t1); AR.fire.push([t1, ARCH.base], [t1 + 0.15, 1.6], [t1 + 0.6, 1.1], [t1 + 1.8, ARCH.base]);
+        const ri = newInst("snap"), rw = track(ri); rw.stamp = texts.snap != null ? String(texts.snap) : ""; rw.inside = inner;
+        wMove(ri, t1, t1, [q0]); rw.vis.push([t1, null]); rw.sc.push([t1, 1]);
+        AR.rows.push({ inst: ri, slot: 0, stamp: rw.stamp, inside: inner, off: null });
+        for (const v of R.inside.snap || []) if (v.off == null) v.off = T;
+        T = t1 + 0.4;
+      } else if (a.put != null && ACT_ITEMS[a.put] && (ACT_ITEMS[String(a.in || "")] || {}).holds && (R.items[String(a.in)] || []).some((v) => v[1] == null) && R.spot) {   // FR161: into what it holds (the vault, the snap): it flies in from its hand and lies there, with what lay in it
+        const id = a.put, into = String(a.in), inst = instOf(R, id), w = track(inst), h = hand(R, into), IN = ACT_ITEMS[into].vault ? VAULT.IN : SNAP.IN, t1 = T + ACT.T.putIn, inner = live(R.inside[id]);
+        delete R.inst[id]; drop(R, id, T); for (const v of R.inside[id] || []) if (v.off == null) v.off = T;
+        wMove(inst, T, T, [hand(R, id)]); wMove(inst, T, t1, [{ x: h.x + IN.x, y: h.y + IN.y }]); w.vis.push([T, t1]); w.sc.push([T, 1], [t1, IN.s]); w.over = true; w.inside = inner;
+        (R.inside[into] = R.inside[into] || []).push({ id, on: t1, off: null, inside: inner });
+        T = t1 + 0.1;
       } else if (a.put != null && ACT_ITEMS[a.put] && R.spot) {   // into a keyhole ("A.lock"), a safe or onto a shelf board ("B", "S.top"), or into a box ("server")
         const id = a.put, into = String(a.in || ""), [k, part] = into.split("."), lock = part === "lock" && sc && (k === "A" || k === "B");
         const h = lock ? null : holder(into), b = !lock && !h ? boxAt(into) : null;
@@ -1304,10 +1358,11 @@
         l.push([T, opening ? 1 : SCENE.OPEN], [T + d, opening ? SCENE.OPEN : 1]); T += d;
       } else if (sc && a.fire) { const v = kvAt(sc.fire, T); sc.fire = sc.fire.filter((k) => k[0] <= T);   // a fire starts in the bowl (FR139: one still burning goes on)
         sc.fire.push([T, v], [T + ACT.T.fire, 1]); T += ACT.T.fire;
-      } else if (a.take != null && ACT_ITEMS[a.take] && R.spot && (ACT_ITEMS[String(a.from || "")] || {}).vault) {   // FR138: out of the vault it holds (over the runner)
+      } else if (a.take != null && ACT_ITEMS[a.take] && R.spot && (ACT_ITEMS[String(a.from || "")] || {}).holds) {   // FR138: out of the vault it holds (over the runner) — FR161: or out of the snap it holds, with what lies in it
         const box = String(a.from), v = (R.inside[box] || []).find((x) => x.id === a.take && x.off == null); if (!v) continue;
-        const h = hand(R, box), inst = newInst(a.take), w = track(inst), t1 = T + ACT.T.take; v.off = T; w.over = true;
-        wMove(inst, T, T, [{ x: h.x + VAULT.IN.x, y: h.y + VAULT.IN.y }]); wMove(inst, T, t1, [hand(R, a.take)]); w.vis.push([T, t1]); w.sc.push([T, VAULT.IN.s], [t1, 1]);
+        const h = hand(R, box), inst = newInst(a.take), w = track(inst), t1 = T + ACT.T.take, IN = ACT_ITEMS[box].vault ? VAULT.IN : SNAP.IN; v.off = T; w.over = true; w.inside = norm(v.inside);
+        wMove(inst, T, T, [{ x: h.x + IN.x, y: h.y + IN.y }]); wMove(inst, T, t1, [hand(R, a.take)]); w.vis.push([T, t1]); w.sc.push([T, IN.s], [t1, 1]);
+        if (v.inside && v.inside.length) R.inside[a.take] = norm(v.inside).map((x) => ({ id: x.id, on: t1, off: null, inside: x.inside }));
         carry(R, a.take, t1); R.inst[a.take] = inst; T = t1;
       } else if (a.take != null && ACT_ITEMS[a.take] && R.spot) {   // out of a keyhole ("A.lock"), out of a safe or off a shelf board ("A", "S.top")
         const id = a.take, from = String(a.from || ""), [k, part] = from.split(".");
@@ -1384,15 +1439,17 @@
       } else if (typeof a.wait === "number") T += Math.max(0, a.wait);
     }
     const all = ACTORS.map((who) => ACTS[who]).filter((R) => R && R.pts.length);
-    if (!all.length && !sc && !stored.length && !burns.length && !Object.keys(GT).length && !Object.keys(texts).length) return null;   // no runner, no scene, nothing stored on a screen, no gate and no texts in this step (FR145: texts are handed on even where no runner moves, e.g. a wifi view's first step)
+    if (!all.length && !sc && !stored.length && !burns.length && !Object.keys(GT).length && !Object.keys(texts).length && !AR && !STK) return null;   // no runner, no scene, nothing stored on a screen, no gate, no texts, no archive and no stick in this step (FR145: texts are handed on even where no runner moves, e.g. a wifi view's first step)
     if (typeof step.dur === "number") T = Math.max(T, step.dur); else if (!(step.play || []).length) T = Math.max(T, ACT.STAND);   // standing time
     for (const R of all) R.kf.push([T, R.dist]);
     if (last) { for (const R of all) if (!R.gone) R.op.push([T, 1], [T + ACT.FADE, 0]); T += ACT.FADE; for (const R of all) R.kf.push([T, R.dist]); }
-    const out = { T, W, scene: sc, writes, reads, texts, last, stored, burns, bounces, gates: GT, end: { actors: {}, scene: null, texts, stored: stored.filter((v) => v.off == null).map((v) => ({ id: v.id, at: v.at, x: v.x, y: v.y, s: v.s, inside: v.inside })),
+    const out = { T, W, scene: sc, writes, reads, texts, last, stored, burns, bounces, gates: GT, archive: AR, end: { actors: {}, scene: null, texts, stored: stored.filter((v) => v.off == null).map((v) => ({ id: v.id, at: v.at, x: v.x, y: v.y, s: v.s, inside: v.inside })),
       gates: Object.fromEntries(Object.entries(GT).map(([h, hg]) => [h, Object.fromEntries(Object.entries(hg).map(([gn, kv]) => [gn, kvAt(kv, T)]))])) },   // FR141: how the gates are left
       actors: all.map((R) => ({ who: R.who, pts: R.pts, L: polyLen(R.pts), kf: R.kf, runs: R.runs, acts: R.acts, pops: R.pops, items: R.items, doors: R.doors, inside: R.inside, face: R.face, op: R.op })) };
     for (const R of all) if (!R.gone) out.end.actors[R.who] = { spot: R.spot, at: R.at, face: R.facing, items: Object.keys(R.items).filter((id) => R.items[id].some((v) => v[1] == null)) };
     if (sc && sc.t1 == null) out.end.scene = { O: sc.g.O, inside: sc.inside.filter((v) => v.off == null).map((v) => ({ id: v.id, k: v.k, x: v.x, y: v.y, s: v.s })) };
+    if (AR) out.end.archive = { at: AR.at, keep: AR.keep, fire: kvAt(AR.fire, T), rows: AR.rows.filter((r) => r.off == null).map((r) => ({ stamp: r.stamp, slot: r.slot, inside: r.inside })) };   // FR161: the vault as this step leaves it
+    if (STK) out.end.stick = STK.spot;   // FR159: where the stick is parked
     return out;
   }
   function drawActor(P, boxOf) {   // the plan, drawn: every animation runs once from the step's start (S.stepT0) and freezes at its end
@@ -1417,15 +1474,20 @@
     const varies = (kv) => kv.some((v) => v[1] !== kv[0][1]);
     const flips = (kv0) => { const kv = kv0.filter((v, i) => !(i + 1 < kv0.length && kv0[i + 1][0] === v[0]));   // FR151: on / off key frames — the last of a moment's, each change once
       return kv.filter((v, i) => !i || v[1] !== kv[i - 1][1]); };
-    const look = (p, id, x, y, s, plain, box) => {   // a thing's look at (x, y), scaled: its icon (+ tag, unless plain), the vault (box: its door + inside), or its text
+    const look = (p, id, x, y, s, plain, box) => {   // a thing's look at (x, y), scaled: its icon (+ tag, unless plain), the vault (box: its door + inside), the stick (box: its radius), or its text
       const it = ACT_ITEMS[id], g = el("g", { transform: `translate(${f(x)} ${f(y)})` + (s !== 1 ? ` scale(${f(s)})` : ""), opacity: 0 }, p);
-      if (it.icon) { const u = el("use", { href: "#ic-" + it.icon, x: -9, y: -9, width: 18, height: 18 }, g); u.style.color = it.color; }
+      const inside = (IN) => { for (const v0 of (box && box.inside) || []) { const v = typeof v0 === "string" ? { id: v0 } : v0;   // FR161: what lies in it — timed (held: fades in and out) or just there (nested, stored, in a slot)
+        const q = look(g, v.id, IN.x, IN.y, IN.s, true, { inside: v.inside }); if (v.on != null) fadeIv(q, [[v.on, v.off == null ? null : v.off]]); else q.setAttribute("opacity", 1); } };
+      if (it.icon) { const u = el("use", { href: "#ic-" + it.icon, x: -9, y: -9, width: 18, height: 18 }, g); u.style.color = it.color; if (it.holds === "snap") inside(SNAP.IN); }   // FR161: a snap holds the vault on its screen
       else if (it.light) { el("circle", { r: 9, fill: it.color, opacity: 0.35 }, g); el("circle", { r: 4.5, fill: "#fffbe0" }, g); }
+      else if (it.stick) { const r = box && box.r ? box.r : USB_S * 2;   // FR159: the USB stick, drawn like the whole view's moving stick (NT10)
+        el("circle", { r: f(r), fill: "#0b0e14", stroke: it.color, "stroke-width": 1.5 }, g);
+        el("use", { href: "#ic-usb", x: f(-0.82 * r), y: f(-0.82 * r), width: f(1.64 * r), height: f(1.64 * r) }, g).style.color = it.color; }
       else if (it.vault) {   // FR135: a small safe — its inside, what lies in it, and its door (hinged left) with the KeePass logo as the lock
         const V = VAULT, iw = V.w - 2 * V.inset, ih = V.h - 2 * V.inset, lx = iw - V.lock - 2, ly = (ih - V.lock) / 2;
         el("rect", { x: -V.w / 2, y: -V.h / 2, width: V.w, height: V.h, rx: 3, fill: "#2d333b", stroke: it.color, "stroke-width": 1.5 }, g);
         el("rect", { x: -iw / 2, y: -ih / 2, width: iw, height: ih, fill: "#0b0e14" }, g);
-        for (const v of (box && box.inside) || []) fadeIv(look(g, v.id, V.IN.x, V.IN.y, V.IN.s, true), [[v.on, v.off == null ? null : v.off]]);
+        inside(V.IN);
         const D = el("g", {}, el("g", { transform: `translate(${-iw / 2} ${-ih / 2})` }, g));
         el("rect", { x: 0, y: 0, width: iw, height: ih, fill: "#3d444d", stroke: "#c9d1d9", "stroke-width": 1 }, D);
         const src = imgSrc("img:" + it.vault);
@@ -1480,7 +1542,23 @@
       if (bn.say) { const t = el("text", { x: f(bn.x + bn.r), y: f(bn.y + bn.r + 14), "text-anchor": "end", fill: "#ff5c5c", opacity: 0 }, G);   // (under the sign, ending at its right edge: clear of the box beyond)
         Object.assign(t.style, { fontSize: "12px", fontWeight: "700", paintOrder: "stroke", stroke: "#0b0e14", strokeWidth: "3px" }); t.textContent = bn.say; fadeIv(t, [[bn.t0, bn.t1]]); }
     }
-    for (const v of P.stored || []) fadeIv(look(G, v.id, v.x, v.y, v.s, true), [[v.on, v.off]]);   // FR138: what lies on a screen
+    for (const v of P.stored || []) fadeIv(look(G, v.id, v.x, v.y, v.s, true, { inside: v.inside }), [[v.on, v.off]]);   // FR138: what lies on a screen (FR161: with what lies in it)
+    const AR = P.archive;
+    if (AR) {   // FR161: the backup device's vault — a big safe in the laptop, its door open to the left, the fire bowl at the bottom (the copies in it are tracks, drawn below)
+      const g = AR.g, AG = el("g", {}, G), kx = g.iw / 2, ky = g.ih / 2;
+      el("rect", { x: f(g.x), y: f(g.y), width: f(g.w), height: f(g.h), rx: 4, fill: "#2d333b", stroke: "#c9d1d9", "stroke-width": 1.5 }, AG);
+      el("rect", { x: f(g.ix), y: f(g.iy), width: f(g.iw), height: f(g.ih), fill: "#0b0e14" }, AG);
+      const D = el("g", { transform: `scale(${ARCH.OPEN} 1)` }, el("g", { transform: `translate(${f(g.ix)} ${f(g.iy)})` }, AG));   // the door, swung open past its hinge
+      el("rect", { x: 0, y: 0, width: f(g.iw), height: f(g.ih), fill: "#3d444d", stroke: "#c9d1d9", "stroke-width": 1 }, D);
+      el("circle", { cx: f(kx), cy: f(ky), r: 3.4, fill: "#facc15" }, D);
+      el("path", { d: `M ${f(kx - 1.8)} ${f(ky + 1)} L ${f(kx + 1.8)} ${f(ky + 1)} L ${f(kx + 3)} ${f(ky + 9)} L ${f(kx - 3)} ${f(ky + 9)} Z`, fill: "#facc15" }, D);
+      const FG = el("g", { transform: `translate(${f(g.fire.x)} ${f(g.fire.y)})` }, AG);   // the fire bowl: a small fire that always burns, and flares when a copy falls in
+      el("path", { d: "M -13 -9 L 13 -9 L 9 0 L -9 0 Z", fill: "#6e7681", stroke: "#2d333b", "stroke-width": 1.2 }, FG);
+      const FS = el("g", {}, el("g", { transform: "translate(0 -9)" }, FG)), fk = keyed(AR.fire);
+      if (varies(fk)) anim(FS, { attributeName: "transform", type: "scale", values: fk.map((v) => `${f(v[1])} ${f(v[1])}`).join(";"), keyTimes: fk.map((v) => tk(v[0])).join(";") });
+      else FS.setAttribute("transform", `scale(${fk.length ? f(fk[0][1]) : 0})`);
+      flame(FS, -6, 0, 1.2, 0); flame(FS, 0, 0, 1.7, 0.3); flame(FS, 6, 0, 1.2, 0.55);
+    }
     const sc = P.scene;
     if (sc) {   // FR128 / FR129: the ledge, the safes, the fire bowl and the shelf — they fade in when the scene starts and out when it ends
       const g = sc.g, s = SCENE.safe, SG = el("g", { opacity: 0 }, G);
@@ -1521,7 +1599,9 @@
       if (varies(sk)) anim(IG, { attributeName: "transform", type: "scale", values: sk.map((v) => `${f(v[1])} ${f(v[1])}`).join(";"), keyTimes: sk.map((v) => tk(v[0])).join(";") });
       const RG = el("g", {}, IG);
       if (varies(rk)) anim(RG, { attributeName: "transform", type: "rotate", values: rk.map((v) => f(v[1])).join(";"), keyTimes: rk.map((v) => tk(v[0])).join(";") });
-      look(RG, w.id, 0, 0, 1, true).setAttribute("opacity", 1);
+      look(RG, w.id, 0, 0, 1, true, { inside: w.inside, r: w.R }).setAttribute("opacity", 1);
+      if (w.stamp) { const t = el("text", { x: 13, y: 3.5, "text-anchor": "start", fill: "#9aa3ad" }, RG);   // FR161: a copy's stamp, right of it in the vault
+        Object.assign(t.style, { fontSize: "10px", paintOrder: "stroke", stroke: "#0b0e14", strokeWidth: "3px" }); t.textContent = w.stamp; }
     };
     for (const inst in P.W) if (!P.W[inst].over) drawTrack(P.W[inst]);   // (FR135: what lands in a vault a runner holds goes over the runner)
     for (const A of P.actors) {   // the runners: along their paths, or standing where the step before left them
@@ -1586,13 +1666,16 @@
       const title = document.createElement("b"); title.textContent = s.title || s.id;
       const btn = (text, tip) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = text; b.title = tip; return b; };
       const n = st.length, ip = (S.step - 1 + n) % n, inx = (S.step + 1) % n, name = (i) => `${i} ${st[i].label || st[i].title || st[i].id}`;
-      const prev = btn("⏮", `previous step (${name(ip)})`), next = btn("⏭", `next step (${name(inx)})`);   // FR137: round and round, like playing
+      const prev = btn("⏮", `previous step (${name(ip)}) — or hold ←`), next = btn("⏭", `next step (${name(inx)}) — or hold →`);   // FR137: round and round, like playing
       prev.onclick = () => setStep(ip); next.onclick = () => setStep(inx);
-      const rw = btn("⏪", "back 2 s — hold: play backwards (4×)"), ff = btn("⏩", "ahead 2 s — hold: fast forward (4×)");   // FR128
+      const rw = btn("⏪", "back 2 s (← key) — hold: play backwards (4×)"), ff = btn("⏩", "ahead 2 s (→ key) — hold: fast forward (4×)");   // FR128
       rw.onpointerdown = (ev) => { ev.preventDefault(); seekStart(-1); }; ff.onpointerdown = (ev) => { ev.preventDefault(); seekStart(1); };
-      const pl = btn(S.play ? "⏸" : "▶", S.play ? "pause — everything stops where it is" : "play on, the steps one after another"); pl.onclick = togglePlay;   // FR125 / FR128
+      const pl = btn(S.play ? "⏸" : "▶", (S.play ? "pause — everything stops where it is" : "play on, the steps one after another") + " (space)"); pl.onclick = togglePlay;   // FR125 / FR128
       const all = btn("✕", "the whole view (no steps)"); all.onclick = () => setStep(null);
-      head.append(no, title, prev, rw, pl, ff, next, all); cap.appendChild(head);
+      head.append(no, title); cap.appendChild(head);
+      const ctl = document.createElement("div"); ctl.className = "sc-ctl";   // FR154: the controls — the caption's last row (appended below, after the text)
+      const keys = document.createElement("span"); keys.className = "sc-keys"; keys.textContent = "space ⏯ · ← → 2 s · hold ← → step";
+      ctl.append(keys, prev, rw, pl, ff, next, all);
       const body = document.createElement("div"); body.className = "sc-body"; body.textContent = s.caption || ""; cap.appendChild(body);
       if (S.backend) { body.classList.add("editable"); body.title = "double-click to edit · Enter keeps it, Esc drops it";   // FR137: the caption is edited in place
         body.ondblclick = (ev) => { ev.stopPropagation(); editCaption(body, s); }; }
@@ -1606,6 +1689,7 @@
         const m = btn(inS ? "☑ in step" : "☐ in step", `${o.id}: ${inS ? "take out of" : "show from"} step ${S.step} on`); m.id = "stepmember";
         m.onclick = () => { s.show = inS ? s.show.filter((x) => x !== o.id) : [...(s.show || []), o.id]; markDirty(true); render(); };
         foot.appendChild(m); cap.appendChild(foot); }
+      cap.appendChild(ctl);   // FR154: last, so the text above never moves the buttons
     }
     // FR125: this step's runners follow on from the previous steps' (the end of one is the start of the next)
     S.stepDurs = SP ? SP.durs : [];   // FR128: every step's length so far (⏪ goes back into them)
@@ -1698,12 +1782,13 @@
           u.style.color = "#c9d1d9";
           iconOnLine = true;
         }
-        if (kind === "usb") usbTrip(g, poly, a, b, usbS(e) * lw);   // NT10 / NT12: stick radius = usbS × line width
+        if (kind === "usb" && S.step == null) usbTrip(g, poly, a, b, usbS(e) * lw);   // NT10 / NT12: stick radius = usbS × line width (FR159: in a story step the stick moves only with a runner — actorPlan)
       }
-      if (e.label) { const t = el("text", aside ? { x: mx + aside, y: my + 4, "text-anchor": "start" }
+      const elab = labelOf(e);   // FR153: a line's label per view too (labelWhen, like a box's)
+      if (elab) { const t = el("text", aside ? { x: mx + aside, y: my + 4, "text-anchor": "start" }
           : { x: mx, y: my - (isTube(e) ? 18 : iconOnLine ? EBADGE / 2 + 12 : 4), "text-anchor": "middle" }, g);
         if (iconOnLine) t.setAttribute("class", "halo");
-        t.textContent = e.label; LABELS[e.id] = { x: +t.getAttribute("x"), y: +t.getAttribute("y"), anchor: t.getAttribute("text-anchor"), text: e.label }; }
+        t.textContent = elab; LABELS[e.id] = { x: +t.getAttribute("x"), y: +t.getAttribute("y"), anchor: t.getAttribute("text-anchor"), text: elab }; }
     }
 
     const SP = stepPlans(epoly, boxOf);   // FR129: the active step's plans — before the books are drawn (a runner may write one)
@@ -2069,15 +2154,18 @@
       const opts = activeOptions(t);
       const wrap = document.createElement("span"); wrap.className = "tg";
       const lab = document.createElement("label"); lab.textContent = t.label || t.id; wrap.appendChild(lab);
-      if (!opts.length) { const e = document.createElement("span"); e.className = "empty"; e.textContent = "— n/a"; wrap.appendChild(e); bar.appendChild(wrap); continue; }
+      if (t.kind === "select") { selectToggle(t, opts, wrap); bar.appendChild(wrap); continue; }   // FR156: a dropdown, shown even where nothing is offered (all grayed)
+      if (!opts.length) { const e = document.createElement("span"); e.className = "empty"; e.textContent = "— n/a";
+        // FR155: hovering "— n/a" says why this view offers no choice: t.naWhy = {toggle: {value: text}}, resolved like labelWhen
+        const why = t.naWhy ? pickWhen(t.naWhy, "text") : null;
+        if (why) { e.classList.add("hashelp"); e.setAttribute("data-help", `<b>${escHtml(t.label || t.id)} — n/a</b><br>${escHtml(why)}`);
+          e.addEventListener("mouseenter", () => showTip(e)); e.addEventListener("mouseleave", () => { tip.style.display = "none"; }); }
+        wrap.appendChild(e); bar.appendChild(wrap); continue; }
       const seg = document.createElement("span"); seg.className = "seg";
       for (const o of opts) {
         const b = document.createElement("button");
         b.textContent = o.label || o.value; b.className = S.toggle[t.id] === o.value ? "on" : "";
-        b.onclick = () => { const wasLast = S.step != null && S.step === stepsNow().length - 1;   // FR148: from a story's last step to the new view's last step
-          S.toggle[t.id] = o.value; normalizeToggles(); clampStep(); if (wasLast) S.step = null; lastByDefault(); writeHash(); dropHiddenSel();
-          if (S.step != null) startStep(S.step); else { buildToggles(); render(); }   // FR125: a step starts over in the new view
-          applyAnchor(); };   // FR104: the anchored box stays on its spot in every view
+        b.onclick = () => pickToggle(t, o.value);
         seg.appendChild(b);
       }
       wrap.appendChild(seg); bar.appendChild(wrap);
@@ -2086,6 +2174,58 @@
     bar.appendChild(anchorButton());   // FR104
     bar.appendChild(nailButton());     // FR106
   }
+  function pickToggle(t, v) {   // a toggle's value chosen (a segment button, a dropdown item)
+    const wasLast = S.step != null && S.step === stepsNow().length - 1;   // FR148: from a story's last step to the new view's last step
+    S.toggle[t.id] = v; normalizeToggles(); clampStep(); if (wasLast) S.step = null; lastByDefault(); writeHash(); dropHiddenSel();
+    if (S.step != null) startStep(S.step); else { buildToggles(); render(); }   // FR125: a step starts over in the new view
+    applyAnchor();   // FR104: the anchored box stays on its spot in every view
+  }
+  // FR156: a toggle of kind "select" is a dropdown: its options without a group, then each group's header — never picked itself — with its
+  // options indented under it (an option: its label, the side it is for, ↗ its page). What this view doesn't offer is grayed, and hovering it
+  // (the header or an option) says why: t.groupWhy[group], else t.naWhy (the whole toggle n/a), resolved per view like labelWhen.
+  let SELPANEL = null;
+  function closeSel() { if (SELPANEL) { SELPANEL.remove(); SELPANEL = null; } tip.style.display = "none"; }
+  function helpOn(el, html, side) { el.setAttribute("data-help", html); el.addEventListener("mouseenter", () => showTip(el, side)); el.addEventListener("mouseleave", () => { tip.style.display = "none"; }); }
+  function selectToggle(t, opts, wrap) {
+    const all = t.options || [], na = !opts.length;
+    // where the toggle doesn't apply at all, the picture is the one without it: its ungrouped option ("No VPN") reads as the current one, not grayed
+    const on = new Set((na ? all.filter((o) => !o.group) : opts).map((o) => o.value));
+    const cur = (!na && all.find((o) => o.value === S.toggle[t.id])) || all.find((o) => !o.group) || all[0];
+    const grp = (v) => (t.groups || []).find((g) => g.value === v), naWhy = t.naWhy ? pickWhen(t.naWhy, "text") : null;
+    const why = (g) => (t.groupWhy && t.groupWhy[g] ? pickWhen(t.groupWhy[g], "text") : null) || naWhy || "Not applicable in this view.";
+    const btn = document.createElement("button"); btn.className = "selbtn" + (na ? " na" : "");
+    btn.textContent = (cur ? (cur.group && grp(cur.group) ? `${grp(cur.group).label}: ${cur.label}` : cur.label) : "—") + " ▾";
+    if (na && naWhy) helpOn(btn, `<b>${escHtml(t.label || t.id)} — n/a here</b><br>${escHtml(naWhy)}`);
+    btn.onclick = (ev) => { ev.stopPropagation(); const open = SELPANEL && SELPANEL.dataset.for === t.id; closeSel(); if (!open) openSel(t, btn, on, cur, why, grp); };
+    wrap.appendChild(btn);
+  }
+  function openSel(t, btn, on, cur, why, grp) {
+    const P = document.createElement("div"); P.className = "selpanel"; P.dataset.for = t.id;
+    const row = (o, ind) => {
+      const live = on.has(o.value), r = document.createElement("div");
+      r.className = "selopt" + (ind ? " ind" : "") + (live ? "" : " off") + (cur && cur.value === o.value ? " cur" : ""); r.dataset.value = o.value;
+      const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = (cur && cur.value === o.value ? "✓ " : "") + o.label; r.appendChild(nm);
+      if (o.side) { const sd = document.createElement("span"); sd.className = "side"; sd.textContent = o.side; r.appendChild(sd); }
+      if (o.href) { const a = document.createElement("a"); a.className = "ext"; a.href = o.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = "↗";
+        a.onclick = (ev) => ev.stopPropagation(); helpOn(a, `<b>Open its page</b><br>${escHtml(o.href)}`, "right"); r.appendChild(a); }
+      if (live) { r.onclick = () => { closeSel(); if (cur && cur.value !== o.value) pickToggle(t, o.value); };
+        if (o.help) helpOn(r, `<b>${escHtml(o.label)}</b><br>${escHtml(o.help)}`, "right"); }
+      else helpOn(r, `<b>${escHtml(o.group && grp(o.group) ? grp(o.group).label : o.label)} — not applicable here</b><br>${escHtml(why(o.group))}`, "right");
+      return r; };
+    for (const o of (t.options || []).filter((x) => !x.group)) P.appendChild(row(o, false));
+    for (const g of t.groups || []) {
+      const items = (t.options || []).filter((o) => o.group === g.value), live = items.some((o) => on.has(o.value));
+      const h = document.createElement("div"); h.className = "selgroup" + (live ? "" : " off"); h.textContent = g.label; h.dataset.group = g.value;
+      if (!live) helpOn(h, `<b>${escHtml(g.label)} — not applicable here</b><br>${escHtml(why(g.value))}`, "right");
+      else if (g.help) helpOn(h, `<b>${escHtml(g.label)}</b><br>${escHtml(g.help)}`, "right");
+      P.appendChild(h); for (const o of items) P.appendChild(row(o, true));
+    }
+    document.body.appendChild(P); SELPANEL = P;
+    const r = btn.getBoundingClientRect(); P.style.left = Math.max(4, Math.min(r.left, window.innerWidth - P.offsetWidth - 4)) + "px"; P.style.top = (r.bottom + 4) + "px";
+    P.style.maxHeight = Math.max(120, window.innerHeight - r.bottom - 12) + "px";   // a short window: the panel scrolls inside what is left below the button
+  }
+  document.addEventListener("pointerdown", (ev) => { if (SELPANEL && !SELPANEL.contains(ev.target) && !(ev.target.closest && ev.target.closest(".selbtn"))) closeSel(); });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SELPANEL) closeSel(); }, true);
   const selObj = () => S.selEdge ? S.data.edges.find((e) => e.id === S.selEdge) : S.sel ? node(S.sel) : null;   // the selected box or line
   function startStep(i) {   // FR124 / FR125: show step i from its start state (null = the whole view); the selection is kept so ☐ in step can add it
     S.step = i; clampStep(); S.stepT0 = svg.getCurrentTime(); writeHash(); buildToggles(); render(); applyPause(); schedule();
@@ -2120,6 +2260,18 @@
   }
   function seekEnd() { if (!SEEK.dir) return; cancelAnimationFrame(SEEK.raf); if (!SEEK.held) seekBy(SEEK.dir * 2); SEEK.dir = 0; }
   window.addEventListener("pointerup", seekEnd); window.addEventListener("pointercancel", seekEnd);
+  // FR154: ← / → — a press jumps 2 s back / ahead at once (as a click on ⏪ / ⏩); held KEYHOLD s, it goes to the step before / after the
+  // one it was pressed in (as ⏮ / ⏭, round and round), and on by one more step every KEYNEXT s while it stays held
+  const KEYSTEP = { dir: 0, from: 0, moved: false, timer: 0 }, KEYHOLD = 0.4, KEYNEXT = 1.0;
+  function keyStepStart(dir) {
+    keyStepEnd(); const st = stepsNow(); if (S.step == null || !st.length) return;
+    Object.assign(KEYSTEP, { dir, from: S.step, moved: false });
+    seekBy(2 * dir);
+    const move = () => { const n = stepsNow().length; if (!n || S.step == null) return keyStepEnd();
+      const i = KEYSTEP.moved ? S.step : KEYSTEP.from; KEYSTEP.moved = true; setStep((i + dir + n) % n); KEYSTEP.timer = setTimeout(move, KEYNEXT * 1000); };
+    KEYSTEP.timer = setTimeout(move, KEYHOLD * 1000);
+  }
+  function keyStepEnd() { clearTimeout(KEYSTEP.timer); KEYSTEP.timer = 0; KEYSTEP.dir = 0; }
   function schedule() {   // FR125: while playing, the next step follows as soon as this one's animation has run once (round and round)
     clearTimeout(S.playTimer); S.playTimer = null;
     const st = stepsNow(); if (!S.play || S.step == null || !st.length) return;
@@ -2181,7 +2333,8 @@
     // FR117: the ◧ link opens the test matrix filtered to this setup-map view (its columns = Install × Network,
     // its rows = Reach × Name — the same toggles); other diagrams link to the whole matrix.
     const ml = $("matrixlink");
-    if (ml) ml.href = "index.html" + (S.id === "setup-map" ? h.replace(/^#setup-map;?/, "#") : "");
+    const mv = (t) => (t.kind === "select" && ((t.options || []).find((o) => o.value === S.toggle[t.id]) || {}).group) || S.toggle[t.id];   // FR156: a provider → its level
+    if (ml) ml.href = "index.html" + (S.id === "setup-map" ? "#" + toggles().filter((t) => S.toggle[t.id] != null).map((t) => `${t.id}=${mv(t)}`).join(";") : "");
     if (S.step != null && stepsNow().length) h += `;step=${S.step}` + (S.play ? "" : ";play=0");   // FR124 / FR125: the step (and a pause) are part of the link
     else if (S.whole && stepsNow().length) h += ";step=all";   // FR148: the whole view of a story (without a step a link opens at its last step)
     history.replaceState(null, "", h);
@@ -2799,8 +2952,11 @@
     const e = selEdgeObj(); if (!e || !e.bp) return; delete e.bp; markDirty(true); updateEdgePanel(); });
   // hover help on toolbar controls (clearer than native title)
   const tip = $("tooltip");
-  function showTip(t) { const h = t.getAttribute("data-help"); if (!h) return; tip.innerHTML = h;
+  function showTip(t, side) { const h = t.getAttribute("data-help"); if (!h) return; tip.innerHTML = h;
     const r = t.getBoundingClientRect(); tip.style.display = "block";
+    if (side === "right") {   // FR156: beside a dropdown's row (right of its panel, else left of it), so it covers no other row
+      const pr = (t.closest(".selpanel") || t).getBoundingClientRect();
+      tip.style.left = (pr.right + 356 < window.innerWidth ? pr.right + 6 : Math.max(4, pr.left - 352)) + "px"; tip.style.top = Math.max(4, Math.min(r.top, window.innerHeight - tip.offsetHeight - 4)) + "px"; return; }
     tip.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 352)) + "px";
     tip.style.top = (r.bottom + 6) + "px"; }
   for (const t of document.querySelectorAll("[data-help]")) {
@@ -2929,6 +3085,14 @@
     }
     if (mod && !ev.altKey && k === "c" && !String(window.getSelection())) { if (copySel()) { ev.preventDefault(); return; } }   // FR114
     if (mod && !ev.altKey && k === "v") { ev.preventDefault(); pasteClip(); return; }
+    // FR154: a story step from the keyboard — space pauses (everything stops where it is) / plays on, ← / → jump (held: a step);
+    // not on a slider or a pick list (their own arrow keys), and a focused button is let go so space doesn't press it as well
+    if (S.step != null && !mod && !ev.altKey && !["INPUT", "SELECT"].includes(ev.target.tagName)) {
+      if (ev.code === "Space" || ev.key === " ") { ev.preventDefault(); if (ev.repeat) return;
+        if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+        togglePlay(); return; }
+      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault(); if (!ev.repeat) keyStepStart(ev.key === "ArrowRight" ? 1 : -1); return; }
+    }
     if (ev.key === "Escape" && !picker.hidden) { closePicker(); return; }
     // FR87: hold Shift (alone) = overlay every toggle state; not while Shift means "exact spot" (drawing / end drag)
     if (ev.key === "Shift" && !S.ghost && !ev.ctrlKey && !ev.metaKey && S.mode !== "drawedge" && S.mode !== "enddrag") { S.ghost = true; render(); }
@@ -2940,8 +3104,9 @@
     else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); save(); }
   });
   window.addEventListener("keyup", (ev) => { if (ev.key === "Control" || ev.key === "Meta") setCtrl(false);
+    if ((ev.key === "ArrowRight" && KEYSTEP.dir > 0) || (ev.key === "ArrowLeft" && KEYSTEP.dir < 0)) keyStepEnd();   // FR154
     if (ev.key === "Shift" && S.ghost) { S.ghost = false; render(); status("overlay off"); } });
-  window.addEventListener("blur", () => { setCtrl(false); if (S.ghost) { S.ghost = false; render(); } });
+  window.addEventListener("blur", () => { setCtrl(false); keyStepEnd(); if (S.ghost) { S.ghost = false; render(); } });
   window.addEventListener("beforeunload", (ev) => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
 
   /* ---------- boot ---------- */

@@ -20,6 +20,16 @@ VIEWS += [("cable", "0a", "cloudflare", "buy", i) for i in range(6)] + [("cable"
        + [("vm", None, "cloudflare", "buy", 5), ("wifi", "0d", "cloudflare", "trycf", 1), ("usb", "0c", "cloudflare", "buy", 2), ("vm", None, "cloudflare", "trycf", 0, "restore")]   # FR145–FR146: the Cloudflare stories
 VIEWS += [("usb", "0a", "portfwd", "duckdns", i) for i in range(6)] + [("cable", "0a", "portfwd", "buy", i) for i in range(6)] \
        + [("wifi", "0d", "portfwd", "duckdns", 1), ("vm", None, "portfwd", "duckdns", 5), ("usb", "0c", "portfwd", "buy", 2), ("vm", None, "portfwd", "buy", 1)]   # FR152: the port-forward stories, with their commands
+VIEWS += [("cable", "0a", "ipv6", "duckdns", i, "first", "v6-mullvad") for i in (4, 5, 6)] + [("cable", "0a", "ipv6", "buy", i, "first", "v6-proton") for i in (5, 6)] \
+       + [("cable", "0a", "ipv6", "duckdns", i, "first", "v6-route64") for i in (2, 3, 4, 6)] \
+       + [("cable", "0a", "ipv6", "duckdns", i, "first", "pf-ovpn") for i in (2, 3, 4, 6, 8)] + [("usb", "0c", "ipv6", "buy", i, "first", "pf-nordvpn") for i in (3, 4, 7)] \
+       + [("cable", "0a", "ipv6", "duckdns", i, "first", "v6pf-hoppy") for i in (3, 4, 6)] + [("wifi", "0d", "ipv6", "buy", 6, "first", "v6pf-getpublicip")] \
+       + [("cable", "0a", "ipv6", "duckdns", 2, "reinstall", "v6-route64"), ("cable", "0a", "ipv6", "buy", 2, "reinstall", "pf-ovpn"), ("cable", "0a", "ipv6", "duckdns", 1, "reinstall", "v6-ivpn")] \
+       + [("cable", "0a", "ipv6", "duckdns", i, "restore", "v6-route64") for i in (0, 2, 3)] + [("cable", "0a", "ipv6", "buy", 3, "restore", "pf-getastatic"), ("cable", "0a", "ipv6", "duckdns", 3, "restore", "v6pf-hoppy"),
+          ("cable", "0a", "ipv6", "duckdns", 4, "restore", "v6-mullvad")] \
+       + [("usb", "0a", "portfwd", "duckdns", i, None, "pf-ovpn") for i in (2, 3, 4, 6)] + [("cable", "0a", "portfwd", "buy", i, None, "v6pf-hoppy") for i in (3, 4, 6)] + [("usb", "0a", "portfwd", "duckdns", 4, None, "pf-getastatic")] \
+       + [("cable", "0a", "ipv6", "duckdns", i, "first", "v6pf-netcup") for i in (2, 3, 6)] + [("usb", "0a", "portfwd", "buy", 2, None, "v6pf-linode")] \
+       + [("cable", "0a", "ipv6", "duckdns", 5, "first", "off"), ("wifi", "0d", "portfwd", "duckdns", 5, None, "off"), ("cable", "0a", "ipv6", "duckdns", 6, "first", "v6")]   # FR153 / FR156 / FR157: a provider of every role (and your own VPS) (the friend's VPN: Mullvad with its mole, another company's box; the server's tunnel: IPv6 in, IPv4 in, both), a view named without vpn= (no VPN), and an old level link (vpn=v6 → Mullvad, on both sides)
 nums = lambda s: [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", s or "")]
 def close(a, b, tol): return len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
 ATTRS = ("attributeName", "path", "keyPoints", "keyTimes", "values", "dur", "type", "repeatCount", "fill", "begin")   # FR131: begin compared from the step's start
@@ -46,10 +56,11 @@ bad = 0
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"], **({"executable_path": c[0]} if c else {})); pg = b.new_page(viewport={"width": 1400, "height": 800}); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.route("**/save**", lambda r: (errs.append("SAVE " + r.request.url), r.abort()))
-    for V in VIEWS:   # FR139: (method, net, reach, name, step[, scenario]) — a Tailscale view is in a scenario (first by default)
+    for V in VIEWS:   # FR139: (method, net, reach, name, step[, scenario[, vpn]]) — a Tailscale view is in a scenario (first by default)
         m_, n, r, nm, step = V[:5]; scn = V[5] if len(V) > 5 else ("first" if r in ("tailscale", "ipv6", "cloudflare") else None)   # (FR143 / FR145: an IPv6 or Cloudflare view is in a scenario too)
-        st = {"method": m_, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), "step": step}
-        h = f"setup-map;method={m_}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "") + f";step={step}"
+        vpn = V[6] if len(V) > 6 else None   # FR153: a view named without vpn= is completed the way a link is (the default: no VPN) — by the editor and by G.full_state alike
+        st = {"method": m_, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), **({"vpn": vpn} if vpn else {}), "step": step}
+        h = f"setup-map;method={m_}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "") + (f";vpn={vpn}" if vpn else "") + f";step={step}"
         pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#{h}", wait_until="networkidle"); pg.wait_for_timeout(300)
         js = pg.evaluate("""() => { const A = document.querySelector('.actor'), cap = document.getElementById('stepcap');
           return { nodes: [...document.querySelectorAll('#nodes > .node[data-id]')].map(g => g.getAttribute('data-id')).sort(),
@@ -62,7 +73,7 @@ with sync_playwright() as p:
                    book: [...document.querySelectorAll('.node')].filter(g => g.querySelector('.pb-still')).flatMap(g => [...g.querySelectorAll('animate, animateTransform, animateMotion')])
                      .map(a => [a.tagName, ...['attributeName','values','keyTimes','dur','type','repeatCount','fill','begin'].map(k => a.getAttribute(k) || '')]) }; }""")   # (FR141: every book)
         G.default_state = lambda t, st=st: dict(st); svg = G.render(d)
-        tog = {k: v for k, v in st.items() if k != "step"}
+        tog = G.full_state(d["meta"]["toggles"], {k: v for k, v in st.items() if k != "step"})
         pn = sorted(x["id"] for x in d["nodes"] if G.shown(x, tog)); pset = set(pn)
         E_ = {e["id"]: e for e in d["edges"]}
         def end_ok(on):   # FR118: a line ending ON a route's gate ("<pipe>:gate" / ":firewall") is drawn only where that route's gatehouse router is (flow.js gateOf → null, the SVG's pipe_spot_box → None)

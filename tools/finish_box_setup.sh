@@ -88,7 +88,7 @@ verify_dns(){
 # ── 1. reboot ───────────────────────────────────────────────────────────────
 say "1/7  reboot the box"
 if [ -n "$WIFI" ]; then
-  echo "At the box's console (user ${B}root${X}, password ${B}REDACTED-recovery-password${X}) type ${B}reboot${X},"
+  echo "At the box's console (user ${B}root${X}, the console-recovery password (in your KeePass database)) type ${B}reboot${X},"
   echo "then UNPLUG the install cable so it comes up on wifi '${WIFI}'."
   echo "Once it's back, on its console run ${B}hostname -I${X} and note its ${B}LAN IP${X} — the"
   echo "192.168.x.x address. I only need it to CONNECT to the box over your network; I read the box's"

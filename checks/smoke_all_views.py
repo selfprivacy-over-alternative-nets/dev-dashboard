@@ -11,13 +11,10 @@ for f in sorted(glob.glob(f"{D}/*.json")):
     seen = set()
     for combo in itertools.product(*opts):
         st = dict(zip(keys, combo)); h = []
-        for t, k in zip(tg, keys):
-            ow = t.get("optionsWhen") or {}
-            allowed = None
-            for dep, m in ow.items():
-                if st.get(dep) in m: allowed = m[st[dep]]
-            if allowed is not None and not allowed: continue          # toggle not applicable in this view
-            if allowed is not None and st[k] not in allowed: h = None; break
+        for t, k in zip(tg, keys):   # FR153: a toggle's choices the way flow.js activeOptions reads them — every optionsWhen list must allow a value, and a value a list doesn't name offers none
+            allowed = [o for o in opts[tg.index(t)] if all(o in (m.get(st.get(dep)) or []) for dep, m in (t.get("optionsWhen") or {}).items())]
+            if not allowed: continue                                   # toggle not applicable in this view
+            if st[k] not in allowed: h = None; break
             h.append(f"{k}={st[k]}")
         if h is None: continue
         v = name + ";" + ";".join(h)

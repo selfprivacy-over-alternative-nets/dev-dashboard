@@ -42,6 +42,20 @@
     #togglebar .nailbtn svg { color: currentColor; flex: none; }
     #togglebar .anchorbtn.on { background: #13233a; color: var(--fg); border-color: var(--blue); }
     #togglebar .empty { color: var(--dim2); font-size: 11px; padding: 0; display: inline; }   /* override the generic .empty placeholder padding (made "— n/a" 64 px tall) */
+    #togglebar .empty.hashelp { cursor: help; border-bottom: 1px dotted var(--dim2); }   /* FR155: hover it for why */
+    /* FR156: a dropdown toggle (the VPN: providers grouped under their level) */
+    #togglebar .selbtn { background: #13233a; color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+    #togglebar .selbtn.na { background: var(--panel2); color: var(--dim2); }
+    .selpanel { position: fixed; z-index: 55; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 0; min-width: 340px;
+                max-height: 75vh; overflow-y: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); font-size: 12px; }
+    .selpanel .selopt { display: flex; align-items: baseline; gap: 10px; padding: 4px 12px; color: var(--fg); cursor: pointer; white-space: nowrap; }
+    .selpanel .selopt.ind { padding-left: 30px; }
+    .selpanel .selopt:hover:not(.off), .selpanel .selopt.cur { background: #13233a; }
+    .selpanel .selopt.cur .nm { font-weight: 600; }
+    .selpanel .selopt .side { margin-left: auto; color: var(--dim); font-size: 11px; }
+    .selpanel .selopt .ext { color: var(--blue); text-decoration: none; }
+    .selpanel .selgroup { padding: 8px 12px 2px; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; cursor: default; }
+    .selpanel .off { opacity: .4; cursor: help; }
     #canvaswrap { flex: 1; position: relative; }
     #svg { width: 100%; height: 100%; display: block; background:
            radial-gradient(circle, #141a24 1px, transparent 1px) 0 0 / 22px 22px, var(--bg); cursor: grab; }
@@ -118,12 +132,16 @@
     @keyframes stepfade { from { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .stepnew { animation: none; } }
     /* FR124: the step caption, bottom-right of the canvas: what is going on in this step */
-    #stepcap { position: absolute; right: 12px; bottom: 10px; z-index: 30; max-width: 400px; background: rgba(20,24,31,.92);
+    #stepcap { position: absolute; right: 12px; bottom: 10px; z-index: 30; width: 400px; max-width: calc(100% - 24px); background: rgba(20,24,31,.92);
                border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px 9px; box-sizing: border-box;
                font: 12px/1.45 ui-sans-serif, system-ui, sans-serif; color: var(--fg); user-select: none; }
     #stepcap .sc-head { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
     #stepcap .sc-head b { color: var(--fg); font-size: 12px; text-transform: none; letter-spacing: 0; flex: 1; }
-    #stepcap .sc-head button { font: 12px ui-sans-serif, system-ui, sans-serif; line-height: 18px; padding: 0 7px; }
+    /* FR154: the controls are the caption's last row, right-aligned, each button the same width — the caption is anchored
+       bottom-right and as wide in every step, so they never move, whatever the text above them: they can be smashed */
+    #stepcap .sc-ctl { display: flex; align-items: center; gap: 4px; margin-top: 8px; height: 22px; }
+    #stepcap .sc-ctl .sc-keys { flex: 1; min-width: 0; color: var(--dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #stepcap .sc-ctl button { flex: none; width: 30px; height: 22px; padding: 0; text-align: center; font: 12px/20px ui-sans-serif, system-ui, sans-serif; }
     #stepcap .sc-body { color: var(--fg); }
     /* FR137: the steps are run from here only — ⏮ ⏭ previous / next step, ✕ the whole view; double-click the text to edit it */
     #stepcap .sc-body.editable { cursor: text; }

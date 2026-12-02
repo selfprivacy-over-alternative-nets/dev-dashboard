@@ -820,3 +820,50 @@
    `IdentitiesOnly=yes` (dash `_ssh_base`, the chains, add-cloudflare.sh, finish_box_setup.sh, retarget_device.sh, the verify).
    Not verified on hardware: a complete fresh USB install (the cardinal rule). The backend's key module lives on this checkout
    until it is pushed; the public-repo image carries it only from then on.
+
+191. **The setup diagram's VPN toggle is a matrix axis — four levels — and `dash` checks a run's level against what it can see.**
+   (User: *I want to add an option for "use vpn" … show the options No / Yes (IPv6 & port forwarding) / Yes (IPv6 only) / Yes (port forwarding
+   only)* — the diagram side is `flow_requirements.md` FR153.) A level says what a VPN gives the setup: `off` nothing; `v6` IPv6 where it is
+   missing — the visitor's device through a VPN with an IPv6 exit (in a run: Mullvad on the test computer) and/or the box through a tunnel
+   that lets IPv6 in; `pf` the box has a tunnel to a VPN that gives it a public IPv4 of its own with inbound 443; `v6pf` both from one tunnel.
+   **Catalog:** `setup_map.vpns` (the four, labelled as the diagram's toggle) mirrors the toggle; `reaches[].vpns` and `methods[].vpns` mirror
+   its two `optionsWhen` lists (a view has the choice where both list it: Direct IPv6 all four, Port-forward `off|pf|v6pf`, the cable / wifi /
+   USB installs); `vpn_arg` = `--vpn`. The alignment check (`./dash setups --check`, the gate of every run, the page banner) compares the
+   values, labels, the default (= the catalog's first entry) and both lists.
+   **`--vpn off|v6|pf|v6pf`** on `run` / `wrap` / `report` is taken only for such a view and refused elsewhere with the reason (another reach,
+   `v6` on the port-forward route, the VM, a test without a visitor, a make-reachable step). For a `run` it may be left out: dash then derives
+   what it can see — `v6` when the Mullvad app on this computer is connected, else `off` — prints it and writes the flag into the recorded
+   command (`cmd_full`), so the record stays the whole truth (req 190); a WireGuard tunnel up on the box could be any of three levels, so then
+   the flag is required. Given, it is **checked before the app runs**: `off` while the Mullvad app here is connected, or while the box has a
+   tunnel up, is refused; `v6` needs a VPN in play (Mullvad connected here, or the box's tunnel) and Mullvad's exit to be Mullvad's; `pf` /
+   `v6pf` need a WireGuard interface up on the box (`ip -o link show type wireguard`, over SSH; unreadable = refused). On Direct IPv6, `off`
+   and `v6` also need an IPv6 way out of this computer (a connection attempt to `api.<domain>:443` over IPv6): none — *Network is unreachable*
+   — means this computer is the diagram's friend on the IPv4-only phone and the run is refused with the way out, in full (`mullvad tunnel set
+   ipv6 on && mullvad connect`, then the same command, filed under `--vpn v6`; or a network with IPv6); `pf` / `v6pf` need none — the app
+   dials the VPN's IPv4. The route check (req 181) knows the level: with `pf` / `v6pf` the A record is the VPN's public address, not what the
+   box sees as its own, so it must be public (and on Direct IPv6 present at all). A refusal injects and records nothing, like the Tor outage of
+   req 189: it is the visitor's or the box's network, not an app or route failure; a way out that exists while the box does not answer is the
+   route's own trouble — the app runs and its result is recorded with the evidence. A `wrap` (no app run to check against) records the level
+   as given, refusing only `off` while Mullvad is connected; a manual `report` must say the level (dash did not drive the app).
+   **Recorded:** `vpn`, `vpn_evidence` (the Mullvad app's state here, whether the exit it sees is Mullvad's and has IPv6, the server's public
+   name, the box's tunnel, the IPv6 attempt's outcome, and whether the level was derived) and `diagram_view` ending in `;vpn=…`. NEVER an
+   address: the Mullvad app prints this computer's public IP and place, and they stay out of every record (results are published).
+   **The matrix page:** a *vpn* group in the toolbar with the levels the reach offers (*— n/a* elsewhere), `vpn` in the URL after `scenario`,
+   carried by ◧ and ▦ both ways. An app-flow cell that has the choice ends its command in `--vpn <level>` and shows that level's runs only — a
+   run that recorded none went without a VPN; the VM's cells, the install row and the make-reachable row are the same for every level (no dash
+   step sets a tunnel up yet). A run's detail says its level and the evidence.
+   Tests without a box, a VPN account or IPv6: `python3 tools/test_vpn_gate.py ./dash` (101 checks: the alignment, where `--vpn` is taken,
+   the Mullvad app's answers, every errno of the IPv6 attempt, the box's tunnel, every decision of the level check, the route check per
+   level, no address in the evidence, the refusal before the app runs, the level on the record, a wrapped command, `report`) and `python3
+   checks/ui_vpn.py` (the matrix page). The test's last part prints what the computer it runs on really answers (and asserts nothing about
+   its network): on an IPv4-only network with the Mullvad app disconnected that is *disconnected* and *no-route* — a Direct IPv6 run from
+   there is refused with the instruction to connect.
+   NOT verified: a real L3 run at any level (the cardinal rule; `v6` needs a box on a network with IPv6 — or a box with a ROUTE64 tunnel — and
+   the backend's web server still listens on IPv4 only, `docs/diagrams/network_explanations.md` § ipv6-duckdns; `pf` / `v6pf` need a box with a
+   provider's WireGuard tunnel, which no dash step sets up yet), and the Mullvad app's JSON while CONNECTED (its shape was read only while
+   disconnected; the connected answer is searched for the same fields wherever they sit, and an app without `--json` is read by the first
+   word of `mullvad status`).
+   *Changed since:* in the editor the diagram's VPN toggle is a dropdown of PROVIDERS under the four levels (FR156: `vpn=pf-ovpn`,
+   `vpn=v6-route64`, …); the matrix and dash stay per level — ◧ maps a provider to its level, the alignment check compares the catalog's
+   `vpns` with the toggle's `groups` (`./dash setups --check`, `app.js`), and `--vpn` takes the levels only (a provider is what you bought,
+   the level is what the run checks).

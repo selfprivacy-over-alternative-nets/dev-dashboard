@@ -8,14 +8,19 @@ VIEWS = [("cable", "0a", "tailscale", None, "restore"), ("vm", None, "tailscale"
          ("vm", None, "tailscale", None), ("vm", None, "cloudflare", "buy"), ("vm", None, "ipv6", "duckdns"),
          ("cable", "0a", "ipv6", "duckdns", "restore"), ("wifi", "0d", "ipv6", "buy", "restore"),
          ("cable", "0a", "cloudflare", "trycf"), ("cable", "0a", "cloudflare", "buy", "restore"), ("vm", None, "cloudflare", "trycf", "restore")]   # FR122: + the VM views; FR143 / FR145: the IPv6 + Cloudflare restore views
+VIEWS += [("cable", "0a", "ipv6", "duckdns", "first", "v6-mullvad"), ("cable", "0a", "ipv6", "buy", "first", "v6-ivpn"), ("cable", "0a", "ipv6", "duckdns", "first", "v6-route64"),
+          ("usb", "0c", "ipv6", "buy", "first", "pf-ovpn"), ("wifi", "0d", "ipv6", "duckdns", "restore", "v6pf-hoppy"), ("cable", "0b", "ipv6", "buy", "first", "off"),
+          ("usb", "0a", "portfwd", "duckdns", None, "pf-getastatic"), ("cable", "0a", "portfwd", "buy", None, "v6pf-getpublicip"),
+          ("cable", "0a", "ipv6", "buy", "first", "v6pf-digitalocean")]   # FR153 / FR156: a provider of every role (the friend's VPN, the server's tunnel) and one view named without a VPN
 P = lambda s: [(float(a), float(b)) for a, b in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", s.replace("M", " ").replace("L", " "))]
 bad = 0
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"], **({"executable_path": c[0]} if c else {})); pg = b.new_page(viewport={"width": 1400, "height": 800}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
-    for V in VIEWS:   # FR139: (method, net, reach, name[, scenario]) — a Tailscale view is in a scenario (first by default)
+    for V in VIEWS:   # FR139: (method, net, reach, name[, scenario[, vpn]]) — a Tailscale view is in a scenario (first by default)
         m, n, r, nm = V[:4]; scn = V[4] if len(V) > 4 else ("first" if r in ("tailscale", "ipv6", "cloudflare") else None)   # (FR143 / FR145: an IPv6 or Cloudflare view is in a scenario too)
-        st = {"method": m, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), "step": "all"}   # FR148: the whole view
-        pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#setup-map;method={m}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "") + ";step=all", wait_until="networkidle"); pg.wait_for_timeout(300)
+        vpn = V[5] if len(V) > 5 else None   # FR153: left out = completed like a link (no VPN), by the editor and by the renderer (G.full_state) alike
+        st = {"method": m, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), **({"vpn": vpn} if vpn else {}), "step": "all"}   # FR148: the whole view
+        pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#setup-map;method={m}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "") + (f";vpn={vpn}" if vpn else "") + ";step=all", wait_until="networkidle"); pg.wait_for_timeout(300)
         js = pg.evaluate("() => Object.fromEntries([...document.querySelectorAll('#edges > .edge, .front-edges > .edge')].map(g => [g.getAttribute('data-edge'), g.querySelector('.hit') && g.querySelector('.hit').getAttribute('d')]).filter(x => x[1]))")
         jw = pg.evaluate("() => [...document.querySelectorAll('#under rect')].map(r => ['x','y','width','height'].map(k => +(+r.getAttribute(k)).toFixed(1)))")
         got = {}; op = G.pipe_poly
@@ -23,7 +28,7 @@ with sync_playwright() as p:
             r_ = _op(a, b_, e, vb); got[e["id"]] = G._dedupe(r_); return r_
         G.pipe_poly = cap; G.default_state = lambda t, st=st: st; svg = G.render(d); G.pipe_poly = op
         pw = [[float(v) for v in t] for t in re.findall(r'<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)" rx="[-\d.]+" fill="#0b0e14" stroke="#6e7681"', svg)]
-        jl = pg.evaluate("() => [...document.querySelectorAll('.edge[data-edge]:not(.gatehouse)')].map(g => [g.getAttribute('data-edge'), g.querySelector(':scope > text')]).filter(x => x[1] && ['e_ts_up','e_cf_up','e_tor_up','e_pf_b','e_v6'].includes(x[0])).map(([id, t]) => [t.textContent, +(+t.getAttribute('x')).toFixed(1), +(+t.getAttribute('y')).toFixed(1), t.getAttribute('text-anchor')])")
+        jl = pg.evaluate("() => [...document.querySelectorAll('.edge[data-edge]:not(.gatehouse)')].map(g => [g.getAttribute('data-edge'), g.querySelector(':scope > text')]).filter(x => x[1] && ['e_ts_up','e_cf_up','e_tor_up','e_pf_b','e_v6','e_vpn_in','e_vpn_out','e_vpn_up','e_vpn_run'].includes(x[0])).map(([id, t]) => [t.textContent, +t.getAttribute('x'), +t.getAttribute('y'), t.getAttribute('text-anchor')])")   # (FR153: unrounded — the SVG prints one decimal, and at a …5 tie JS and Python round apart; the 0.06 below covers that rounding)
         pl = [[t, float(x), float(y), a] for x, y, a, t in re.findall(r'<text x="([-\d.]+)" y="([-\d.]+)" text-anchor="(\w+)" font-size="11"[^>]*>([^<]*)</text>', svg)]
         lab_bad = [l for l in jl if not any(l[0] == q[0] and abs(l[1] - q[1]) <= 0.06 and abs(l[2] - q[2]) <= 0.06 and l[3] == q[3] for q in pl)]
         bad += len(lab_bad)
@@ -48,5 +53,5 @@ with sync_playwright() as p:
             if b2 is None or len(a_) != len(b2) or any(abs(x - u) > 0.06 or abs(y - v) > 0.06 for (x, y), (u, v) in zip(a_, b2)): mism.append(eid)
         wins_ok = len(jw) == len(pw) and all(abs(x - u) <= 0.06 for a_, b2 in zip(jw, pw) for x, u in zip(a_, b2))
         bad += len(mism) + (0 if wins_ok else 1)
-        print(f"{m}/{n}/{r}/{nm}: lines compared {len(js)}, mismatches {mism or 'none'} | gate windows {len(jw)} {'match' if wins_ok else f'MISMATCH js={jw} py={pw}'}")
+        print(f"{m}/{n}/{r}/{nm}" + (f"/{scn}" if scn else "") + (f"/vpn={vpn}" if vpn else "") + f": lines compared {len(js)}, mismatches {mism or 'none'} | gate windows {len(jw)} {'match' if wins_ok else f'MISMATCH js={jw} py={pw}'}")
     print("page errors:", errs, "| total problems:", bad); b.close()

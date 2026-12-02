@@ -24,7 +24,7 @@ if "e4" in E:
     E["e4"]["showWhen"] = {"method": ["cable", "wifi", "usb"], "reach": ["tailscale"]}   # every box view (in the VM view it would cut through the tslife note)
 d["steps"] = [
     {"id": "ts0", "showWhen": TS, "label": "account", "title": "Make a Tailscale account",
-     "show": ["you", "inet", "relayTS", "e_ts_run", "e4"],
+     "show": ["you", "inet", "relayTS", "e_ts_run", "e4", "tswarn"],   # FR160: the plan's limits are in the picture from the first step on
      "caption": "First you make a Tailscale account and get a one-time auth key from Tailscale.",
      "play": [{"run": "e4"}, {"pop": "account ✓"}, {"get": "key"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "ts1", "showWhen": TS, "label": "install", "title": "Install, then register at Tailscale",

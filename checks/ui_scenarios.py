@@ -21,7 +21,8 @@ with sync_playwright() as p:
     for h_, last in (("setup-map;method=cable;net=0a;reach=ipv6;name=buy;scenario=first", 5), ("setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;scenario=restore", 4),
                      ("setup-map;method=cable;net=0a;reach=cloudflare;name=buy;scenario=first", 5), ("setup-map;method=cable;net=0a;reach=cloudflare;name=trycf;scenario=first", 4)):
         go(h_)
-        check(pg.evaluate("location.hash") == f"#{h_};step={last}", f"{h_}: first sight = step {last} ({pg.evaluate('location.hash')})")
+        want_ = h_ + (";vpn=off" if "reach=ipv6" in h_ else "")   # FR153: a Direct IPv6 box view's link gets the VPN toggle's default written out
+        check(pg.evaluate("location.hash") == f"#{want_};step={last}", f"{h_}: first sight = step {last} ({pg.evaluate('location.hash')})")
     go("setup-map;method=cable;net=0a;reach=tailscale;step=all")
     grp = pg.locator("#togglebar .tg", has_text="Scenario")
     check(grp.count() == 1, "a Scenario group in a Tailscale view")
@@ -42,7 +43,7 @@ with sync_playwright() as p:
                      ("buy", ("Buy a domain", "The domain is still yours", "Back up to your backup device"))):
         go(f"setup-map;method=cable;net=0a;reach=ipv6;name={nm};step=all")
         g6 = pg.locator("#togglebar .tg", has_text="Scenario")
-        check(g6.count() == 1 and g6.locator("button").all_text_contents() == ["First install", "Reinstall", "Restore a backup"] and pg.evaluate("location.hash").endswith(";scenario=first;step=all"),
+        check(g6.count() == 1 and g6.locator("button").all_text_contents() == ["First install", "Reinstall", "Restore a backup"] and pg.evaluate("location.hash").endswith(";scenario=first;vpn=off;step=all"),
               f"ipv6/{nm}: a Scenario group with the three choices, hash {pg.evaluate('location.hash')}")
         for label, scn, cap in zip(("First install", "Reinstall", "Restore a backup"), ("first", "reinstall", "restore"), caps):
             g6.locator("button", has_text=label).click(); pg.wait_for_timeout(300)

@@ -1,7 +1,8 @@
 # SelfPrivacy dev dashboard
 
 - **Live:** `https://selfprivacy-over-alternative-nets.github.io/dev-dashboard/`
-- **Local (with videos & raw logs):** `./dash serve` → http://localhost:8099/
+- **Local (with videos & raw logs):** `./dash serve` → http://localhost:8099/ — another port: `./dash serve 8023`
+  → http://localhost:8023/ (the port is a plain number after `serve`, no `--port`)
 
 ### Test Levels (also explained in-page)
 
@@ -78,9 +79,10 @@ pin + `disko.nix` from the target's own hardware) — see `../selfprivacy-altnet
 Run a whole group at once by listing ids: `./dash run L3.connect.desktop L3.login.desktop … --on … --reach … --net …`.
 Record a manual/USB/click-through result instead — the same `--on` (and, for an L3 flow, `--reach` [`--name`]
 `--net`) as a run, plus `--ip --key` for a box so its deployed build is recorded:
-`./dash report L3.connect.desktop --status pass --duration <s> --on <SETUP> --reach <REACH> [--name <NAME>] --net <NET> --ip <BOX_LAN_IP> --key <SSH_KEY>`
+`./dash report L3.connect.desktop --status pass --duration <s> --on <SETUP> --reach <REACH> [--name <NAME>] --net <NET> [--vpn <off|v6|pf|v6pf>] --ip <BOX_LAN_IP> --key <SSH_KEY>`
+(`--vpn` is required for `--reach ipv6` or `portfwd` on a box: the run's VPN level — req 191)
 or, for an install, `./dash report install.usb-0a --status pass --duration <s> --on usb-0a --ip <BOX_LAN_IP> --key <SSH_KEY>`.
-`--on` = a setup = the setup diagram's Install × Network view; `--reach` [`--name`] = its Reach × Name view (the matrix page shows one Reach × Name × Scenario view at a time, picked with the diagram's toggles; reqs 185–187)
+`--on` = a setup = the setup diagram's Install × Network view; `--reach` [`--name`] = its Reach × Name view (the matrix page shows one Reach × Name × Scenario × VPN view at a time, picked with the diagram's toggles; reqs 185–187, 191 — `--vpn off|v6|pf|v6pf` is the run's VPN level: IPv6 through a VPN, a public IPv4 of the box's own through a tunnel, or both; `off|v6` is derived from the Mullvad app here when left out, every level is checked before the app runs)
 (`./dash setups` lists both; full commands per setup family: `test_matrix.md`; the exact command of any matrix
 cell: click it in the dashboard).
 
@@ -91,6 +93,7 @@ is measured (req 90): `./dash l3-baseline capture --on vm` (box: add `--ip/--key
 
 ```bash
 ./dash serve        # prints both:  http://localhost:8099/  (per-run)  and  …/matrix.html  (grid)
+./dash serve 8023   # same on another port:  http://localhost:8023/
 ```
 
 Hover a ☐ cell for its exact command (copy button); click a status dot for that run's log, screenshots
@@ -218,6 +221,9 @@ tools/
                          python3 tools/test_reach_route.py ./dash
   test_l3_transport_gate.py  tests the L3 transport gate (req 189) without VM/box/Tor:
                          python3 tools/test_l3_transport_gate.py ./dash
+  test_vpn_gate.py       tests the VPN axis (req 191) without a box, a VPN account or IPv6 — where --vpn is taken,
+                         the Mullvad app's answers, the IPv6 way out, the box's tunnel, no address in the record:
+                         python3 tools/test_vpn_gate.py ./dash
   gen_catalog.py · gen_demo.py                          (re)generate catalog.json / demo data
 testresults/             SEPARATE repo (git-ignored here): results.jsonl + logs/ + media/ + the spec
 state/                   per-deploy local state (keepass DBs, L3 golden baselines) — git-ignored
