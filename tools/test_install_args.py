@@ -12,7 +12,7 @@ password is asked once, `--disk` says which of the server's disks the stick eras
 command. Every probe is mocked (lsblk, DNS, ssh-keygen, the terminal, the runs, keepassxc-cli); writes nothing — but, where
 keepassxc-cli is installed, one throwaway database in a temp folder, to check the real program's answers.
   python3 tools/test_install_args.py ./dash"""
-import importlib.machinery, importlib.util, datetime, os, socket, sys
+import importlib.machinery, importlib.util, datetime, json, os, socket, sys
 sys.dont_write_bytecode = True   # no __pycache__ next to dash
 path = sys.argv[1] if len(sys.argv) > 1 else "./dash"
 loader = importlib.machinery.SourceFileLoader("dash", path)
@@ -408,6 +408,18 @@ x = A(); x.__dict__.update(dict(ids=["install.cable-0a"], to_usb=None, wifi=None
 with contextlib.redirect_stdout(io.StringIO()) as o:
     r = d.install_run_prep(x, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False)
 check("--disk without --to-usb is refused (only the stick erases a disk by itself)", r is None and "--to-usb" in o.getvalue(), o.getvalue())
+# ---- a wifi name with a space: the written-out command still runs as it stands ----
+import shlex
+r, o = prep_with(wifi="Home Wifi 5", ids=["install"], on=None)
+full = (r or {}).get("cmd_full", "")
+check("a wifi name with a space is one quoted word of the written-out command", r and "--wifi 'Home Wifi 5'" in full, full)
+words = shlex.split(full) if full else []
+check("…so the recorded line gives the shell the same words back", "--wifi" in words and words[words.index("--wifi") + 1] == "Home Wifi 5"
+      and "WIFI_SSID=Home Wifi 5" in r["env"], words)
+check("…and plain words stay unquoted (the flake address, the key's path)", "--env ISO_FLAKE=github:" in full and "'--" not in full and "--domain yourname.duckdns.org" in full, full)
+check("sh_word: a placeholder and plain values stay, what a shell would change is quoted",
+      d.sh_word("<BOX_LAN_IP>") == "<BOX_LAN_IP>" and d.sh_word("DOMAIN=example.org") == "DOMAIN=example.org" and d.sh_word("a b") == "'a b'"
+      and d.sh_word("x$y") == "'x$y'" and d.sh_word("it's") == "'it'\"'\"'s'")
 # ---- the written-out command: the route and the database are on it, a secret never ----
 r, o = prep_with(wifi="HomeWifi", reach="cloudflare", name="buy", keepass="/home/me/secrets.kdbx", env=["USB_CONFIRMED=/dev/mmcblk0", "WIFI_PSK=wifi-pass-123", f"CF_TUNNEL_TOKEN={FAKE}"])
 full = r["cmd_full"] if r else ""
@@ -416,5 +428,105 @@ check("the full command of a USB install names the wifi, the disk, the database 
 check("…and no secret: not the wifi's password, not the token, not even their names", all(t not in full for t in ("wifi-pass-123", FAKE, "WIFI_PSK", "CF_TUNNEL_TOKEN", "redacted")), full)
 check("the secrets dash never prints, logs or records are named in one place", {"CF_TUNNEL_TOKEN", "WIFI_PSK", "API_TOKEN", "SP_KEEPASS_PASSWORD"} <= set(d.SECRET_ENV))
 check("usb-0c's line names its setup (the default with --wifi is usb-0d)", (d.entry_by_id(cat, "install.usb").get("wifi_args_by_setup") or {}).get("usb-0c") == " --on usb-0c --wifi <SSID>")
+# ---- a long step's progress: one bar on a terminal, a line at every tenth elsewhere and in the log ----
+class Out(io.StringIO):
+    def __init__(self, tty):
+        super().__init__(); self._tty = tty
+    encoding = "utf-8"
+    def isatty(self):
+        return self._tty
+pm = d.progress_mark("[sp-progress] 37 358 974 building systemd-boot\n")
+check("a chain's progress line is read (percent, done, total, what)", pm == {"pct": 37, "done": 358, "total": 974, "what": "building systemd-boot"}, pm)
+check("…and nothing else is taken for one", d.progress_mark("   -- 4/6  nixos-install\n") is None and d.progress_mark("[sp-progress] soon\n") is None
+      and d.progress_mark("[dash-found] IP=192.0.2.7\n") is None)
+o = Out(True); bar = d.ProgressBar(out=o, colour=False, cols=80)
+bar.show(pm); bar.show(d.progress_mark("[sp-progress] 38 371 974 building x\n")); bar.clear(); o.write("   -- 5/6  finishing\n")
+v = o.getvalue()
+check("on a terminal the bar is ONE line redrawn in place (no new line per report)…", v.count("\n") == 1 and v.count("\r\033[K") == 3
+      and "[████████░░░░░░░░░░░░░░░░]  37%  358 of 974  building systemd-boot" in v, repr(v))
+check("…and it gives way to the chain's next line", v.endswith("\r\033[K   -- 5/6  finishing\n"), repr(v[-60:]))
+long = dict(pm, what="building " + "x" * 300)
+check("the bar never wraps: it is cut to the terminal's width", len(d.ProgressBar(out=Out(True), colour=False, cols=60).text(long)) < 60)
+check("in colour the done part is green", d.GREEN + "████████" + d.OFF in d.ProgressBar(out=Out(True), colour=True, cols=80).text(pm))
+o = Out(False); bar = d.ProgressBar(out=o)
+for n in range(0, 975):
+    bar.show({"pct": n * 100 // 974, "done": n, "total": 974, "what": "building p%d" % n})
+v = o.getvalue()
+check("without a terminal (a pipe, CI): a plain line at every tenth, no control codes", v.count("\n") == 11 and "\r" not in v and "\033" not in v
+      and "   … 50% (487 of 974) building p487\n" in v, repr(v[:200]))
+bar = d.ProgressBar(out=Out(True), colour=False, cols=80)
+lines = [l for l in (bar.log_line({"pct": n * 100 // 974, "done": n, "total": 974, "what": ""}) for n in range(0, 975)) if l]
+check("the run's log gets a line at every tenth too (not a thousand)", len(lines) == 11 and lines[-1] == "   … 100% (974 of 974)\n", lines[-2:])
+check("colour codes never reach a log", d.strip_ansi("\033[1;36m== 5. the stick installs ==\033[0m\n") == "== 5. the stick installs ==\n"
+      and d.strip_ansi("plain ✓\n") == "plain ✓\n")
+# ---- req 195: the checkouts' state is checked for every step of a run BEFORE anything is asked ----
+import subprocess, tempfile, types
+plan_args = types.SimpleNamespace(to_usb="/dev/sdz", domain="example.org", wifi="HomeWifi", on=None, env=[], reach="cloudflare", name="buy",
+                                  ids=["install"], allow_dirty=False)
+plan = d.run_plan(plan_args, cat)
+check("an install line's plan, from its arguments alone: the install, then the make-reachable step",
+      [e["id"] for e, _ in plan] == ["install.usb-0d", "reach.cloudflare-buy"], [e["id"] for e, _ in plan])
+check("…the install's lock is the public repo's (its image comes from there), the route's is this computer's",
+      plan and d._env_get(plan[0][1], "FLAKE") == d.ISO_FLAKE_URL and d._env_get(plan[1][1], "FLAKE") is None)
+check("…without --reach only the install; plain ids are taken as they are",
+      [e["id"] for e, _ in d.run_plan(types.SimpleNamespace(to_usb="/dev/sdz", wifi=None, on=None, env=[], reach=None, name=None, ids=[]), cat)] == ["install.usb-0a"]
+      and [e["id"] for e, _ in d.run_plan(types.SimpleNamespace(to_usb=None, env=["X=1"], ids=["reach.cloudflare-buy", "no.such"]), cat)] == ["reach.cloudflare-buy"])
+MM = {"msg": "flake.lock pins selfprivacy-api @ aaaaaaaaaaaa but the local api checkout is @ bbbbbbbbbbbb"}
+seen = []
+def st_install_ok_route_bad(e, env):
+    seen.append(e["id"])
+    return ({}, [], [], []) if e["id"].startswith("install.") else ({}, [], [], [MM])
+lines = []
+ok = d.checks_first(plan_args, cat, state=st_install_ok_route_bad, out=lines.append)
+txt = d.strip_ansi("\n".join(lines))
+check("a step AFTER the install that would be refused stops the run before anything is asked (the 13-minute install is not started)",
+      ok is False and seen == ["install.usb-0d", "reach.cloudflare-buy"] and "pin-mismatch  reach.cloudflare-buy — flake.lock pins selfprivacy-api @ aaaaaaaaaaaa" in txt
+      and "nothing was typed, written or erased" in txt and "install.usb-0d" not in txt, txt)
+lines = []
+ok = d.checks_first(plan_args, cat, state=lambda e, env: ({"manager": 2}, ["manager", "api"], ["api: submodule x"], [MM]), out=lines.append)
+txt = d.strip_ansi("\n".join(lines))
+check("every reason of every step is said at once (behind, uncommitted, drift, pin) — not one per try",
+      ok is False and txt.count("behind-upstream") == 2 and txt.count("dirty  ") == 2 and txt.count("submodule-drift") == 2 and txt.count("pin-mismatch") == 2, txt)
+check("a clean state lets the run go on, silently", d.checks_first(plan_args, cat, state=lambda e, env: ({}, [], [], []), out=lines.append) is True)
+forced = types.SimpleNamespace(**{**vars(plan_args), "allow_dirty": True})
+check("--allow-dirty skips the early check (it forces those gates; the run flags it)", d.checks_first(forced, cat, state=lambda e, env: 1 / 0) is True)
+ref = d.state_refusals("install.usb-0d", {"manager": 1}, ["manager"], [], [MM])
+check("the gates keep their order and their words (run_entry prints the first)",
+      [d.strip_ansi(b[0]).split()[0] for b in ref] == ["behind-upstream", "dirty", "pin-mismatch"]
+      and d.strip_ansi(ref[1][0]) == "dirty  install.usb-0d — uncommitted changes in: manager."
+      and ref[1][1] == "  commit/sync them so every run shares one state, or pass --allow-dirty."
+      and d.state_refusals("x", {}, [], [], []) == [], ref)
+# a pin and a checkout with the very same files are the same code
+with tempfile.TemporaryDirectory() as g:
+    def git(*a):
+        return subprocess.run(["git", "-C", g, "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"] + list(a),
+                              capture_output=True, text=True).stdout.strip()
+    git("init", "-q"); open(os.path.join(g, "f"), "w").write("one\n"); git("add", "f"); git("commit", "-q", "-m", "a"); c1 = git("rev-parse", "HEAD")
+    git("commit", "-q", "--allow-empty", "-m", "a merge that changed no file"); c2 = git("rev-parse", "HEAD")
+    open(os.path.join(g, "f"), "w").write("two\n"); git("commit", "-q", "-am", "b"); c3 = git("rev-parse", "HEAD")
+    check("two commits with the very same files correspond; a changed file, or a commit that is not there, does not",
+          c1 != c2 and d.same_tree(g, c1, c2) and not d.same_tree(g, c2, c3) and not d.same_tree(g, c1, "0" * 40) and not d.same_tree(g + "/nope", c1, c2), (c1, c2, c3))
+# a server's stamp: its pins, also when the install wrote none
+LOCK = json.dumps({"nodes": {"selfprivacy-api": {"locked": {"rev": "5d8117d0de305de7686e"}}, "nixpkgs": {"locked": {"rev": "23d72dabcb3b12469f57"}}}})
+asked = []
+def show(rev, path):
+    asked.append((rev, path)); return LOCK
+old_stamp = {"pins": {}, "flake": "github:o/r?dir=backend", "flake_revision": "4251cf14179021f1661089c97fe934dab1df2a3b", "method": "usb-0d"}
+check("a stamp written without pins: they are read from the lock of the flake revision it names (…?dir=backend → backend/flake.lock)",
+      d.stamp_pins(old_stamp, show=show) == {"selfprivacy-api": "5d8117d0de305de7686e", "nixpkgs": "23d72dabcb3b12469f57"}
+      and asked == [("4251cf14179021f1661089c97fe934dab1df2a3b", "backend/flake.lock")], asked)
+asked.clear()
+check("a stamp with its pins is taken at its word (top level or under pins); nothing is looked up",
+      d.stamp_pins({"selfprivacy-api": "aaaa", "nixpkgs": "bbbb", "flake_revision": "4251cf1"}, show=show) == {"selfprivacy-api": "aaaa", "nixpkgs": "bbbb"}
+      and d.stamp_pins({"pins": {"selfprivacy-api": "cccc", "nixpkgs": "dddd"}}, show=show)["nixpkgs"] == "dddd" and asked == [])
+check("no pins and no revision: unknown — the server then counts as installed from other code",
+      d.stamp_pins({"pins": {}}, show=show) == {"selfprivacy-api": "", "nixpkgs": ""}
+      and len(d.box_pin_diffs({"pins": {}}, {"selfprivacy-api": "5d8117d0de30", "nixpkgs": "23d72dabcb3b"}, same=lambda a, b: False)) == 2)
+want = {"selfprivacy-api": "bf2b18ae6c6d", "nixpkgs": "23d72dabcb3b"}
+st = {"selfprivacy-api": "5d8117d0de305de7686e", "nixpkgs": "23d72dabcb3b12469f57"}
+check("a server on another API commit is 'other code' — unless both commits hold the very same files; nixpkgs is compared strictly",
+      d.box_pin_diffs(st, want, same=lambda a, b: False) == ["selfprivacy-api: box=5d8117d0de30 vs code=bf2b18ae6c6d"]
+      and d.box_pin_diffs(st, want, same=lambda a, b: True) == []
+      and d.box_pin_diffs(st, dict(want, nixpkgs="ffffffffffff"), same=lambda a, b: True) == ["nixpkgs: box=23d72dabcb3b vs code=ffffffffffff"])
 print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
 sys.exit(1 if bad else 0)

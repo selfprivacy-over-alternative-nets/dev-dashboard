@@ -49,7 +49,10 @@ SETUP=${SP_SETUP:-$( [ -n "$WIFI_SSID" ] && echo usb-0d || echo usb-0a )}
 CACHE=${SP_CACHE:-$HOME/.cache/selfprivacy-usb}        # images live on disk, not in /tmp (RAM)
 SSHO="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=6 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"   # IdentitiesOnly: the box trusts THIS key only; an agent offering other keys first gets cut off (MaxAuthTries)
 export NIX_CONFIG='experimental-features = nix-command flakes'
-say(){ printf '\n\033[1m== %s ==\033[0m\n' "$*"; }
+sp_show_init   # colours (a terminal, or dash says so) and how progress is drawn
+say(){ sp_progress_end; printf '\n%s== %s ==%s\n' "$C_STEP" "$*" "$C_0"; }
+good(){ printf '%s%s%s\n' "$C_OK" "$*" "$C_0"; }     # a step's good news
+act(){ printf '%s%s%s\n' "$C_WARN" "$*" "$C_0"; }    # something YOU do now
 # (-n: ssh never takes what you type for the chain; timeout: a server that takes the connection and then answers nothing —
 #  an installer whose stick was just pulled — must not stall the chain)
 ssh_ok(){ timeout 20 ssh -n $SSHO -o BatchMode=yes "root@$1" true 2>/dev/null; }
@@ -57,7 +60,7 @@ box(){ timeout 60 ssh -n $SSHO -o BatchMode=yes "root@$IP" "$@"; }
 st(){ box 'sp-install status' 2>/dev/null | sed -n "s/^$1=//p" || true; }   # one value of the installer's state (empty when it does not answer)
 
 echo "ran as (every value written out):"
-echo "  DOMAIN=$DOMAIN TRANSPORT=$TRANSPORT KEY=$KEY ${USB_DEV:+USB_DEV=$USB_DEV }${SP_STICK_FILE:+SP_STICK_FILE=$SP_STICK_FILE }TARGET_DISK=$TARGET_DISK ISO_FLAKE=$ISO_FLAKE FLAKE=$FLAKE${IP:+ IP=$IP}${MAC:+ MAC=$MAC}${WIFI_SSID:+ WIFI_SSID=$WIFI_SSID WIFI_PSK=<hidden>}${CF_TUNNEL_TOKEN:+ CF_TUNNEL_TOKEN=<hidden>} bash tools/e2e_install_usb.sh"
+echo "  DOMAIN=$DOMAIN TRANSPORT=$TRANSPORT KEY=$KEY ${USB_DEV:+USB_DEV=$USB_DEV }${SP_STICK_FILE:+SP_STICK_FILE=$SP_STICK_FILE }TARGET_DISK=$TARGET_DISK ISO_FLAKE=$ISO_FLAKE FLAKE=$FLAKE${IP:+ IP=$IP}${MAC:+ MAC=$MAC}${WIFI_SSID:+ WIFI_SSID=${WIFI_SSID@Q} WIFI_PSK=<hidden>}${CF_TUNNEL_TOKEN:+ CF_TUNNEL_TOKEN=<hidden>} bash tools/e2e_install_usb.sh"
 [ -f "$KEY" ] && [ -f "$PUBKEY" ] || { echo "KEY=$KEY needs its public half at $PUBKEY (dash makes both: ./dash run install --to-usb … --domain …)"; exit 1; }
 is_domain "$DOMAIN" || { echo "DOMAIN='$DOMAIN' is not a domain name (like yourname.duckdns.org or example.org)"; exit 1; }
 case "$TRANSPORT" in
@@ -88,11 +91,16 @@ stamp_json(){
   DEV_TEST_STAMP="${DEV_TEST_STAMP:-}" BASE="$base" python3 - <<'PY'
 import os, json, datetime
 b = json.loads(os.environ["BASE"])
-d = json.loads(os.environ["DEV_TEST_STAMP"]) if os.environ.get("DEV_TEST_STAMP") else {"pins": b["pins"]}
-d["flake"] = b["flake"]; d["flake_revision"] = b.get("revision", ""); d.setdefault("pins", b["pins"])
+d = json.loads(os.environ["DEV_TEST_STAMP"]) if os.environ.get("DEV_TEST_STAMP") else {}
+# What was installed is what the IMAGE's flake pins — not what a lock on the installing computer says: dash hands over its own
+# view (DEV_TEST_STAMP), and for an image from the public repo that view has no pins at all ("pins": {}). An empty set must not
+# win: a stamp without pins makes every later check of this server say "installed from other code".
+real = {k: v for k, v in (b.get("pins") or {}).items() if v and v != "unknown"}
+d["pins"] = real or d.get("pins") or {}
+d["flake"] = b["flake"]; d["flake_revision"] = b.get("revision", "")
 d["deployed_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-for k, v in (d.get("pins") or {}).items():
-    d.setdefault(k, v)
+for k, v in d["pins"].items():
+    d[k] = v   # (top level too: where dash's check of the server reads them)
 print(json.dumps(d))
 PY
 }
@@ -178,7 +186,10 @@ if [ -z "$SP_STICK_FILE" ]; then
   sp_unmount_all "$USB_DEV" || exit 1
   sp_wipe_old_block "$USB_DEV"
 fi
-${SP_SUDO-sudo} dd if="$ISO_KEYED" of="$STICK" bs=4M status=progress conv=fsync
+_isz=$(stat -c %s "$ISO_KEYED"); _t2=$(date +%s)
+${SP_SUDO-sudo} dd if="$ISO_KEYED" of="$STICK" bs=4M status=progress conv=fsync 2>&1 | sp_dd_bar "$_isz" "writing the stick" \
+  || { echo "writing the stick failed (the line above says why) — the stick is not usable as it is. Run again."; exit 1; }
+echo "   $(( _isz / 1048576 )) MiB written in $(sp_dur $(( $(date +%s) - _t2 )))"
 sync
 sp_verify_written "$ISO_KEYED" "$STICK" || exit 1
 # the stick's block, with the credentials: straight from this run's memory onto the stick, after the image (never a file on this computer)
@@ -190,9 +201,9 @@ if [ -n "$SP_STICK_READY" ]; then "$SP_STICK_READY" "$STICK" || { echo "SP_STICK
 else say "   done — you may REMOVE the USB from this device."; fi
 
 say "3. start the SERVER from the stick — it installs by itself"
+[ -n "$SP_STICK_READY" ] || { act ">>> Put the stick into the SERVER, the server's network cable into your router, and switch it on so that it starts from"
+  act "    the stick (its boot menu: often F12, F11, F9 or Esc right after switching on)."; }
 [ -n "$SP_STICK_READY" ] || cat <<EOT
->>> Put the stick into the SERVER, the server's network cable into your router, and switch it on so that it starts from
-    the stick (its boot menu: often F12, F11, F9 or Esc right after switching on).
     (A computer that refuses to start from the stick: switch "Secure Boot" off in its setup. A start menu that lists the stick
     twice: take the entry that says UEFI.)
     Nothing is typed on the server: the stick carries your domain${SECRET_NAMES:+ and the credentials} and installs by itself.
@@ -202,7 +213,7 @@ EOT
 echo "   looking for the server started from the stick (up to 20 min) ..."
 if hit=$(sp_discover_by_key "$KEY" 1200 live "$IP"); then
   IP=${hit%% *}; MAC=${hit##* }
-  echo "   found: the installer runs on the server at root@$IP (MAC $MAC)"
+  good "   found: the installer runs on the server at root@$IP (MAC $MAC)"
 else
   echo "the server did not show up on this network. The stick installs by itself wherever it is started — but this computer"
   echo "can only watch, stamp and verify a server on its own network: is its cable in the same router? (its SSH accepts only $KEY)"
@@ -249,13 +260,19 @@ FW=$(st firmware)
 
 say "5. the stick installs SelfPrivacy for $DOMAIN (10 to 40 minutes; what it prints follows)"
 line=1; end=""; lost=0; wiped=""; t5=$(date +%s)
+# every line the stick prints is kept in a file of this computer; on screen its fetching and building is one progress bar
+mkdir -p "$CACHE/install-logs"; SP_DETAIL="$CACHE/install-logs/$(date +%Y%m%d-%H%M%S).log"; ( umask 077; : > "$SP_DETAIL" )
+ls -1t "$CACHE/install-logs"/*.log 2>/dev/null | tail -n +11 | while IFS= read -r _old; do rm -f "$_old"; done   # (the newest ten stay)
+echo "   (every line the stick prints: $SP_DETAIL)"
+sp_stick_reset
 while [ -z "$end" ]; do
   while IFS= read -r l; do
     case "$l" in
       "[sp-install] state="*) end=${l#*state=}; end=${end%% *}; case "$l" in *" stick=used"*) wiped=yes ;; *" stick=kept"*) wiped=no ;; esac ;;
-      *) printf '   %s\n' "$l"; line=$((line + 1)) ;;
+      *) sp_stick_line "$l"; line=$((line + 1)) ;;
     esac
   done < <(ssh -n $SSHO -o BatchMode=yes "root@$IP" "sp-install follow $line" 2>/dev/null || true)   # (as long as the install takes)
+  sp_progress_end
   [ -z "$end" ] || break
   # the connection dropped: a hiccup, the server restarting — or the INSTALLED server already answers at this address
   rc=0; box 'test -d /iso/sp' 2>/dev/null || rc=$?
@@ -266,8 +283,9 @@ while [ -z "$end" ]; do
 done
 DISK=$(st choice 2>/dev/null || true)
 case "$end" in
-  failed) echo "the install did NOT finish (the lines above say why). To try again: this same command — a complete fresh run."; exit 1 ;;
-  installed) echo "   installed; the server restarts from its own disk." ;;
+  failed) printf '%sthe install did NOT finish (the lines above say why%s). To try again: this same command — a complete fresh run.%s\n' "$C_BAD" "${F_LAST:+; it was $F_LAST}" "$C_0"
+          echo "(every line the stick printed: $SP_DETAIL)"; exit 1 ;;
+  installed) good "   installed; the server restarts from its own disk." ;;
   pull-stick) echo "   this stick has already installed this server." ;;
   *) echo "   (the connection to the installer ended — the server is restarting, or it lost its network; looking for it)" ;;
 esac
@@ -279,8 +297,8 @@ while :; do
   if [ -z "$told" ] && live=$(sp_sweep_by_key "$KEY" live "$IP"); then
     lip=${live%% *}
     case "$(timeout 30 ssh -n $SSHO -o BatchMode=yes "root@$lip" 'sp-install status' 2>/dev/null | sed -n 's/^state=//p')" in
-      pull-stick) told=1; echo ">>> The server started from the stick again (its setup prefers the stick). PULL THE STICK OUT of the server —"
-                  echo "    it then restarts by itself, from its own disk." ;;
+      pull-stick) told=1; act ">>> The server started from the stick again (its setup prefers the stick). PULL THE STICK OUT of the server —"
+                  act "    it then restarts by itself, from its own disk." ;;
       countdown|choose|installing) echo "the server started from the stick again and the stick does not find its install — nothing more is done."; exit 1 ;;
     esac
   fi
@@ -290,10 +308,10 @@ while :; do
     exit 1; }
   sleep 5
 done
-echo "   your server is up at root@$IP (MAC ${MAC:-?})"
+good "   your server is up at root@$IP (MAC ${MAC:-?})"
 case "$wiped" in
   yes) echo "   (the stick can come out of the server: it holds no credential any more and never installs again)" ;;
-  no) echo "   ⚠ THE STICK COULD NOT BE WIPED: it still holds this install's credentials${SECRET_NAMES:+ ($SECRET_NAMES)} and would install again."
+  no) printf '%s   ⚠ THE STICK COULD NOT BE WIPED: it still holds this install'"'"'s credentials%s and would install again.%s\n' "$C_BAD" "${SECRET_NAMES:+ ($SECRET_NAMES)}" "$C_0"
       echo "     Take it out of the server and write over it (or destroy it) before it lies around." ;;
   *) echo "   (the stick can come out of the server. Its last lines were not seen here: a wiped stick says \"has done its install\" when a computer is started from it)" ;;
 esac
@@ -315,7 +333,7 @@ if [ -n "$WIFI_SSID" ]; then
     *) echo "the server did not join '$WIFI_SSID' (its wifi: ${w%%:*}) — a wrong password, or out of range. It is reachable where it is now: root@$IP"; exit 1 ;;
   esac
   if [ "$SETUP" = usb-0d ] && [ -n "$wip" ] && [ "$wip" != "$IP" ]; then   # wifi only: it must work without its cable
-    echo ">>> Pull the network CABLE out of the server now: from here on it runs on wifi only."
+    act ">>> Pull the network CABLE out of the server now: from here on it runs on wifi only."
     ok=""
     for _ in $(seq 1 180); do
       if timeout 30 ssh -n $SSHO -o BatchMode=yes "root@$wip" 'for c in /sys/class/net/e*/carrier; do [ "$(cat "$c" 2>/dev/null)" != 1 ] || exit 1; done' 2>/dev/null; then ok=1; break; fi
@@ -363,7 +381,7 @@ if [ -n "$CF_TUNNEL_TOKEN" ]; then   # the tunnel the stick's token started (req
     if box 'systemctl is-active --quiet selfprivacy-cloudflared && journalctl -u selfprivacy-cloudflared --no-pager -n 200 2>/dev/null | grep -q "Registered tunnel connection"' 2>/dev/null; then ok=1; break; fi
     sleep 4
   done
-  if [ -n "$ok" ]; then echo "   the tunnel runs and Cloudflare registered its connection ✓ (its public names are set in Cloudflare's dashboard)"
+  if [ -n "$ok" ]; then good "   the tunnel runs and Cloudflare registered its connection ✓ (its public names are set in Cloudflare's dashboard)"
   else
     echo "   the tunnel did not connect to Cloudflare — a wrong or deleted token? (ssh -i $KEY root@$IP journalctl -u selfprivacy-cloudflared)"
     echo "   The server itself is installed and verified on your home network. To give it the right token (dash asks it hidden and puts it on the server):"

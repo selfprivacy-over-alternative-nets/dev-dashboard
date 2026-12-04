@@ -30,6 +30,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -691,6 +692,80 @@ def reach_cmd_full(rid, on, ip, env):
     return redact_cmdline(" ".join(parts))
 
 
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def strip_ansi(s):
+    """The text without its colour codes — what goes into a run's log."""
+    return ANSI_RE.sub("", s)
+
+
+def progress_mark(line):
+    """A chain reports how far a long step is as '[sp-progress] <percent> <done> <total> <what>' lines (tools/install_lib.sh
+    sp_progress); {pct, done, total, what} for such a line, else None."""
+    m = re.match(r"^\[sp-progress\] (\d+) (\d+) (\d+)(?: (.*))?$", line.rstrip("\r\n"))
+    if not m:
+        return None
+    return {"pct": min(100, int(m.group(1))), "done": int(m.group(2)), "total": int(m.group(3)), "what": (m.group(4) or "").strip()}
+
+
+class ProgressBar:
+    """Draws a chain's progress reports. On a terminal: ONE line, redrawn in place — it gives way to every other line the chain
+    prints (clear) and is back with the next report. Elsewhere (a pipe, a file, CI): one plain line at every tenth. log_line says
+    when a report is worth a line in the run's log (every tenth too), so a log holds ten lines where the screen showed a moving bar."""
+    WIDTH = 24
+
+    def __init__(self, out=None, tty=None, colour=None, cols=None):
+        self.out = out or sys.stdout
+        self.tty = self.out.isatty() if tty is None else tty
+        self.colour = (self.tty and not os.environ.get("NO_COLOR")) if colour is None else colour
+        self.cols = cols
+        self.open = False
+        self._shown = self._logged = None
+        enc = (getattr(self.out, "encoding", "") or "").lower().replace("-", "")
+        self.full, self.empty = ("█", "░") if enc.startswith("utf") else ("#", "-")
+
+    def text(self, p):
+        fill = p["pct"] * self.WIDTH // 100
+        bar = self.full * fill + self.empty * (self.WIDTH - fill)
+        tail = f" {p['pct']:3d}%  {p['done']} of {p['total']}" if p["total"] < 100000 else f" {p['pct']:3d}%"
+        cols = self.cols or shutil.get_terminal_size((80, 24)).columns
+        what = p["what"][:max(0, cols - 3 - self.WIDTH - 2 - len(tail) - 4)]
+        if self.colour:
+            bar = GREEN + self.full * fill + OFF + GREY + self.empty * (self.WIDTH - fill) + OFF
+        return f"   [{bar}]{tail}" + (f"  {what}" if what else "")
+
+    def show(self, p):
+        if self.tty:
+            self.out.write("\r\033[K" + self.text(p))
+            self.out.flush()
+            self.open = True
+        elif p["pct"] // 10 != self._shown:
+            self._shown = p["pct"] // 10
+            self.out.write(self.plain(p) + "\n")
+
+    def clear(self):
+        if self.open:
+            self.out.write("\r\033[K")
+            self.out.flush()
+            self.open = False
+        self._shown = None
+
+    def log_line(self, p):
+        """The line for the run's log, or None when this report adds nothing there."""
+        if p["pct"] // 10 == self._logged:
+            return None
+        self._logged = p["pct"] // 10
+        return self.plain(p) + "\n"
+
+    def reset_log(self):
+        self._logged = None
+
+    @staticmethod
+    def plain(p):
+        return f"   … {p['pct']}% ({p['done']} of {p['total']})" + (f" {p['what']}" if p["what"] else "")
+
+
 def found_marks(line):
     """A chain reports what it discovered as '[dash-found] IP=… MAC=…' lines; {key: value} for such a line, else None."""
     m = re.match(r"^\[dash-found\]\s+(.*)$", line.strip())
@@ -714,7 +789,13 @@ def full_install_cmd(ids, on, args, env):
         # KEY … TARGET_DISK are on the line as their flag; a secret is never on it (dash asks it, or reads it from KeePass)
         if kv.split("=", 1)[0] not in ("KEY", "DOMAIN", "WIFI_SSID", "TARGET_DISK") + SECRET_ENV:
             parts += ["--env", kv]
-    return redact_cmdline(" ".join(parts))
+    return redact_cmdline(" ".join(sh_word(p) for p in parts))
+
+
+def sh_word(p):
+    """One word of a written-out command, quoted when a shell would otherwise split or change it (a wifi name with a space):
+    the recorded line must run as it stands. Plain words — and a placeholder like <BOX_LAN_IP> — stay as they are."""
+    return shlex.quote(p) if re.search(r"""[\s'"\\$`!*;&|()\[\]{}]""", p) else p
 
 
 def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, when=None, isatty=None):
@@ -1178,10 +1259,22 @@ def flake_pins(lock_path=None):
     return pins
 
 
+def same_tree(repo, a, b):
+    """True when two commits of a repo hold the very same files — a merge that changed none, a branch renamed onto another head.
+    Such a pin and such a checkout are the same code: what is built from one is built from the other (a flake lock says so itself:
+    the same narHash). False when either commit is not in the repo, or anything cannot be read."""
+    try:
+        t = [subprocess.check_output(["git", "-C", repo, "rev-parse", "--verify", "--quiet", f"{c}^{{tree}}"],
+                                     stderr=subprocess.DEVNULL).decode().strip() for c in (a, b)]
+    except Exception:
+        return False
+    return bool(t[0]) and t[0] == t[1]
+
+
 def lock_input_mismatch(lock_path, node_name, repo_name):
     """None if the local <repo_name> checkout CORRESPONDS to the <node_name> rev pinned in
-    lock_path, else a dict describing the mismatch. 'Corresponds' = local HEAD == pinned rev AND
-    clean. Returns None when not configured/checkable (e.g. the lock doesn't pin that input), so
+    lock_path, else a dict describing the mismatch. 'Corresponds' = local HEAD == pinned rev (or a
+    commit with the very same files — same_tree) AND clean. Returns None when not configured/checkable (e.g. the lock doesn't pin that input), so
     it never blocks inputs this lock doesn't govern."""
     if not lock_path or not os.path.exists(lock_path):
         return None
@@ -1203,7 +1296,7 @@ def lock_input_mismatch(lock_path, node_name, repo_name):
     if not pin:
         return None
     dirty = bool(subprocess.run(["git", "-C", repo, "status", "--porcelain"], capture_output=True).stdout.strip())
-    if head != pin:
+    if head != pin and not same_tree(repo, head, pin):   # (req 195: another commit with the very same files is the same code)
         return {"kind": "rev", "input": node_name, "pin": pin[:12], "checkout": head[:12],
                 "msg": f"flake.lock pins {node_name} @ {pin[:12]} but the local {repo_name} checkout is @ {head[:12]}"}
     if dirty:
@@ -1225,6 +1318,82 @@ def _env_get(extra_env, key):
         if kv.startswith(key + "="):
             return kv.split("=", 1)[1]
     return None
+
+
+def state_refusals(entry_id, behind, dirty_repos, drift, pin_problems):
+    """Why the state of this computer's checkouts refuses a run of an entry — one block of printable lines per reason, in the
+    order the reasons are checked; [] when nothing stands in the run's way.
+      behind-upstream  a repo BEHIND its (freshly fetched) upstream: you would test OLD code while believing it the latest.
+      dirty / submodule-drift  runs happen only on committed code, so every run on a state shares it (ALL repos the entry uses).
+      pin-mismatch  the build uses the revs PINNED in the flake.lock of the flake this run builds — not your checkouts; if a
+                    pinned input differs from its checkout the run would not exercise your code (a commit with the very same
+                    files counts as the same: same_tree)."""
+    out = []
+    if behind:
+        out.append([f"{RED}behind-upstream{OFF}  {entry_id} — local checkout is behind: " + ", ".join(f"{k} by {v}" for k, v in behind.items()) + ".",
+                    f"  you'd be testing non-latest code. {CYAN}git pull{OFF} in each, or pass --allow-dirty."])
+    if dirty_repos or drift:
+        out.append(([f"{RED}dirty{OFF}  {entry_id} — uncommitted changes in: {', '.join(dirty_repos)}."] if dirty_repos else [])
+                   + [f"{RED}submodule-drift{OFF}  {entry_id} — {d}." for d in drift]
+                   + ["  commit/sync them so every run shares one state, or pass --allow-dirty."])
+    if pin_problems:
+        out.append([f"{RED}pin-mismatch{OFF}  {entry_id} — {m['msg']}." for m in pin_problems]
+                   + ["  bump the flake input to match (`nix flake update` in the flake under test) or check out the pinned rev; or pass --allow-dirty."])
+    return out
+
+
+def entry_state(entry, extra_env=None):
+    """(behind, dirty repos, submodule drift, pin problems) of the checkouts an entry runs from — what state_refusals judges.
+    () for an entry no gate applies to (a note, a manual step)."""
+    if not ((entry.get("category") in ("test", "install") or bool(entry.get("level"))) and not entry.get("_no_gate")):
+        return ()
+    lock = resolve_lock(extra_env, entry)
+    repos = project_repo_states(entry_repos(entry))
+    pr = (load_catalog().get("project_repos") or {})
+    drift = [d for d in (submodule_drift(pr.get(n)) for n in (entry_repos(entry) or list(pr))) if d]
+    pins = [m for m in (api_pin_mismatch(lock), lock_input_mismatch(lock, "manager", "manager")) if m]
+    return (repos_behind_upstream(repos, fetch=True), [r["name"] for r in repos if r.get("dirty")], drift, pins)
+
+
+def run_plan(args, cat):
+    """What this command line is going to run, from its arguments alone — nothing asked, nothing made: [(entry, env)], the env
+    being what decides each entry's lock. A USB-stick install line is install.<setup> (its image and pins come from the public
+    repo, so FLAKE is that) and, with --reach, the make-reachable entry after it (on the server: this computer's lock). Anything
+    the arguments leave undecided (a wrong setup, an unknown id) yields no entry here: the run's own preparation says why."""
+    env = list(getattr(args, "env", None) or [])
+    out = []
+    if getattr(args, "to_usb", None):
+        on, err = derive_install_setup(args.to_usb, getattr(args, "wifi", None), args.on, cat)
+        e = None if err else entry_by_id(cat, f"install.{on}")
+        if e:
+            out.append((e, env if _env_get(env, "FLAKE") else env + [f"FLAKE={ISO_FLAKE_URL}"]))
+            if getattr(args, "reach", None):
+                r = entry_by_id(cat, f"reach.{args.reach}" + (f"-{args.name}" if getattr(args, "name", None) else ""))
+                if r and r.get("category") == "reach":
+                    out.append((r, [kv for kv in env if not kv.startswith("FLAKE=")]))
+    elif getattr(args, "ids", None):
+        out = [(e, env) for e in (entry_by_id(cat, i) for i in args.ids) if e]
+    return out
+
+
+def checks_first(args, cat, state=None, out=None):
+    """req 195: before a run asks anything (a KeePass password, the drive to erase, a wifi password, a tunnel token) and before
+    its first long step, every entry it is going to run — the install AND the step after it — is checked against the state of
+    this computer's checkouts, the way run_entry checks it when the entry starts. All reasons of all entries are printed at once.
+    True when the run may go on. --allow-dirty skips this, as it forces those gates. `state(entry, env)` stands in for
+    entry_state in the test."""
+    if getattr(args, "allow_dirty", False):
+        return True
+    out = out or print
+    bad = False
+    for e, env in run_plan(args, cat):
+        st = (state or entry_state)(e, env)
+        for block in (state_refusals(e["id"], *st) if st else []):
+            out("\n".join(block))
+            bad = True
+    if bad:
+        out(f"{GREY}  (checked before anything was asked: nothing was typed, written or erased){OFF}")
+    return not bad
 
 
 def needs_box(entry):
@@ -1612,13 +1781,48 @@ def read_box_stamp(ip, key):
         return None
 
 
-def box_pin_diffs(stamp, want):
-    """List of 'k: box=X vs code=Y' where the box's deployed pin != the current code pin."""
+def stamp_pins(stamp, show=None):
+    """The pins a server was installed with: its stamp's own (top level, or under "pins"). A stamp written without them — a
+    USB-stick install run by dash before 2026-12-04 left "pins": {} — still names the flake revision it was installed from
+    (flake …?dir=<d>, flake_revision): then that revision's flake.lock says them, read from the local checkout that holds the
+    commit (nothing is fetched; a commit that is in no checkout here leaves the pins unknown). `show(rev, path)` stands in for
+    `git show` in the test."""
+    pins = {k: str(stamp.get(k) or (stamp.get("pins") or {}).get(k) or "") for k in ("selfprivacy-api", "nixpkgs")}
+    rev = str(stamp.get("flake_revision") or "")
+    if all(pins.values()) or not re.fullmatch(r"[0-9a-f]{7,64}", rev):
+        return pins
+    d = urllib.parse.parse_qs(urllib.parse.urlsplit(str(stamp.get("flake") or "")).query).get("dir", [""])[0].strip("/")
+    path = (d + "/" if d else "") + "flake.lock"
+
+    def git_show(rev, path):
+        for rel in (load_catalog().get("project_repos") or {}).values():
+            repo = os.path.normpath(os.path.join(ROOT, rel))
+            r = subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, text=True)
+            if r.returncode == 0:
+                return r.stdout
+        return None
+    try:
+        nodes = json.loads((show or git_show)(rev, path) or "{}").get("nodes", {})
+    except Exception:
+        nodes = {}
+    for k in pins:
+        pins[k] = pins[k] or str(((nodes.get(k) or {}).get("locked") or {}).get("rev") or "")
+    return pins
+
+
+def box_pin_diffs(stamp, want, same=None):
+    """List of 'k: box=X vs code=Y' where the box's deployed pin != the current code pin. The API's pin also corresponds when
+    both commits hold the very same files (same_tree in the api checkout; `same(a, b)` stands in for it in the test)."""
     out = []
+    have = stamp_pins(stamp)
+    if same is None:
+        rel = (load_catalog().get("project_repos") or {}).get("api")
+        repo = os.path.normpath(os.path.join(ROOT, rel)) if rel else None
+        same = (lambda a, b: same_tree(repo, a, b)) if repo else (lambda a, b: False)
     for k in ("selfprivacy-api", "nixpkgs"):
         w = want.get(k)
-        if w and not str(stamp.get(k, "")).startswith(w):
-            out.append(f"{k}: box={str(stamp.get(k, '?'))[:12]} vs code={w}")
+        if w and not have[k].startswith(w) and not (k == "selfprivacy-api" and have[k] and same(have[k], w)):
+            out.append(f"{k}: box={(have[k] or '?')[:12]} vs code={w}")
     return out
 
 
@@ -1725,6 +1929,9 @@ def mark_record(run_id, **fields):
     open(DATA, "w").write("\n".join(out) + "\n")
 
 
+_FETCHED = {}   # repo → when this process last fetched it
+
+
 def repos_behind_upstream(repos, fetch=False):
     """{name: n} for each repo whose local HEAD is n commits BEHIND its tracked upstream (0 omitted).
     With fetch=True, refresh the remote-tracking ref first (best-effort, short timeout) so the count
@@ -1741,7 +1948,8 @@ def repos_behind_upstream(repos, fetch=False):
         if not rel:
             continue
         repo = os.path.normpath(os.path.join(ROOT, rel))
-        if fetch:
+        if fetch and time.time() - _FETCHED.get(repo, 0) > 60:   # (one fetch a minute at most: the checks run up front and per entry)
+            _FETCHED[repo] = time.time()
             try:
                 subprocess.run(["git", "-C", repo, "fetch", "--quiet"], timeout=30,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -2102,37 +2310,14 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     _gated = (entry.get("category") in ("test", "install") or bool(entry.get("level"))) \
         and not entry.get("_no_gate")
 
-    # Stale-checkout gate: a repo BEHIND its (freshly-fetched) upstream means you'd test OLD code while
-    # believing it's the latest — refuse, since tests only ever run against the newest committed code.
-    # Recorded in `behind_upstream`. Bypass with --allow-dirty (then it's flagged as forced).
-    if _gated and _behind and not allow_dirty:
-        print(f"{RED}behind-upstream{OFF}  {entry['id']} — local checkout is behind: " +
-              ", ".join(f"{k} by {v}" for k, v in _behind.items()) + ".")
-        print(f"  you'd be testing non-latest code. {CYAN}git pull{OFF} in each, or pass --allow-dirty.")
-        return None
-
-    # Clean-state gate: run tests/installs only on committed code so every run on a state shares
-    # it. Checks ALL repos the test uses (so e.g. a dirty app checkout for an L3 run is caught —
-    # not just the primary repo). Results live in the separate testresults repo, so they never
-    # dirty the code. Override with --allow-dirty.
-    if _gated and (_dirty_repos or _drift) and not allow_dirty:
-        if _dirty_repos:
-            print(f"{RED}dirty{OFF}  {entry['id']} — uncommitted changes in: {', '.join(_dirty_repos)}.")
-        for _d in _drift:
-            print(f"{RED}submodule-drift{OFF}  {entry['id']} — {_d}.")
-        print(f"  commit/sync them so every run shares one state, or pass --allow-dirty.")
-        return None
-
-    # Pin gate: the build/deploy uses the revs PINNED in the flake.lock (of the flake this run
-    # actually builds — for a self-contained L2 test that's its OWN tests flake, not the backend)
-    # — not your local checkouts. If a pinned input (api OR manager) differs from its checkout the
-    # run wouldn't exercise your code, so the result would be mislabelled. Refuse unless
-    # --allow-dirty. (This is what catches a stale test flake.lock cache-hitting an old build.)
-    if _gated and _pin_problems and not allow_dirty:
-        for m in _pin_problems:
-            print(f"{RED}pin-mismatch{OFF}  {entry['id']} — {m['msg']}.")
-        print(f"  bump the flake input to match (`nix flake update` in the flake under test) or check out the pinned rev; or pass --allow-dirty.")
-        return None
+    # The three gates that only need this computer's checkouts (state_refusals says what each is for): behind its upstream,
+    # uncommitted changes / submodule drift, a pin that is not the checkout — the first that applies refuses the run, unless
+    # --allow-dirty forces it (then it is flagged). cmd_run asks the same BEFORE a run's questions (req 195).
+    if _gated and not allow_dirty:
+        _ref = state_refusals(entry["id"], _behind, _dirty_repos, _drift, _pin_problems)
+        if _ref:
+            print("\n".join(_ref[0]))
+            return None
 
     # Hidden-input guard (req 91): build-affecting files `git status` can't see. A guard_path that is
     # gitignored + present is INVISIBLE to the clean-state gate yet can change the build, so a random
@@ -2389,6 +2574,13 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         os.makedirs(shot_dir, exist_ok=True)
         run_env["SHOT_DIR"] = shot_dir
         run_env["SHOT_SIZE"] = "1280x800"
+    # what the run shows: its script colours its steps when this is a terminal (it writes into a pipe, so it is told), and reports
+    # a long step's progress per part — drawn here as one bar (ProgressBar)
+    _tty = sys.stdout.isatty()
+    run_env.setdefault("SP_COLOR", "1" if _tty and not os.environ.get("NO_COLOR") else "0")
+    if _tty:
+        run_env.setdefault("SP_PROGRESS_ALL", "1")
+    _bar = ProgressBar()
     start = datetime.datetime.now()
     out_lines = 0
     subst = False
@@ -2401,17 +2593,28 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                                     stderr=subprocess.STDOUT, text=True, bufsize=1, env=run_env)
             for line in proc.stdout:
                 line = _redact(line)
-                sys.stdout.write(line)
-                log.write(line)
                 out_lines += 1
+                _pm = progress_mark(line)
+                if _pm:   # a long step's progress: a bar on the screen, a line at every tenth in the log
+                    _bar.show(_pm)
+                    _pl = _bar.log_line(_pm)
+                    if _pl:
+                        log.write(_pl)
+                    continue
+                _bar.clear()
+                _bar.reset_log()
+                sys.stdout.write(line)
+                log.write(strip_ansi(line))   # (the screen's colours are not for the log)
                 if "copying path" in line or "substituting" in line or "will be fetched" in line:
                     subst = True
                 _fm = found_marks(line)
                 if _fm:
                     found.update(_fm)
+            _bar.clear()
             proc.wait()
             code = proc.returncode
         except KeyboardInterrupt:
+            _bar.clear()
             proc.terminate()
             code = 130
         except Exception as ex:
@@ -2563,6 +2766,8 @@ def cmd_run(args):
     _gate = alignment_gate()   # once up front (req 183); run_entry checks again for its other callers
     if _gate:
         sys.exit(_gate)
+    if not checks_first(args, load_catalog()):   # req 195: the checkouts' state, for every step of this run, before any question
+        sys.exit(1)
     _prep = None
     _kp = None
     if getattr(args, "keepass", None):   # req 193: the one password you type opens the database the run's secrets are read from

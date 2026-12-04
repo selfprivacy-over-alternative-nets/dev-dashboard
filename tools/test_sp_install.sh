@@ -223,4 +223,24 @@ if [ -s "$T/old.iso" ]; then
   [ "$(again "")" = there ] && [ "$(again wipe)" = gone ] && ok "a stick written again: the unused credentials an earlier, bigger image left further up are wiped first" || fail "sp_wipe_old_block: without → $(again ""), with → $(again wipe)"
   rm -f "$T/reused" "$T/old.iso"
 else fail "could not make the bigger old image"; fi
+# the server's own screen (req 194): the installer's steps in colour, a short dash for the long one its font lacks — and the log untouched
+if grep -q '^paint(){' "$SPI"; then
+  pt(){ ( eval "$(sed -n '/^scr(){/,/^}/p' "$SPI")"; eval "$(sed -n '/^paint(){/,/^}/p' "$SPI")"; K_STEP=$1; K_OK=$2; K_WARN=$3; K_BAD=$4; K_B=$5; K_0=$6
+          printf '%s\n' "== countdown: ERASING sdb — this computer's only internal disk — in 30 seconds" "-- 1/6  erasing /dev/sdb — bios layout" "-- 2/6  file systems" \
+            "copying path x — not a step" "== installing: erasing" "== failed: it stopped — the lines above say why" "== installed: on /dev/sdb — restarting from it" \
+            "[sp-install] state=installed line=9 stick=used" | paint ); }
+  out=$(pt S: O: W: B: H: :0)
+  want="W:== countdown: ERASING sdb - this computer's only internal disk - in 30 seconds:0
+S:-- 1/6  erasing /dev/sdb - bios layout:0
+S:-- 2/6  file systems:0
+copying path x - not a step
+H:== installing: erasing:0
+B:== failed: it stopped - the lines above say why:0
+O:== installed: on /dev/sdb - restarting from it:0"
+  [ "$out" = "$want" ] && ok "the server's screen: each kind of step in its colour — also a line with a long dash —, the dash as a short one, the follow's end line left out" \
+    || fail "the screen's painter: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$out") | head -6)"
+  out=$(pt "" "" "" "" "" "" | tail -2)
+  [ "$out" = "== installed: on /dev/sdb — restarting from it"$'\n'"[sp-install] state=installed line=9 stick=used" ] \
+    && ok "… and where colour cannot show (not a screen) every line passes as it is" || fail "the painter without colour changed a line: $out"
+else echo "skip  the screen's colours (this sp-install.sh has no painter yet: a backend before req 194)"; fi
 echo; if [ "$bad" = 0 ]; then echo "all good"; else echo "$bad problem(s)"; fi; exit $(( bad > 0 ))

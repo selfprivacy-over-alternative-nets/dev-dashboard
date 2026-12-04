@@ -29,6 +29,10 @@ Exit 0 iff every REQUIRED check passes.
 import argparse, ipaddress, json, os, re, shutil, socket, ssl, subprocess, sys
 
 G="\033[32m"; R="\033[31m"; Y="\033[33m"; Z="\033[0m"
+# colour only where it can show (req 194): a terminal, or dash says so (SP_COLOR=1); never with SP_COLOR=0 or NO_COLOR, never in a file
+_c = os.environ.get("SP_COLOR")
+if not (_c == "1" or (_c != "0" and sys.stdout.isatty() and not os.environ.get("NO_COLOR"))):
+    G = R = Y = Z = ""
 fails=0; warns=0
 def ok(m): print(f"{G}PASS{Z} {m}")
 def bad(m):

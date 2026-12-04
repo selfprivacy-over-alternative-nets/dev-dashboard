@@ -47,6 +47,14 @@ after the image; the backend's `installer/sp-install.sh` (started by `nixos/sp-a
 internal disk, installs `nixosConfigurations.selfprivacy-https` (`nixos/sp-box.nix`: the domain from a file, UEFI or BIOS), puts the
 credentials on the server's disk and overwrites the block with a "used" mark — a used stick holds no secret and never erases a disk again.
 The chain watches over SSH (`sp-install status|disks|answer|follow`), finds the installed server by the key, stamps and verifies it.
+**What a run shows (req 194):** the chain colours its steps (`sp_show_init` in `tools/install_lib.sh`: on a terminal, or when dash says
+`SP_COLOR=1`; never in a file — a log holds no colour codes) and reports a long step as `[sp-progress] <percent> <done> <total> <what>`
+lines, which dash draws as ONE bar (`ProgressBar`; the relay is line by line, so the chain cannot redraw a line itself). The stick's
+nixos-install output (2000 lines) is such a bar (`sp_stick_line`); every line of it is kept in `~/.cache/selfprivacy-usb/install-logs/`.
+**dash checks before it asks (req 195):** `checks_first` puts every entry a line will run (the install AND the `--reach` step after
+it) through the checkout checks — behind / dirty / pin, worded in one place, `state_refusals` — before any question. A pin and a
+checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake
+(`stamp_json` in the chain), and one written without them is read through the flake revision it names (`stamp_pins`).
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
 month, the side it is for, ↗ its page) indented under it; a value is a provider (`vpn=pf-ovpn`, `vpn=v6-route64`; old level links are
