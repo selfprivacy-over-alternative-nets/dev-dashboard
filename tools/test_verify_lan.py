@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Tests the USB install's verify on your home network (req 192: verify_install_native_ethernet.py --transport https-lan) against a
+stand-in server on this computer: a self-signed certificate like the box's (SAN = the domain and *.domain), /api/version and a
+/graphql that wants the token. Passes for the right domain and token; fails when the server was built for another name (the domain
+never reached the install), when the token is wrong, or when nothing answers. Needs openssl and curl; no root, no network.
+  python3 tools/test_verify_lan.py"""
+import http.server, json, os, ssl, subprocess, sys, tempfile, threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VERIFY = os.path.join(HERE, "verify_install_native_ethernet.py")
+TOKEN = "t" * 64
+bad = 0
+
+
+def check(name, cond, extra=""):
+    global bad
+    print(("ok   " if cond else "FAIL ") + name + (f"\n{extra}" if extra and not cond else ""))
+    bad += not cond
+
+
+class API(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, body):
+        b = json.dumps(body).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+        self.end_headers(); self.wfile.write(b)
+
+    def do_GET(self):
+        self._send({"version": "3.0.0"} if self.path == "/api/version" else {"error": "no"})
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.headers.get("Authorization") == f"Bearer {TOKEN}":
+            self._send({"data": {"api": {"devices": [{"creationDate": "2026-12-04"}]}}})
+        else:
+            self._send({"errors": [{"message": "You must be authenticated to access this resource"}]})
+
+
+def serve(domain, tmp):
+    key, crt = os.path.join(tmp, f"{domain}.key"), os.path.join(tmp, f"{domain}.crt")
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+                    "-keyout", key, "-out", crt, "-subj", f"/CN={domain}", "-addext", f"subjectAltName=DNS:{domain},DNS:*.{domain}"],
+                   check=True, capture_output=True)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), API)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(crt, key)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def verify(domain, port, token=TOKEN):
+    r = subprocess.run([sys.executable, VERIFY, "--transport", "https-lan", "--domain", domain, "--lan-ip", "127.0.0.1",
+                        "--lan-port", str(port), "--token", token], capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    good, other = serve("example.org", tmp), serve("example.com", tmp)
+    rc, out = verify("example.org", good.server_address[1])
+    check("the server built for example.org, the right token → VERIFIED", rc == 0 and "VERIFIED" in out and "cover api.example.org" in out, out)
+    check("…and the token is never printed (its length only)", TOKEN not in out and "token=<64 chars>" in out, out)
+    rc, out = verify("example.org", other.server_address[1])
+    check("a server built for another name (example.com) → FAIL: the domain did not reach the install", rc == 1 and "did not reach the install" in out, out)
+    rc, out = verify("example.org", good.server_address[1], token="w" * 64)
+    check("a wrong token → FAIL", rc == 1 and "FAIL token accepted" in out.replace("\033[31m", "").replace("\033[0m", ""), out)
+    port = good.server_address[1]
+    good.shutdown(); good.server_close()
+    rc, out = verify("example.org", port)
+    check("nothing answers → FAIL", rc == 1 and "no certificate" in out, out)
+    other.shutdown()
+print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
+sys.exit(1 if bad else 0)

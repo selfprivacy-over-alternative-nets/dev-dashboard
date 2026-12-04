@@ -30,7 +30,7 @@
   const svg = $("svg"), gViewport = $("viewport"), gNodes = $("nodes"), gEdges = $("edges"), gUnder = $("under");
 
   const S = {
-    id: null, data: null, index: { diagrams: [], root: "overview" },
+    id: null, data: null, index: { diagrams: [], root: "overview" }, howto: {},   // FR162: the how-tos, by id (each a list of versions)
     backend: false, dirty: false,
     sel: null, selEdge: null,
     undo: [], redo: [], base: null, saved: null, pendingEdit: false,   // FR97 history (snapshots of S.data)
@@ -606,6 +606,13 @@
   // FR152: a step's commands per view: s.cmdWhen = {toggle: {value: cmd}} (like labelWhen), else s.cmd — one string or a list, one line each
   const isCmd = (v) => typeof v === "string" || Array.isArray(v);
   const cmdsOf = (s) => { const r = s.cmdWhen ? pickWhen(s.cmdWhen, "cmd", isCmd) : null, v = r != null ? r : s.cmd; return v == null ? [] : (Array.isArray(v) ? v : [v]).map(String); };
+  // FR162: a step done by hand at a company's website — the step names a how-to (docs/howto/howto.json, dated and versioned) and shows its
+  // NEWEST version: where to log in, the page (a deep link with :account — no account ID in it), what to do there, the picture on hover
+  const HOWTO_FILE = "docs/howto/howto.json";
+  const howOf = (s) => { const L = s && s.howto && S.howto && S.howto[s.howto]; return Array.isArray(L) && L.length ? L[L.length - 1] : null; };
+  const howRows = (h) => [{ k: "head", text: `At ${h.site}, by hand · checked ${h.checked} · v${h.v}`, href: "" }]   // (mirrored in docs/gen_flow_svg.py how_rows)
+    .concat((h.rows || []).map((r, i) => ({ k: "row", text: `${i + 1}. ${r.say}`, href: r.href || "" })))
+    .concat([{ k: "show", text: `show how (${h.imageKind})`, href: h.image || "" }, { k: "source", text: `source: ${h.site}'s docs`, href: h.source || "" }]);
   const entryOf = (n) => { const r = n.entryWhen ? pickWhen(n.entryWhen, "entry") : null; return r != null ? r : String(n.entry || ""); };
   const labelOf = (n) => { const r = n.labelWhen ? pickWhen(n.labelWhen, "label") : null; return r != null ? r : String(n.label || ""); };   // FR149: a box's label per view (n.labelWhen, like entryWhen)
   function bookGeom(n, b) {   // the CLOSED book, centred above the label (lines attach to it)
@@ -1655,12 +1662,22 @@
       durs.push(P ? P.T : (typeof st[k].dur === "number" ? st[k].dur : ACT.STAND)); }
     return { P, durs };
   }
+  function howPop(h, on) {   // FR162: the how-to's picture over the drawing, above the caption, while "show how" is hovered
+    let p = $("howpop");
+    if (!p) { p = document.createElement("div"); p.id = "howpop"; p.hidden = true; const im = document.createElement("img"), c = document.createElement("div");
+      im.alt = "how to do it"; c.className = "hp-cap"; p.append(im, c); document.body.appendChild(p); }
+    if (!on) { p.hidden = true; return; }
+    const im = p.querySelector("img"); if (im.getAttribute("src") !== h.image) im.src = h.image;
+    p.querySelector(".hp-cap").textContent = `${h.title} — ${h.imageKind === "schematic" ? "a schematic after " + h.site + "'s docs, not a screenshot" : "recorded in " + h.site + "'s dashboard, secrets masked"} · checked ${h.checked} · v${h.v}`;
+    const top = $("stepcap").getBoundingClientRect().top;
+    p.style.bottom = Math.round(window.innerHeight - top + 8) + "px"; p.style.setProperty("--room", Math.max(160, Math.round(top - 60)) + "px"); p.hidden = false;
+  }
   function drawStep(SP, boxOf) {   // the active step's caption (bottom-right) and its runners
     const cap = $("stepcap"), st = stepsNow(), s = S.step != null && st[S.step];
     $("stepenter").hidden = !!s || !st.length;   // FR137: the whole view of a story offers to tell it step by step
-    if (!s) { cap.hidden = true; S.capEdit = null; S.stepDur = 0; return; }
+    if (!s) { cap.hidden = true; S.capEdit = null; S.stepDur = 0; if ($("howpop")) $("howpop").hidden = true; return; }
     if (S.capEdit !== s) {   // (left as it is while its text is being edited)
-      S.capEdit = null; cap.hidden = false; cap.textContent = "";
+      S.capEdit = null; cap.hidden = false; cap.textContent = ""; if ($("howpop")) $("howpop").hidden = true;
       const head = document.createElement("div"); head.className = "sc-head";
       const no = document.createElement("span"); no.textContent = `step ${S.step}`;
       const title = document.createElement("b"); title.textContent = s.title || s.id;
@@ -1679,6 +1696,15 @@
       const body = document.createElement("div"); body.className = "sc-body"; body.textContent = s.caption || ""; cap.appendChild(body);
       if (S.backend) { body.classList.add("editable"); body.title = "double-click to edit · Enter keeps it, Esc drops it";   // FR137: the caption is edited in place
         body.ondblclick = (ev) => { ev.stopPropagation(); editCaption(body, s); }; }
+      const h = howOf(s);
+      if (h) {   // FR162: what to do at the company's website, by hand — dated and versioned; the picture shows on hover over "show how"
+        const box = document.createElement("div"); box.className = "sc-how"; const foot = document.createElement("div"); foot.className = "sc-hfoot";
+        for (const r of howRows(h)) {
+          const t = r.href ? document.createElement("a") : document.createElement("div"); t.textContent = r.text; t.dataset.how = r.text; t.className = "sc-h" + r.k;
+          if (r.href) { t.href = r.href; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = r.k === "show" ? "hover: the picture · click: open it" : r.href.replace(":account", "‹your account›"); }
+          if (r.k === "show") { t.onmouseenter = () => howPop(h, true); t.onmouseleave = () => howPop(h, false); t.onfocus = t.onmouseenter; t.onblur = t.onmouseleave; }
+          (r.k === "show" || r.k === "source" ? foot : box).appendChild(t); }
+        box.appendChild(foot); cap.appendChild(box); }
       for (const c of cmdsOf(s)) {   // FR152: the step's commands, one monospace line each (written in full, scrolls sideways), with a copy button
         const row = document.createElement("div"); row.className = "sc-cmd";
         const pre = document.createElement("pre"); pre.textContent = c; pre.title = c;
@@ -2352,6 +2378,9 @@
     catch (_) { S.backend = false; }
     const m = $("mode"); m.textContent = S.backend ? "edit" : "view"; m.className = S.backend ? "edit" : "view";
     $("save").textContent = S.backend ? "💾 save" : "⬇ download";
+  }
+  async function loadHowto() {   // FR162: the dated, versioned how-tos the story steps name (none = no block in any caption)
+    try { const r = await fetch(HOWTO_FILE, { cache: "no-store" }); if (r.ok) S.howto = await r.json(); } catch (_) { S.howto = {}; }
   }
   async function loadIndex() {
     try { const r = await fetch(S.backend ? "/api/diagrams" : `${DIAG_DIR}/index.json`, { cache: "no-store" });
@@ -3124,7 +3153,7 @@
     } catch (_) {}
   }
   (async function init() {
-    buildSwatches(); await injectIcons(); await detectBackend(); await loadIndex();
+    buildSwatches(); await injectIcons(); await detectBackend(); await loadIndex(); await loadHowto();
     const h = parseHash();
     const want = h.id || S.index.root || "overview";
     await openDiagram(want, h.toggle);

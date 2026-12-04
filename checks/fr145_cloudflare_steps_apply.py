@@ -1,12 +1,25 @@
 """FR145–FR146 — the Cloudflare stories: a Cloudflare Tunnel with a bought domain (FR145) and the free quick tunnel (FR146), each told in
 the three scenarios. Run from dev-dashboard AFTER fr124_steps_apply.py, fr139_scenarios_apply.py and fr141_ipv6_steps_apply.py:
     python3 checks/fr145_cloudflare_steps_apply.py docs/diagrams/setup-map.json
-Re-runnable: it replaces what it wrote before (the steps whose id starts with "cf" or "tc", the Cloudflare views' share line)."""
+Re-runnable: it replaces what it wrote before (the steps whose id starts with "cf" or "tc", the Cloudflare views' share line).
+FR163: the steps that run something carry their dash commands (checks/cf_step_cmds.py, from catalog.json the way the matrix builds its cells):
+    python3 checks/fr145_cloudflare_steps_apply.py --check docs/diagrams/setup-map.json   # writes nothing; exit 1 when a step's commands drifted from the catalog"""
 import json, os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from keep_layout import put   # an editor change to an item survives a re-run
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); from keep_layout import put   # an editor change to an item survives a re-run
+from cf_step_cmds import step_cmds
 
-p = sys.argv[1]
+CHECK = "--check" in sys.argv
+p = [a for a in sys.argv[1:] if a != "--check"][0]
 d = json.load(open(p))
+CMDS = step_cmds(json.load(open(os.path.join(os.path.dirname(HERE), "catalog.json"))))   # FR163: {step id: cmdWhen}
+if CHECK:   # the diagram's Cloudflare steps carry exactly the commands catalog.json gives (the rest of the story is the script's own business)
+    have = {s["id"]: s.get("cmdWhen") for s in d["steps"] if s["id"].startswith(("cf", "tc"))}
+    off = [sid for sid in sorted(set(have) | set(CMDS)) if have.get(sid) != CMDS.get(sid)]
+    if off:
+        print(f"Cloudflare step commands ≠ catalog — {', '.join(off)} — re-run: python3 checks/fr145_cloudflare_steps_apply.py {os.path.relpath(p)}")
+        sys.exit(1)
+    print(f"Cloudflare step commands aligned — {len(CMDS)} steps in {os.path.relpath(p)} carry what catalog.json gives.")
+    sys.exit(0)
 SC = ["first", "reinstall", "restore"]
 # the Scenario toggle is offered in the Cloudflare views too — a Cloudflare view's key ends in ;scenario=first (FR113 hideIn)
 tg = next(t for t in d["meta"]["toggles"] if t["id"] == "scenario")
@@ -73,6 +86,7 @@ S("buy", "", 0, label="domain", title="Buy a domain, point it to Cloudflare", sh
   play=[{"run": "e8"}, {"pop": "bought ✓ (€/yr)"}, {"run": "e_cf_move"}, {"pop": "nameservers → Cloudflare ✓"}, {"get": "domain"},
         {"put": "domain", "in": "cfbook", "copy": True}, {"run": "e_cf_move", "back": True}, {"run": "e8", "back": True}, {"wait": 0.6}])
 S("buy", "", 1, label="token", title="Make a tunnel, keep its token", show=["relayCF", "inet", "e_cf_run", "e4cf"],
+  howto="cf-tunnel-create",   # FR162: what to do in Cloudflare's dashboard, by hand — docs/howto/howto.json (dated, versioned; the newest shows)
   caption="On Cloudflare's Tunnels page (in your account) you make a tunnel. Cloudflare keeps it, with your domain, and hands you its token "
           "(eyJ…). Unlike a Tailscale key it is not used up, so you keep it in KeePass on your computer.",
   # FR158: at Cloudflare — the ledge: safe A holds the tunnel's token (two copies: one stays, the tunnel exists there), the shelf your domain;
@@ -80,10 +94,10 @@ S("buy", "", 1, label="token", title="Make a tunnel, keep its token", show=["rel
   play=[{"run": "e4cf"}, {"pop": "account ✓"}, {"scene": {"A": ["token", "token"], "S.top": "domain"}}, {"walk": "A"}, {"pop": "tunnel made ✓", "at": "A"},
         {"open": "A"}, {"take": "token", "from": "A"}, {"close": "A"}, {"get": "vault"}, {"open": "vault"}, {"put": "token", "in": "vault"}, {"close": "vault"},
         {"walk": "O"}, {"scene": False}, {"run": "e4cf", "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}])
-S("buy", "", 2, label="install", title="Install, then the tunnel dials out", show=INSTALL + TUN,
-  caption="The installer bakes the domain into the install (the web server is built for api., cloud., … of exactly that name) and builds "
-          "SelfPrivacy. At the end you paste the token: it goes to the server, which installs cloudflared and dials out to Cloudflare, four "
-          "connections it keeps open. Nothing on your router opens.",
+S("buy", "", 2, label="install", title="Install, then the tunnel dials out", show=INSTALL + TUN, cmdWhen=CMDS["cf2"],
+  caption="dash asks for the token first (hidden: paste it from KeePass), then bakes the domain into the install (the web server is built for "
+          "api., cloud., … of exactly that name) and builds SelfPrivacy. Once your server is up it gets the token, installs cloudflared and dials "
+          "out to Cloudflare, four connections it keeps open. Nothing on your router opens.",
   play=INSTALL_PLAY([{"get": "token", "from": "you"}], True) + TOKEN_UP + [{"pop": "tunnel connected ✓ (4 connections out)"}, {"wait": 0.4}])
 S("buy", "", 3, label="names", title="Add the five names; Cloudflare writes them", show=["e1"],
   caption="In the tunnel's settings you add the five names by hand (api, cloud, git, matrix and meet, each pointing to the server, with No TLS "
@@ -97,16 +111,16 @@ S("buy", "", 5, label="friend", title="A friend opens the link", show=["e_friend
   caption="Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook and connects "
           "to the nearest Cloudflare data center, which ends the encryption with Cloudflare's own certificate, so Cloudflare can read everything "
           "that passes. It sends the request through a connection your server keeps open; nothing on your router opens. Gaps today: after a "
-          "reboot the tunnel is gone until you run the finish step again; requests over 100 MB are refused.",
-  play=jazz_call("cfbook", "e_cf_net"))
+          "reboot the tunnel is gone until you run its make-reachable command again (reach.cloudflare-buy); requests over 100 MB are refused.",
+  play=jazz_call("cfbook", "e_cf_net"), cmdWhen=CMDS["cf5"])
 S("buy", "r", 0, label="token", title="The token, the tunnel and the names are still yours", show=["you", "cfwarn"], texts=T_BUY,
   stored=[{"id": "vault", "at": "you", "inside": ["token"]}],
   caption="You install again. The token is still valid, and the tunnel, its five names and the phonebook records all stay in your Cloudflare "
           "account: the token comes out of KeePass on your computer.",
   play=[{"appear": "you", "foot": True}, {"pop": "same token, same tunnel, same names"}, {"get": "token", "from": "you"}, {"get": "domain"}, {"wait": 0.4}])
-S("buy", "r", 1, label="install again", title="Install again, the same addresses", show=INSTALL + TUN,
-  caption="Paste the same token at the end: the server joins the same tunnel, the addresses stay the same and old links keep working. (A "
-          "leaked token lets someone else run your tunnel: refresh it on the tunnel's page and run the finish step with the new one.)",
+S("buy", "r", 1, label="install again", title="Install again, the same addresses", show=INSTALL + TUN, cmdWhen=CMDS["cfr1"],
+  caption="The same command: dash asks for the token again and you paste the same one, so the server joins the same tunnel, the addresses stay the same and old links keep working. (A "
+          "leaked token lets someone else run your tunnel: refresh it on the tunnel's page and give the server the new one: ./dash run reach.cloudflare-buy asks for it.)",
   play=INSTALL_PLAY([], True) + TOKEN_UP + [{"pop": "same tunnel ✓ — the same addresses"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
 # FR161: a stamped copy of the server's state (a small laptop), with the KeePass vault of that moment (the token in it) on its screen, goes
 # into the vault of the backup device, which keeps the last three and burns the oldest
@@ -131,8 +145,9 @@ S("buy", "s", 2, label="restore", title="Restore from the backup, the same tunne
 # ---------------- the free quick tunnel (FR146) ----------------
 T1, T2 = {"domain": NAME1}, {"domain": NAME2}
 S("trycf", "", 0, label="install", title="Install, with a placeholder name", show=["you", "trywarn"] + INSTALL, texts=T1,   # FR160: the quick tunnel's limits in the picture
-  caption="Nothing to make beforehand: no account, no domain, no key. In the installer you choose Cloudflare ▸ free *.trycloudflare.com, and it "
-          "builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name doesn't exist yet.",
+  cmdWhen=CMDS["tc0"],
+  caption="Nothing to make beforehand: no account, no domain, no key. The install command names Cloudflare's free quick tunnel (--reach "
+          "cloudflare --name trycf) and builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name doesn't exist yet.",
   play=[{"get": "light"}, {"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"pop": "placeholder name: selfprivacy.box", "dur": 1.4}, {"wait": 0.6}])
 S("trycf", "", 1, label="tunnel", title="A quick tunnel, a random name", show=TUN,
   caption="At the end the installer installs cloudflared on the server and starts a quick tunnel, which dials out to Cloudflare. Cloudflare "
@@ -149,10 +164,10 @@ S("trycf", "", 4, label="friend", title="A friend opens the link", show=["e_frie
   caption="Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook. Cloudflare "
           "ends the encryption with its own *.trycloudflare.com certificate, so it can read the traffic, and passes the request through the "
           "connection your server keeps open. Limits: 200 requests at once, no live updates, no uptime guarantee. Gap today: every restart "
-          "of the tunnel (a reboot, a crash) means a new random name, and after a reboot no tunnel until the finish step runs again.",
-  play=jazz_call("trybook", "e_try_friend"))
-S("trycf", "r", 0, label="install again", title="Install again", show=["you", "trywarn"] + INSTALL, texts=T2,
-  caption="You install again, with the placeholder name as before. A new quick tunnel means a new name, as with any restart.",
+          "of the tunnel (a reboot, a crash) means a new random name, and after a reboot no tunnel until its make-reachable command (reach.cloudflare-trycf) runs again.",
+  play=jazz_call("trybook", "e_try_friend"), cmdWhen=CMDS["tc4"])
+S("trycf", "r", 0, label="install again", title="Install again", show=["you", "trywarn"] + INSTALL, texts=T2, cmdWhen=CMDS["tcr0"],
+  caption="You install again, with the same command and the placeholder name as before. A new quick tunnel means a new name, as with any restart.",
   play=[{"get": "light"}, {"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"pop": "placeholder name again", "dur": 1.2}, {"wait": 0.6}])
 S("trycf", "r", 1, label="tunnel", title="A new quick tunnel, a new name", show=TUN,
   caption="Cloudflare hands out a new random name, quiet-river-fog.trycloudflare.com. Your friends' old links stop working, and the app has "

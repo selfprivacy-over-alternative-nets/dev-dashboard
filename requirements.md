@@ -797,7 +797,9 @@
    two-router case). `--domain` replaces `--env DOMAIN=` for every install: checked (syntax; a DuckDNS name must exist in DNS —
    it is claimed on duckdns.org first; a bought domain that does not resolve yet is a warning), and the transport is then https
    unless `--env TRANSPORT=` says otherwise. `--to-usb` takes the path the stick is opened at (or its /dev path), resolves it to
-   the drive, refuses one that holds this computer's system or is not removable, shows an overview — make, total size, free space,
+   the drive — also a stick formatted whole (no partition table: the filesystem on /dev/sdX itself), the path as a `file://` link
+   (`%20` for a space), `~/…` or with a trailing slash; a refusal says why (no such folder / a folder on this computer's own disk /
+   not a drive) —, refuses one that holds this computer's system or is not removable, shows an overview — make, total size, free space,
    path — of that drive AND of every other removable drive (marked NOT chosen), and asks for the drive's name (a wrong name
    re-asks, blank aborts, req 142; without a terminal `--env USB_CONFIRMED=/dev/sdX` stands in for the answer). The setup is
    derived (usb-0a; usb-0d with `--wifi`; `--on` may agree, never contradict). Every install gets a FRESH key pair
@@ -867,3 +869,47 @@
    `vpn=v6-route64`, …); the matrix and dash stay per level — ◧ maps a provider to its level, the alignment check compares the catalog's
    `vpns` with the toggle's `groups` (`./dash setups --check`, `app.js`), and `--vpn` takes the levels only (a provider is what you bought,
    the level is what the run checks).
+
+192. **A run's secrets are asked, never typed on a command line; a USB-stick install makes the server reachable in the same run.**
+   (User, 2026-12-04, on step 2 of `flow.html#setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first`: *what do I run to
+   install to the USB stick — the installer should prompt me for the credentials it needs; give me the command that can be copied in
+   that step's box.*) **Asked:** a catalog entry lists the secrets it needs in **`asks`** (`env`, `what`, `why`, `prompt`, `check`).
+   `dash run` asks each one that `--env` did not give **hidden** on the terminal (getpass) before anything runs, checks its shape (a wrong
+   paste re-asks, blank aborts — req 142; no terminal → refused, with why) and hands it to the chain **in its environment only**: never on
+   a command line (shell history, the process list), never printed (its length only), never in the record, the log or the transcript
+   (`run_entry` redacts the asked values and anything shaped like `eyJ…`; `redact_cmdline` too). `--env NAME=…` still gives one for
+   automation — checked and redacted the same way. First user: `reach.cloudflare-buy` asks **`CF_TUNNEL_TOKEN`**, checked by
+   `cf_tunnel_token` (base64 of a JSON object with the account, the tunnel and its secret — `a`, `t`, `s`; the whole install command
+   Cloudflare shows is cut down to its `eyJ…` word; a JWT with dots, a cut-off paste and other JSON are refused). Its content is never
+   printed: `a` is the Cloudflare account's ID. The catalog's command and template no longer carry the token (`tools/add-cloudflare.sh`
+   reads `CF_TUNNEL_TOKEN` from its environment, and asks it hidden when run by hand).
+   **`--reach R [--name N]` on a USB-stick install** (`./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach
+   cloudflare --name buy`): the route's secrets are asked right after the drive is confirmed — before the stick is written — and once the
+   install passed and the chain reported the server's address (`[dash-found] IP=…`, the one host that accepts this install's key, on its
+   own network), `reach.R-N` runs on that server with this install's key and domain, recorded as its own run with its written-out command
+   (`./dash run reach.cloudflare-buy --on usb-0a --ip <found> --key <this install's key> --env DOMAIN=…`; the asked secret is not on it —
+   dash asks it again). The install's chain never sees the route's secret; the guided finish (`tools/finish_box_setup.sh`, the A-records
+   path) is skipped — the route does its part. A failed install, or no address reported, runs no route and prints the command to run.
+   Refused on a cable / wifi install (the server moves to its own network after it, at an address the chain does not know): there the
+   make-reachable command follows the install (`./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env
+   DOMAIN=<YOUR_DOMAIN>`, the token asked).
+   **The USB install's verify is on your home network** (`verify_install_native_ethernet.py --transport https-lan --domain … --lan-ip
+   <found>`): the server answers for `api.<domain>` at its LAN address with a certificate made for `<domain>` — the proof the domain went
+   into the install (a server built for another name fails: *the domain did not reach the install*) — and accepts its API token. Right after
+   an install nothing public exists yet: proving the way in from the internet is the route's make-reachable step (req 130's `prove_public`).
+   It was the public check before, which could not pass before any route existed.
+   **Which secrets a setup needs** (Cloudflare + a bought domain, USB, cable into your router): only the tunnel token. The domain is on the
+   line (not secret); the SSH key is made fresh (req 190); the server makes its own API token and its own self-signed certificate
+   (Cloudflare reaches it with *No TLS Verify*), so no certificate or DNS-API credential is needed; the Cloudflare account is used in the
+   browser (FR162), never by dash. A server on wifi would also need the wifi password — the USB chain does not ask it yet (see below).
+   Tests: `python3 tools/test_install_args.py ./dash` (69 checks; req 192: the token's shape, the hidden ask, `--reach` on an install,
+   the whole run with mocked runs: the install without the token and without the guided finish, the route on the found address, nothing
+   printed, a failed install or no address → no route) and `python3 tools/test_verify_lan.py` (the LAN verify against a stand-in HTTPS
+   server with a box-like self-signed certificate: the right domain passes; another name, a wrong token or no server fail).
+   NOT verified (the cardinal rule): no USB install on hardware, no Cloudflare tunnel made by this command. **Gaps found doing this** —
+   the USB route cannot give a working server yet: (1) the stick carries the backend flake, whose only HTTPS configuration is a VirtualBox
+   guest built for `example.com` — `--domain` never reaches the installed server (the new LAN verify catches exactly that); (2) step 3 of the
+   chain is a by-hand install on the target's screen; (3) the public repo's `main` does not have `sp-install-key.nix` yet (it is on
+   `wip/vm-l3-2026-10-30`), so the image built from the public repo does not trust the install's key and discovery by key cannot find the
+   server; (4) on wifi (usb-0d / usb-0c) the wifi password is never asked; (5) the usb-0c line is the usb-0d one (its `--on usb-0c` is
+   missing from the catalog template).

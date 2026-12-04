@@ -1,0 +1,64 @@
+{
+  "_about": "FR162 — the by-hand steps at a company's website that a story step tells, dated and versioned. Each id holds its versions, oldest first; a story step names an id (\"howto\": \"cf-tunnel-create\") and its caption shows the NEWEST version: where to log in, the page to go to (a deep link that carries no account ID — the site fills in :account), what to do there with the exact values, and, on hover over 'show how', the picture. Something changed at the company = a NEW version (v + 1, its own `checked` date and picture file); the old versions and their pictures stay, so what the steps were on a date can be found again. `imageKind`: `schematic` (drawn by tools/howto_schematic.py from the rows below — not a screenshot) or `recorded` (tools/record_howto.py, in your own logged-in browser, secrets masked). `expect`: text of `source` the rows rest on — tools/howto_docs_check.py fails when the page no longer has it (the howto-check workflow runs it weekly). `act`: what tools/record_howto.py does on that row (open a link, click a button by its text, type a value, point at a text).",
+  "cf-tunnel-create": [
+    {
+      "v": 1,
+      "checked": "2026-12-04",
+      "site": "Cloudflare",
+      "title": "Make a tunnel at Cloudflare and copy its token",
+      "source": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/",
+      "expect": [
+        "Log in to the Cloudflare dashboard and go to **Networking** > **Tunnels**",
+        "https://dash.cloudflare.com/?to=/:account/tunnels",
+        "Select **Create a tunnel**",
+        "Enter a name for your tunnel",
+        "Select **Create Tunnel**",
+        "Choose your operating system, then copy the installation command"
+      ],
+      "rows": [
+        {
+          "say": "Log in at dash.cloudflare.com",
+          "href": "https://dash.cloudflare.com/login"
+        },
+        {
+          "say": "Go to Networking › Tunnels",
+          "href": "https://dash.cloudflare.com/?to=/:account/tunnels",
+          "act": [
+            {
+              "open": "https://dash.cloudflare.com/?to=/:account/tunnels"
+            }
+          ]
+        },
+        {
+          "say": "Create a tunnel › name: selfprivacy › Create Tunnel",
+          "act": [
+            {
+              "click": "Create a tunnel"
+            },
+            {
+              "type": "selfprivacy"
+            },
+            {
+              "click": "Create Tunnel"
+            }
+          ]
+        },
+        {
+          "say": "Any operating system: copy the long eyJ… part of the install command — your tunnel token, into KeePass",
+          "act": [
+            {
+              "point": "eyJ",
+              "secret": true
+            }
+          ]
+        },
+        {
+          "say": "Leave the page: the tunnel is saved and waits for your server (step 2)"
+        }
+      ],
+      "image": "docs/howto/cf-tunnel-create/cf-tunnel-create.v1.2026-12-04.gif",
+      "imageKind": "schematic",
+      "notes": "Cloudflare's page names no field label for the name and prints no install command; that the command ends in the tunnel token (cloudflared service install eyJ…) is how the dashboard has shown it. Its 'wait for the tunnel to connect, then Continue' is skipped here: your server connects only in step 2, and the tunnel already exists once Create Tunnel is selected."
+    }
+  ]
+}

@@ -9,6 +9,10 @@ Transports (--transport):
                     NOT via /etc/hosts), be reachable on :443 over the internet, present a
                     system-trusted (Let's Encrypt) cert, and accept the API token.
   onion             Reachable over Tor from anywhere (SOCKS 127.0.0.1:9050), token accepted.
+  https-lan         On your home network, right after an install (req 192): the server at --lan-ip answers for
+                    api.<domain> with a certificate made for <domain> (the proof the domain went into the install)
+                    and accepts the token. Nothing public is checked: how the world gets in is the route's part —
+                    its make-reachable step proves that.
 
 Takes the required data up front, checks it's present + well-formed, then verifies against
 the target. Run it from OFF the LAN (e.g. mobile hotspot) to truly prove "from anywhere".
@@ -17,6 +21,7 @@ Usage:
   verify_install_native_ethernet.py --transport https --domain example.com \
       [--token <64hex>] [--ssh-key ~/.ssh/pcname_ed25519]
   verify_install_native_ethernet.py --transport onion --onion <56>.onion [--token <64hex>]
+  verify_install_native_ethernet.py --transport https-lan --domain example.com --lan-ip <BOX_LAN_IP> [--token <64hex>]
 
 Exit 0 iff every REQUIRED check passes.
 """
@@ -40,9 +45,10 @@ def is_public_ip(ip):
     return not (o.is_private or o.is_loopback or o.is_link_local or o.is_reserved
                 or o.is_multicast or o in ipaddress.ip_network("100.64.0.0/10"))  # CGNAT
 
-def curl(url, token=None, socks=None, insecure=False, timeout=45):
+def curl(url, token=None, socks=None, insecure=False, timeout=45, resolve=None):
     c=["curl","-s","--max-time",str(timeout),"-w","\n%{http_code}"]
     if socks: c+=["--socks5-hostname",socks]
+    if resolve: c+=["--resolve",resolve]
     if insecure: c+=["-k"]
     if token: c+=["-H","Authorization: Bearer "+token]
     c+=[url]
@@ -51,10 +57,11 @@ def curl(url, token=None, socks=None, insecure=False, timeout=45):
     code=out[-1].strip() if out else ""
     return code, body
 
-def graphql(base, query, token=None, socks=None, insecure=False):
+def graphql(base, query, token=None, socks=None, insecure=False, resolve=None):
     c=["curl","-s","--max-time","45","-X","POST",base+"/graphql",
        "-H","Content-Type: application/json","-d",json.dumps({"query":query})]
     if socks: c+=["--socks5-hostname",socks]
+    if resolve: c+=["--resolve",resolve]
     if insecure: c+=["-k"]
     if token: c+=["-H","Authorization: Bearer "+token]
     return sh(c).stdout
@@ -139,6 +146,42 @@ def check_https(domain, token, ssh_key, api_sub):
         hn=sh(base+["hostname"],15).stdout.strip()
         (ok if hn else warn)(f"ssh hostname={hn or '(unreachable — fine if SSH not exposed publicly)'}")
 
+def cert_names(ip, sni, port=443):
+    """The DNS names in the certificate the server at ip:443 shows for sni (self-signed is fine: the names are what count)."""
+    if not shutil.which("openssl"): return None
+    pem=subprocess.run(["openssl","s_client","-connect",f"{ip}:{port}","-servername",sni],input="",capture_output=True,text=True,timeout=20)
+    m=re.search(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",pem.stdout or "",re.S)
+    if not m: return []
+    ext=subprocess.run(["openssl","x509","-noout","-ext","subjectAltName"],input=m.group(0),capture_output=True,text=True,timeout=10).stdout
+    return re.findall(r"DNS:([^,\s]+)",ext)
+
+def check_https_lan(domain, ip, token, api_sub, port=443):
+    fqdn=f"{api_sub}.{domain}" if domain else ""
+    sec("1. required data present")
+    if not domain: bad("missing --domain"); return
+    if not ip: bad("missing --lan-ip"); return
+    ok(f"domain={domain} lan-ip={ip}" + (f" token=<{len(token)} chars>" if token else " (no token given)"))
+    sec(f"2. the server's certificate is for {domain} (the domain went into the install)")
+    names=cert_names(ip,fqdn,port)
+    if names is None: warn("openssl not installed; certificate names not checked")
+    elif not names: bad(f"no certificate from {ip}:{port} — is the web server up?")
+    elif any(n==fqdn or n=="*."+domain for n in names): ok(f"certificate names {', '.join(names)} cover {fqdn}")
+    else: bad(f"the server was built for another name: its certificate is for {', '.join(names)}, not {domain} — the domain did not reach the install")
+    sec(f"3. the API answers for {fqdn} at {ip} (on your home network)")
+    rs,base=f"{fqdn}:{port}:{ip}",f"https://{fqdn}"+("" if port==443 else f":{port}")
+    code,body=curl(f"{base}/api/version",insecure=True,resolve=rs)
+    if code=="200" and '"version"' in body: ok(f"https://{fqdn}/api/version at {ip} -> {body.strip()}")
+    else: bad(f"https://{fqdn}/api/version at {ip}: HTTP '{code}' {body[:120]}")
+    sec("4. API token accepted")
+    if token:
+        no=graphql(base,"{api{devices{creationDate}}}",insecure=True,resolve=rs)
+        yes=graphql(base,"{api{devices{creationDate}}}",token=token,insecure=True,resolve=rs)
+        try:
+            (ok if "auth" in no.lower() else warn)("unauthenticated request rejected")
+            (ok if (json.loads(yes).get("data",{}).get("api",{}) or {}).get("devices") is not None else bad)("token accepted by the server")
+        except Exception as e: bad(f"token check: {e} ({yes[:100]})")
+    else: warn("no --token given; skipping auth check")
+
 def check_onion(onion, token):
     sec("1. required data present");
     if not onion: bad("missing --onion"); return
@@ -162,12 +205,15 @@ def check_onion(onion, token):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--transport",choices=["https","onion"],default="https")
+    ap.add_argument("--transport",choices=["https","onion","https-lan"],default="https")
+    ap.add_argument("--lan-ip",help="https-lan: the server's address on your home network")
+    ap.add_argument("--lan-port",type=int,default=443,help="https-lan: its https port (443; another only for the test)")
     ap.add_argument("--domain"); ap.add_argument("--token"); ap.add_argument("--ssh-key")
     ap.add_argument("--onion"); ap.add_argument("--api-sub",default="api")
     a=ap.parse_args()
     print(f"# transport = {a.transport}")
     if a.transport=="https": check_https(a.domain,a.token,a.ssh_key,a.api_sub)
+    elif a.transport=="https-lan": check_https_lan(a.domain,a.lan_ip,a.token,a.api_sub,a.lan_port)
     else: check_onion(a.onion,a.token)
     sec("summary")
     label=f"install.native-ethernet [{a.transport}]"

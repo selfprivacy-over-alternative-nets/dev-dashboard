@@ -2007,6 +2007,78 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   restore's copy coming out with its stamp, the vault and the key at the rebuilt server, Cloudflare's safe scene, the stick parked and
   riding, the four warning boxes in their first steps, the three restore views whole.
 
+- **FR162. A step done by hand at a company's website says where and how: the login, a deep link, the exact values, and on hover a
+  picture — dated and versioned.** (User, on `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first;step=1`: *step 1 should
+  show at the bottom a deep link to the page, e.g. somewhere in dash.cloudflare.com/<their account ID>/home — I know that may be hard
+  because that looks like my user ID, but then at least: login at <url>, go to "Dashboard › tunnel › new tunnel etc"; and if I hover over
+  "show how" it should show a screenshot / GIF with the data to fill in, exactly at which field. Make those GIFs and deep links dated and
+  versioned. Ideally an automated recording with a dummy account in the pipeline / CLI using a repository secret — though probably not
+  possible because Cloudflare blocks bots.*) **The deep link carries no account ID:** Cloudflare's own docs link the page as
+  `https://dash.cloudflare.com/?to=/:account/tunnels` — the dashboard fills in the logged-in account (and asks which one if there are
+  several), so nothing personal is written anywhere. **The data:** `docs/howto/howto.json` — per how-to id a list of versions, oldest
+  first; each version: `v`, `checked` (the date it was checked against the company's page), `site`, `title`, `source` (the official page)
+  with `expect` (its exact sentences the rows rest on), `rows` (each `say` — the line shown — with an optional `href`, and `act`: what the
+  recorder does there), `image` (`docs/howto/<id>/<id>.v<N>.<date>.gif`), `imageKind` (`schematic` | `recorded`), `notes`. A story step
+  names an id (`"howto": "cf-tunnel-create"`, written by `checks/fr145_cloudflare_steps_apply.py` on step 1 of the bought-domain story)
+  and shows the NEWEST version; a change at the company = a new version with its own date and picture; the old ones stay. **v1 of
+  `cf-tunnel-create`** (checked 2026-12-04 against Cloudflare's *Create a tunnel (dashboard)* page): 1. Log in at dash.cloudflare.com
+  (`https://dash.cloudflare.com/login`) · 2. Go to Networking › Tunnels (the deep link) · 3. Create a tunnel › name: selfprivacy › Create
+  Tunnel · 4. Any operating system: copy the long eyJ… part of the install command — your tunnel token, into KeePass · 5. Leave the page:
+  the tunnel is saved and waits for your server (step 2) — Cloudflare's *wait for the tunnel to connect, then Continue* is skipped: the
+  server connects only in step 2, and the tunnel exists once *Create Tunnel* is selected. **The caption** (editor and static SVG alike,
+  `howRows` / `how_rows`): under the text a dark block — *At Cloudflare, by hand · checked 2026-12-04 · v1*, the five rows (the two with a
+  link open it in a new tab, ↗), then *▸ show how (schematic)* and *source: Cloudflare's docs ↗*. Hovering *show how* shows the picture
+  above the caption (`#howpop`, never over it), with *a schematic after Cloudflare's docs, not a screenshot · checked … · v…*; leaving it,
+  or another step, hides it; a click opens the picture. The static SVG draws the same rows (`<g class="stephow">`, the row in a `<title>`,
+  the link as `<a>`). **The picture now is a schematic** (`tools/howto_schematic.py`, deterministic): one frame per row and per action
+  (3a/3b/3c), drawn only from the rows' own text — an address bar with *‹your account›*, the two menu entries the link names, the button /
+  the field with *selfprivacy* / the command with its eyJ… part marked — neutral colours, no logo, and a *SCHEMATIC — not a screenshot*
+  band on every frame: nobody logged in to Cloudflare to make it (no account was made and none was used). **A real recording**
+  (`tools/record_howto.py`): it attaches to YOUR browser, started with remote debugging on a profile of its own, after you logged in
+  there by hand (best: a spare account); it follows the newest rows — opens the deep link, finds each button / field by its text, marks it,
+  clicks / types (`--drive auto`, it hands over when it can't find one) or lets you (`--drive hand`) — takes a frame of each, masks every
+  token (eyJ…), e-mail address, 32-hex string (account ID) and `--hide` text as a black box (measured before and after each screenshot),
+  stores no page address, writes `<id>.v<N+1>.<today>.gif` and appends the new version (`imageKind: recorded`, what was typed, how many
+  areas were masked, which targets it could not find). Every argument is required (`--manifest --id --cdp --drive --type-as --hide`).
+  **The pipeline:** a recording there is not done — the dashboard's login is behind a bot check, and a session cookie kept as a
+  repository secret would be a standing key to the account. What runs instead (`.github/workflows/howto-check.yml`, weekly and on every
+  change to the how-tos, no secret): `checks/howto_check.py` (the step's id exists; versions count up from v1, dates never go back; the
+  picture exists and its name carries its version and date; links https; a dashboard link carries `:account`; no 32-hex string and no
+  eyJ… token in the file) and `tools/howto_docs_check.py --max-age-days 180` (each newest version's `source` page, read as markdown, still
+  holds every `expect` sentence; the version is at most 180 days old) — a failure says: re-check at the site, add a new version. **Also:**
+  `tools/add-cloudflare.sh`'s token prompt named the old path (*Zero Trust ▸ Networks ▸ Tunnels*); it now says *dash.cloudflare.com ▸
+  Networking ▸ Tunnels ▸ Create a tunnel ▸ the install command's eyJ… part*, and a whole pasted install command is cut down to its eyJ…
+  word. **Checks:** `checks/ui_howto.py` (the block in the USB, cable, wifi and VM views = the manifest = the static SVG's rows; date and
+  version shown; links in a new tab, noopener; the deep link with `:account`, no 32-hex in the caption; the hover picture loaded, above
+  the caption, its line; hidden when the mouse leaves and on the next step; no block in steps 0, 2, 3 or a Tailscale step; the picture
+  served), `checks/howto_check.py`, `tools/howto_docs_check.py`, `tools/test_record_howto.py` (the recorder on a mock dashboard with a
+  fake token, e-mail, account ID and account name, through a real remote-debugging Chromium: a frame per action, every target marked, all
+  four masked, the token's pixels black, v2 in a copy of the manifest with no secret in it, and `howto_check` failing on an account ID).
+  Not done: a recording in Cloudflare's real dashboard (it needs your login); how-tos for the other by-hand steps (step 0 — the domain
+  into Cloudflare, step 3 — the five names: *Routes › Add route › Published application*, the same mechanism).
+
+- **FR163. The Cloudflare stories show their dash commands; on a USB stick one line installs and makes the server reachable.** (User,
+  2026-12-04, on step 2 of `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first`: *what should I run to install to the USB
+  stick — the installer should prompt me for the credentials it needs; give me the command that can be copied in that step's box (I thought
+  this was already a requirement).*) It was: FR152 promised every story step its command but wrote them for the port-forward stories only.
+  **Now** the Cloudflare stories carry theirs, built from `catalog.json` the way the matrix builds its cells (`checks/cf_step_cmds.py`,
+  written by `checks/fr145_cloudflare_steps_apply.py`): **the install step** (`cf2`, again `cfr1`; the quick tunnel `tc0`, again `tcr0`) — on
+  a USB stick ONE line: `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy` (the quick
+  tunnel: `--domain selfprivacy.box … --name trycf`), which asks for the tunnel token hidden before the stick is written and sets the tunnel
+  up on the server it found (requirements.md req 192); a cable / wifi install ends before the server is on its own network, so there the
+  install line is followed by the make-reachable line (`./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>
+  --env DOMAIN=<YOUR_DOMAIN>`, the token asked); the VM: its install line and the matrix's *not wired for the VM* words. **The friend step**
+  (`cf5`, `tc4`): the matrix's L3 cells — the seven flows on one line and `L3.addremove.desktop` on its own; the quick tunnel's row is not
+  wired yet, so its words line by line (`./dash app --domain <RANDOM_NAME>.trycloudflare.com …`, `./dash report …`). The other steps show
+  none: by hand at a company (FR162's how-tos), or nothing dash runs yet (the backup, the restore). No token is ever on a line: the catalog's
+  make-reachable template lost its `--env CF_TUNNEL_TOKEN=<CONNECTOR_TOKEN>`. The captions say so: *dash asks for the token first (hidden:
+  paste it from KeePass)*; *the same command: dash asks for the token again*; a leaked token → *give the server the new one: ./dash run
+  reach.cloudflare-buy asks for it*. **Checks:** `checks/parity_cmds.py` compares every Cloudflare view (10 setups × 2 names × first and
+  reinstall) with its matrix twin's cells the same way, and that a USB line ends in `--reach cloudflare --name …` with no token on it;
+  `python3 checks/fr145_cloudflare_steps_apply.py --check docs/diagrams/setup-map.json` exits 1 when a Cloudflare step's commands are not
+  what the catalog gives — `./dash setups --check` runs it too (only the commands: the script's other edits are later scripts' to change).
+  Still without commands: the Tailscale and Direct IPv6 stories (FR152's promise, not kept there yet).
+
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 
 The physical links and the tunnels used to be drawn as separate lines: e.g. on
