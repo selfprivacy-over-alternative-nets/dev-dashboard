@@ -909,7 +909,6 @@
    NOT verified (the cardinal rule): no USB install on hardware, no Cloudflare tunnel made by this command. **Gaps found doing this** —
    the USB route cannot give a working server yet: (1) the stick carries the backend flake, whose only HTTPS configuration is a VirtualBox
    guest built for `example.com` — `--domain` never reaches the installed server (the new LAN verify catches exactly that); (2) step 3 of the
-   chain is a by-hand install on the target's screen; (3) the public repo's `main` does not have `sp-install-key.nix` yet (it is on
-   `wip/vm-l3-2026-10-30`), so the image built from the public repo does not trust the install's key and discovery by key cannot find the
-   server; (4) on wifi (usb-0d / usb-0c) the wifi password is never asked; (5) the usb-0c line is the usb-0d one (its `--on usb-0c` is
+   chain is a by-hand install on the target's screen; (3) *(resolved 2026-12-04: the public repo's `main` has `sp-install-key.nix` since c2d3219, so the image
+   built from it trusts the install's key)*; (4) on wifi (usb-0d / usb-0c) the wifi password is never asked; (5) the usb-0c line is the usb-0d one (its `--on usb-0c` is
    missing from the catalog template).
