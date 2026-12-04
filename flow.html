@@ -153,6 +153,20 @@
     #stepcap .sc-cmd button { font: 11px ui-sans-serif, system-ui, sans-serif; line-height: 16px; padding: 0 6px; }
     #stepcap .sc-foot { margin-top: 6px; }
     #stepcap .sc-foot button { font: 11px ui-sans-serif, system-ui, sans-serif; line-height: 16px; padding: 0 6px; }
+    /* FR162: by hand at a company's website — where to log in, the page (a deep link), what to do there; "show how" = the picture on hover */
+    #stepcap .sc-how { margin-top: 6px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: #0b0e14; font-size: 11px; line-height: 1.5; }
+    #stepcap .sc-how .sc-hhead { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2px; }
+    #stepcap .sc-how a { color: #58a6ff; text-decoration: none; }
+    #stepcap .sc-how a:hover, #stepcap .sc-how a:focus { text-decoration: underline; }
+    #stepcap .sc-how a.sc-hrow::after, #stepcap .sc-how a.sc-hsource::after { content: " ↗"; }
+    #stepcap .sc-how .sc-hrow { display: block; }
+    #stepcap .sc-how .sc-hfoot { display: flex; gap: 12px; margin-top: 3px; }
+    #stepcap .sc-how .sc-hshow { color: #f2cc60; cursor: zoom-in; }
+    #stepcap .sc-how .sc-hshow::before { content: "▸ "; }
+    #howpop { position: fixed; right: 12px; z-index: 40; width: min(760px, calc(100vw - 24px)); background: #14181f; border: 1px solid var(--border);
+              border-radius: 6px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5); pointer-events: none; box-sizing: border-box; }
+    #howpop img { display: block; width: 100%; max-height: var(--room, 60vh); object-fit: contain; border-radius: 3px; }
+    #howpop .hp-cap { color: var(--dim); font: 11px/1.4 ui-sans-serif, system-ui, sans-serif; margin-top: 4px; }
     #stepenter { position: absolute; right: 12px; bottom: 10px; z-index: 30; font: 12px ui-sans-serif, system-ui, sans-serif; }
     .pb-still { display: none; }   /* FR121: the phonebook's still cover, only when motion is reduced */
     @media (prefers-reduced-motion: reduce) { .pb-anim { display: none; } .pb-still { display: inline; } }

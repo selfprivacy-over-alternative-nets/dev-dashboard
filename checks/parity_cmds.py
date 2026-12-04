@@ -2,7 +2,8 @@
 # (index.html#method=…;net=…;reach=…;name=… builds its cell commands from catalog.json in app.js cellCmd), with the view's
 # fixes applied the way checks/fr152_portfwd_steps_apply.py applies them (TRANSPORT=https, the DuckDNS name, no address).
 # The install step = the setup's install cell, the phonebook step = the make-reachable cell, the friend step = the L3 cells
-# (one line with the seven flows, L3.addremove.desktop on its own). Run from dev-dashboard with ./dash serve 8099 up.
+# (one line with the seven flows, L3.addremove.desktop on its own). FR163: the Cloudflare stories too (checks/cf_step_cmds.py).
+# Run from dev-dashboard with ./dash serve 8099 up.
 import glob, json, re, sys
 sys.path.insert(0, "docs"); import gen_flow_svg as G
 sys.path.insert(0, "checks"); from fr152_portfwd_steps_apply import view_cmd, FLOWS, VM_REACH
@@ -41,4 +42,38 @@ with sync_playwright() as p:
             for lines in got.values():
                 for ln in lines or []:
                     check(not re.search(r"\d+\.\d+\.\d+\.\d+|weer", ln), f"{view}: no address in {ln[:60]}")
+    # FR163: the Cloudflare stories — the install step (first and again) = on a USB stick the install cell + `--reach cloudflare --name <name>`
+    # (req 192: the same run makes the server reachable), elsewhere the install cell then the make-reachable cell, the VM its install cell and
+    # the matrix's "not wired" words; the friend step = the L3 cells; every other step none (by hand, or nothing dash runs yet)
+    from cf_step_cmds import view_cmd as cf_view, NAME as CF_NAME
+    for s in cat["setups"]:
+        for nm in ("buy", "trycf"):
+            for sc, ins_lbl, friend_lbl in (("first", "install", "friend"), ("reinstall", "install again", None)):
+                st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "cloudflare", "name": nm, "scenario": sc})
+                steps = [x for x in d["steps"] if G.when_ok(x.get("showWhen"), st)]
+                view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=cloudflare;name={nm};scenario={sc}"
+                by = {x["label"]: x for x in steps}
+                got = {k: G.cmds_of(v, st) for k, v in by.items()}
+                inst = cell(install_of[s["method"]], s["id"])
+                if s["method"] == "usb":
+                    want = [cf_view(inst + f" --reach cloudflare --name {nm}", nm)]
+                elif s["method"] == "vm":
+                    want = [cf_view(inst, nm), VM_REACH]
+                else:
+                    want = [cf_view(inst, nm), cf_view(cell(f"reach.cloudflare-{nm}", s["id"]), nm)]
+                check(got.get(ins_lbl) == want, f"{view} {ins_lbl}: {got.get(ins_lbl)}")
+                if s["method"] == "usb":
+                    ln = got[ins_lbl][0]
+                    check(f" --domain {CF_NAME[nm]}" in ln and ln.endswith(f" --reach cloudflare --name {nm}") and "TOKEN" not in ln, f"{view}: one line installs and makes it reachable; no token on it")
+                if friend_lbl:
+                    l3 = {f: cell(f"L3.{f}.desktop", s["id"], f"cloudflare-{nm}") for f in FLOWS + ["addremove"]}
+                    if l3["connect"].startswith("#"):   # not wired: the matrix's words, line by line
+                        want_l3 = [cf_view(x, nm) for x in l3["connect"].split("\n")]
+                    else:
+                        want_l3 = [cf_view(l3["connect"].replace("L3.connect.desktop", " ".join(f"L3.{f}.desktop" for f in FLOWS), 1), nm), cf_view(l3["addremove"], nm)]
+                    check(got.get(friend_lbl) == want_l3, f"{view} {friend_lbl}: {got.get(friend_lbl)}")
+                check(all(not got.get(k) for k in by if k not in (ins_lbl, friend_lbl)), f"{view}: the other steps show no command ({[k for k in by if got.get(k) and k not in (ins_lbl, friend_lbl)]})")
+                for lines in got.values():
+                    for ln in lines or []:
+                        check(not re.search(r"\d+\.\d+\.\d+\.\d+|weer|eyJ", ln), f"{view}: no address or token in {ln[:60]}")
     print("page errors:", errs, "| total problems:", bad + len(errs)); b.close()

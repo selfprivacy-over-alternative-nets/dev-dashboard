@@ -29,7 +29,8 @@ set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/prompt_lib.sh"   # shared input validators (is_domain, …)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/net_lib.sh"      # box_global_ipv6 (routable-IPv6 autodetect)
 
-PLAN=0; KEY=""; IP=""; METHOD=""; DOMAIN_KIND=""; DOMAIN=""; CF_MODE=""; NGROK_TOKEN=""; CF_TUNNEL_TOKEN=""
+PLAN=0; KEY=""; IP=""; METHOD=""; DOMAIN_KIND=""; DOMAIN=""; CF_MODE=""; NGROK_TOKEN=""
+CF_TUNNEL_TOKEN="${CF_TUNNEL_TOKEN:-}"   # req 192: the tunnel token comes in the environment (dash asks it hidden), never on a command line
 PINGGY_TOKEN=""; LT_SUBDOMAIN=""; DOMAIN_SOURCE=""; DUCKDNS_TOKEN=""; TAILSCALE_AUTHKEY=""
 DEFAULT_DOMAIN=""; SETUP="${SP_SETUP:-cable-0a}"; EXPERT_MODE=0
 while [ $# -gt 0 ]; do
@@ -43,7 +44,7 @@ while [ $# -gt 0 ]; do
     --cf-named)       CF_MODE=named;     shift 1;;    # Cloudflare NAMED tunnel (custom domain, all subs)
     --cf-quick)       CF_MODE=quick;     shift 1;;    # Cloudflare QUICK tunnel (free *.trycloudflare.com)
     --ngrok-token)    NGROK_TOKEN="$2";  shift 2;;
-    --cf-tunnel-token) CF_TUNNEL_TOKEN="$2"; shift 2;; # Cloudflare tunnel connector token (headless named tunnel)
+    --cf-tunnel-token) CF_TUNNEL_TOKEN="$2"; shift 2;; # (still taken; prefer CF_TUNNEL_TOKEN in the environment or the hidden question: a flag lands in shell history)
     --pinggy-token)   PINGGY_TOKEN="$2";  shift 2;;   # pinggy.io token (persistent + custom *.pinggy.link)
     --lt-subdomain)   LT_SUBDOMAIN="$2";  shift 2;;   # localtunnel requested subdomain prefix
     --domain-source)  DOMAIN_SOURCE="$2"; shift 2;;   # eu-org | duckdns | afraid | other (free-domain source)
@@ -72,6 +73,7 @@ G=$'\e[32m'; C=$'\e[36m'; B=$'\e[1m'; R=$'\e[31m'; Y=$'\e[33m'; GR=$'\e[90m'; X=
 msg(){ printf '%s\n' "$*" >&2; }                                   # human output -> stderr (safe in --plan)
 say(){ printf '\n%s== %s ==%s\n' "$B" "$*" "$X" >&2; }
 ask(){ local p="$1" v=""; printf '%s' "$p" >&2; { read -r v </dev/tty; } 2>/dev/null || v=""; printf '%s' "$v"; }
+ask_secret(){ local p="$1" v=""; printf '%s' "$p" >&2; { read -rs v </dev/tty; } 2>/dev/null || v=""; printf '\n' >&2; printf '%s' "$v"; }   # typed or pasted, not shown
 need(){ local val="$1" flag="$2" prompt="$3"
   if [ -z "$val" ]; then
     if [ "$INTERACTIVE" = 1 ]; then
@@ -414,8 +416,13 @@ case "$METHOD" in
       # HEADLESS / remotely-managed — NOTHING is typed on the box, no browser login on the box. You make
       # the tunnel once in the Cloudflare Zero Trust dashboard (on your laptop) and paste its connector
       # TOKEN here; we install cloudflared on the box and run it with that token, all over SSH.
-      CF_TUNNEL_TOKEN=$(need "$CF_TUNNEL_TOKEN" --cf-tunnel-token \
-        "Cloudflare tunnel token (Zero Trust ▸ Networks ▸ Tunnels ▸ Create ▸ copy the token): ") || exit 2
+      if [ -z "$CF_TUNNEL_TOKEN" ] && [ "$INTERACTIVE" = 1 ]; then   # asked hidden (req 192), re-asked until given (req 142)
+        while :; do CF_TUNNEL_TOKEN=$(ask_secret "Cloudflare tunnel token (dash.cloudflare.com ▸ Networking ▸ Tunnels ▸ Create a tunnel ▸ the install command's eyJ… part; hidden): ")
+          [ -n "$CF_TUNNEL_TOKEN" ] && break; msg "${Y}  this can't be empty — paste the token (Ctrl-C aborts)${X}"; done
+      fi
+      CF_TUNNEL_TOKEN=$(need "$CF_TUNNEL_TOKEN" --cf-tunnel-token "") || exit 2
+      # (FR162: pasted the whole install command instead? keep only its token — the word that starts with eyJ)
+      case "$CF_TUNNEL_TOKEN" in *" "*) for w in $CF_TUNNEL_TOKEN; do case "$w" in eyJ*) CF_TUNNEL_TOKEN="$w";; esac; done;; esac
       install_service cloudflared-sp "$CF tunnel --no-autoupdate run --token $CF_TUNNEL_TOKEN"
       if box "systemctl is-active --quiet cloudflared-sp"; then msg "${G}✓ connector running on the box (headless — no box login).${X}"
       else msg "${Y}connector installed but not active yet — ssh root@$IP journalctl -u cloudflared-sp${X}"; fail_later "cloudflared connector not active"; fi

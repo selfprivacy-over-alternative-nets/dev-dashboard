@@ -2288,11 +2288,57 @@ def caption_lines(s):   # FR124: the caption wrapped at 58 characters
 
 
 CMD_CHARS = 60   # FR152: a command line is cut here (monospace 10 px in the 400 px box); the whole command is in its title
+HOWTO_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "howto", "howto.json")   # FR162: the dated, versioned how-tos — mirrors flow.js HOWTO_FILE
+_HOWTO = {}
+
+
+def howto_all():
+    if "all" not in _HOWTO:
+        try:
+            _HOWTO["all"] = json.load(open(HOWTO_FILE))
+        except (OSError, ValueError):
+            _HOWTO["all"] = {}
+    return _HOWTO["all"]
+
+
+def how_of(s):   # FR162: the step's how-to, its NEWEST version — mirrors flow.js howOf
+    L = howto_all().get(s.get("howto")) if s.get("howto") else None
+    return L[-1] if isinstance(L, list) and L else None
+
+
+def how_rows(h):   # FR162: the block's rows (text, link) — mirrors flow.js howRows
+    return ([{"k": "head", "text": f"At {h['site']}, by hand · checked {h['checked']} · v{h['v']}", "href": ""}]
+            + [{"k": "row", "text": f"{i}. {r['say']}", "href": r.get("href") or ""} for i, r in enumerate(h.get("rows") or [], 1)]
+            + [{"k": "show", "text": f"show how ({h.get('imageKind')})", "href": h.get("image") or ""},
+               {"k": "source", "text": f"source: {h['site']}'s docs", "href": h.get("source") or ""}])
+
+
+HOW_CHARS = 64   # FR162: a how-to row wraps here (11 px in the 400 px box)
+
+
+def how_lines(h):   # [(row, its wrapped lines)] — the head and the two links share the block's first / last line
+    out = []
+    for r in how_rows(h):
+        words, lines, cur = r["text"].split(), [], ""
+        for w in words:
+            if cur and len(cur) + 1 + len(w) > HOW_CHARS:
+                lines.append(cur); cur = w
+            else:
+                cur = (cur + " " + w).strip()
+        out.append((r, lines + ([cur] if cur else [])))
+    return out
+
+
+def how_height(h):
+    if not h:
+        return 0
+    rows = how_lines(h)
+    return 10 + 15 * (sum(len(ls) for r, ls in rows if r["k"] in ("head", "row")) + 1) + 6
 
 
 def caption_height(s, state=None):
     m = len(cmds_of(s, state or {}))
-    return 30 + 16 * len(caption_lines(s)) + (15 * m + 6 if m else 0)
+    return 30 + 16 * len(caption_lines(s)) + how_height(how_of(s)) + (15 * m + 6 if m else 0)
 
 
 def caption_svg(s, i, x1, y1, state=None):   # FR124: the step's caption, a box bottom-right of the drawing (the editor shows the same text in #stepcap)
@@ -2305,8 +2351,22 @@ def caption_svg(s, i, x1, y1, state=None):   # FR124: the step's caption, a box 
          f'<text x="{x + 58:.0f}" y="{y + 17:.0f}" font-size="12" fill="{FG}" font-weight="700">{html.escape(s.get("title") or s.get("id", ""))}</text>']
     for k, ln in enumerate(lines):
         o.append(f'<text x="{x + 12:.0f}" y="{y + 36 + k * lh:.0f}" font-size="12" fill="{FG}">{html.escape(ln)}</text>')
+    h, hy = how_of(s), y + 38 + len(lines) * lh - 10
+    if h:   # FR162: the how-to block — a dark box; each row a <g class="stephow"> with its text in a title and its link (the editor: links, the picture on hover)
+        hh = how_height(h)
+        o.append(f'<rect class="stephowbox" x="{x + 12:.0f}" y="{hy + 4:.0f}" width="{W - 24}" height="{hh - 6}" rx="4" fill="#0b0e14" stroke="{DIM}"/>')
+        ly, fx = hy + 18, x + 20
+        for r, ls in how_lines(h):
+            col = DIM if r["k"] == "head" else ("#f2cc60" if r["k"] == "show" else ("#58a6ff" if r["href"] else FG))
+            tx = "".join(f'<text x="{(fx if r["k"] != "source" else x + W / 2):.0f}" y="{(ly + j * 15) if r["k"] in ("head", "row") else ly:.0f}" font-size="{10 if r["k"] == "head" else 11}" fill="{col}">'
+                         f'{html.escape(("▸ " if r["k"] == "show" else "") + t + (" ↗" if r["href"] and r["k"] in ("row", "source") and j == len(ls) - 1 else ""))}</text>' for j, t in enumerate(ls))
+            a0, a1 = (f'<a href="{html.escape(r["href"])}" target="_blank">', "</a>") if r["href"] else ("", "")
+            o.append(f'<g class="stephow" data-k="{r["k"]}" data-href="{html.escape(r["href"])}"><title>{html.escape(r["text"])}</title>{a0}{tx}{a1}</g>')
+            if r["k"] in ("head", "row"):
+                ly += 15 * len(ls)
+        hy += hh
     for k, c in enumerate(cmds):   # FR152: one monospace line per command, cut with an ellipsis, the whole command in its title (the editor: a <pre> with a copy button)
-        by = y + 38 + len(lines) * lh + k * 15
+        by = hy + 10 + k * 15
         cut = c if len(c) <= CMD_CHARS else c[:CMD_CHARS - 1] + "…"
         o.append(f'<g class="stepcmd"><title>{html.escape(c)}</title><rect x="{x + 12:.0f}" y="{by - 11:.0f}" width="{W - 24}" height="14" rx="3" fill="#0b0e14" stroke="{DIM}"/>'
                  f'<text x="{x + 16:.0f}" y="{by:.0f}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="{FG}">{html.escape(cut)}</text></g>')

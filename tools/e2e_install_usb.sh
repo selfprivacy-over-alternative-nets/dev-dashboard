@@ -152,7 +152,8 @@ json.dump(d, open("/etc/dev-test-build.json","w"))
 PY' || echo "   (warning: could not record running-system baseline)"
 echo "   stamped."
 
-say "6. VERIFY over transport=$TRANSPORT"
+_where=""; [ "$TRANSPORT" = https ] && _where=" — on your home network: the server answers for $DOMAIN"
+say "6. VERIFY over transport=$TRANSPORT$_where"
 if [ "$TRANSPORT" = none ]; then
   echo "   TRANSPORT=none — install-only; skipping the live service verify."
   exit 0
@@ -162,5 +163,8 @@ if [ "$TRANSPORT" = onion ]; then
   ONION=$(ssh $SSHO "root@$IP" 'cat /var/lib/tor/hidden_service/hostname 2>/dev/null')
   python3 "$HERE/verify_install_native_ethernet.py" --transport onion --onion "$ONION" --token "$TOKEN"
 else
-  python3 "$HERE/verify_install_native_ethernet.py" --transport https --domain "$DOMAIN" --token "$TOKEN" --ssh-key "$KEY"
+  # req 192: right after the install nothing public exists yet — the route (a tunnel, a port-forward, DNS records) comes after,
+  # and its make-reachable step proves the way in from the internet. Here: the server at its LAN address answers for
+  # api.$DOMAIN with a certificate made for $DOMAIN (the domain went into the install) and accepts its token.
+  python3 "$HERE/verify_install_native_ethernet.py" --transport https-lan --domain "$DOMAIN" --lan-ip "$IP" --token "$TOKEN"
 fi

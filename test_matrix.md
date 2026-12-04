@@ -157,6 +157,11 @@ else is derived and printed in full before anything runs, and recorded with the 
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN>
 ```
+And make it reachable in the same run (req 192): add the route — dash asks its secrets hidden before the stick is written (Cloudflare: the
+tunnel token), then sets the route up on the server it found, with this install's key (recorded as its own run):
+```sh
+./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy
+```
 usb-0d (the server on wifi afterwards): add `--wifi <SSID>` (checked in range); usb-0c (cable + another wifi): `--on usb-0c
 --wifi <SSID>`. The USB chain writes no wifi config, so set the server's wifi up by hand during the install. The same line with
 every value written out (what dash prints and records; pass any of them to skip its question):
@@ -171,7 +176,7 @@ every value written out (what dash prints and records; pass any of them to skip 
 ```sh
 ./dash run reach.onion            --on cable-0a --ip 192.168.1.167 --key /home/a/.ssh/pcname_ed25519
 ./dash run reach.tailscale        --on cable-0a --ip 192.168.1.167 --key /home/a/.ssh/pcname_ed25519 --env TAILSCALE_AUTHKEY=<tskey-auth-...>
-./dash run reach.cloudflare-buy   --on cable-0a --ip 192.168.1.167 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=weersurf.nl --env CF_TUNNEL_TOKEN=<CONNECTOR_TOKEN>
+./dash run reach.cloudflare-buy   --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>   # the tunnel token is asked, hidden (req 192)
 ./dash run reach.cloudflare-trycf --on cable-0a --ip 192.168.1.167 --key /home/a/.ssh/pcname_ed25519
 ./dash run reach.ipv6-buy         --on cable-0a --ip 192.168.1.167 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=weersurf.nl
 ./dash run reach.ipv6-duckdns     --on cable-0a --ip 192.168.1.167 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org --env DUCKDNS_TOKEN=<DUCKDNS_TOKEN>

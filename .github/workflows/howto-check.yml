@@ -1,0 +1,24 @@
+# FR162: do Cloudflare's (and other companies') own pages still say what the story's by-hand steps rest on? Weekly, and on every change
+# to the how-tos. Reads public docs pages only: no login, no account, no secret (a dashboard recording can't run here — the login is
+# behind a bot check; record one by hand with tools/record_howto.py).
+name: how-to check
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  push:
+    paths: ["docs/howto/**", "tools/howto_*.py", "checks/howto_check.py", ".github/workflows/howto-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the how-tos are sound
+        run: python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json
+      - name: the companies' pages still say it
+        run: python3 tools/howto_docs_check.py --manifest docs/howto/howto.json --max-age-days 180

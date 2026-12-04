@@ -1796,9 +1796,9 @@
       }
     ],
     "view": {
-      "cx": 863.6,
-      "cy": 188.8,
-      "k": 1.791
+      "cx": 1035.1,
+      "cy": 108.8,
+      "k": 0.869
     }
   },
   "nodes": [
@@ -13659,6 +13659,7 @@
     },
     {
       "caption": "On Cloudflare's Tunnels page (in your account) you make a tunnel. Cloudflare keeps it, with your domain, and hands you its token (eyJ…). Unlike a Tailscale key it is not used up, so you keep it in KeePass on your computer.",
+      "howto": "cf-tunnel-create",
       "id": "cf1",
       "label": "token",
       "play": [
@@ -13746,7 +13747,60 @@
       "title": "Make a tunnel, keep its token"
     },
     {
-      "caption": "The installer bakes the domain into the install (the web server is built for api., cloud., … of exactly that name) and builds SelfPrivacy. At the end you paste the token: it goes to the server, which installs cloudflared and dials out to Cloudflare, four connections it keeps open. Nothing on your router opens.",
+      "caption": "dash asks for the token first (hidden: paste it from KeePass), then bakes the domain into the install (the web server is built for api., cloud., … of exactly that name) and builds SelfPrivacy. Once your server is up it gets the token, installs cloudflared and dials out to Cloudflare, four connections it keeps open. Nothing on your router opens.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.cloudflare-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.cloudflare-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          }
+        }
+      },
       "id": "cf2",
       "label": "install",
       "play": [
@@ -13935,7 +13989,62 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook and connects to the nearest Cloudflare data center, which ends the encryption with Cloudflare's own certificate, so Cloudflare can read everything that passes. It sends the request through a connection your server keeps open; nothing on your router opens. Gaps today: after a reboot the tunnel is gone until you run the finish step again; requests over 100 MB are refused.",
+      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook and connects to the nearest Cloudflare data center, which ends the encryption with Cloudflare's own certificate, so Cloudflare can read everything that passes. It sends the request through a connection your server keeps open; nothing on your router opens. Gaps today: after a reboot the tunnel is gone until you run its make-reachable command again (reach.cloudflare-buy); requests over 100 MB are refused.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on cable-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0b": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on cable-0b --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on cable-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on cable-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on usb-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on usb-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on usb-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ]
+            }
+          },
+          "vm": [
+            "# not wired: L3 over Cloudflare + bought domain · https on the VM has no automated test yet (the VM is not reachable over a public route)"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ]
+            }
+          }
+        }
+      },
       "id": "cf5",
       "label": "friend",
       "play": [
@@ -14081,7 +14190,60 @@
       "title": "The token, the tunnel and the names are still yours"
     },
     {
-      "caption": "Paste the same token at the end: the server joins the same tunnel, the addresses stay the same and old links keep working. (A leaked token lets someone else run your tunnel: refresh it on the tunnel's page and run the finish step with the new one.)",
+      "caption": "The same command: dash asks for the token again and you paste the same one, so the server joins the same tunnel, the addresses stay the same and old links keep working. (A leaked token lets someone else run your tunnel: refresh it on the tunnel's page and give the server the new one: ./dash run reach.cloudflare-buy asks for it.)",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.cloudflare-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.cloudflare-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          }
+        }
+      },
       "id": "cfr1",
       "label": "install again",
       "play": [
@@ -14357,7 +14519,60 @@
       "title": "Restore from the backup, the same tunnel"
     },
     {
-      "caption": "Nothing to make beforehand: no account, no domain, no key. In the installer you choose Cloudflare ▸ free *.trycloudflare.com, and it builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name doesn't exist yet.",
+      "caption": "Nothing to make beforehand: no account, no domain, no key. The install command names Cloudflare's free quick tunnel (--reach cloudflare --name trycf) and builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name doesn't exist yet.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.cloudflare-trycf --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.cloudflare-trycf --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          }
+        }
+      },
       "id": "tc0",
       "label": "install",
       "play": [
@@ -14564,7 +14779,71 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook. Cloudflare ends the encryption with its own *.trycloudflare.com certificate, so it can read the traffic, and passes the request through the connection your server keeps open. Limits: 200 requests at once, no live updates, no uptime guarantee. Gap today: every restart of the tunnel (a reboot, a crash) means a new random name, and after a reboot no tunnel until the finish step runs again.",
+      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook. Cloudflare ends the encryption with its own *.trycloudflare.com certificate, so it can read the traffic, and passes the request through the connection your server keeps open. Limits: 200 requests at once, no live updates, no uptime guarantee. Gap today: every restart of the tunnel (a reboot, a crash) means a new random name, and after a reboot no tunnel until its make-reachable command (reach.cloudflare-trycf) runs again.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0b": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0b --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0c --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0c --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "vm": [
+            "# not wired: L3 over Cloudflare + *.trycloudflare.com · https on the VM has no automated test yet (the VM is not reachable over a public route)"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          }
+        }
+      },
       "id": "tc4",
       "label": "friend",
       "play": [
@@ -14657,7 +14936,60 @@
       "visitors": true
     },
     {
-      "caption": "You install again, with the placeholder name as before. A new quick tunnel means a new name, as with any restart.",
+      "caption": "You install again, with the same command and the placeholder name as before. A new quick tunnel means a new name, as with any restart.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.cloudflare-trycf --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.cloudflare-trycf --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.cloudflare-trycf --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          }
+        }
+      },
       "id": "tcr0",
       "label": "install again",
       "play": [

@@ -29,9 +29,17 @@ story — put it in the first step's list (FR160). In a story step the USB stick
 the box, `keep`, the stamps oldest first) and sets `texts.snap`, the new copy's stamp; the plays use `get snap from server`, `put vault in
 snap`, `put snap in backupdev` (the oldest burns), `get snap from backupdev`, `take vault from snap` (FR161). The `tswarn` / `trywarn` texts
 and the backup devices' size are set in the JSON by hand (the scripts keep an existing item's label and layout).
-A step's dash commands (`cmd` / `cmdWhen`, FR152) are literal strings the fr152 script builds from `catalog.json` the way the
-matrix does — never edit them by hand: change the catalog, re-run the script (`--check` says whether the file is current; so does
-`./dash setups --check`).
+A step done by hand at a company's website names a how-to (`"howto": "<id>"`, FR162): `docs/howto/howto.json` holds its dated versions
+(the newest shows: login, deep link with `:account` — never an account ID —, the rows, *show how* = the picture on hover). A change at the
+site = a NEW version (v + 1, its date, its picture `docs/howto/<id>/<id>.v<N>.<date>.gif`), never an edit of an old one. Pictures:
+`tools/howto_schematic.py` (a schematic from the rows) or `tools/record_howto.py` (your own logged-in browser, secrets masked — look at
+every frame before committing). `checks/howto_check.py` and `tools/howto_docs_check.py` run weekly in `.github/workflows/howto-check.yml`.
+A step's dash commands (`cmd` / `cmdWhen`, FR152) are literal strings the fr152 script (port-forward) and the fr145 script (Cloudflare,
+FR163, via `checks/cf_step_cmds.py`) build from `catalog.json` the way the matrix does — never edit them by hand: change the catalog,
+re-run the scripts (each one's `--check` says whether the file is current; so does `./dash setups --check`). `catalog.json` is edited by
+hand: `tools/gen_catalog.py` is stale and would throw most of it away. On a USB stick the install step is ONE line that also makes the
+server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the tunnel token) is in the catalog entry's `asks`:
+dash asks it hidden — never put one on a command line or in a step's command.
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
 month, the side it is for, ↗ its page) indented under it; a value is a provider (`vpn=pf-ovpn`, `vpn=v6-route64`; old level links are
@@ -47,10 +55,12 @@ the box, and never records an address.
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
 `parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
-`overlap_scan.py`, `smoke_all_views.py` (each `python3 checks/<name>.py`), plus `./dash setups --check`. Pictures: `checks/frames_view.py`,
+`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py` (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
+server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json` and `python3 tools/test_record_howto.py`. Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.
 Without a stick or a box (req 190): `python3 tools/test_install_args.py ./dash` (the install flags: `--to-usb`, `--domain`, `--wifi`,
-the drive overview + confirm, the fresh key, the full command) and `bash tools/test_install_lib.sh <installer.iso>` (the image
+the drive overview + confirm, the fresh key, the full command; req 192: the asked tunnel token, `--reach` on an install),
+`python3 tools/test_verify_lan.py` (the USB install's verify on your home network, against a stand-in HTTPS server) and `bash tools/test_install_lib.sh <installer.iso>` (the image
 re-mastered with the key, the read-back verify, discovery by key, the pins from git). The installer's key module lives in the
 backend repo: `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/sp-install-key.nix`.
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's

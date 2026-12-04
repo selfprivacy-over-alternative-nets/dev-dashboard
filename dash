@@ -37,6 +37,7 @@ import subprocess
 import threading
 import sys
 import time
+import urllib.parse
 
 # Redact live .onion addresses so they never reach the published dashboard.
 _ONION_RE = re.compile(r"[a-z2-7]{16,56}\.onion")
@@ -320,7 +321,9 @@ def usb_disks(tree):
     for n in tree.get("blockdevices") or []:
         if n.get("type") != "disk":
             continue
-        parts = [x for x in _walk_blk(n) if x is not n]
+        # a stick formatted whole (no partition table: the filesystem is on /dev/sda itself) is mounted as the disk — it counts
+        # as its own "partition", so its mount path finds it and a system mounted that way is still protected
+        parts = [x for x in _walk_blk(n) if x is not n or any(x.get("mountpoints") or [])]
         mounts = [m for x in parts for m in (x.get("mountpoints") or []) if m]
         out.append({"name": n["name"], "path": n["path"], "size": _num(n.get("size")), "tran": n.get("tran") or "",
                     "vendor": (n.get("vendor") or "").strip(), "model": (n.get("model") or "").strip(),
@@ -331,11 +334,23 @@ def usb_disks(tree):
     return out
 
 
+def usb_user_path(s):
+    """What a person pastes for the stick, as a plain path: the file manager's address bar or a copied folder can give
+    `file:///run/media/a/My%20Stick/`, `~/…` or a trailing slash."""
+    s = (s or "").strip()
+    if s.startswith("file://"):
+        s = urllib.parse.unquote(urllib.parse.urlparse(s).path)
+    s = os.path.expanduser(s)
+    return s.rstrip("/") or s
+
+
 def usb_resolve(to_usb, tree):
-    """The removable drive behind --to-usb: the path the stick is opened at (or a folder inside it), or its /dev path (the disk or
-    a partition). Refuses a drive that holds this computer's system or is not removable. Returns (disk, the matched partition or None)."""
+    """The removable drive behind --to-usb: the path the stick is opened at (or a folder inside it, or that path as a file://
+    link), or its /dev path (the disk or a partition). Refuses a drive that holds this computer's system or is not removable.
+    Returns (disk, the matched partition or None)."""
     disks = usb_disks(tree)
     hit, part = None, None
+    given, to_usb = to_usb, usb_user_path(to_usb)
     if to_usb.startswith("/dev/"):
         for dsk in disks:
             if dsk["path"] == to_usb:
@@ -355,11 +370,17 @@ def usb_resolve(to_usb, tree):
                     if (target == mm or inside) and len(mm) > best:
                         best, hit, part = len(mm), dsk, p
     if not hit:
-        raise ValueError(f"--to-usb {to_usb}: not a mounted drive or a /dev path on this computer (is the stick plugged in and opened?)")
+        if to_usb.startswith("/dev/"):
+            why = "not a drive on this computer (is the stick plugged in?)"
+        elif not os.path.exists(to_usb):
+            why = "no such folder — plug the stick in, open it in your file manager and copy the path from its address bar"
+        else:
+            why = "not on a USB drive — it is a folder on this computer's own disk (open the stick itself and copy that path)"
+        raise ValueError(f"--to-usb {given}: {why}")
     if hit["protected"]:
-        raise ValueError(f"--to-usb {to_usb}: {hit['path']} holds this computer's system — refused")
+        raise ValueError(f"--to-usb {given}: {hit['path']} holds this computer's system — refused")
     if not hit["removable"]:
-        raise ValueError(f"--to-usb {to_usb}: {hit['path']} is not a removable drive (not over USB or MMC, not hot-pluggable) — refused")
+        raise ValueError(f"--to-usb {given}: {hit['path']} is not a removable drive (not over USB or MMC, not hot-pluggable) — refused")
     return hit, part
 
 
@@ -370,7 +391,7 @@ def usb_overview(disk, others, chosen_path=None):
         what = " ".join(x for x in (dsk["vendor"], dsk["model"]) if x) or ("SD/MMC card" if dsk["tran"] == "mmc" else "USB drive")
         free = [(p["fsavail"], p["mountpoints"][0]) for p in dsk["parts"] if p["mountpoints"] and p["fsavail"] is not None]
         fr = " · ".join(f"{human_size(a)} free on {m}" for a, m in free) if free else "nothing mounted"
-        return f"  {mark} {dsk['name']:<10} {what:<24} {human_size(dsk['size'])} total · {fr}   ({dsk['tran'] or 'removable'})"
+        return f"  {mark} {dsk['name']:<10} {what:<28} {human_size(dsk['size'])} total · {fr}   ({dsk['tran'] or 'removable'})"
     o = [f"{BOLD}USB drive to write{OFF} — it will be {RED}ERASED{OFF}" + (f" (you gave: {chosen_path})" if chosen_path else "") + ":", line(disk, "▶")]
     if others:
         o.append(f"{GREY}Other removable drives on this computer, NOT chosen:{OFF}")
@@ -436,10 +457,129 @@ def ensure_fresh_key(path):
     return path, path + ".pub"
 
 
+_EYJ_RE = re.compile(r"\beyJ[A-Za-z0-9+/_=-]{20,}")   # a Cloudflare tunnel token (base64 of {"a":…,"t":…,"s":…}), or any JWT part
+
+
 def redact_cmdline(s):
-    """A command line safe to print and store: no API token, no wifi password."""
-    s = re.sub(r"(--token)\s+\S+", r"\1 <redacted>", s)
-    return re.sub(r"((?:WIFI_PSK|PSK|PASSWORD|PASS|TOKEN)=)\S+", r"\1<redacted>", s)
+    """A command line safe to print and store: no API token, no tunnel token, no wifi password."""
+    s = re.sub(r"(--token|--cf-tunnel-token)\s+\S+", r"\1 <redacted>", s)
+    s = re.sub(r"((?:WIFI_PSK|PSK|PASSWORD|PASS|TOKEN)=)\S+", r"\1<redacted>", s)
+    return _EYJ_RE.sub("<redacted-eyJ>", s)
+
+
+# ── A run's secrets are ASKED, never typed on a command line (req 192): a catalog entry lists what it needs in `asks`
+#    ({env, prompt, why, check}); dash asks each one hidden on the terminal before anything runs, checks its shape (a wrong
+#    one re-asks, blank aborts — req 142) and hands it to the chain in its environment only: never on a command line (shell
+#    history, the process list), never in the record, the log or the terminal transcript. `--env NAME=…` still gives one
+#    (automation), checked and redacted the same way. ─────────────────────────────────────────────────────────────────────
+def cf_tunnel_token(v):
+    """(token, None) or (None, why): what was pasted, reduced to a Cloudflare tunnel token — the whole install command
+    Cloudflare shows (`sudo cloudflared service install eyJ…`) is fine, its eyJ… word is kept. Checked by shape only: base64
+    of a JSON object holding the account, the tunnel and its secret ("a", "t", "s"). Its content is never printed: "a" is
+    the Cloudflare account's ID."""
+    import base64
+    v = (v or "").strip()
+    words = v.split()
+    if len(words) > 1:
+        words = [w for w in words if w.startswith("eyJ")]
+        if not words:
+            return None, "no eyJ… word in what you pasted — copy the long eyJ… part of the install command"
+        v = words[-1]
+    if "." in v:
+        return None, "that has dots: a login or API token, not the tunnel token (one long word that starts with eyJ)"
+    if not re.fullmatch(r"eyJ[A-Za-z0-9+/_-]+={0,2}", v):
+        return None, "a tunnel token starts with eyJ and holds only letters, digits and + / _ - ="
+    try:
+        obj = json.loads(base64.b64decode(v.replace("-", "+").replace("_", "/").rstrip("=") + "=" * (-len(v.rstrip("=")) % 4)))
+    except Exception:
+        return None, "that does not decode to a tunnel token (cut off while copying?)"
+    if not (isinstance(obj, dict) and {"a", "t", "s"} <= set(obj)):
+        return None, "that decodes, but not to a tunnel token (one holds the account, the tunnel and its secret)"
+    return v, None
+
+
+ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token}
+
+
+def ask_secrets(entry, env, ask_secret=None, isatty=None):
+    """The entry's `asks` that the env does not hold yet, asked hidden (getpass) and checked; the env with them added, or None
+    after a printed reason. A value already in the env (--env NAME=…) is checked the same way. The parameters after `env`
+    exist so the test can stand in for the terminal."""
+    isatty = sys.stdin.isatty() if isatty is None else isatty
+    if ask_secret is None and isatty:
+        import getpass
+        ask_secret = getpass.getpass
+    out = list(env)
+    for a in entry.get("asks") or []:
+        k, chk = a["env"], ASK_CHECKS.get(a.get("check") or "")
+        given = _env_get(out, k)
+        if given:
+            v, why = chk(given) if chk else (given, None)
+            if why:
+                print(f"{RED}{k}{OFF}  --env {k}=…: {why}")
+                return None
+        else:
+            if not ask_secret:
+                print(f"{RED}{k}{OFF}  {entry['id']} needs {a.get('what', k)}; there is no terminal to ask for it on (it is asked hidden, "
+                      f"never put on a command line) — run this in a terminal" + (f" ({a['why']})" if a.get("why") else ""))
+                return None
+            if a.get("why"):
+                print(f"     {a['why']}")
+            while True:
+                v = (ask_secret(a["prompt"]) or "").strip()
+                if not v:
+                    print("aborted — nothing written.")
+                    return None
+                v2, why = chk(v) if chk else (v, None)
+                if why:
+                    print(f"{AMBER}  {why} — paste it again, or leave blank to abort{OFF}")
+                    continue
+                v = v2
+                break
+            print(f"     {a.get('what', k)}: {len(v)} characters ✓ (for this run only — never printed, stored or put on a command line)")
+        out = [kv for kv in out if not kv.startswith(k + "=")] + [f"{k}={v}"]
+    return out
+
+
+def install_reach_prep(args, prep, cat, ask_secret=None, isatty=None):
+    """req 192: `--reach R [--name N]` on a USB-stick install = make the server reachable that way at the end of the same run:
+    the make-reachable entry reach.R-N (reach.R where the reach has no names) runs on the server the chain found by its key,
+    with this install's key and domain. Its secrets are asked now — before the stick is written — so the rest needs only
+    your hands on the server. Returns {"entry", "env"} or None after a printed reason."""
+    reach, name = args.reach, getattr(args, "name", None)
+    rid = f"reach.{reach}" + (f"-{name}" if name else "")
+    e = entry_by_id(cat, rid)
+    if not e or e.get("category") != "reach":
+        known = " | ".join(x["id"][len("reach."):].replace("-", " --name ", 1) for x in cat.get("reaches", []))
+        print(f"{RED}reach{OFF}  --reach {reach}" + (f" --name {name}" if name else "") + f": no make-reachable entry {rid} — one of: {known}")
+        return None
+    on = prep["on"]
+    if (setup_entry(on, cat) or {}).get("method") != "usb":
+        print(f"{RED}reach{OFF}  --reach on an install works for a USB-stick install (it finds the server at its final address by its key); "
+              f"after a {on} install the server moves to its own network — make it reachable then: "
+              f"./dash run {rid} --on {on} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>")
+        return None
+    if on not in (e.get("setups") or []):
+        print(f"{RED}reach{OFF}  {rid} is not wired for {on}")
+        return None
+    keep = {"KEY", "DOMAIN"} | {a["env"] for a in e.get("asks") or []}
+    env = ask_secrets(e, [kv for kv in prep["env"] if kv.split("=", 1)[0] in keep], ask_secret=ask_secret, isatty=isatty)
+    if env is None:
+        return None
+    return {"entry": e, "env": env}
+
+
+def reach_cmd_full(rid, on, ip, env):
+    """The make-reachable run that follows an install, every value written out (an asked secret is not: dash asks it again)."""
+    asked = {a["env"] for a in (entry_by_id(load_catalog(), rid) or {}).get("asks") or []}
+    parts = ["./dash", "run", rid, "--on", on, "--ip", ip]
+    for kv in env:
+        k, _, v = kv.partition("=")
+        if k == "KEY":
+            parts += ["--key", v]
+        elif k not in asked:
+            parts += ["--env", kv]
+    return redact_cmdline(" ".join(parts))
 
 
 def found_marks(line):
@@ -680,6 +820,10 @@ def cmd_setups(args):
     if getattr(args, "check", False):   # FR152: the commands the setup diagram's steps show are this catalog's (the matrix twin's) commands
         sys.stdout.flush()
         rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr152_portfwd_steps_apply.py"), "--check", DIAGRAM_JSON])
+        if rc:
+            sys.exit(1)
+        # FR163: so do the Cloudflare stories' (the install line that makes the server reachable, the friend's L3 lines)
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr145_cloudflare_steps_apply.py"), "--check", DIAGRAM_JSON])
         if rc:
             sys.exit(1)
         # FR153: the VPN toggle and its story are what their script writes — an earlier step script re-run without it
@@ -1688,7 +1832,7 @@ def missing_local_cmd(cmd, run_dir):
     return None
 
 
-def run_entry(entry, config_label=None, net=None, method=None, record=False, server_log=None, shots=False, ip=None, extra_env=None, allow_dirty=False, reach=None, reach_name=None, cmd_full=None, vpn=None):
+def run_entry(entry, config_label=None, net=None, method=None, record=False, server_log=None, shots=False, ip=None, extra_env=None, allow_dirty=False, reach=None, reach_name=None, cmd_full=None, vpn=None, finish=True):
     # Every run — `run`, `wrap`, `here`, the VM bring-up, the inner L3 recorder — first checks the matrix still
     # matches the setup diagram (req 183), so no result is ever filed under drifted axes.
     _gate = alignment_gate()
@@ -2073,13 +2217,15 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     tags = f"{GREY}[net={net_tag} on={method_tag}]{OFF}"
     # Never let a box API token reach the terminal transcript or the log (logs are committed by ./dash publish):
     # redact the token values this run knows (--token → API_TOKEN, --dart-define=API_TOKEN=…) and any 64-hex string.
+    # req 192: so are the secrets the entry asks for (a tunnel token …) and anything shaped like one (eyJ…).
     _secret_vals = {v for v in [_env_get(extra_env, "API_TOKEN"), os.environ.get("API_TOKEN")]
+                    + [_env_get(extra_env, a["env"]) for a in entry.get("asks") or []]
                     + re.findall(r"API_TOKEN=(\S+)", cmd) if v and len(v) >= 8}
 
     def _redact(text):
         for v in _secret_vals:
             text = text.replace(v, "<redacted>")
-        return _HEX64_RE.sub("<redacted-64hex>", text)
+        return _EYJ_RE.sub("<redacted-eyJ>", _HEX64_RE.sub("<redacted-64hex>", text))
 
     print(f"{BOLD}▶ {entry['id']}{OFF} {tags}  {GREY}{_redact(cmd)}{OFF}")
     rec_handle = start_recording(run_id) if record else None
@@ -2182,7 +2328,8 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     # on the REAL terminal — and only AFTER the record is written, so the human's time inside it can
     # never inflate the install's recorded duration (which would mis-mark a clean install "slow").
     # Interactive terminals only; CI/pipes skip it. The vm setup has no DOMAIN/MAC → naturally excluded.
-    if (entry.get("category") == "install" and status in ("pass", "slow")
+    # (finish=False: the run goes on with a make-reachable entry of its own — req 192 — which does the route's part.)
+    if (finish and entry.get("category") == "install" and status in ("pass", "slow")
             and sys.stdin.isatty() and sys.stdout.isatty()):
         _dom, _key, _mac = run_env.get("DOMAIN"), run_env.get("KEY"), run_env.get("MAC")
         _fin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "finish_box_setup.sh")
@@ -2290,7 +2437,23 @@ def cmd_run(args):
             sys.exit(1)
         args.ids, args.on, args.env, args.key = _prep["ids"], _prep["on"], list(_prep["env"]), None   # (KEY is in the env now)
         print(f"{BOLD}ran as{OFF} — every value written out; recorded with the run:\n  {_prep['cmd_full']}\n")
+    _then = None
+    if _prep and getattr(args, "reach", None):   # req 192: … and make the server reachable at the end of the same run
+        _then = install_reach_prep(args, _prep, load_catalog())
+        if not _then:
+            sys.exit(1)
+        _asked = {a["env"] for a in _then["entry"].get("asks") or []}
+        args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked]   # the install's chain never sees the route's secrets
+        print(f"{BOLD}then{OFF} — once the server is found: {_then['entry']['id']} on it, with this install's key "
+              f"(recorded as its own run)\n")
     entries = select(args)
+    if not _then:   # req 192: what an entry needs asked (a tunnel token …) is asked before anything runs — hidden, never on a command line
+        for e in entries:
+            if e.get("asks"):
+                _env2 = ask_secrets(e, list(args.env or []))
+                if _env2 is None:
+                    sys.exit(1)
+                args.env = _env2
     # Fold the dedicated box args into the env channel the gates/dispatch already read (KEY for the
     # box-identity gate + server logs; API_TOKEN for the L3 app). Keeps run_entry's signature stable.
     env = list(args.env or [])
@@ -2303,8 +2466,24 @@ def cmd_run(args):
     results = [run_entry(e, args.config, net=args.net, method=args.on,
                          record=args.record, server_log=args.server_log,
                          ip=args.ip, extra_env=args.env, allow_dirty=args.allow_dirty,
-                         reach=args.reach, reach_name=args.name, cmd_full=_prep["cmd_full"] if _prep else None,
-                         vpn=getattr(args, "vpn", None)) for e in entries]
+                         reach=None if _then else args.reach, reach_name=None if _then else args.name,
+                         cmd_full=_prep["cmd_full"] if _prep else None,
+                         vpn=getattr(args, "vpn", None), finish=not _then) for e in entries]
+    if _then:   # req 192: the route, on the server the chain found by this install's key (its final address)
+        _r0 = results[0] if results else None
+        _rid, _ip = _then["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
+        if not (_r0 and _r0["status"] in ("pass", "slow")):
+            print(f"\n{AMBER}the install did not pass — {_rid} was not run.{OFF} Once the server is installed, make it reachable with "
+                  f"(the secret is asked again):\n  {reach_cmd_full(_rid, args.on, '<BOX_LAN_IP>', _then['env'])}")
+        elif not _ip:
+            print(f"\n{AMBER}the install reported no address for the server — {_rid} was not run.{OFF} Make it reachable with:\n  "
+                  f"{reach_cmd_full(_rid, args.on, '<BOX_LAN_IP>', _then['env'])}")
+            results.append(None)
+        else:
+            _full = reach_cmd_full(_rid, args.on, _ip, _then["env"])
+            print(f"\n{BOLD}then{OFF} — make it reachable: {_rid} on the server at {_ip}\n  {_full}\n")
+            results.append(run_entry(_then["entry"], args.config, method=args.on, ip=_ip, extra_env=_then["env"],
+                                     allow_dirty=args.allow_dirty, reach=args.reach, reach_name=args.name, cmd_full=_full))
     refused = sum(1 for r in results if not r)
     results = [r for r in results if r]
     ok = sum(1 for r in results if r["status"] == "pass")
@@ -4010,7 +4189,9 @@ def main():
     r.add_argument("--on", help="setup = a setup-diagram view (Install+Network): cable-0a|cable-0b|cable-0d|cable-0c|"
                                 "wifi-0a|wifi-0d|usb-0a|usb-0d|usb-0c|vm (old ids lan-setup-0a.., vm-local accepted); ./dash setups")
     r.add_argument("--reach", help="the setup diagram's Reach for an L3 run (REQUIRED there): onion|tailscale|cloudflare|ipv6|portfwd, "
-                                   "or local (harness: the VM's https on this computer)")
+                                   "or local (harness: the VM's https on this computer). On a USB-stick install (--to-usb): make the server "
+                                   "reachable that way at the end of the same run — reach.<reach>-<name> on the server the chain finds, with "
+                                   "this install's key; its secrets (a tunnel token …) are asked hidden before the stick is written (req 192)")
     r.add_argument("--name", help="the setup diagram's Name, required where the reach has one: cloudflare buy|trycf, ipv6/portfwd buy|duckdns")
     r.add_argument("--vpn", help="the setup diagram's VPN toggle, the run's level: off|v6|pf|v6pf (v6 = IPv6 through a VPN: Mullvad on THIS computer and/or "
                                   "a tunnel on the box; pf = the box has a tunnel to a VPN with a public IPv4 of its own; v6pf = both). Only for an L3 flow over "
