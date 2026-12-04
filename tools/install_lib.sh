@@ -12,8 +12,18 @@
 #   sp_write_block     <stick> <image bytes> <pubkey>  the stick's block after the image, with the credentials (stdin: NAME=value
 #                                                lines, may be none): the installer puts them on the server's disk and then
 #                                                overwrites the block with its "used" mark — a used stick never installs again
-#   sp_unmount_all     <disk>                       unmount every mounted partition of the stick before it is written
+#   sp_unmount_all     <disk>                       unmount every mounted partition of the stick before it is written; a program that
+#                                                still has it open (a file manager's window) is named and waited for — never forced
 #   sp_verify_written  <iso> <disk>                 read the stick back: it must hold the image byte for byte
+#   sp_show_init                                    once per script: colours (a terminal, or SP_COLOR=1 from dash; NO_COLOR and SP_COLOR=0
+#                                                switch them off) and how progress is drawn
+#   sp_progress        <done> <total> <what…>       one progress report: a bar redrawn in place on a terminal; elsewhere a
+#                                                "[sp-progress] <percent> <done> <total> <what>" line, from which dash draws the bar
+#   sp_progress_end                                 the bar gives way to the next line
+#   sp_dd_bar          <total bytes> <what…>        dd's status=progress text on stdin → progress reports (its other lines pass)
+#   sp_stick_reset / sp_stick_line <line>           what the stick prints while it installs, as the watching computer shows it: the steps
+#                                                in colour, and the thousand lines of nixos-install's fetching and building as ONE
+#                                                progress bar (every line is kept in the file $SP_DETAIL)
 #   sp_discover_by_key <key> [seconds] [want] [ip]  the one host on the LAN that accepts this install's key → "IP MAC" (req 190);
 #                                                want = any | live (the installer the stick started) | installed (the server it
 #                                                installed); ip = an address to try first
@@ -90,10 +100,148 @@ sp_write_block(){   # ONE block of 1 MiB after the image (the first MiB boundary
   echo "   a used stick holds no credential and never installs again"
 }
 
-sp_unmount_all(){   # a stick that is opened on this computer has mounted partitions; dd needs them unmounted
-  local disk="$1" p
+# ── what a run shows: colour and progress ──────────────────────────────────────────────────────────────────────────────────────
+sp_show_init(){   # Colour: on a terminal, or when dash says so (SP_COLOR=1 — dash relays this script's lines to its own terminal);
+  # never with SP_COLOR=0 or NO_COLOR. The bar: drawn in place when this script itself writes to a terminal.
+  local on=""
+  case "${SP_COLOR:-}" in
+    1) on=1 ;;
+    0) ;;
+    *) if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then on=1; fi ;;
+  esac
+  if [ -n "$on" ]; then
+    C_STEP=$'\033[1;36m'; C_SUB=$'\033[36m'; C_OK=$'\033[1;32m'; C_WARN=$'\033[1;33m'; C_BAD=$'\033[1;31m'; C_B=$'\033[1m'; C_DIM=$'\033[90m'; C_0=$'\033[0m'
+  else C_STEP=""; C_SUB=""; C_OK=""; C_WARN=""; C_BAD=""; C_B=""; C_DIM=""; C_0=""; fi
+  SP_BAR_TTY=""; if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then SP_BAR_TTY=1; fi
+  SP_BAR_OPEN=""; SP_BAR_LAST=""
+  SP_COLS=${COLUMNS:-}; [ -n "$SP_COLS" ] || SP_COLS=$(tput cols 2>/dev/null || echo 80)
+}
+
+sp_progress(){   # <done> <total> <what…>. Without a terminal: one line per percent (SP_PROGRESS_ALL=1: one per report — dash sets it,
+  local d="$1" t="$2" pct fill w what   # so the bar it draws names every part as it comes)
+  shift 2; what="$*"
+  [ "$t" -gt 0 ] 2>/dev/null || return 0
+  [ "$d" -le "$t" ] || d=$t
+  pct=$(( d * 100 / t ))
+  if [ -n "${SP_BAR_TTY:-}" ]; then
+    fill=$(( pct * 24 / 100 )); w=$(( ${SP_COLS:-80} - 50 )); [ "$w" -ge 10 ] || w=10
+    printf '\r\033[K   [%s%s%s%s] %3d%%  %d of %d  %s' "${C_OK:-}" "$(printf '%*s' "$fill" '' | tr ' ' '#')" "${C_0:-}" \
+      "$(printf '%*s' $(( 24 - fill )) '' | tr ' ' '-')" "$pct" "$d" "$t" "${what:0:w}"
+    SP_BAR_OPEN=1
+  else
+    [ -n "${SP_PROGRESS_ALL:-}" ] || [ "$pct" != "${SP_BAR_LAST:-}" ] || return 0
+    SP_BAR_LAST=$pct
+    printf '[sp-progress] %d %d %d %s\n' "$pct" "$d" "$t" "$what"
+  fi
+}
+
+sp_progress_end(){ if [ -n "${SP_BAR_OPEN:-}" ]; then printf '\r\033[K'; SP_BAR_OPEN=""; fi; SP_BAR_LAST=""; }
+
+sp_dd_bar(){   # <total bytes> <what…>: dd writes "<bytes> bytes (…) copied, …" again and again on one line (ended by \r); each one
+  local total="$1" l n   # becomes a progress report. Its "N+M records in/out" lines say nothing new; any other line (an error) passes.
+  shift
+  while IFS= read -r l || [ -n "$l" ]; do
+    n=${l%% *}
+    case "$n" in
+      [0-9]*+[0-9]*) ;;
+      ''|*[!0-9]*) [ -z "$l" ] || { sp_progress_end; printf '   %s\n' "$l"; } ;;
+      *) sp_progress "$n" "$total" "$*" ;;
+    esac
+  done < <(tr '\r' '\n')
+  sp_progress_end
+}
+
+sp_dur(){ local s="$1"; if [ "$s" -lt 90 ]; then printf '%ss' "$s"; else printf '%sm%02ds' $(( s / 60 )) $(( s % 60 )); fi; }
+
+sp_stick_reset(){ F_ON=""; F_BUILD=0; F_FETCH=0; F_DONE=0; F_SIZE=""; F_TOLD=""; F_T0=0; F_LAST=""; }
+
+sp_stick_line(){   # <line>: one line of what the stick prints while it installs (`sp-install follow`), as this computer shows it.
+  # nixos-install first says what it will do — "these 276 derivations will be built:", "these 698 paths will be fetched (…)", each
+  # with its list — and then prints one line per part ("copying path '…'", "building '…'"): a thousand lines and more. Here that is
+  # ONE progress bar (parts done of parts announced); every other line shows as it is, the stick's steps in colour. Nothing is lost:
+  # every line goes into $SP_DETAIL.
+  local l="$1" n p c=""
+  [ -z "${SP_DETAIL:-}" ] || printf '%s\n' "$l" >> "$SP_DETAIL"
+  case "$l" in
+    "these "[0-9]*" derivations will be built:") n=${l#these }; F_BUILD=$(( F_BUILD + ${n%% *} )); F_ON=1; return 0 ;;
+    "this derivation will be built:") F_BUILD=$(( F_BUILD + 1 )); F_ON=1; return 0 ;;
+    "these "[0-9]*" paths will be fetched"*|"this path will be fetched"*)
+      case "$l" in these*) n=${l#these }; n=${n%% *} ;; *) n=1 ;; esac
+      F_FETCH=$(( F_FETCH + n )); F_ON=1
+      case "$l" in *"("*")"*) F_SIZE=${l#*\(}; F_SIZE=${F_SIZE%%\)*} ;; esac
+      return 0 ;;
+    "  /nix/store/"*) return 0 ;;   # the lists under those lines
+    "building the flake in "*) l="reading the configuration and working out what this server needs (minutes without news are normal) ..." ;;
+    "copying path '"*|"building '/nix/store/"*)
+      [ -n "$F_ON" ] || return 0   # (before anything is announced: the configuration's own sources)
+      if [ -z "$F_TOLD" ]; then
+        F_TOLD=1; F_T0=$(date +%s)
+        p=""; [ "$F_BUILD" = 0 ] || p="$F_BUILD parts to build"
+        [ "$F_FETCH" = 0 ] || p="${p:+$p, }$F_FETCH to fetch${F_SIZE:+ ($F_SIZE)}"
+        sp_progress_end; printf '   %s\n' "$p"
+      fi
+      F_DONE=$(( F_DONE + 1 ))
+      p=${l#*\'}; p=${p%%\'*}; p=${p##*/}; p=${p#*-}; p=${p%.drv}
+      case "$l" in building*) F_LAST="building $p" ;; *"' from '"*) F_LAST="downloading $p" ;; *) F_LAST="copying $p" ;; esac
+      sp_progress "$F_DONE" $(( F_BUILD + F_FETCH )) "$F_LAST"
+      return 0 ;;
+  esac
+  sp_progress_end
+  if [ -n "$F_TOLD" ]; then   # the fetching and building is over: at the stick's next step, or once every announced part has come
+    n=""; case "$l" in "-- "*|"== "*|"installing the boot loader"*|"setting up /etc"*|"installation finished"*) n=1 ;; esac
+    if [ -n "$n" ] || [ "$F_DONE" -ge $(( F_BUILD + F_FETCH )) ]; then
+      printf '   %s%s parts fetched and built in %s%s\n' "${C_OK:-}" "$F_DONE" "$(sp_dur $(( $(date +%s) - F_T0 )))" "${C_0:-}"
+      sp_stick_reset
+    fi
+  elif [ -n "$F_ON" ]; then case "$l" in "-- "*|"== "*) sp_stick_reset ;; esac   # (announced, and nothing came)
+  fi
+  case "$l" in
+    "== countdown:"*|"== choose:"*|"== pull-stick:"*) c=${C_WARN:-} ;;
+    "== installed:"*) c=${C_OK:-} ;;
+    "== failed:"*) c=${C_BAD:-} ;;
+    "== "*) c=${C_B:-} ;;
+    "-- "*) c=${C_SUB:-} ;;
+  esac
+  printf '   %s%s%s\n' "$c" "$l" "${c:+${C_0:-}}"
+}
+
+sp_holders(){   # <mount point>: the programs that have something of it open, as this user sees them — "nautilus (pid 1234), bash (pid 99)"
+  lsof +f -- "$1" 2>/dev/null | awk 'NR > 1 { print $1 " (pid " $2 ")" }' | sort -u | paste -sd, - | sed 's/,/, /g'
+}
+
+sp_unmount_all(){   # a stick that is opened on this computer has mounted partitions; dd needs them unmounted. A program that has the
+  # stick open keeps it "busy" — a file manager's window showing it is enough, and no unmount of ours makes that window let go (tried
+  # 2026-12-04 with GNOME Files 50: `gio mount -u` answers "one or more programs are preventing the unmount"). Forcing it would only
+  # hide the stick's folder while its filesystem lives on and may still write over the new image. So: try the desktop's unmount, then
+  # udisks, then (only if nothing of the user's holds it) root; what still holds on is named and waited for — the run goes on by itself
+  # once the stick is free, and does not fail over an open window.
+  local disk="$1" p t who told i
   for p in $(findmnt -rn -o SOURCE 2>/dev/null | grep -E "^${disk}(p?[0-9]+)?$" | sort -u); do
-    udisksctl unmount -b "$p" >/dev/null 2>&1 || ${SP_SUDO-sudo} umount "$p" || { echo "could not unmount $p"; return 1; }
+    told=""; i=0; who=""
+    while :; do
+      t=$(findmnt -n -o TARGET -S "$p" 2>/dev/null | head -1); [ -n "$t" ] || break
+      if command -v gio >/dev/null 2>&1; then timeout 30 gio mount -u "$t" </dev/null >/dev/null 2>&1 || true; fi
+      findmnt -n -S "$p" >/dev/null 2>&1 || break
+      udisksctl unmount -b "$p" >/dev/null 2>&1 || true
+      findmnt -n -S "$p" >/dev/null 2>&1 || break
+      who=$(sp_holders "$t")
+      if [ -z "$who" ]; then   # nothing of yours has it open: then it takes root
+        ${SP_SUDO-sudo} umount "$p" 2>/dev/null || true
+        findmnt -n -S "$p" >/dev/null 2>&1 || break
+      fi
+      if [ -z "$told" ]; then told=1
+        echo "   $p is opened at $t and still in use${who:+ — by: $who}."
+        case "$who" in
+          *nautilus*|*nemo*|*[Tt]hunar*|*dolphin*|*caja*|*pcmanfm*)
+            echo "   Your file manager shows the stick in a window: close that window (or that tab), or click on another folder in it." ;;
+          *) echo "   Close what has it open: a file-manager window that shows the stick, a terminal standing in its folder, a file of it in a program." ;;
+        esac
+        echo "   Leave the stick in. This run goes on by itself once it is free (Ctrl-C stops it; nothing is erased yet) ..."
+      fi
+      i=$((i + 1))
+      [ "$i" -lt "${SP_UNMOUNT_TRIES:-150}" ] || { echo "could not unmount $p — still in use${who:+ by $who}. Nothing erased."; return 1; }
+      sleep "${SP_UNMOUNT_PAUSE:-2}"
+    done
     echo "   unmounted $p"
   done
 }

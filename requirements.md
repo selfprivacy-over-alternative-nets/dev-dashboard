@@ -1039,4 +1039,103 @@
    reports that); `dash run install --to-usb …` end to end (the VM runs call the chain directly, so no record is written); a stick
    written while a USB drive holds the image (`sudo dd`, the block after it on a real device); a BIOS computer with a disk over 2 TB
    (refused by design). **A real stick needs the backend change on the public repo's `main`** (the image is built from
-   `github:…?dir=backend`): until then the chain stops at *this installer image cannot install by itself* — before anything is erased.
+   `github:…?dir=backend`): until then the chain stops at *this installer image cannot install by itself* — before anything is erased. *(On it
+   since 2026-12-04, backend `6d9fb36`.)*
+   **A stick that is still open on this computer** (the first runs on a real stick, 2026-12-04: the stick's folder was open in a Files
+   window, `umount` answered *target is busy* and the run ended there, before anything was erased): the write step now unmounts
+   the stick the desktop's way, then with udisks, then — only when nothing of the user's has it open — as root; a program that still
+   has it open is named (*in use — by: nautilus (pid …)*, and for a file manager: *close that window (or that tab), or click on another
+   folder in it*) and the run waits, up to 5 minutes, and goes on by itself once the stick is free — the credentials are not asked
+   again. Never forced: a forced unmount only hides the folder while the filesystem lives on and can still write over the new image.
+   Tried on the real stick with GNOME Files 50 holding it (no unmount of ours makes Files let go — so it is the waiting that counts),
+   and on a mounted test disk of this user (free: unmounted at once; held 7 s, then let go: named, went on after 8 s; held for good:
+   stops, still mounted, *Nothing erased*); `tools/test_install_lib.sh` holds the cases with stand-in tools. The recorded command
+   now quotes a value with a space (`--wifi 'Home Wifi 5'`), so the line can be pasted to run again.
+   **The first run on real hardware passed, 2026-12-04** (`install.usb-0d`, 12m49s, the whole line `./dash run install --to-usb … --domain …
+   --wifi … --reach cloudflare --name buy`): a real stick, a UEFI computer with an NVMe disk (the one internal disk: the countdown, no
+   question), found on the network while it started from the stick, installed, found again as the installed server; it joined the wifi
+   with the stick's password, the LAN verify passed (certificate for the domain, API version, the server's own token), and the tunnel
+   started with the stick's token and registered at Cloudflare. That takes *a real stick, a real computer, wifi, a real tunnel token* and
+   *`dash run install --to-usb …` end to end* off the NOT-verified list above. Still not verified: a BIOS computer, a computer with
+   several disks, a wifi-only install (no cable at all), and the route's own step after the install — it was refused by the pin gate
+   (the backend's lock names the API's commit before a merge that changed no file) and would then have been refused once more: the
+   stamp of that server holds no pins. Both are put right in req 195, without touching the server or the lock.
+
+194. **A run shows its steps in colour, and a long step as ONE progress bar — not a thousand lines.**
+   *Asked 2026-12-04, after the first real install: "make step 4/6 just a progress bar instead of a copy of the whole [nixos-install
+   output] … so that the installation stays insightful. Also highlight/colour the steps."*
+   - **The steps stand out.** The chain's steps (`== 5. the stick installs … ==`) are bold cyan; of what the stick prints, its steps
+     (`-- 4/6 …`) are cyan, `== installed: …` green, the countdown / the question / *pull the stick* yellow, a failure red; what YOU
+     do now (`>>> Put the stick into the SERVER …`, *pull the cable*) is yellow, a step's good news green. Colour only where it can
+     show: the chain colours when it writes to a terminal itself, or when dash says so (`SP_COLOR=1` — dash relays its lines, so the
+     chain sees a pipe); `NO_COLOR` and `SP_COLOR=0` switch it off; a file, a test and CI get plain text. **A run's log never holds
+     colour codes** (dash strips them from the copy it logs).
+   - **Step 4/6 of the stick's install is a progress bar.** nixos-install announces its work (*these 276 derivations will be built*,
+     *these 698 paths will be fetched (293 MiB download …)*, each with its list) and then prints a line per part: about 2000 lines for
+     one install. Shown instead: `276 parts to build, 698 to fetch (292.94 MiB download, …)`, then ONE bar — parts done of parts
+     announced, and the part at hand (`[████████░░░░] 37%  358 of 974  building systemd-boot`) — then `974 parts fetched and built in
+     9m12s`. Every other line the stick prints shows as before (its steps, a warning, an error and the lines after it, the boot loader's
+     lines). **Nothing is lost:** every line goes into a file of this computer (`~/.cache/selfprivacy-usb/install-logs/<date-time>.log`,
+     readable by you only, the newest ten kept; its path is printed, and again when an install fails — with the part it was at).
+   - **Writing the stick is a bar too** (dd's running count, of the image's size) — it was one line per second before.
+   - **How it is drawn.** dash relays a run's output line by line, so the chain cannot redraw a line through it: it reports
+     `[sp-progress] <percent> <done> <total> <what>` lines (as it reports `[dash-found] …`), and dash draws them — on a terminal one
+     line redrawn in place, cut to the terminal's width, which gives way to every other line; without a terminal a plain line at
+     every tenth. The log gets a line at every tenth as well. Run without dash, the chain draws the bar itself on a terminal.
+     So a log now holds the whole run (the flood used to push its first steps out of the 600 lines a log keeps).
+   - **The server's own screen** gets the same colours for the same lines (backend `installer/sp-install.sh`, the `console` it shows
+     on tty1); it still shows every line of nixos-install — the one place to read when no other computer watches. Two things the
+     screenshots of that screen showed are put right with it: the installer's banner said *SSH enabled - root with no password*, which
+     is false on a stick written by dash (its key module gives root a random password before SSH starts) — it now says *A stick written
+     by dash: no password works here, SSH takes that install's key only*; and the console's font has no long dash (every "—" showed as
+     a block) — on the screen a short one stands in. The log, which dash reads, is untouched by both.
+   Code: `tools/install_lib.sh` (`sp_show_init`, `sp_progress`, `sp_progress_end`, `sp_dd_bar`, `sp_stick_line`), `tools/e2e_install_usb.sh`
+   (steps 2, 3, 5, 6, 9), `dash` (`progress_mark`, `ProgressBar`, `strip_ansi`, the relay in `run_entry`). Tests:
+   `tools/test_install_lib.sh` (a sample of the stick's lines → the steps, the reports, the summary; the detail file; colour on and
+   off; the in-place bar; dd's count and dd's error), `tools/test_install_args.py` (the report line, the bar on a terminal and
+   without one, its width, the log's lines, no colour code in a log). `tools/test_sp_install.sh` (the server's screen: each kind of line in its
+   colour, also a line with a long dash; nothing changed where colour cannot show).
+   **Verified 2026-12-04** (VirtualBox 7.2.6, the real chain, example.org, the image built from the changed backend): on the final
+   files a complete UEFI run — two disks, a fake tunnel token, the stick written for one disk's serial number — all 32 checks good;
+   four complete runs earlier that evening on the files as they then stood (two UEFI, 32 checks each; two BIOS, 26 each), all good.
+   The chain's own log of an install is 196 to 211 lines (it was about 2000) and holds no colour code; the progress went 0 → 100 %
+   over the 974 (UEFI) / 981 (BIOS) announced parts and ended in *974 parts fetched and built in 4m03s*; the detail file held every line. The
+   server's screen was photographed every 10 s (`VBoxManage controlvm … screenshotpng`): the banner, the yellow countdown, the cyan
+   steps, the green end, short dashes. Those pictures also caught a fault of the first version (a step line with a long dash lost
+   its colour — sed's `t` took the dash's replacement for "coloured already"), fixed and now in the test. dash's drawing of the bar
+   was tried with its own classes and the recorded lines of a real install on a pseudo-terminal (one line redrawn 506 times, 25
+   screen lines in all). **NOT verified:** a whole `./dash run install …` on a terminal with the bar (the VM runs call the chain,
+   whose output goes to a file — the first real run after this shows it); the colours on a real computer's screen.
+
+195. **dash checks before it asks; the same files are the same code; a server's stamp always says what was installed.**
+   *From the first real install, 2026-12-04: its first try asked for the drive and the wifi's password and was then refused
+   (uncommitted changes); its good run installed for 13 minutes and then had its next step refused (pin-mismatch). Asked the user:
+   "run all its checks first, for the install and for the step after it, before it asks anything?" — yes.*
+   - **Checks first.** Before `dash run` asks anything (a KeePass password, the drive to erase, a wifi password, a tunnel token),
+     makes anything (the install's key pair) or starts a long step, it works out from the arguments alone what the line is going to
+     run — an install line: `install.<setup>`, then with `--reach` the make-reachable entry — and puts each through the checks that
+     only need this computer's checkouts: behind its upstream, uncommitted changes / submodule drift, a pin that is not the checkout.
+     Every reason of every step is printed at once, with *checked before anything was asked: nothing was typed, written or erased*.
+     The same checks still run when each entry starts (`run_entry`; one place decides their words: `state_refusals`). What cannot be
+     known before the install — the server's own identity — is still checked when its step starts. `--allow-dirty` skips the early
+     check as it forces those gates. A repo is fetched at most once a minute, so checking early costs no second round of fetches.
+   - **The very same files are the same code.** The pin gate refused `flake.lock pins selfprivacy-api @ 5d8117d0 but the local api
+     checkout is @ bf2b18ae` — three merge commits that changed no file (the lock's narHash for both is the same). A pinned commit and
+     a checkout whose trees are identical now correspond (`same_tree`: `git rev-parse <commit>^{tree}`); so do a server's API pin and
+     this computer's. A commit that is in no checkout here, or any changed file, is still a mismatch; nixpkgs is compared strictly.
+   - **A server's stamp says what was installed.** A USB-stick install run by dash wrote its stamp with `"pins": {}`: dash hands the
+     chain its own view of the pins, an image from the public repo has no lock on this computer, and the chain let that empty set
+     win over the pins of the image's flake. Every later step on such a server would be refused as *installed from other code*.
+     The chain now stamps the pins of the flake the image came from (dash's own only when the flake cannot be read), also at the
+     stamp's top level, where the check reads them. **A server stamped before this** still names the flake revision it was installed
+     from: its pins are read from that revision's `flake.lock` in the local checkout that holds the commit (`stamp_pins`; nothing is
+     fetched, the server is not touched — a stamp is never repaired by hand).
+   Code: `dash` (`checks_first`, `run_plan`, `entry_state`, `state_refusals`, `same_tree`, `stamp_pins`, `box_pin_diffs`),
+   `tools/e2e_install_usb.sh` (`stamp_json`). Tests: `tools/test_install_args.py` (the plan of an install line; a refused step after
+   the install stops the run before any question; every reason at once; `--allow-dirty`; the gates' order and words; two commits with
+   the same files — a real throwaway git repo; a stamp without pins, with pins, with neither; the API pin by its files, nixpkgs
+   strictly). **Tried 2026-12-04 on the real thing, reading only:** the API checkout and its pin hold the same files, so the pin gate
+   passes; the stamp of the server installed that evening (`"pins": {}`, its flake revision) gives the pins of this computer's lock —
+   no difference left; the plan of the user's own line is `install.usb-0d`, then `reach.cloudflare-buy`, both free to run.
+   **NOT verified:** a whole `reach.cloudflare-buy` run on that server (it needs the domain on Cloudflare first); a stamp written by
+   a new dash-run install (the VM runs call the chain without dash; the function is tried with dash's own empty view).

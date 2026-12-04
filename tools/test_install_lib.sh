@@ -48,4 +48,108 @@ p=$(sp_pins_from_flake "$HERE/../../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend"
 if echo "$p" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert set(d["pins"])=={"selfprivacy-api","nixpkgs"} and all(len(v)>=12 for v in d["pins"].values())' 2>/dev/null; then ok "pins from a directory's flake.lock"; else fail "pins dir: $p"; fi
 p=$(sp_pins_from_flake "github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default")
 if echo "$p" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["revision"] and set(d["pins"])=={"selfprivacy-api","nixpkgs"}' 2>/dev/null; then ok "pins from the public repo (git), with its revision"; else fail "pins git: $p"; fi
+# the stick to write is still opened on this computer: unmounted the desktop's way first; what holds it is named and waited for
+U="$T/um"; mkdir -p "$U/bin"
+cat > "$U/bin/findmnt" <<'EOT'
+#!/usr/bin/env bash
+u="$(dirname "$0")/.."; [ -e "$u/mounted" ] || exit 1
+case " $* " in *" -o SOURCE "*) echo /dev/sdz1 ;; *" -o TARGET "*) echo "/run/media/x/My Stick" ;; *) echo "/run/media/x/My Stick /dev/sdz1" ;; esac
+EOT
+cat > "$U/bin/gio" <<'EOT'
+#!/usr/bin/env bash
+u="$(dirname "$0")/.."; echo "gio $*" >> "$u/calls"; [ -e "$u/gio-works" ] && rm -f "$u/mounted"; [ ! -e "$u/mounted" ]
+EOT
+cat > "$U/bin/udisksctl" <<'EOT'
+#!/usr/bin/env bash
+u="$(dirname "$0")/.."; echo "udisksctl $*" >> "$u/calls"; n=$(cat "$u/busy" 2>/dev/null || echo 0)
+if [ "$n" = never ]; then exit 1; elif [ "$n" -gt 0 ]; then echo $((n - 1)) > "$u/busy"; exit 1; fi
+[ -e "$u/udisks-works" ] && rm -f "$u/mounted"; [ ! -e "$u/mounted" ]
+EOT
+cat > "$U/bin/lsof" <<'EOT'
+#!/usr/bin/env bash
+u="$(dirname "$0")/.."; [ -e "$u/holder" ] || exit 1; c=$(cat "$u/holder"); c=${c:-nautilus}
+printf 'COMMAND    PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME\n%-9s 4242    a  65r   DIR    8,0     4096    2 /run/media/x/My Stick\n' "$c"
+EOT
+cat > "$U/bin/umount" <<'EOT'
+#!/usr/bin/env bash
+u="$(dirname "$0")/.."; echo "umount $*" >> "$u/calls"; [ -e "$u/root-works" ] && rm -f "$u/mounted"; [ ! -e "$u/mounted" ]
+EOT
+chmod +x "$U/bin"/*
+um(){   # <state files to make …>: one try of sp_unmount_all on the stand-in stick → its output, then rc=…
+  rm -f "$U"/{mounted,gio-works,udisks-works,root-works,holder,busy,calls}; : > "$U/mounted"; : > "$U/calls"
+  local f; for f in "$@"; do case "$f" in busy=*) echo "${f#busy=}" > "$U/busy" ;; holder=*) echo "${f#holder=}" > "$U/holder" ;; unmounted) rm -f "$U/mounted" ;; *) : > "$U/$f" ;; esac; done
+  ( PATH="$U/bin:$PATH" SP_SUDO="" SP_UNMOUNT_PAUSE=0 SP_UNMOUNT_TRIES=4 sp_unmount_all /dev/sdz 2>&1; echo "rc=$?" )
+}
+out=$(um gio-works)
+[ "$out" = "   unmounted /dev/sdz1"$'\n'"rc=0" ] && grep -qx "gio mount -u /run/media/x/My Stick" "$U/calls" && ! grep -q "^udisksctl\|^umount" "$U/calls" \
+  && ok "unmount: the desktop's own way first (a path with a space, whole) — nothing else is needed then" || fail "unmount by gio: $out / $(cat "$U/calls")"
+out=$(um holder udisks-works busy=2)
+case "$out" in *"/dev/sdz1 is opened at /run/media/x/My Stick and still in use — by: nautilus (pid 4242)."*"goes on by itself once it is free"*"unmounted /dev/sdz1"*"rc=0") grep -q "^umount" "$U/calls" && fail "unmount: root was asked while a program of yours held the stick" || ok "unmount: a program that has the stick open is named, and the run goes on by itself once it lets go (no failure, no root)" ;; *) fail "unmount, busy then free: $out" ;; esac
+case "$out" in *"Your file manager shows the stick in a window: close that window (or that tab), or click on another folder in it."*) ok "unmount: … a file manager: which window to close is said" ;; *) fail "unmount: no file-manager line: $out" ;; esac
+out=$(um holder=bash udisks-works busy=1)
+case "$out" in *"by: bash (pid 4242)."*"Close what has it open: a file-manager window that shows the stick, a terminal standing in its folder"*"unmounted /dev/sdz1"*"rc=0") ok "unmount: … another program: the general hint" ;; *) fail "unmount, held by a shell: $out" ;; esac
+out=$(um holder udisks-works busy=2)
+[ "$(printf '%s\n' "$out" | grep -c "still in use")" = 1 ] && ok "unmount: … said once, not at every try" || fail "unmount: the busy message $(printf '%s\n' "$out" | grep -c "still in use") times"
+out=$(um holder busy=never)
+case "$out" in *"still in use — by: nautilus (pid 4242)."*"could not unmount /dev/sdz1 — still in use by nautilus (pid 4242). Nothing erased."*"rc=1") ok "unmount: never free → it stops after its tries, naming what holds the stick; nothing erased" ;; *) fail "unmount, never free: $out" ;; esac
+out=$(um root-works busy=never)
+[ "$out" = "   unmounted /dev/sdz1"$'\n'"rc=0" ] && grep -q "^umount /dev/sdz1" "$U/calls" && ok "unmount: nothing of yours holds it and the desktop cannot → as root" || fail "unmount as root: $out / $(cat "$U/calls")"
+out=$(um unmounted)
+[ "$out" = "rc=0" ] && [ ! -s "$U/calls" ] && ok "unmount: a stick that is not opened anywhere — nothing to do" || fail "unmount, not mounted: $out"
+# what the stick prints while it installs, as the watching computer shows it: the steps, and nixos-install's flood as progress
+H="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+cat > "$T/follow.txt" <<EOT
+== installing: erasing /dev/sdb and installing SelfPrivacy for example.org on it
+-- 4/6  nixos-install: downloads and builds the system (10 to 40 minutes)
+building the flake in path:/mnt/etc/nixos?lastModified=1&narHash=sha256-x
+copying path '/nix/store/$H-source' from 'https://cache.nixos.org'...
+these 2 derivations will be built:
+  /nix/store/$H-unit-a.service.drv
+  /nix/store/$H-nixos-system-selfprivacy-25.11.drv
+these 3 paths will be fetched (1.50 MiB download, 9.00 MiB unpacked):
+  /nix/store/$H-glibc-2.40-66
+  /nix/store/$H-xz-5.8.1-bin
+  /nix/store/$H-bash-5.3
+copying path '/nix/store/$H-glibc-2.40-66' to 'local'...
+copying path '/nix/store/$H-xz-5.8.1-bin' from 'https://cache.nixos.org'...
+warning: something worth a line
+copying path '/nix/store/$H-bash-5.3' from 'https://cache.nixos.org'...
+building '/nix/store/$H-unit-a.service.drv'...
+building '/nix/store/$H-nixos-system-selfprivacy-25.11.drv'...
+installing the boot loader...
+installation finished!
+-- 5/6  finishing
+== installed: SelfPrivacy for example.org is on /dev/sdb — restarting from it (the stick can come out)
+EOT
+feed(){ ( "$@"; sp_show_init; sp_stick_reset; SP_DETAIL="$T/detail.txt"; : > "$SP_DETAIL"; while IFS= read -r l; do sp_stick_line "$l"; done < "$T/follow.txt"; sp_progress_end ) 2>&1; }
+out=$(feed export SP_COLOR=0 | sed 's/ parts fetched and built in [0-9]*s$/ parts fetched and built in 0s/')
+want='   == installing: erasing /dev/sdb and installing SelfPrivacy for example.org on it
+   -- 4/6  nixos-install: downloads and builds the system (10 to 40 minutes)
+   reading the configuration and working out what this server needs (minutes without news are normal) ...
+   2 parts to build, 3 to fetch (1.50 MiB download, 9.00 MiB unpacked)
+[sp-progress] 20 1 5 copying glibc-2.40-66
+[sp-progress] 40 2 5 downloading xz-5.8.1-bin
+   warning: something worth a line
+[sp-progress] 60 3 5 downloading bash-5.3
+[sp-progress] 80 4 5 building unit-a.service
+[sp-progress] 100 5 5 building nixos-system-selfprivacy-25.11
+   5 parts fetched and built in 0s
+   installing the boot loader...
+   installation finished!
+   -- 5/6  finishing
+   == installed: SelfPrivacy for example.org is on /dev/sdb — restarting from it (the stick can come out)'
+[ "$out" = "$want" ] && ok "the install's output: the steps and every other line as they are, the lists and the part-by-part lines as progress reports (parts done of parts announced)" \
+  || fail "the stick's lines: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$out") | head -8)"
+cmp -s "$T/detail.txt" "$T/follow.txt" && ok "… and every line the stick printed is kept in the detail file" || fail "the detail file differs from what the stick printed"
+out=$(feed export SP_COLOR=1); e=$'\033'
+case "$out" in *"   $e[36m-- 4/6  nixos-install"*"$e[0m"*"   $e[1;32m== installed: SelfPrivacy"*) ok "… in colour when dash says so (SP_COLOR=1): the stick's steps cyan, its good end green" ;; *) fail "no colour with SP_COLOR=1: $(printf '%s' "$out" | head -3 | cat -v)" ;; esac
+out=$(feed export SP_COLOR=1 NO_COLOR=); out0=$(feed export SP_COLOR=0)
+case "$out0" in *"$e["*) fail "colour codes with SP_COLOR=0" ;; *) ok "… and never with SP_COLOR=0 (a file, a test)" ;; esac
+out=$( ( sp_show_init; SP_BAR_TTY=1; SP_COLS=80; sp_progress 1 4 "building x"; sp_progress 4 4 "building y"; sp_progress_end; echo next ) 2>&1 | cat -v )
+case "$out" in "^M^[[K   [######------------------]  25%  1 of 4  building x^M^[[K   [########################] 100%  4 of 4  building y^M^[[Knext") ok "on a terminal the progress is ONE line redrawn in place, and it gives way to the next line" ;; *) fail "the in-place bar: $out" ;; esac
+out=$(printf '104857600 bytes (105 MB, 100 MiB) copied, 1 s, 105 MB/s\r209715200 bytes (210 MB, 200 MiB) copied, 2 s, 105 MB/s\r\n50+0 records in\n50+0 records out\n209715200 bytes (210 MB, 200 MiB) copied, 2.5 s, 84 MB/s\n' | ( sp_show_init; sp_dd_bar 209715200 "writing the stick" ) 2>&1)
+[ "$out" = "[sp-progress] 50 104857600 209715200 writing the stick"$'\n'"[sp-progress] 100 209715200 209715200 writing the stick" ] \
+  && ok "writing the stick: dd's running count becomes progress reports (its records lines say nothing new)" || fail "dd's progress: $out"
+out=$(printf "104857600 bytes (105 MB, 100 MiB) copied, 1 s, 105 MB/s\rdd: error writing '/dev/sdz': No space left on device\n" | ( sp_show_init; sp_dd_bar 209715200 "writing the stick" ) 2>&1)
+case "$out" in *"   dd: error writing '/dev/sdz': No space left on device") ok "… and what dd says when it fails is shown" ;; *) fail "dd's error line: $out" ;; esac
 echo; if [ "$bad" = 0 ]; then echo "all good"; else echo "$bad problem(s)"; fi; exit $(( bad > 0 ))
