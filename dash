@@ -498,13 +498,100 @@ def cf_tunnel_token(v):
     return v, None
 
 
-ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token}
+def wpa_psk(v):
+    """(password, None) or (None, why): a wifi password as WPA takes it — 8 to 63 characters, or the 64-hex key."""
+    v = v or ""
+    if re.fullmatch(r"[0-9A-Fa-f]{64}", v) or (8 <= len(v) <= 63 and all(32 <= ord(c) <= 126 for c in v)):
+        return v, None
+    return None, "a wifi password has 8 to 63 characters (letters, digits, signs), or is the 64-character hex key"
 
 
-def ask_secrets(entry, env, ask_secret=None, isatty=None):
-    """The entry's `asks` that the env does not hold yet, asked hidden (getpass) and checked; the env with them added, or None
-    after a printed reason. A value already in the env (--env NAME=…) is checked the same way. The parameters after `env`
-    exist so the test can stand in for the terminal."""
+ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token, "wpa_psk": wpa_psk}
+# a disk's NAME as Linux gives it at a start (the same check as tools/prompt_lib.sh is_disk_name): never a way to say which of the
+# server's disks a stick erases — it can be another disk at the next start; a serial number cannot (req 193)
+DISK_NAME = re.compile(r"(/dev/)?(sd[a-z]+|hd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)")
+SECRET_ENV = ("API_TOKEN", "CF_TUNNEL_TOKEN", "WIFI_PSK", "TAILSCALE_AUTHKEY", "DUCKDNS_TOKEN", "SP_KEEPASS_PASSWORD")   # never printed, logged or recorded
+
+
+class KeePass:
+    """Your KeePass database (`--keepass <file.kdbx>`, req 193): the ONE password you type. dash asks it once, hidden, opens the
+    database with keepassxc-cli (the password goes to it on its stdin — never a command line, never a file) and reads the
+    secrets a run needs from it by their entry's title (a catalog `asks` item's `keepass`), wherever the entry lies in the
+    database. It only reads. SP_KEEPASS_PASSWORD in the environment answers the question (automation; tools/make_keepass_db.sh
+    takes the same). The parameters after `path` exist so the test can stand in for the terminal and for keepassxc-cli."""
+
+    def __init__(self, path, ask_secret=None, isatty=None, cli=None):
+        self.path = os.path.expanduser(path)
+        self._pw, self._paths, self._cli_fn = None, None, cli
+        isatty = sys.stdin.isatty() if isatty is None else isatty
+        if ask_secret is None and isatty:
+            import getpass
+            ask_secret = getpass.getpass
+        self._ask = ask_secret
+
+    def problem(self):
+        """None, or why this database cannot be used at all."""
+        if not os.path.isfile(self.path):
+            return f"--keepass {self.path}: no such file"
+        if not self._cli_fn and not shutil.which("keepassxc-cli"):
+            return "--keepass needs keepassxc-cli (Ubuntu: sudo apt install keepassxc)"
+        return None
+
+    def _cli(self, argv, more=""):
+        if self._cli_fn:
+            return self._cli_fn(argv, self._pw, more)
+        r = subprocess.run(["keepassxc-cli"] + argv, input=self._pw + "\n" + more, capture_output=True, text=True)
+        return r.returncode, r.stdout
+
+    def open(self):
+        """True once the password opened the database (asked once: later calls just say True); False after a printed reason."""
+        if self._paths is not None:
+            return True
+        name = os.path.basename(self.path)
+        given = os.environ.get("SP_KEEPASS_PASSWORD")
+        while True:
+            if given:
+                pw = given
+            elif not self._ask:
+                print(f"{RED}keepass{OFF}  no terminal to ask the password of {name} on (it is asked hidden) — run this in a terminal")
+                return False
+            else:
+                pw = self._ask(f"Password of your KeePass database {name} (hidden; asked once): ") or ""
+            if not pw:
+                print("aborted — nothing written.")
+                return False
+            self._pw = pw
+            code, out = self._cli(["ls", "-q", "-R", "-f", self.path])
+            if code == 0:
+                self._paths = [l for l in out.splitlines() if l.strip() and not l.endswith("/")]
+                print(f"     KeePass database {name}: open ✓ ({len(self._paths)} entries; read only, its password stays in this run's memory)")
+                return True
+            if given:
+                print(f"{RED}keepass{OFF}  SP_KEEPASS_PASSWORD does not open {name}")
+                return False
+            print(f"{AMBER}  that password does not open {name} — type it again, or leave blank to abort{OFF}")
+
+    def get(self, title):
+        """(the password of the entry with that title, its path) or (None, why). The title is matched whole, in any group, upper or
+        lower case; the recycle bin does not count."""
+        hits = [e for e in self._paths or [] if e.rsplit("/", 1)[-1].lower() == title.lower() and not e.lower().startswith(("recycle bin/", "prullenbak/"))]
+        if not hits:
+            return None, f'no entry titled "{title}"'
+        if len(hits) > 1:
+            return None, f'{len(hits)} entries titled "{title}" ({", ".join(hits)}) — which one is meant?'
+        code, out = self._cli(["show", "-q", "-s", "-a", "Password", self.path, hits[0]])
+        v = out.rstrip("\n") if code == 0 else ""
+        if not v:
+            return None, f'the entry "{hits[0]}" has no password'
+        return v, hits[0]
+
+
+def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None):
+    """The entry's `asks` that the env does not hold yet — read from your KeePass database when `--keepass` gave one (`kp`; the
+    item's `keepass` is the entry's title, {NAME} = a value of the env), else asked hidden (getpass) — and checked; the env
+    with them added, or None after a printed reason. An item with `when` is only needed while the env holds that name (the
+    wifi's password: only with a wifi). A value already in the env (--env NAME=…) is checked the same way. The parameters
+    after `env` exist so the test can stand in for the terminal."""
     isatty = sys.stdin.isatty() if isatty is None else isatty
     if ask_secret is None and isatty:
         import getpass
@@ -512,8 +599,29 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None):
     out = list(env)
     for a in entry.get("asks") or []:
         k, chk = a["env"], ASK_CHECKS.get(a.get("check") or "")
+        if a.get("when") and not _env_get(out, a["when"]):
+            continue
         given = _env_get(out, k)
-        if given:
+        v = None
+        if not given and kp and a.get("keepass"):   # req 193: one password (the database's) instead of one question per secret
+            if not kp.open():
+                return None
+            title = a["keepass"]
+            for kv in out:
+                title = title.replace("{" + kv.split("=", 1)[0] + "}", kv.split("=", 1)[1])
+            got, where = kp.get(title)
+            if got is None:
+                print(f"     KeePass: {where} — it is asked instead (keep it there, as that entry's password, and dash reads it next time)")
+            else:
+                v, why = chk(got) if chk else (got, None)
+                if why:
+                    print(f"{AMBER}     KeePass entry \"{where}\": {why} — it is asked instead{OFF}")
+                    v = None
+                else:
+                    print(f"     {a.get('what', k)}: from your KeePass database (entry \"{where}\"), {len(v)} characters ✓ (never printed or put on a command line)")
+        if v is not None:
+            pass
+        elif given:
             v, why = chk(given) if chk else (given, None)
             if why:
                 print(f"{RED}{k}{OFF}  --env {k}=…: {why}")
@@ -536,16 +644,17 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None):
                     continue
                 v = v2
                 break
-            print(f"     {a.get('what', k)}: {len(v)} characters ✓ (for this run only — never printed, stored or put on a command line)")
+            print(f"     {a.get('what', k)}: {len(v)} characters ✓ (for this run only — never printed, recorded or put on a command line)")
         out = [kv for kv in out if not kv.startswith(k + "=")] + [f"{k}={v}"]
     return out
 
 
-def install_reach_prep(args, prep, cat, ask_secret=None, isatty=None):
+def install_reach_prep(args, prep, cat, ask_secret=None, isatty=None, kp=None):
     """req 192: `--reach R [--name N]` on a USB-stick install = make the server reachable that way at the end of the same run:
     the make-reachable entry reach.R-N (reach.R where the reach has no names) runs on the server the chain found by its key,
-    with this install's key and domain. Its secrets are asked now — before the stick is written — so the rest needs only
-    your hands on the server. Returns {"entry", "env"} or None after a printed reason."""
+    with this install's key and domain. Its secrets are asked now (or read from your KeePass database, `kp`) — before the
+    stick is written — so the rest needs only your hands on the server; req 193: the stick carries them to the server.
+    Returns {"entry", "env"} or None after a printed reason."""
     reach, name = args.reach, getattr(args, "name", None)
     rid = f"reach.{reach}" + (f"-{name}" if name else "")
     e = entry_by_id(cat, rid)
@@ -563,7 +672,7 @@ def install_reach_prep(args, prep, cat, ask_secret=None, isatty=None):
         print(f"{RED}reach{OFF}  {rid} is not wired for {on}")
         return None
     keep = {"KEY", "DOMAIN"} | {a["env"] for a in e.get("asks") or []}
-    env = ask_secrets(e, [kv for kv in prep["env"] if kv.split("=", 1)[0] in keep], ask_secret=ask_secret, isatty=isatty)
+    env = ask_secrets(e, [kv for kv in prep["env"] if kv.split("=", 1)[0] in keep], ask_secret=ask_secret, isatty=isatty, kp=kp)
     if env is None:
         return None
     return {"entry": e, "env": env}
@@ -592,14 +701,18 @@ def full_install_cmd(ids, on, args, env):
     """The command with every value written out — printed before the run and stored with it (cmd_full), so the run can be
     repeated on any device from the record alone. Secrets are redacted."""
     parts = ["./dash", "run"] + list(ids) + ["--on", on]
-    for flag, key in (("--to-usb", "to_usb"), ("--domain", "domain"), ("--wifi", "wifi"), ("--ip", "ip")):
+    flags = [("--to-usb", "to_usb"), ("--domain", "domain"), ("--wifi", "wifi"), ("--disk", "disk"), ("--keepass", "keepass"), ("--ip", "ip")]
+    if getattr(args, "to_usb", None):   # req 192: … and the route the same run makes the server reachable by
+        flags += [("--reach", "reach"), ("--name", "name")]
+    for flag, key in flags:
         if getattr(args, key, None):
             parts += [flag, str(getattr(args, key))]
     key = _env_get(env, "KEY")
     if key:
         parts += ["--key", key]
     for kv in env:
-        if kv.split("=", 1)[0] not in ("KEY", "DOMAIN", "WIFI_SSID", "API_TOKEN"):   # those are on the line as their flag
+        # KEY … TARGET_DISK are on the line as their flag; a secret is never on it (dash asks it, or reads it from KeePass)
+        if kv.split("=", 1)[0] not in ("KEY", "DOMAIN", "WIFI_SSID", "TARGET_DISK") + SECRET_ENV:
             parts += ["--env", kv]
     return redact_cmdline(" ".join(parts))
 
@@ -666,12 +779,32 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
         env = [kv for kv in env if not kv.startswith("KEY=")] + [f"KEY={key}"]
         if getattr(args, "wifi", None):
             env = [kv for kv in env if not kv.startswith("WIFI_SSID=")] + [f"WIFI_SSID={args.wifi}"]
+        # req 193: the stick installs by itself — which of the SERVER's disks it erases is decided here, before it is written
+        disk = getattr(args, "disk", None) or _env_get(env, "TARGET_DISK") or "only"
+        if DISK_NAME.fullmatch(disk):
+            print(f"{RED}disk{OFF}  --disk {disk} is a disk's NAME: the server names its disks anew at every start, so {disk} can be another disk "
+                  f"when the stick starts it.\n      Give the disk's serial number (printed on its label; --disk ask lists them), or --disk ask, or --disk only.")
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9_.:+-]+", disk):
+            print(f"{RED}disk{OFF}  --disk {disk}: only (the server's one internal disk, without a question), ask (the stick asks which; "
+                  f"you answer here) or the serial number of the server's disk (printed on its label)")
+            return None
+        args.disk = disk
+        env = [kv for kv in env if not kv.startswith("TARGET_DISK=")] + [f"TARGET_DISK={disk}"]
+        print(f"     the server's disk the stick erases: " + {"only": "its ONE internal disk, without a question (shown on its screen for 30 s first; "
+              "with several internal disks it asks) — --disk only", "ask": "it asks which; you answer here — --disk ask"}.get(disk, f"the one with the serial number {disk}, without a question (shown on its screen for 30 s first; "
+              f"no such disk in the server: it asks) — --disk {disk}")
+              + "; never a disk of this computer, never a USB drive")
         if not _env_get(env, "ISO_FLAKE"):   # the installer image and the pins it is stamped with: the public repo, never a checkout here
             env.append(f"ISO_FLAKE={ISO_FLAKE_URL}{ISO_FLAKE_ATTR}")
         if not _env_get(env, "FLAKE"):
             env.append(f"FLAKE={ISO_FLAKE_URL}")
-    elif getattr(args, "key", None):
-        env = [kv for kv in env if not kv.startswith("KEY=")] + [f"KEY={args.key}"]
+    else:
+        if getattr(args, "disk", None):
+            print(f"{RED}disk{OFF}  --disk goes with a USB-stick install (--to-usb): there the stick erases one of the server's disks by itself")
+            return None
+        if getattr(args, "key", None):
+            env = [kv for kv in env if not kv.startswith("KEY=")] + [f"KEY={args.key}"]
     return {"ids": ids, "on": on, "env": env, "cmd_full": full_install_cmd(ids, on, args, env)}
 
 
@@ -2218,7 +2351,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     # Never let a box API token reach the terminal transcript or the log (logs are committed by ./dash publish):
     # redact the token values this run knows (--token → API_TOKEN, --dart-define=API_TOKEN=…) and any 64-hex string.
     # req 192: so are the secrets the entry asks for (a tunnel token …) and anything shaped like one (eyJ…).
-    _secret_vals = {v for v in [_env_get(extra_env, "API_TOKEN"), os.environ.get("API_TOKEN")]
+    _secret_vals = {v for v in [_env_get(extra_env, k) for k in SECRET_ENV] + [os.environ.get(k) for k in SECRET_ENV]
                     + [_env_get(extra_env, a["env"]) for a in entry.get("asks") or []]
                     + re.findall(r"API_TOKEN=(\S+)", cmd) if v and len(v) >= 8}
 
@@ -2431,7 +2564,13 @@ def cmd_run(args):
     if _gate:
         sys.exit(_gate)
     _prep = None
-    if getattr(args, "to_usb", None) or getattr(args, "domain", None) or getattr(args, "wifi", None):   # req 190: a new user's install line
+    _kp = None
+    if getattr(args, "keepass", None):   # req 193: the one password you type opens the database the run's secrets are read from
+        _kp = KeePass(args.keepass)
+        if _kp.problem():
+            sys.exit(_kp.problem())
+    if (getattr(args, "to_usb", None) or getattr(args, "domain", None) or getattr(args, "wifi", None)
+            or getattr(args, "disk", None)):   # req 190: a new user's install line
         _prep = install_run_prep(args, load_catalog())
         if not _prep:
             sys.exit(1)
@@ -2439,21 +2578,26 @@ def cmd_run(args):
         print(f"{BOLD}ran as{OFF} — every value written out; recorded with the run:\n  {_prep['cmd_full']}\n")
     _then = None
     if _prep and getattr(args, "reach", None):   # req 192: … and make the server reachable at the end of the same run
-        _then = install_reach_prep(args, _prep, load_catalog())
+        _then = install_reach_prep(args, _prep, load_catalog(), kp=_kp)
         if not _then:
             sys.exit(1)
+        # req 193: nothing is typed on the server, so the STICK carries the route's secrets to it (the chain writes them into the
+        # stick's block; the installer puts them on the server's disk and wipes them off the stick): the install's chain gets them.
         _asked = {a["env"] for a in _then["entry"].get("asks") or []}
-        args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked]   # the install's chain never sees the route's secrets
+        args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked] + [kv for kv in _then["env"] if kv.split("=", 1)[0] in _asked]
+        if _asked:
+            print(f"     the stick carries {', '.join(sorted(_asked))} to the server (the installer wipes it off the stick once the server has it)")
         print(f"{BOLD}then{OFF} — once the server is found: {_then['entry']['id']} on it, with this install's key "
               f"(recorded as its own run)\n")
     entries = select(args)
-    if not _then:   # req 192: what an entry needs asked (a tunnel token …) is asked before anything runs — hidden, never on a command line
-        for e in entries:
-            if e.get("asks"):
-                _env2 = ask_secrets(e, list(args.env or []))
-                if _env2 is None:
-                    sys.exit(1)
-                args.env = _env2
+    # req 192: what an entry needs asked (a tunnel token, the wifi's password …) is asked before anything runs — hidden, never on
+    # a command line; req 193: or read from your KeePass database
+    for e in entries:
+        if e.get("asks"):
+            _env2 = ask_secrets(e, list(args.env or []), kp=_kp)
+            if _env2 is None:
+                sys.exit(1)
+            args.env = _env2
     # Fold the dedicated box args into the env channel the gates/dispatch already read (KEY for the
     # box-identity gate + server logs; API_TOKEN for the L3 app). Keeps run_entry's signature stable.
     env = list(args.env or [])
@@ -4210,7 +4354,16 @@ def main():
                    help="a USB-stick install: the path the stick is opened at on this computer (e.g. /run/media/<you>/<id>) or its /dev path. "
                         "It is shown with the other removable drives and confirmed by name before it is erased; the run is filed under "
                         "usb-0a (the server's cable into your router), or usb-0d with --wifi (req 190)")
-    r.add_argument("--wifi", metavar="SSID", help="the wifi the server uses after a USB-stick install (checked in range): setup usb-0d, or usb-0c with --on usb-0c")
+    r.add_argument("--wifi", metavar="SSID", help="the wifi the server uses after a USB-stick install (checked in range): setup usb-0d, or usb-0c with --on usb-0c; "
+                                                  "its password is asked hidden (or read from --keepass, entry \"Wifi <SSID>\") and goes onto the stick (req 193)")
+    r.add_argument("--disk", metavar="only|ask|SERIAL",
+                   help="a USB-stick install: which of the SERVER's disks the stick erases, by itself. only (default): its one internal disk, "
+                        "without a question (shown on its screen for 30 s first; with several it asks). ask: the stick asks which, you "
+                        "answer on this computer. SERIAL: the disk with that serial number (printed on its label), without a question — "
+                        "not a name like sda: names change between starts. Never a disk of this computer, never a USB drive or memory card (req 193)")
+    r.add_argument("--keepass", metavar="FILE.kdbx",
+                   help="your KeePass database: its password is asked once (hidden) and the run's secrets are read from it by entry title "
+                        "(\"Cloudflare tunnel token\", \"Wifi <SSID>\"; the value is the entry's password) — a missing one is asked instead (req 193)")
     r.add_argument("--allow-dirty", action="store_true", help="run even if the target code repo has uncommitted changes (default: refuse)")
     r.set_defaults(fn=cmd_run)
 

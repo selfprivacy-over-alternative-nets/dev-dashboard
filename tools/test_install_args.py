@@ -6,8 +6,11 @@ explicit --on may agree but never contradict), the transport follows --domain, t
 must exist), each install gets a fresh key, and the fully written-out command is built and redacted. req 192: a tunnel
 token is checked by its shape, asked hidden (a wrong paste re-asks, blank aborts, no terminal refuses) and never printed or
 written out; `--reach` on a USB install runs the install, then the route on the server it found (with the install's key),
-and only after a passing install with an address. Every probe is mocked (lsblk, DNS, ssh-keygen, the terminal, the runs);
-writes nothing.
+and only after a passing install with an address. req 193: the stick carries the credentials — the wifi's password is asked
+(only with a wifi), the route's token goes to the install's chain too, `--keepass` reads both from a KeePass database whose
+password is asked once, `--disk` says which of the server's disks the stick erases, and no secret is ever in the written-out
+command. Every probe is mocked (lsblk, DNS, ssh-keygen, the terminal, the runs, keepassxc-cli); writes nothing — but, where
+keepassxc-cli is installed, one throwaway database in a temp folder, to check the real program's answers.
   python3 tools/test_install_args.py ./dash"""
 import importlib.machinery, importlib.util, datetime, os, socket, sys
 sys.dont_write_bytecode = True   # no __pycache__ next to dash
@@ -273,7 +276,8 @@ try:
     (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
     check("one command runs the install, then reach.cloudflare-buy", (i_id, r_id) == ("install.usb-0a", "reach.cloudflare-buy"), str([c[0] for c in calls_run]))
     check("…the install without --reach (it is the next run's) and without the guided finish (the route does its part)", i_k.get("reach") is None and i_k.get("finish") is False, str(i_k))
-    check("…the install's chain never sees the tunnel token", not any(kv.startswith("CF_TUNNEL_TOKEN=") for kv in i_k.get("extra_env") or []), str(i_k.get("extra_env")))
+    check("…the install's chain gets the tunnel token: the stick carries it to the server (req 193)", f"CF_TUNNEL_TOKEN={FAKE}" in (i_k.get("extra_env") or []), str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
+    check("…and dash says so, without the token", "the stick carries CF_TUNNEL_TOKEN to the server" in o, o[:400])
     check("…the route runs on the server the chain found, with the install's key, the domain and the token",
           r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and f"CF_TUNNEL_TOKEN={FAKE}" in r_k.get("extra_env", []), str(r_k))
     check("…recorded with its written-out command, without the token", r_k.get("cmd_full", "").startswith("./dash run reach.cloudflare-buy --on usb-0a --ip 198.51.100.7") and FAKE not in r_k.get("cmd_full", ""), r_k.get("cmd_full"))
@@ -282,7 +286,135 @@ try:
     check("a failed install runs no route, and says the command to run once it is installed", [c[0] for c in calls_run] == ["install.usb-0a"] and "./dash run reach.cloudflare-buy --on usb-0a --ip <BOX_LAN_IP>" in o, o[-300:])
     o = run(found=False)
     check("no address reported → no route, the command to run instead", [c[0] for c in calls_run] == ["install.usb-0a"] and "<BOX_LAN_IP>" in o and FAKE not in o, o[-300:])
+    # req 193: with a wifi, its password is asked too (hidden) and goes to the install's chain; neither secret is printed
+    prep_plain = prep
+    prep = dict(prep_plain, ids=["install.usb-0d"], on="usb-0d", env=prep_plain["env"] + ["WIFI_SSID=HomeWifi", "TARGET_DISK=only"])
+    getpass.getpass = lambda p="": "wifi-pass-123" if "wifi" in p.lower() else FAKE
+    o = run()
+    (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
+    ie = i_k.get("extra_env") or []
+    check("a wifi install asks the wifi's password too; the chain gets the wifi, its password and the token (all for the stick)",
+          i_id == "install.usb-0d" and "WIFI_SSID=HomeWifi" in ie and "WIFI_PSK=wifi-pass-123" in ie and f"CF_TUNNEL_TOKEN={FAKE}" in ie, str([kv.split("=")[0] for kv in ie]))
+    check("…the route gets the token but not the wifi's password", f"CF_TUNNEL_TOKEN={FAKE}" in r_k.get("extra_env", []) and not any(kv.startswith("WIFI_PSK=") for kv in r_k.get("extra_env", [])), str(r_k.get("extra_env")))
+    check("…and neither secret is in what dash printed", "wifi-pass-123" not in o and FAKE not in o, o[-300:])
+    prep = prep_plain
 finally:
     d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin = saved
+
+# ==== req 193: the stick carries the credentials; one password (the KeePass database's) instead of a question per secret ====
+import tempfile, shutil as _sh, subprocess as _sp
+check("a wifi password: 8 to 63 characters, or the 64-hex key", d.wpa_psk("12345678")[0] == "12345678" and d.wpa_psk("x" * 63)[0] and d.wpa_psk("a1" * 32)[0] == "a1" * 32)
+check("…refused: 7 characters, 64 that are not hex, a letter WPA does not take", all(d.wpa_psk(v)[0] is None and "8 to 63" in d.wpa_psk(v)[1] for v in ("1234567", "z" * 64, "pässword1", "")))
+IU = d.entry_by_id(cat, "install.usb-0d")
+check("the catalog's USB install asks the wifi's password — only with a wifi — and knows its KeePass entry",
+      [(x["env"], x.get("when"), x["check"], x.get("keepass")) for x in IU.get("asks") or []] == [("WIFI_PSK", "WIFI_SSID", "wpa_psk", "Wifi {WIFI_SSID}")], str(IU.get("asks")))
+check("…and the Cloudflare route knows the token's KeePass entry", CFB["asks"][0].get("keepass") == "Cloudflare tunnel token")
+def never(p): raise AssertionError("asked: " + p)
+with contextlib.redirect_stdout(io.StringIO()):
+    check("no wifi → the wifi's password is not asked", d.ask_secrets(IU, ["DOMAIN=x.org"], ask_secret=never, isatty=True) == ["DOMAIN=x.org"])
+answers = ["short", "long enough 1"]
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(IU, ["WIFI_SSID=HomeWifi"], ask_secret=lambda p: answers.pop(0), isatty=True)
+check("with a wifi it is asked hidden; one that is too short re-asks", env == ["WIFI_SSID=HomeWifi", "WIFI_PSK=long enough 1"] and answers == [], str(env))
+check("…and the terminal shows its length, never the password", "long enough 1" not in out.getvalue() and "13 characters" in out.getvalue(), out.getvalue())
+with contextlib.redirect_stdout(io.StringIO()):
+    check("given with --env WIFI_PSK=… (automation): checked, refused when it cannot be one", d.ask_secrets(IU, ["WIFI_SSID=x", "WIFI_PSK=12345678"], isatty=False) == ["WIFI_SSID=x", "WIFI_PSK=12345678"]
+          and d.ask_secrets(IU, ["WIFI_SSID=x", "WIFI_PSK=123"], isatty=False) is None)
+# ---- the KeePass database (keepassxc-cli stood in for) ----
+DB = {"SelfPrivacy/cloudflare TUNNEL token": FAKE, "Wifi HomeWifi": "wifi-pass-123", "Wifi Short": "123", "Recycle Bin/Wifi Old": "old-password-1",
+      "a/Wifi Twice": "twice-pass-1", "b/Wifi Twice": "twice-pass-2", "Empty": ""}
+cli_calls = []
+def fake_cli(argv, pw, more):
+    cli_calls.append((argv[0], pw))
+    if pw != "db-password":
+        return 1, ""
+    if argv[0] == "ls":
+        return 0, "".join(k + "\n" for k in DB) + "SelfPrivacy/\nRecycle Bin/\n"
+    return (0, DB[argv[-1]] + "\n") if argv[-1] in DB else (1, "")
+os.environ.pop("SP_KEEPASS_PASSWORD", None)
+pw_asked = []
+def ask_db(answers):
+    return lambda p: (pw_asked.append(p), answers.pop(0))[1]
+kpx = d.KeePass(os.path.abspath(path), ask_secret=ask_db(["wrong", "db-password"]), isatty=True, cli=fake_cli)
+check("a database file that is there, with the program to read it: usable", kpx.problem() is None)
+check("no such file → said before anything is asked", "no such file" in (d.KeePass("/nowhere/x.kdbx", cli=fake_cli).problem() or ""))
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(CFB, ["DOMAIN=x.org"], ask_secret=never, isatty=True, kp=kpx)
+    env = env and d.ask_secrets(IU, env + ["WIFI_SSID=HomeWifi"], ask_secret=never, isatty=True, kp=kpx)
+check("--keepass: the token and the wifi's password come from the database, by their entry's title (any group, any case)",
+      env == ["DOMAIN=x.org", f"CF_TUNNEL_TOKEN={FAKE}", "WIFI_SSID=HomeWifi", "WIFI_PSK=wifi-pass-123"], str(env and [kv.split("=")[0] for kv in env]))
+check("…ONE password is typed for both — the database's (a wrong one re-asks) — and no other question is asked", len(pw_asked) == 2 and all("KeePass" in p for p in pw_asked), str(pw_asked))
+check("…the password goes to keepassxc-cli on its stdin, never into its arguments", all("db-password" not in " ".join(a) for a, _ in [(c[0:1], 0) for c in cli_calls]) and ("show", "db-password") in cli_calls)
+check("…and nothing secret is printed: not the token, not the wifi's password, not the database's", all(v not in out.getvalue() for v in (FAKE, "wifi-pass-123", "db-password")) and "from your KeePass database" in out.getvalue(), out.getvalue())
+for ssid, why, what in (("Nope", 'no entry titled "Wifi Nope"', "an entry that is not there"), ("Short", "8 to 63", "an entry whose value cannot be a wifi password"),
+                        ("Twice", "2 entries titled", "two entries with that title"), ("Old", 'no entry titled "Wifi Old"', "an entry in the recycle bin")):
+    out = io.StringIO(); typed = ["typed-pass-1"]
+    with contextlib.redirect_stdout(out):
+        env = d.ask_secrets(IU, [f"WIFI_SSID={ssid}"], ask_secret=lambda p: typed.pop(0), isatty=True, kp=kpx)
+    check(f"--keepass, {what}: said, and asked instead", env == [f"WIFI_SSID={ssid}", "WIFI_PSK=typed-pass-1"] and why in out.getvalue() and "asked instead" in out.getvalue(), out.getvalue())
+check("…the database's password was still asked only that once", len(pw_asked) == 2, str(len(pw_asked)))
+with contextlib.redirect_stdout(io.StringIO()):
+    check("a blank database password aborts", d.ask_secrets(CFB, [], ask_secret=never, isatty=True, kp=d.KeePass(os.path.abspath(path), ask_secret=lambda p: "", isatty=True, cli=fake_cli)) is None)
+    check("no terminal to ask the database's password on → refused", d.ask_secrets(CFB, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) is None)
+    os.environ["SP_KEEPASS_PASSWORD"] = "db-password"
+    check("SP_KEEPASS_PASSWORD answers it (automation)", d.ask_secrets(CFB, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) == [f"CF_TUNNEL_TOKEN={FAKE}"])
+    os.environ["SP_KEEPASS_PASSWORD"] = "wrong"
+    check("…a wrong one is refused, not asked again forever", d.ask_secrets(CFB, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) is None)
+    os.environ.pop("SP_KEEPASS_PASSWORD")
+check("a value given with --env wins over the database (it is not even opened)", d.ask_secrets(CFB, [f"CF_TUNNEL_TOKEN={FAKE}"], isatty=False, kp=d.KeePass(os.path.abspath(path), ask_secret=never, isatty=True, cli=fake_cli)) == [f"CF_TUNNEL_TOKEN={FAKE}"])
+if _sh.which("keepassxc-cli"):   # the real program, on a throwaway database
+    tmp = tempfile.mkdtemp(prefix="sp-keepass-test.")
+    try:
+        db = os.path.join(tmp, "t.kdbx")
+        def kx(args, inp): return _sp.run(["keepassxc-cli"] + args, input=inp, capture_output=True, text=True)
+        kx(["db-create", "-q", "-p", db], "db-password\ndb-password\n"); kx(["mkdir", "-q", db, "SelfPrivacy"], "db-password\n")
+        kx(["add", "-q", "-p", db, "SelfPrivacy/Cloudflare tunnel token"], f"db-password\n{FAKE}\n"); kx(["add", "-q", "-p", db, "Wifi Home Net"], "db-password\nwifi pass with spaces\n")
+        real = d.KeePass(db, ask_secret=ask_db(["nope", "db-password"]), isatty=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            env = d.ask_secrets(CFB, [], ask_secret=never, isatty=True, kp=real)
+            env = env and d.ask_secrets(IU, env + ["WIFI_SSID=Home Net"], ask_secret=never, isatty=True, kp=real)
+        check("the real keepassxc-cli: a wrong password re-asks, then the token and the wifi's password are read (a title with spaces, in a group)",
+              env == [f"CF_TUNNEL_TOKEN={FAKE}", "WIFI_SSID=Home Net", "WIFI_PSK=wifi pass with spaces"], str(env and [kv.split("=")[0] for kv in env]))
+    finally:
+        _sh.rmtree(tmp, ignore_errors=True)
+else:
+    print("skip  the real keepassxc-cli (not installed)")
+# ---- --disk: which of the server's disks the stick erases ----
+def prep_with(**over):
+    x = A(); x.__dict__.update(a.__dict__); x.env = ["USB_CONFIRMED=/dev/mmcblk0"]; x.__dict__.update(over)
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        r = d.install_run_prep(x, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False)
+    return r, o.getvalue()
+r, o = prep_with()
+check("no --disk → only: the server's one internal disk, said before anything is written and in the full command", r and "TARGET_DISK=only" in r["env"] and "--disk only" in r["cmd_full"] and "ONE internal disk" in o and "never a disk of this computer" in o, o)
+check("…as its flag, not as an --env", "--env TARGET_DISK" not in r["cmd_full"], r["cmd_full"])
+r, o = prep_with(disk="ask")
+check("--disk ask → the stick asks, you answer here", r and "TARGET_DISK=ask" in r["env"] and "--disk ask" in r["cmd_full"])
+r, o = prep_with(disk="S3Z9NB0K123456X")
+check("--disk <serial number> → that disk, without a question (the stick is told; nobody has to answer it)",
+      r and "TARGET_DISK=S3Z9NB0K123456X" in r["env"] and "--disk S3Z9NB0K123456X" in r["cmd_full"] and "serial number S3Z9NB0K123456X" in o, o)
+for name in ("sda", "nvme0n1", "/dev/sdb", "mmcblk0", "vda"):
+    r, o = prep_with(disk=name)
+    check(f"--disk {name}: a disk's NAME is refused (it can be another disk at the next start) — the serial number is asked for",
+          r is None and "NAME" in o and "serial number" in o, o)
+r, o = prep_with(disk="eui.0025385b71b0a1c2")
+check("--disk <WWN> is taken like a serial number", r and "TARGET_DISK=eui.0025385b71b0a1c2" in r["env"], o)
+r, o = prep_with(disk="X1; rm -rf /")
+check("--disk with anything but a serial number is refused", r is None and "--disk" in o, o)
+x = A(); x.__dict__.update(dict(ids=["install.cable-0a"], to_usb=None, wifi=None, on="cable-0a", domain=None, key=None, ip=None, token=None, env=[], disk="only"))
+with contextlib.redirect_stdout(io.StringIO()) as o:
+    r = d.install_run_prep(x, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False)
+check("--disk without --to-usb is refused (only the stick erases a disk by itself)", r is None and "--to-usb" in o.getvalue(), o.getvalue())
+# ---- the written-out command: the route and the database are on it, a secret never ----
+r, o = prep_with(wifi="HomeWifi", reach="cloudflare", name="buy", keepass="/home/me/secrets.kdbx", env=["USB_CONFIRMED=/dev/mmcblk0", "WIFI_PSK=wifi-pass-123", f"CF_TUNNEL_TOKEN={FAKE}"])
+full = r["cmd_full"] if r else ""
+check("the full command of a USB install names the wifi, the disk, the database and the route",
+      all(t in full for t in ("--wifi HomeWifi", "--disk only", "--keepass /home/me/secrets.kdbx", "--reach cloudflare --name buy")), full)
+check("…and no secret: not the wifi's password, not the token, not even their names", all(t not in full for t in ("wifi-pass-123", FAKE, "WIFI_PSK", "CF_TUNNEL_TOKEN", "redacted")), full)
+check("the secrets dash never prints, logs or records are named in one place", {"CF_TUNNEL_TOKEN", "WIFI_PSK", "API_TOKEN", "SP_KEEPASS_PASSWORD"} <= set(d.SECRET_ENV))
+check("usb-0c's line names its setup (the default with --wifi is usb-0d)", (d.entry_by_id(cat, "install.usb").get("wifi_args_by_setup") or {}).get("usb-0c") == " --on usb-0c --wifi <SSID>")
 print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
 sys.exit(1 if bad else 0)

@@ -1,8 +1,9 @@
 """FR163 — the Cloudflare stories' dash commands (FR152: each story step shows the command that does it), built from catalog.json
 the way the matrix builds its cells (app.js cellCmd0), with the view's values filled in and never an address:
   - the install step: on a USB stick ONE line that also makes the server reachable — `./dash run install --to-usb … --domain …
-    --reach cloudflare --name <name>`: dash asks for the tunnel token (hidden) before the stick is written and sets the tunnel up on
-    the server it found (req 192); a cable / wifi install ends before the server is on its own network, so there the matrix's install
+    --reach cloudflare --name <name>`: dash asks for the tunnel token (hidden, or reads it from your KeePass database) before the
+    stick is written, the stick carries it to the server (req 193: nothing is typed there; usb-0c's line names its setup) and dash
+    then checks the tunnel on the server it found (req 192); a cable / wifi install ends before the server is on its own network, so there the matrix's install
     cell is followed by its make-reachable cell; the VM: its install cell and the matrix's "not wired for the VM" words;
   - the friend step: the matrix's L3 cells (the seven flows on one line, add/remove on its own; a row not wired: its words, line by line).
 Used by checks/fr145_cloudflare_steps_apply.py (writes them; --check compares them) and checks/parity_cmds.py (the matrix twin)."""
@@ -25,7 +26,7 @@ def _install_entry(cat, s):
 
 def install_lines(cat, s, nm):
     ins = _install_entry(cat, s)
-    install = ins["cmd_template"].replace("{setup}", s["id"]).replace("{wifi}", (ins.get("wifi_args") or "") if s.get("target_wifi") else "")
+    install = ins["cmd_template"].replace("{setup}", s["id"]).replace("{wifi}", (ins.get("wifi_args_by_setup") or {}).get(s["id"], ins.get("wifi_args") or "") if s.get("target_wifi") else "")
     if s["method"] == "vm":
         return [view_cmd(install, nm), VM_REACH]
     if s["method"] == "usb":   # req 192: the install makes the server reachable at the end of the same run

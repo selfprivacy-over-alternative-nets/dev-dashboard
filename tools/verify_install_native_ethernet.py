@@ -22,10 +22,11 @@ Usage:
       [--token <64hex>] [--ssh-key ~/.ssh/pcname_ed25519]
   verify_install_native_ethernet.py --transport onion --onion <56>.onion [--token <64hex>]
   verify_install_native_ethernet.py --transport https-lan --domain example.com --lan-ip <BOX_LAN_IP> [--token <64hex>]
+  (the token may come in the environment instead: SP_API_TOKEN=<64hex> — then it is on no command line)
 
 Exit 0 iff every REQUIRED check passes.
 """
-import argparse, ipaddress, json, re, shutil, socket, ssl, subprocess, sys
+import argparse, ipaddress, json, os, re, shutil, socket, ssl, subprocess, sys
 
 G="\033[32m"; R="\033[31m"; Y="\033[33m"; Z="\033[0m"
 fails=0; warns=0
@@ -36,8 +37,14 @@ def warn(m):
     global warns; warns+=1; print(f"{Y}WARN{Z} {m}")
 def sec(m): print(f"\n=== {m} ===")
 
-def sh(cmd, timeout=45):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+def sh(cmd, timeout=45, stdin=None):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=stdin)
+
+def auth(c, token):
+    """curl gets the token's header on its stdin (-K -), never on its command line (any user of this computer reads those)."""
+    if not token: return None
+    c += ["-K", "-"]
+    return 'header = "Authorization: Bearer %s"\n' % token.replace("\\", "\\\\").replace('"', '\\"')
 
 def is_public_ip(ip):
     try: o=ipaddress.ip_address(ip)
@@ -50,9 +57,9 @@ def curl(url, token=None, socks=None, insecure=False, timeout=45, resolve=None):
     if socks: c+=["--socks5-hostname",socks]
     if resolve: c+=["--resolve",resolve]
     if insecure: c+=["-k"]
-    if token: c+=["-H","Authorization: Bearer "+token]
+    cfg=auth(c,token)
     c+=[url]
-    r=sh(c,timeout+5); out=r.stdout.rsplit("\n",1)
+    r=sh(c,timeout+5,cfg); out=r.stdout.rsplit("\n",1)
     body=out[0] if len(out)>1 else ""
     code=out[-1].strip() if out else ""
     return code, body
@@ -63,8 +70,8 @@ def graphql(base, query, token=None, socks=None, insecure=False, resolve=None):
     if socks: c+=["--socks5-hostname",socks]
     if resolve: c+=["--resolve",resolve]
     if insecure: c+=["-k"]
-    if token: c+=["-H","Authorization: Bearer "+token]
-    return sh(c).stdout
+    cfg=auth(c,token)
+    return sh(c,stdin=cfg).stdout
 
 def check_https(domain, token, ssh_key, api_sub):
     fqdn=f"{api_sub}.{domain}"
@@ -211,6 +218,7 @@ def main():
     ap.add_argument("--domain"); ap.add_argument("--token"); ap.add_argument("--ssh-key")
     ap.add_argument("--onion"); ap.add_argument("--api-sub",default="api")
     a=ap.parse_args()
+    a.token=a.token or os.environ.get("SP_API_TOKEN") or None   # (the chain gives it in the environment: not on a command line)
     print(f"# transport = {a.transport}")
     if a.transport=="https": check_https(a.domain,a.token,a.ssh_key,a.api_sub)
     elif a.transport=="https-lan": check_https_lan(a.domain,a.lan_ip,a.token,a.api_sub,a.lan_port)

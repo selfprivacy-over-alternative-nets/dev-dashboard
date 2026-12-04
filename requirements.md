@@ -888,7 +888,8 @@
    install passed and the chain reported the server's address (`[dash-found] IP=…`, the one host that accepts this install's key, on its
    own network), `reach.R-N` runs on that server with this install's key and domain, recorded as its own run with its written-out command
    (`./dash run reach.cloudflare-buy --on usb-0a --ip <found> --key <this install's key> --env DOMAIN=…`; the asked secret is not on it —
-   dash asks it again). The install's chain never sees the route's secret; the guided finish (`tools/finish_box_setup.sh`, the A-records
+   dash asks it again). The install's chain never sees the route's secret *(changed by req 193: the stick carries it to the server, so
+   the chain gets it)*; the guided finish (`tools/finish_box_setup.sh`, the A-records
    path) is skipped — the route does its part. A failed install, or no address reported, runs no route and prints the command to run.
    Refused on a cable / wifi install (the server moves to its own network after it, at an address the chain does not know): there the
    make-reachable command follows the install (`./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env
@@ -901,7 +902,7 @@
    **Which secrets a setup needs** (Cloudflare + a bought domain, USB, cable into your router): only the tunnel token. The domain is on the
    line (not secret); the SSH key is made fresh (req 190); the server makes its own API token and its own self-signed certificate
    (Cloudflare reaches it with *No TLS Verify*), so no certificate or DNS-API credential is needed; the Cloudflare account is used in the
-   browser (FR162), never by dash. A server on wifi would also need the wifi password — the USB chain does not ask it yet (see below).
+   browser (FR162), never by dash. A server on wifi would also need the wifi password — the USB chain does not ask it yet (see below) *(req 193: asked, or read from KeePass)*.
    Tests: `python3 tools/test_install_args.py ./dash` (69 checks; req 192: the token's shape, the hidden ask, `--reach` on an install,
    the whole run with mocked runs: the install without the token and without the guided finish, the route on the found address, nothing
    printed, a failed install or no address → no route) and `python3 tools/test_verify_lan.py` (the LAN verify against a stand-in HTTPS
@@ -911,4 +912,131 @@
    guest built for `example.com` — `--domain` never reaches the installed server (the new LAN verify catches exactly that); (2) step 3 of the
    chain is a by-hand install on the target's screen; (3) *(resolved 2026-12-04: the public repo's `main` has `sp-install-key.nix` since 09ecf73, so the image
    built from it trusts the install's key)*; (4) on wifi (usb-0d / usb-0c) the wifi password is never asked; (5) the usb-0c line is the usb-0d one (its `--on usb-0c` is
-   missing from the catalog template).
+   missing from the catalog template). *(Gaps 1, 2, 4 and 5: resolved by req 193.)*
+
+193. **The USB stick installs SelfPrivacy by itself, for your domain; nothing is typed on the server — everything it needs is on the stick.**
+   (Handover 22 §2; user, 2026-12-04, three steers: *"why can't you just prepare the USB stick such that it does a complete installation
+   with the pre-set data?"* — *"Assume I will not be able to type anything in the target device, especially not a 184 char long token by
+   hand. So store all credentials on the usb"* — *"at best ask the user a password for the keepass database that contains all tokens
+   required for the setup … Ensure all credentials are known a-priori and are stored onto the usb drive that are needed for the whole
+   selfprivacy target device to come live."*) This replaces the chain's by-hand step 3 (req 192's gaps 1, 2, 4, 5).
+   **The line** is still `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> [--wifi <SSID>] [--reach cloudflare --name
+   buy] [--disk only|ask|<serial number>] [--keepass <FILE.kdbx>]`. Everything is asked on YOUR computer before the stick is written: the drive's
+   name (req 190), then the secrets — each hidden (req 192), or **one password, the KeePass database's** (`--keepass`: asked once, handed
+   to `keepassxc-cli` on its stdin, kept in memory only; a secret is read by its entry's title — an ask's `keepass`: *Cloudflare tunnel
+   token*, *Wifi <SSID>*, the value as the entry's password, in any group, any case; a missing, doubled or wrong-shaped entry is said and
+   that secret asked instead; `SP_KEEPASS_PASSWORD` answers the question for automation; the database is only read). New ask: the
+   **wifi's password** (`install.usb`, `when: WIFI_SSID`, check `wpa_psk`: 8–63 characters or 64 hex). The route's secret (the tunnel
+   token) now goes to the install's chain too. No secret is on a command line, in the record, the log or the written-out command (which
+   names `--disk`, `--keepass` and `--reach/--name`; `SECRET_ENV`).
+   **What the chain writes** (`tools/e2e_install_usb.sh`, `tools/install_lib.sh`): into the image (`sp_remaster_iso … name=file`)
+   `/sp/authorized_keys` (the fresh key), `/sp/domain`, `/sp/disk` (`only` | `ask` | the serial number of the server's disk — `--disk`
+   refuses a NAME like `sda` or `nvme0n1`, in dash and in the chain: Linux names the disks anew at every start, and in the VM runs the
+   same disk was `sda` at one start and `sdb` at the next), `/sp/never-erase` (the serial numbers and WWNs of THIS computer's disks, one
+   per line — a stick left in the computer that wrote it can never wipe it; a disk of this computer without either is named at write
+   time: the stick cannot recognise that one) and `/sp/secrets` (the credentials' names);
+   and after the image, on the first MiB boundary, ONE block of 1 MiB (`sp_write_block`: `SP-SECRETS-V1`, `FOR=<sha256 of the key>`,
+   `NAME=value` lines — through pipes only, never a file on this computer). Before anything is erased the chain checks that the image
+   can install by itself (`installer/sp-install.sh`, `nixos/sp-box.nix` in it) — an image from an older backend is refused. The drive
+   to write: never a disk this computer runs from (`sp_system_disks`: through LVM and encryption down to the disk); what it is when the
+   run starts (serial number, WWN, size, model — `sp_disk_ident`) must still be at that name when it is written, minutes later (a drive
+   pulled and another one plugged in is refused); what an earlier, never-used image left after itself on the stick is wiped first
+   (`sp_wipe_old_block`).
+   **What the stick does** (backend, PUBLIC repo: `backend/installer/sp-install.sh`, started by `nixos/sp-autoinstall.nix` when
+   `/iso/sp/domain` exists; only ever in the live installer): reads its block (it must be this stick's — `FOR` — and hold every name in
+   `/sp/secrets`; no block = *not written completely*, nothing erased); lists the disks — looking until two looks agree, so a disk that
+   shows up late is counted — each with its serial number, and never offers the stick itself, a disk whose serial number is in
+   `never-erase`, a USB or removable drive, a memory card (a built-in card reader says neither "USB" nor "removable"; built-in eMMC
+   storage is not taken for a card), a read-only one or one under 16 GB. **It decides by itself** when the rule is `only` and exactly
+   ONE disk is offered, or when the rule is a serial number (or WWN) and an offered disk has it: that disk, after 30 seconds on the
+   screen (*switch this computer off to stop*), then the disks are looked at again — a change means it no longer decides by itself.
+   Otherwise it waits for an answer — `sp-install answer <name or serial number>` from the chain over SSH (asked on your computer,
+   req 142: a wrong one says why and re-asks, blank aborts), or typed on the server's screen. **Right before the erase** (after the
+   wait for the internet) the chosen disk is looked at once more: still there under its name, still one that may be erased, the same
+   size and serial number as when it was chosen — else nothing is erased. Then: partition (UEFI: GPT + EFI partition, systemd-boot; BIOS: MBR,
+   GRUB on the disk's by-id name; BIOS over 2 TB refused), copy the flake from the stick to `/etc/nixos`, write `domain`,
+   `authorized_keys`, `hardware-configuration.nix` (`nixos-generate-config`) and, on BIOS, `boot-device` next to `flake.nix`, 4 GB of swap
+   on the new disk under 6 GB of memory, `nixos-install --flake /etc/nixos#selfprivacy-https`, the credentials onto the server's disk
+   for root only (`/etc/selfprivacy/cloudflared.env`, `/etc/NetworkManager/system-connections/selfprivacy-wifi.nmconnection`), and —
+   at once, before anything else can go wrong — the block is overwritten with `SP-DONE-V1`: **a used stick holds no credential and never
+   erases a disk again** (to install again, write it again; a failed install leaves the stick as it was, so starting from it again
+   retries). Whether the wipe worked is said on the screen and to the chain (`sp-install follow` ends with `stick=used` or `stick=kept`):
+   a stick that could not be written keeps its credentials, and the chain says so in capitals instead of *it holds no credential*. It restarts into the server; a firmware that
+   prefers the stick starts it again — the stick finds its own install on the disk (same key, same domain), says *PULL THE STICK OUT* and
+   restarts from the disk the moment it is out. The install downloads the system: the server needs its cable, or the stick's wifi
+   (joined through NetworkManager after 20 s without internet — NOT verified, see below).
+   **The configuration** (`nixosConfigurations.selfprivacy-https` = `selfprivacy-https-core.nix` + `sp-install-key.nix` + `sp-box.nix`):
+   the domain comes from the file `domain` next to `flake.nix` — without it, or with something that is no domain name, it refuses to
+   build (no example.com to fall back on); UEFI unless `boot-device` exists (systemd-boot, `graceful`: a firmware that refuses a boot
+   entry still starts from the disk's default loader; the last ten system versions on the 512 MiB EFI partition); NetworkManager; SSH by the install's key only, no password on
+   the network or the screen; the API token is made on the server at its first start (never on the stick); a self-signed certificate for
+   the domain; `selfprivacy-cloudflared` — the tunnel as a service of the system (token from its root-only file, never a command line,
+   back after a restart), started only when the file is there.
+   **What the chain does meanwhile**: finds the LIVE installer by the key (`sp_discover_by_key … live`), shows the disks and the
+   countdown or relays the question (an hour at most), follows the install's own output (`sp-install follow <line>`, reconnecting;
+   an address that answers but is no longer the installer means the server is up already; four hours at most),
+   finds the INSTALLED server by the same key (`… installed`; it may have another address), relays *pull the stick out*, checks the
+   wifi (usb-0d: the cable comes out, the server must answer on wifi alone), prints `[dash-found] IP=… MAC=… DISK=… BOOT=…`, stamps,
+   verifies on the home network (req 192; the server's API token goes to the verify in the environment and to `curl` on its input —
+   on no command line) and — with a token — that the tunnel registered at Cloudflare (if not: the server is
+   installed, the line to give it the right token is printed, the run fails). `--reach cloudflare --name buy` then runs
+   `reach.cloudflare-buy` as before: `tools/add-cloudflare.sh` sees the server's own tunnel service, leaves a token that is already there
+   (else writes it over SSH on stdin and restarts the service — no second connector) and proves the public way in. `TRANSPORT=onion` is
+   refused on a stick (the backend has no Tor configuration for a real computer). usb-0c's line names its setup (`wifi_args_by_setup`:
+   `--on usb-0c --wifi <SSID>` — in app.js `cellCmd0`, `checks/cf_step_cmds.py`, `checks/fr152_portfwd_steps_apply.py`; the six step
+   scripts re-run, `parity_cmds` 0 problems). `install.usb`'s budget is an hour.
+   Every SSH call of the chain has a time limit (an installer whose stick was just pulled takes the connection and then says nothing:
+   the first screen-answer run hung there). A server that does not show up after the install: the message names the start order (a
+   BIOS computer with several disks may try another disk first).
+   **Decisions made without the user** (they were away; each is theirs to overrule): the default disk rule `only` with the 30 s countdown
+   (the alternative `--disk ask` needs an answer over SSH or on the screen); `--disk` takes a serial number, never a name; USB and
+   removable disks and memory cards are never a target; a stick is
+   single-use; the credentials sit in a block after the image, not in a file of it (so they can be wiped); the API token is still made
+   on the server; no console password on the server (key only — a lost key means a reinstall); only the Cloudflare route's secret rides
+   on the stick — the other routes (Tailscale, DuckDNS …) are still set up by dash over SSH after the install (nothing typed on the
+   server there either); the server still downloads about 2 GB (no offline stick); the Cloudflare story's install step still draws the
+   token going to the server after it is up.
+   **Reviewed** by a second, independent reading of the installer and the chain (asked: how could the wrong disk be erased, a secret
+   leak, the install hang) before the final runs; what it found is in the text above — the memory card, the serial number instead of a
+   name, the looks before the erase, the drive's identity at write time, the stick marked earlier and its result reported, the time
+   limits, the API token off the command line, `graceful`. Left as they are, known: a computer started the old way (BIOS / "legacy" /
+   CSM) gets the BIOS layout even when it also knows UEFI — the instructions say *take the entry that says UEFI*; no hybrid layout.
+   **Tests.** `python3 tools/test_install_args.py ./dash` (120 checks: the wifi ask, KeePass — stood in for, and the real `keepassxc-cli`
+   on a throwaway database —, `--disk` with a serial number and the refusal of a name, the written-out command, the token reaching the
+   install's chain); `bash tools/test_sp_install.sh [<installer.iso>]` (55 checks, 69 with the real image, no root: the block written
+   here is read by the backend's installer on a small and on the real image, another key's block and a missing credential are refused,
+   a used stick is marked and holds no credential, a stick that cannot be wiped says so, its image stays intact; fake lsblk: which
+   disks are offered and why not the others, which one each rule takes by itself, the look before the erase — another disk under the
+   name, the disk gone, the disk no longer erasable —, the answer by name and by serial number, the status, the log; this computer's
+   serial numbers with spaces, a disk without one, the earlier image's leftovers); `python3 tools/test_verify_lan.py` (+2: the token
+   from the environment, on none of `curl`'s command lines); `bash tools/test_install_lib.sh` (+4: live installer and installed server
+   told apart); and **for real, in VirtualBox** — `bash tools/test_usb_vm.sh --firmware bios|efi
+   --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token] [--two-disks] [--screen-answer]`: the real chain, a VM as
+   the server that starts from the stick's image (its first disk, hot-pluggable) with a blank second disk (`--two-disks`: and a third;
+   the stick is then written for the second one's serial number), example.org.
+   **Verified 2026-12-04** — three complete runs from nothing on the final code (VirtualBox 7.2.6, 4 GB, the image built from the
+   backend as it is in the checkout; each: the chain's own steps, then what the chain cannot see — the server's state over SSH, the
+   used stick read back, a power cycle without the stick, the used stick started on another, blank computer), all checks good:
+   (1) **BIOS, one disk, no credentials** (26 checks): the 30 s countdown, the install, the stick starts again and says *PULL THE STICK
+   OUT*, the server restarts from its disk when it is out; chain exit 0 after 12 min. (2) **UEFI, two disks, a (fake) tunnel token,
+   `TARGET_DISK=<the 40 GB disk's serial number>`** (32 checks): the stick takes that disk by itself (countdown, no question), the
+   server is on the disk with that serial number and the other one has no partition; systemd-boot; the token is on the server's disk
+   for root only, on no command line, gone from the stick (and was on it before), still there after a restart; the chain passes
+   steps 1–8 and fails at 9 as it must (Cloudflare refuses the fake token; the line to give the right one is printed). (3) **BIOS, two
+   disks, rule `only`, no terminal at the chain** (29 checks): the stick does not choose by itself and asks; answered as from the
+   server's screen — a name that is no disk and the stick itself are refused, the 40 GB disk's name is taken; the chain goes on by
+   itself; the server is on that disk, the other one untouched. In every run: the certificate is for example.org, the server's own API
+   token is accepted, another key is refused, SSH takes no password, root has none; the used stick's image is intact, it is marked
+   `SP-DONE-V1`, and on a blank computer it says *has done its install* and erases nothing. The disk the installer called `sdb` was
+   `sda` on the installed BIOS servers and `sdc` / `sdb` on the UEFI ones — why `--disk` takes a serial number.
+   Earlier rounds of the same day, kept as logs under `~/.cache/sp-usb-vm/` and not counted: a run that hung on an SSH call without
+   a time limit (fixed); a BIOS run whose install went to the second disk, from which VirtualBox's BIOS never starts (the test now
+   names the first); two runs with a wrong check in the test itself (a disk name taken for fixed; the stick's own partitions counted
+   as the other disk's).
+   **NOT verified** (the cardinal rule: only a complete run on the real thing counts): no real stick, no real computer; wifi at all (the
+   installer joining it, the server joining it, usb-0d's *pull the cable* step — VirtualBox has no wifi); a real Cloudflare tunnel
+   (the token in the VM runs is a fake one: it reaches the server's disk, the service starts, Cloudflare refuses it and the chain
+   reports that); `dash run install --to-usb …` end to end (the VM runs call the chain directly, so no record is written); a stick
+   written while a USB drive holds the image (`sudo dd`, the block after it on a real device); a BIOS computer with a disk over 2 TB
+   (refused by design). **A real stick needs the backend change on the public repo's `main`** (the image is built from
+   `github:…?dir=backend`): until then the chain stops at *this installer image cannot install by itself* — before anything is erased.

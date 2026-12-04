@@ -1,21 +1,93 @@
 #!/usr/bin/env bash
 # install_lib.sh — the pieces of the USB-stick install chain that can be tested on their own (tools/test_install_lib.sh):
-#   sp_remaster_iso    <in.iso> <pubkey> <out.iso>  put THIS install's public key into the installer image (/sp/authorized_keys)
+#   sp_remaster_iso    <in.iso> <pubkey> <out.iso> [name=file …]  put THIS install's public key (/sp/authorized_keys) and what the
+#                                                stick needs to install by itself (/sp/<name>: domain, disk, never-erase, secrets —
+#                                                req 193) into the installer image
+#   sp_iso_has         <iso> <path>                 is that file in the image?
+#   sp_never_erase     <stick device>               the serial numbers of THIS computer's disks (not the stick's): the stick never erases them
+#   sp_system_disks                                 the disks this computer runs from (/, /boot, /home …): never a stick to write
+#   sp_disk_ident      <disk>                       what tells one drive from another (serial number, WWN, size, model): the drive that was
+#                                                confirmed must still be the one at that name when it is written
+#   sp_wipe_old_block  <stick>                      a stick written before and never used: what that install left after ITS image is wiped
+#   sp_write_block     <stick> <image bytes> <pubkey>  the stick's block after the image, with the credentials (stdin: NAME=value
+#                                                lines, may be none): the installer puts them on the server's disk and then
+#                                                overwrites the block with its "used" mark — a used stick never installs again
 #   sp_unmount_all     <disk>                       unmount every mounted partition of the stick before it is written
 #   sp_verify_written  <iso> <disk>                 read the stick back: it must hold the image byte for byte
-#   sp_discover_by_key <key> [seconds]              the one host on the LAN that accepts this install's key → "IP MAC" (req 190)
+#   sp_discover_by_key <key> [seconds] [want] [ip]  the one host on the LAN that accepts this install's key → "IP MAC" (req 190);
+#                                                want = any | live (the installer the stick started) | installed (the server it
+#                                                installed); ip = an address to try first
+#   sp_sweep_by_key    <key> <want> [ip]            the same, one look instead of waiting
 #   sp_pins_from_flake <flake url | dir>            {"flake","revision","pins":{…}} for the box's build stamp — from git, or a dir's lock
 # Sourced by tools/e2e_install_usb.sh. Every function prints what it did; none asks a question. SP_SUDO (default sudo) runs what
 # needs root; the test sets it empty and works on files.
 sp_xorriso(){ if command -v xorriso >/dev/null 2>&1; then xorriso "$@"; else nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#xorriso -c xorriso "$@"; fi; }
 
+sp_iso_has(){ sp_xorriso -indev "$1" -find "$2" 2>/dev/null | grep -qF "$2"; }   # <iso> <path in it>
+
 sp_remaster_iso(){   # the image from the public repo + this install's public key = the stick's image: the live installer and the
-  local in="$1" pub="$2" out="$3"   # installed server trust only that key (backend/nixos/sp-install-key.nix reads /iso/sp/authorized_keys)
-  [ -f "$in" ] && [ -f "$pub" ] || { echo "remaster: missing $in or $pub"; return 1; }
+  local in="$1" pub="$2" out="$3" kv maps=()   # installed server trust only that key (backend/nixos/sp-install-key.nix reads
+  [ -f "$in" ] && [ -f "$pub" ] || { echo "remaster: missing $in or $pub"; return 1; }   # /iso/sp/authorized_keys). Each further
+  shift 3                                                         # name=file goes to /sp/<name> (backend/installer/sp-install.sh)
+  maps=(-map "$pub" /sp/authorized_keys)
+  for kv in "$@"; do
+    [ -f "${kv#*=}" ] || { echo "remaster: missing ${kv#*=}"; return 1; }
+    maps+=(-map "${kv#*=}" "/sp/${kv%%=*}")
+  done
   rm -f "$out"
-  sp_xorriso -indev "$in" -outdev "$out" -boot_image any replay -map "$pub" /sp/authorized_keys >/dev/null 2>&1 || { echo "remaster: xorriso failed"; return 1; }
-  sp_xorriso -indev "$out" -find /sp/authorized_keys 2>/dev/null | grep -q authorized_keys || { echo "remaster: /sp/authorized_keys not in $out"; return 1; }
-  echo "   installer image with this install's key: $out"
+  sp_xorriso -indev "$in" -outdev "$out" -boot_image any replay "${maps[@]}" >/dev/null 2>&1 || { echo "remaster: xorriso failed"; return 1; }
+  sp_iso_has "$out" /sp/authorized_keys || { echo "remaster: /sp/authorized_keys not in $out"; return 1; }
+  for kv in "$@"; do sp_iso_has "$out" "/sp/${kv%%=*}" || { echo "remaster: /sp/${kv%%=*} not in $out"; return 1; }; done
+  echo "   installer image with this install's key$( [ $# -gt 0 ] && printf ' and %s' "$(printf '%s ' "$@" | sed 's/=[^ ]*//g; s/ $//; s/ /, /g')" ): $out"
+}
+
+sp_never_erase(){   # the serial numbers (and WWNs) of this computer's disks, without the stick's: a stick left in the computer that
+  local d c v any                                 # wrote it never offers them. One per line, written as the stick's installer reads
+  for d in $(lsblk -dn -o PATH,TYPE 2>/dev/null | awk -v s="$1" '$2 == "disk" && $1 != s { print $1 }'); do   # them (trimmed, no |).
+    case "${d##*/}" in zram*|ram*|nbd*|fd*|loop*) continue ;; esac
+    any=""
+    for c in SERIAL WWN; do
+      v=$(lsblk -dn -o "$c" "$d" 2>/dev/null | head -1 | sed 's/^ *//; s/ *$//' | tr -d '|')
+      [ -z "$v" ] || { printf '%s\n' "$v"; any=1; }
+    done
+    [ -n "$any" ] || echo "   note: $d of this computer has no serial number — the stick cannot recognise it: never start THIS computer from the stick" >&2
+  done | sort -u
+}
+
+sp_system_disks(){   # the disks this computer runs from — through LVM, encryption and RAID down to the disk itself
+  local m src
+  for m in / /boot /boot/efi /home /nix /var; do
+    src=$(findmnt -n -o SOURCE "$m" 2>/dev/null | head -1) || continue
+    src=${src%%\[*}; [ -b "$src" ] || continue
+    lsblk -sln -o PATH,TYPE "$src" 2>/dev/null | awk '$2 == "disk" { print $1 }'
+  done | sort -u
+}
+
+sp_disk_ident(){ lsblk -dn -o SERIAL,WWN,SIZE,MODEL "$1" 2>/dev/null | head -1 | tr -s ' '; }   # <disk> → one line that another drive at the same name would not give
+
+sp_wipe_old_block(){   # <stick>: a stick that was written before and never used still holds THAT install's credentials after its image —
+  local dev="$1" n b off   # and a bigger old image puts them beyond what the new write covers. Found by the old image's own header.
+  [ "$(${SP_SUDO-sudo} dd if="$dev" bs=1 skip=32769 count=5 status=none 2>/dev/null)" = CD001 ] || return 0   # (no installer image on it: nothing of ours)
+  n=$(${SP_SUDO-sudo} od -An -tu4 -j 32848 -N4 "$dev" 2>/dev/null | tr -d ' \n') || return 0
+  b=$(${SP_SUDO-sudo} od -An -tu2 -j 32896 -N2 "$dev" 2>/dev/null | tr -d ' \n') || return 0
+  [[ "$n" =~ ^[0-9]+$ ]] && [[ "$b" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] && [ "$b" -gt 0 ] || return 0
+  off=$(( (n * b + 1048575) / 1048576 ))
+  ${SP_SUDO-sudo} dd if=/dev/zero of="$dev" bs=1M seek="$off" count=65 conv=notrunc,fsync status=none 2>/dev/null || true   # (a stick that ends before it: nothing there)
+  echo "   wiped what an earlier image on this stick may have left after it (MiB $off on)"
+}
+
+sp_write_block(){   # ONE block of 1 MiB after the image (the first MiB boundary) — not a file of the image, so the installer can
+  local dev="$1" bytes="$2" pub="$3" off fp   # overwrite it. It holds the credentials the server needs to come live (stdin: NAME=value
+  off=$(( (bytes + 1048575) / 1048576 ))      # lines; none = an empty stdin). They pass through pipes only — never a file on this
+  fp=$(sha256sum < "$pub" | cut -d' ' -f1)    # computer, never a command line. Without this block the stick installs nothing.
+  # whatever the stick held before must not be read as a block: zero the installer's whole search window first
+  ${SP_SUDO-sudo} dd if=/dev/zero of="$dev" bs=1M seek="$off" count=65 conv=notrunc,fsync status=none 2>/dev/null \
+    || { cat >/dev/null; echo "could not write after the image on $dev — is the stick smaller than $(( off + 66 )) MiB?"; return 1; }
+  { printf 'SP-SECRETS-V1\nFOR=%s\n' "$fp"; cat; } |   # (conv=sync pads the block with zeros)
+    ${SP_SUDO-sudo} dd of="$dev" bs=1M seek="$off" count=1 iflag=fullblock conv=notrunc,sync,fsync status=none 2>/dev/null || { echo "could not write the stick's block to $dev"; return 1; }
+  [ "$(${SP_SUDO-sudo} dd if="$dev" bs=1M skip="$off" count=1 status=none 2>/dev/null | head -c 13)" = "SP-SECRETS-V1" ] || { echo "the stick's block did not land on $dev"; return 1; }
+  echo "   the stick's block is written after the image (MiB $off): the installer overwrites it once the install is done —"
+  echo "   a used stick holds no credential and never installs again"
 }
 
 sp_unmount_all(){   # a stick that is opened on this computer has mounted partitions; dd needs them unmounted
@@ -33,18 +105,33 @@ sp_verify_written(){   # after dd: the first <image size> bytes of the stick are
   echo "VERIFY FAILED: $dev does not hold $iso — do not boot from it"; return 1
 }
 
-sp_discover_by_key(){   # the server is the ONE host on the LAN that accepts this install's key (nothing else has it): sweep every local
-  local key="$1" secs="${2:-600}" t0 p n hit   # /24 so the neighbours are known, then try the key on each in parallel; "IP MAC" on stdout
+sp_sweep_by_key(){   # one look: the host that accepts this install's key and is what is wanted → "IP MAC" (MAC "?" when unknown)
+  local key="$1" want="${2:-any}" first="${3:-}" remote p n hit   # live: the installer the stick started (it carries /iso/sp);
+  case "$want" in                                                  # installed: the server that installer made (/etc/sp-installed)
+    live) remote='test -e /iso/sp/authorized_keys' ;;
+    installed) remote='test -e /etc/sp-installed && ! test -e /iso/sp' ;;
+    *) remote=true ;;
+  esac
+  # every try is cut off after 15 s: an installer whose stick was just pulled still takes the connection, and then answers nothing
+  if [ -n "$first" ] && timeout 15 ssh -n -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=3 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "root@$first" "$remote" >/dev/null 2>&1; then
+    echo "$first $(eval "${SP_NEIGH_CMD:-ip neigh}" 2>/dev/null | awk -v i="$first" '$1==i && $4=="lladdr"{print $5; f=1; exit} END{if(!f) print "?"}')"; return 0
+  fi
+  if [ "${SP_SWEEP:-1}" = 1 ]; then   # sweep every local /24 so the neighbours are known (SP_SWEEP_NETS: the test names its own, like "192.0.2")
+    for p in ${SP_SWEEP_NETS:-$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | awk -F/ '{print $1}' | awk -F. '/^10\.|^192\.168\.|^172\./{print $1"."$2"."$3}' | sort -u)}; do
+      for n in $(seq 1 254); do ping -c1 -W1 "$p.$n" >/dev/null 2>&1 & done; wait 2>/dev/null || true
+    done
+  fi
+  hit=$(eval "${SP_NEIGH_CMD:-ip neigh}" 2>/dev/null | awk '$4=="lladdr"{print $1" "$5}' | sort -u |
+    SP_REMOTE="$remote" xargs -r -P 32 -n 2 sh -c 'timeout 15 ssh -n -i "$0" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=3 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "root@$1" "$SP_REMOTE" >/dev/null 2>&1 && echo "$1 $2"' "$key" 2>/dev/null | head -1)
+  [ -n "$hit" ] && { echo "$hit"; return 0; }
+  return 1
+}
+
+sp_discover_by_key(){   # the server is the ONE host on the LAN that accepts this install's key (nothing else has it): look until it
+  local key="$1" secs="${2:-600}" want="${3:-any}" first="${4:-}" t0 hit   # is there; "IP MAC" on stdout
   t0=$(date +%s)
   while :; do
-    if [ "${SP_SWEEP:-1}" = 1 ]; then
-      for p in $(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | awk -F/ '{print $1}' | awk -F. '/^10\.|^192\.168\.|^172\./{print $1"."$2"."$3}' | sort -u); do
-        for n in $(seq 1 254); do ping -c1 -W1 "$p.$n" >/dev/null 2>&1 & done; wait 2>/dev/null || true
-      done
-    fi
-    hit=$(eval "${SP_NEIGH_CMD:-ip neigh}" 2>/dev/null | awk '$4=="lladdr"{print $1" "$5}' | sort -u |
-      xargs -r -P 32 -n 2 sh -c 'ssh -i "$0" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "root@$1" true >/dev/null 2>&1 && echo "$1 $2"' "$key" 2>/dev/null | head -1)
-    [ -n "$hit" ] && { echo "$hit"; return 0; }
+    if hit=$(sp_sweep_by_key "$key" "$want" "$first"); then echo "$hit"; return 0; fi
     [ $(( $(date +%s) - t0 )) -ge "$secs" ] && return 1
     sleep 5
   done

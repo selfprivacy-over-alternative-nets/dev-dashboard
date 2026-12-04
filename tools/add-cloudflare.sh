@@ -410,7 +410,11 @@ prove_public(){ [ "$INTERACTIVE" = 1 ] && return 0   # $2 (optional) = what to c
 say "3/4  configuring: $METHOD"
 case "$METHOD" in
   cloudflare)
-    CF=$(ensure_on_box cloudflared cloudflared 0) || exit 1
+    # req 193: a server installed from the USB stick runs the tunnel as a service of its own system (selfprivacy-cloudflared,
+    # backend nixos/sp-box.nix): its token lies in /etc/selfprivacy/cloudflared.env (root only), never on a command line, and
+    # the tunnel comes back after a restart. Nothing has to be installed on such a server.
+    SP_TUNNEL=0; [ "$CF_MODE" = named ] && box "systemctl cat selfprivacy-cloudflared.service >/dev/null 2>&1" && SP_TUNNEL=1
+    [ "$SP_TUNNEL" = 1 ] || { CF=$(ensure_on_box cloudflared cloudflared 0) || exit 1; }
     if [ "$CF_MODE" = named ]; then
       DOMAIN=$(need "$DOMAIN" --domain "custom domain (its zone must be on Cloudflare): ") || exit 2
       # HEADLESS / remotely-managed — NOTHING is typed on the box, no browser login on the box. You make
@@ -423,9 +427,19 @@ case "$METHOD" in
       CF_TUNNEL_TOKEN=$(need "$CF_TUNNEL_TOKEN" --cf-tunnel-token "") || exit 2
       # (FR162: pasted the whole install command instead? keep only its token — the word that starts with eyJ)
       case "$CF_TUNNEL_TOKEN" in *" "*) for w in $CF_TUNNEL_TOKEN; do case "$w" in eyJ*) CF_TUNNEL_TOKEN="$w";; esac; done;; esac
+      if [ "$SP_TUNNEL" = 1 ]; then
+        # the token goes over SSH on stdin into its root-only file; when the stick already brought this very token, nothing changes
+        if printf 'TUNNEL_TOKEN=%s\n' "$CF_TUNNEL_TOKEN" | box 'umask 077; mkdir -p /etc/selfprivacy; cat > /etc/selfprivacy/cloudflared.env.new; if cmp -s /etc/selfprivacy/cloudflared.env.new /etc/selfprivacy/cloudflared.env; then rm -f /etc/selfprivacy/cloudflared.env.new; systemctl is-active --quiet selfprivacy-cloudflared || systemctl restart selfprivacy-cloudflared; echo same; else mv /etc/selfprivacy/cloudflared.env.new /etc/selfprivacy/cloudflared.env; systemctl restart selfprivacy-cloudflared; echo new; fi' | grep -q same; then
+          msg "${G}✓ the server already holds this tunnel token (it came with the stick); its tunnel service is left as it is.${X}"
+        else msg "the tunnel token is on the server now (/etc/selfprivacy/cloudflared.env, root only); its tunnel service was restarted with it."; fi
+        _reg=""; for _ in $(seq 1 20); do box "systemctl is-active --quiet selfprivacy-cloudflared && journalctl -u selfprivacy-cloudflared --no-pager -n 200 2>/dev/null | grep -q 'Registered tunnel connection'" && { _reg=1; break; }; sleep 3; done
+        if [ -n "$_reg" ]; then msg "${G}✓ the tunnel runs as a service of the server (it comes back after a restart) and Cloudflare registered its connection.${X}"
+        else msg "${Y}the tunnel service did not connect to Cloudflare — a wrong or deleted token? ssh root@$IP journalctl -u selfprivacy-cloudflared${X}"; fail_later "cloudflared connector not connected"; fi
+      else
       install_service cloudflared-sp "$CF tunnel --no-autoupdate run --token $CF_TUNNEL_TOKEN"
       if box "systemctl is-active --quiet cloudflared-sp"; then msg "${G}✓ connector running on the box (headless — no box login).${X}"
       else msg "${Y}connector installed but not active yet — ssh root@$IP journalctl -u cloudflared-sp${X}"; fail_later "cloudflared connector not active"; fi
+      fi
       msg "In the Cloudflare dashboard add these ${B}Public Hostnames${X} to that tunnel, each → ${B}https://localhost:443${X} (origin: TLS ▸ No TLS Verify):"
       for s in "${SUBS[@]}"; do msg "   ${B}$s.$DOMAIN${X}"; done
       msg "${GR}(Adding a public hostname auto-creates its DNS CNAME in the zone — still no box access.)${X}"
