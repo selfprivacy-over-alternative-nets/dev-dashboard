@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# Tests the two halves of the self-installing stick (req 193) without a stick, a server or root:
+#   the writer   tools/install_lib.sh            sp_remaster_iso (… name=file), sp_write_block, sp_never_erase
+#   the stick    ../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/installer/sp-install.sh   (what the server runs from the stick)
+# on files: what is written after the image is found and read by the stick's installer (the credentials, for THIS key only), a used
+# stick holds no credential and is told apart, a stick without its block is refused; which disks the installer offers (fake lsblk:
+# never the stick, never a disk of the computer that wrote it, never a USB drive, never a memory card, never a small one), which one
+# its rule takes by itself (only, a serial number — never a name), that the chosen disk is looked at again before the erase, how it
+# takes an answer, and what dash reads from it (status, follow).
+#   bash tools/test_sp_install.sh [path-to-the-installer-iso]     (with the ISO: the same on the real image — it needs 1.5 GB in ~/.cache)
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/install_lib.sh"
+SPI=${SP_INSTALL_SH:-$HERE/../../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/installer/sp-install.sh}
+[ -f "$SPI" ] || { echo "no $SPI (SP_INSTALL_SH=<path to sp-install.sh>)"; exit 2; }
+bad=0; ok(){ echo "ok   $1"; }; fail(){ echo "FAIL $1"; bad=$((bad+1)); }
+T=$(mktemp -d "${TMPDIR:-/tmp}/sp-install-test.XXXX"); BIG=""; trap 'rm -rf "$T" $BIG' EXIT
+export SP_SUDO=""
+TOKEN="eyJ-not-a-real-token-0123456789abcdefghijklmnopqrstuvwxyz"; PSK='pa ss\word=with"odd$chars'
+
+# the stick's installer, with its functions only (its last lines — the subcommands — cut off), on test folders
+sed '/^case "\${1:-}" in$/,$d' "$SPI" > "$T/spi-lib.sh"
+spi(){   # <stick dir> <run dir> <boot dev file> <shell code>: run code inside the installer's functions
+  ( export SP_STICK_DIR="$1" SP_RUN_DIR="$2" SP_BOOT_DEV="$3" SP_SYS="$T/sys" SP_LIST_PAUSE=0; mkdir -p "$2"; : >> "$2/log"; . "$T/spi-lib.sh"; eval "$4" ) 2>&1
+}
+
+mkstick(){   # <dir> <iso>: a small image + key + /sp files → $dir/{key.pub,sp/,keyed.iso,stick}
+  local d="$1" iso="$2"
+  mkdir -p "$d/sp"
+  printf 'ssh-ed25519 AAAATEST%s test@example\n' "$(basename "$d")" > "$d/key.pub"
+  printf 'example.org\n' > "$d/sp/domain"; printf 'only\n' > "$d/sp/disk"; printf 'SERIAL-OF-THE-WRITER\nwwn-of-the-writer\n' > "$d/sp/never-erase"
+  printf 'CF_TUNNEL_TOKEN WIFI_SSID WIFI_PSK\n' > "$d/sp/secrets"; cp "$d/key.pub" "$d/sp/authorized_keys"
+  sp_remaster_iso "$iso" "$d/key.pub" "$d/keyed.iso" "domain=$d/sp/domain" "disk=$d/sp/disk" "never-erase=$d/sp/never-erase" "secrets=$d/sp/secrets" >/dev/null || return 1
+  cp "$d/keyed.iso" "$d/stick"
+}
+
+# ── 1. the image carries what the stick was given ─────────────────────────────────────────────────────────────────────────────
+echo hello > "$T/f"; sp_xorriso -outdev "$T/small.iso" -map "$T/f" /f >/dev/null 2>&1
+if mkstick "$T/a" "$T/small.iso" && sp_xorriso -indev "$T/a/keyed.iso" -osirrox on -extract /sp "$T/a/got" >/dev/null 2>&1 \
+   && [ "$(cat "$T/a/got/domain")" = example.org ] && [ "$(cat "$T/a/got/disk")" = only ] && cmp -s "$T/a/got/authorized_keys" "$T/a/key.pub" \
+   && cmp -s "$T/a/got/never-erase" "$T/a/sp/never-erase" && cmp -s "$T/a/got/secrets" "$T/a/sp/secrets"; then
+  ok "re-mastering puts the key, the domain, the disk rule, the never-erase list and the credentials' names into /sp"
+else fail "re-master with name=file"; fi
+if sp_iso_has "$T/a/keyed.iso" /sp/domain && ! sp_iso_has "$T/a/keyed.iso" /sp/nope; then ok "sp_iso_has: a file that is there, and one that is not"; else fail "sp_iso_has"; fi
+if sp_remaster_iso "$T/small.iso" "$T/a/key.pub" "$T/x.iso" "domain=$T/missing" >/dev/null 2>&1; then fail "a missing file should fail the re-master"; else ok "re-mastering refuses a file that is not there"; fi
+
+# ── 2. the block after the image: written here, read by the stick's installer ────────────────────────────────────────────────
+blocktest(){   # <dir> <label>
+  local d="$1" l="$2" out size
+  out=$(spi "$d/sp" "$d/run0" "$d/stick" 'BLOCK=$(block_find) || BLOCK=""; echo "block=[$BLOCK]"')
+  [ "$out" = "block=[]" ] && ok "$l: a stick without its block is seen as incomplete" || fail "$l: no block → '$out'"
+  size=$(stat -c %s "$d/keyed.iso")
+  printf 'CF_TUNNEL_TOKEN=%s\nWIFI_SSID=%s\nWIFI_PSK=%s\n' "$TOKEN" "Home Wifi" "$PSK" | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null || { fail "$l: sp_write_block"; return; }
+  SP_SUDO= sp_verify_written "$d/keyed.iso" "$d/stick" >/dev/null 2>&1 && ok "$l: the image on the stick is untouched by its block" || fail "$l: the block damaged the image"
+  out=$(spi "$d/sp" "$d/run1" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; printf "%s|%s|%s|%s" "${BLOCK##* }" "$SECRET_CF_TUNNEL_TOKEN" "$SECRET_WIFI_SSID" "$SECRET_WIFI_PSK"')
+  [ "$out" = "fresh|$TOKEN|Home Wifi|$PSK" ] && ok "$l: the installer finds the block and reads the three credentials, character for character" || fail "$l: read back '$out'"
+  # the files it writes onto the server's disk
+  out=$(spi "$d/sp" "$d/run1" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt; secrets_apply >/dev/null; cat "$MNT/etc/selfprivacy/cloudflared.env"; stat -c %a "$MNT/etc/selfprivacy/cloudflared.env" "$MNT/etc/NetworkManager/system-connections/selfprivacy-wifi.nmconnection"; grep -E "^(ssid|psk)=" "$MNT/etc/NetworkManager/system-connections/selfprivacy-wifi.nmconnection"')
+  [ "$out" = "TUNNEL_TOKEN=$TOKEN"$'\n600\n600\n'"ssid=Home Wifi"$'\n''psk=pa ss\\word=with"odd$chars' ] && ok "$l: token file and wifi connection for the server, readable by root only (a backslash escaped)" || fail "$l: secrets_apply → '$out'"
+  # another install's key: refused
+  cp -r "$d/sp" "$d/sp-other"; printf 'ssh-ed25519 AAAAOTHER other@example\n' > "$d/sp-other/authorized_keys"
+  out=$(spi "$d/sp-other" "$d/run2" "$d/stick" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
+  case "$out" in *"belongs to another install"*"rc=1") ok "$l: a block written for another key is refused" ;; *) fail "$l: other key → '$out'" ;; esac
+  # a name the stick should hold but does not
+  cp -r "$d/sp" "$d/sp-more"; printf 'CF_TUNNEL_TOKEN WIFI_SSID WIFI_PSK\n' > "$d/sp-more/secrets"
+  printf 'WIFI_SSID=x\nWIFI_PSK=12345678\n' | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null
+  out=$(spi "$d/sp-more" "$d/run3" "$d/stick" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
+  case "$out" in *"does not hold CF_TUNNEL_TOKEN"*"rc=1") ok "$l: a credential that should be on the stick and is not: refused" ;; *) fail "$l: missing name → '$out'" ;; esac
+  grep -qaF "$TOKEN" "$d/stick" && fail "$l: writing the block again left the old token on the stick" || ok "$l: writing the block again leaves nothing of the old one"
+  # used: marked, no credential left
+  printf 'CF_TUNNEL_TOKEN=%s\nWIFI_SSID=%s\nWIFI_PSK=%s\n' "$TOKEN" "Home Wifi" "$PSK" | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null
+  out=$(spi "$d/sp" "$d/run4" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; stick_done; b=$(block_find); echo "now=${b##* } told=$(cat "$RUN/stick")"')
+  case "$out" in *"marked as used"*"now=done told=used") ok "$l: after the install the stick is marked as used (and dash is told so)" ;; *) fail "$l: stick_done → '$out'" ;; esac
+  # a stick that cannot be written (read-only): its credentials stay — said loudly, and dash is told
+  cp "$d/stick" "$d/stick-ro"; printf 'CF_TUNNEL_TOKEN=%s\nWIFI_SSID=%s\nWIFI_PSK=%s\n' "$TOKEN" "Home Wifi" "$PSK" | sp_write_block "$d/stick-ro" "$size" "$d/key.pub" >/dev/null; chmod a-w "$d/stick-ro"
+  out=$(spi "$d/sp" "$d/run4b" "$d/stick-ro" 'BLOCK=$(block_find); secrets_load >/dev/null; stick_done; echo "told=$(cat "$RUN/stick")"')
+  chmod u+w "$d/stick-ro"; rm -f "$d/stick-ro"
+  case "$out" in *"WARNING: the stick could not be written"*"told=kept") ok "$l: a stick that cannot be wiped says so (stick=kept)" ;; *) fail "$l: read-only stick → '$out'" ;; esac
+  if grep -qaF "$TOKEN" "$d/stick" || grep -qaF "Home Wifi" "$d/stick" || grep -qaF 'pa ss' "$d/stick"; then fail "$l: a used stick still holds a credential"; else ok "$l: a used stick holds none of the credentials"; fi
+  SP_SUDO= sp_verify_written "$d/keyed.iso" "$d/stick" >/dev/null 2>&1 && ok "$l: … and its image is still intact" || fail "$l: marking damaged the image"
+  # no credentials at all: the block is still there (an empty one), and loads
+  cp "$d/keyed.iso" "$d/stick0"; : | sp_write_block "$d/stick0" "$size" "$d/key.pub" >/dev/null
+  cp -r "$d/sp" "$d/sp-none"; printf '\n' > "$d/sp-none/secrets"
+  out=$(spi "$d/sp-none" "$d/run5" "$d/stick0" 'BLOCK=$(block_find); secrets_load; echo "kind=${BLOCK##* } token=[${SECRET_CF_TUNNEL_TOKEN:-}]"')
+  [ "$out" = "kind=fresh token=[]" ] && ok "$l: a stick without credentials still carries its (empty) block" || fail "$l: empty block → '$out'"
+}
+blocktest "$T/a" "small image"
+ISO=${1:-}
+if [ -n "$ISO" ] && [ -f "$ISO" ]; then
+  BIG=$(mktemp -d "$HOME/.cache/sp-install-test.XXXX")     # 1.4 GB twice: on disk, not in /tmp (RAM)
+  if mkstick "$BIG/r" "$ISO"; then
+    sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/installer/sp-install.sh && sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/nixos/sp-box.nix \
+      && ok "real image: it carries the self-installer and the configuration for a real computer" || fail "real image: no installer/sp-install.sh or nixos/sp-box.nix in it (an older backend?)"
+    if sp_xorriso -indev "$BIG/r/keyed.iso" -osirrox on -extract /selfprivacy-config/installer/sp-install.sh "$BIG/in-image.sh" >/dev/null 2>&1 && cmp -s "$BIG/in-image.sh" "$SPI"; then
+      ok "real image: its sp-install.sh is the one tested here"; else echo "note  the image's sp-install.sh differs from $SPI (the image is older or newer than this checkout)"; fi
+    blocktest "$BIG/r" "real image"
+  else fail "re-master the real iso"; fi
+else echo "skip  the real-image tests (no ISO given)"; fi
+
+# ── 3. which disks the installer offers (fake lsblk / findmnt) ───────────────────────────────────────────────────────────────
+mkdir -p "$T/bin"
+cat > "$T/disks.tsv" <<'EOT'
+sda	disk	15000000000	usb	1	0	USBSTICK1	-	Generic	Flash Disk	iso9660	nixos-minimal
+sda1	part	1400000000	-	1	0	-	-	-	-	iso9660	nixos-minimal
+nvme0n1	disk	500107862016	nvme	0	0	NVME-SERIAL-1	eui.0001	-	Fast SSD 500	-	-
+nvme0n1p1	part	536870912	-	0	0	-	-	-	-	vfat	EFI
+nvme0n1p2	part	499000000000	-	0	0	-	-	-	-	ntfs	Windows
+sdb	disk	2000398934016	usb	0	0	BACKUP-SERIAL	-	WD	Elements	-	-
+sdb1	part	2000000000000	-	0	0	-	-	-	-	ext4	backups
+sdc	disk	256060514304	sata	0	0	SERIAL-OF-THE-WRITER	-	ATA	Laptop SSD	-	-
+sdd	disk	256060514304	sata	0	0	OTHER	wwn-of-the-writer	ATA	Laptop SSD 2	-	-
+mmcblk0	disk	7948206080	mmc	0	0	MMC1	-	-	eMMC 8G	-	-
+mmcblk1	disk	512000000000	mmc	0	0	CARD1	-	-	SD Card 512G	-	-
+sr0	rom	1073741312	sata	1	0	-	-	HL	DVD	-	-
+sde	disk	256060514304	sata	0	1	RO1	-	ATA	Locked	-	-
+loop0	loop	1300000000	-	0	1	-	-	-	-	squashfs	-
+EOT
+cat > "$T/bin/lsblk" <<'EOT'
+#!/usr/bin/env bash
+# a stand-in for lsblk over disks.tsv: name type size tran rm ro serial wwn vendor model fstype label
+tsv="${FAKE_TSV:-$(dirname "$0")/../disks.tsv}"; cols=""; dev=""; nodeps=""; while [ $# -gt 0 ]; do case "$1" in
+  -o) cols=$2; shift 2 ;; -*) case "$1" in *d*) nodeps=1 ;; esac; shift ;; *) dev=${1#/dev/}; shift ;; esac; done
+awk -F'\t' -v cols="$cols" -v dev="$dev" -v nodeps="$nodeps" '
+  BEGIN { split("NAME TYPE SIZE TRAN RM RO SERIAL WWN VENDOR MODEL FSTYPE LABEL", h, " "); for (i in h) idx[h[i]] = i; n = split(cols, c, ",") }
+  { if (dev != "") { if (nodeps) { if ($1 != dev) next } else if (index($1, dev) != 1) next } else if (nodeps && $2 == "part") next
+    line = ""
+    for (i = 1; i <= n; i++) {
+      if (c[i] == "PATH") v = "/dev/" $1
+      else if (c[i] == "PKNAME") { v = ($2 == "part") ? $1 : ""; sub(/p?[0-9]+$/, "", v) }
+      else v = $(idx[c[i]])
+      if (v == "-") v = ""
+      line = line (i > 1 ? " " : "") v
+    }
+    print line }' "$tsv"
+EOT
+printf '#!/usr/bin/env bash\n[ "${*: -1}" = /iso ] && echo /dev/sda1\n' > "$T/bin/findmnt"; chmod +x "$T/bin/lsblk" "$T/bin/findmnt"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$T/bin/udevadm"; chmod +x "$T/bin/udevadm"
+mkdir -p "$T/sys/block/mmcblk0/device" "$T/sys/block/mmcblk1/device"; echo MMC > "$T/sys/block/mmcblk0/device/type"; echo SD > "$T/sys/block/mmcblk1/device/type"
+rows=$(PATH="$T/bin:$PATH" spi "$T/a/sp" "$T/run-d" "$T/a/stick" 'disk_rows')
+offered=$(printf '%s\n' "$rows" | awk -F'|' '$5 == "" { print $1 }' | tr '\n' ' ')
+[ "$offered" = "nvme0n1 " ] && ok "disks: only the server's internal disk is offered" || fail "disks: offered '$offered' — rows: $rows"
+why(){ printf '%s\n' "$rows" | awk -F'|' -v d="$1" '$1 == d { print $5 }'; }
+case "$(why sda)" in *"the stick this installer started from"*) ok "disks: the stick itself is never offered" ;; *) fail "disks: sda → '$(why sda)'" ;; esac
+case "$(why sdb)" in *"USB or removable"*) ok "disks: a USB drive (a backup drive) is never offered" ;; *) fail "disks: sdb → '$(why sdb)'" ;; esac
+case "$(why sdc)|$(why sdd)" in *"computer that wrote this stick"*"|"*"computer that wrote this stick"*) ok "disks: a disk of the computer that wrote the stick is never offered (by serial number, by WWN)" ;; *) fail "disks: sdc/sdd → '$(why sdc)|$(why sdd)'" ;; esac
+case "$(why mmcblk0)|$(why sde)" in *"too small"*"|read-only") ok "disks: too small, read-only: not offered" ;; *) fail "disks: mmcblk0/sde → '$(why mmcblk0)|$(why sde)'" ;; esac
+case "$(why mmcblk1)" in *"memory card"*) ok "disks: a memory card in a built-in reader (not USB, not 'removable') is never offered — built-in eMMC storage is not taken for one" ;; *) fail "disks: mmcblk1 → '$(why mmcblk1)'" ;; esac
+[ "$(printf '%s\n' "$rows" | awk -F'|' '$1 == "nvme0n1" { print $6 "|" $7 }')" = "NVME-SERIAL-1|eui.0001" ] && ok "disks: each row carries the disk's serial number and WWN" || fail "disks: serial columns → $rows"
+printf '%s\n' "$rows" | grep -q '^sr0\|^loop0' && fail "disks: a DVD drive or a loop device is listed" || ok "disks: DVD drives and loop devices are not listed"
+case "$(printf '%s\n' "$rows" | awk -F'|' '$1 == "nvme0n1" { print $4 }')" in *'ntfs "Windows"'*) ok "disks: what is on the disk now is shown (ntfs \"Windows\")" ;; *) fail "disks: holds → $rows" ;; esac
+view=$(PATH="$T/bin:$PATH" spi "$T/a/sp" "$T/run-d" "$T/a/stick" 'disk_rows | overview')
+case "$view" in *"> nvme0n1"*"465.8 GB"*"serial number NVME-SERIAL-1"*"- sda"*) ok "disks: the overview a person reads — the choice first (with its serial number), the others with their reason" ;; *) fail "overview: $view" ;; esac
+
+# ── 3b. which disk the stick's rule takes by itself, and the look right before the erase ──────────────────────────────────────
+rule(){ PATH="$T/bin:$PATH" spi "$T/a/sp" "$T/run-r" "$T/a/stick" "list_disks; RULE='$1'; r=\$(rule_row) && echo \"\${r%%|*}\" || echo none"; }
+[ "$(rule only)" = nvme0n1 ] && ok "rule only: the one internal disk is taken without a question" || fail "rule only → $(rule only)"
+[ "$(rule NVME-SERIAL-1)|$(rule eui.0001)" = "nvme0n1|nvme0n1" ] && ok "rule <serial number> (or WWN): that disk is taken without a question" || fail "rule serial → $(rule NVME-SERIAL-1)|$(rule eui.0001)"
+[ "$(rule nvme0n1)" = none ] && ok "rule <a name>: never — a name can be another disk at the next start (it asks)" || fail "rule by name → $(rule nvme0n1)"
+[ "$(rule BACKUP-SERIAL)|$(rule SERIAL-OF-THE-WRITER)|$(rule NOPE)|$(rule ask)" = "none|none|none|none" ] && ok "rule: a serial number of a disk that is not offered (USB, the writer's), an unknown one, ask → it asks" || fail "rule refusals → $(rule BACKUP-SERIAL)|$(rule SERIAL-OF-THE-WRITER)|$(rule NOPE)|$(rule ask)"
+sed 's/^sdc\tdisk\t256060514304\tsata\t0\t0\tSERIAL-OF-THE-WRITER/sdc\tdisk\t256060514304\tsata\t0\t0\tSECOND-INTERNAL/' "$T/disks.tsv" > "$T/two.tsv"
+[ "$(FAKE_TSV="$T/two.tsv" rule only)" = none ] && [ "$(FAKE_TSV="$T/two.tsv" rule SECOND-INTERNAL)" = sdc ] && ok "rule only with two internal disks: it asks; a serial number still names one of them" || fail "rule with two disks → $(FAKE_TSV="$T/two.tsv" rule only)|$(FAKE_TSV="$T/two.tsv" rule SECOND-INTERNAL)"
+: > "$T/none.tsv"
+out=$(FAKE_TSV="$T/none.tsv" PATH="$T/bin:$PATH" spi "$T/a/sp" "$T/run-n" "$T/a/stick" 'list_disks; echo "n=$(offered_n) offered=[$(offered)]"; cat "$RUN/disks"')
+case "$out" in "n=0 offered=[]"*"no disk in this computer that SelfPrivacy can go on"*) ok "no disk at all: nothing is offered" ;; *) fail "no disks → $out" ;; esac
+same(){ FAKE_TSV="$1" PATH="$T/bin:$PATH" spi "$T/a/sp" "$T/run-s" "$T/a/stick" "CHOSEN='$(printf '%s\n' "$rows" | awk -F'|' '$1 == "nvme0n1"')'; same_disk && echo same"; }
+[ "$(same "$T/disks.tsv" | tail -1)" = same ] && ok "before the erase: the chosen disk is still there, the same disk under its name → it goes on" || fail "same_disk → $(same "$T/disks.tsv")"
+sed 's/NVME-SERIAL-1/ANOTHER-DISK/' "$T/disks.tsv" > "$T/swap.tsv"
+case "$(same "$T/swap.tsv")" in *"now belongs to another disk"*"nothing erased"*) ok "before the erase: another disk under the chosen name (another serial number) → nothing erased" ;; *) fail "same_disk, swapped → $(same "$T/swap.tsv")" ;; esac
+grep -v '^nvme0n1' "$T/disks.tsv" > "$T/gone.tsv"
+case "$(same "$T/gone.tsv")" in *"is not there any more"*"nothing erased"*) ok "before the erase: the chosen disk gone → nothing erased" ;; *) fail "same_disk, gone → $(same "$T/gone.tsv")" ;; esac
+sed 's/^nvme0n1\tdisk\t500107862016\tnvme\t0\t0/nvme0n1\tdisk\t500107862016\tusb\t0\t0/' "$T/disks.tsv" > "$T/usb.tsv"
+case "$(same "$T/usb.tsv")" in *"nvme0n1 is a USB or removable drive"*"nothing erased"*) ok "before the erase: the chosen disk no longer one that may be erased → nothing erased" ;; *) fail "same_disk, not offered → $(same "$T/usb.tsv")" ;; esac
+
+# ── 4. the answer, the status, the log for dash ──────────────────────────────────────────────────────────────────────────────
+R="$T/run-a"; mkdir -p "$R"; printf '%s\n' "$rows" > "$R/rows"
+ans(){ PATH="$T/bin:$PATH" SP_STICK_DIR="$T/a/sp" SP_RUN_DIR="$R" bash "$SPI" answer "$1" 2>&1; echo "rc=$?"; }
+echo starting > "$R/state"
+case "$(ans nvme0n1)" in *"no disk is being asked for now"*"rc=2") ok "answer: only while the installer asks (else exit 2)" ;; *) fail "answer outside choose: $(ans nvme0n1)" ;; esac
+echo choose > "$R/state"
+case "$(ans sdb)" in *"sdb is a USB or removable drive"*"rc=1") ok "answer: a disk that is not offered is refused, with its reason (exit 1)" ;; *) fail "answer sdb: $(ans sdb)" ;; esac
+case "$(ans sda)" in *"never erased"*"rc=1") ok "answer: the stick itself is refused" ;; *) fail "answer sda: $(ans sda)" ;; esac
+case "$(ans nope)" in *"is not a disk of this computer — one of: nvme0n1"*"rc=1") ok "answer: an unknown name says which disks there are" ;; *) fail "answer nope: $(ans nope)" ;; esac
+[ ! -e "$R/choice" ] && ok "answer: nothing is chosen by a refused answer" || fail "a refused answer left a choice"
+case "$(ans BACKUP-SERIAL)" in *"sdb is a USB or removable drive"*"rc=1") ok "answer: a serial number of a disk that is not offered is refused, with its reason" ;; *) fail "answer BACKUP-SERIAL: $(ans BACKUP-SERIAL)" ;; esac
+[ ! -e "$R/choice" ] || fail "a refused serial number left a choice"
+case "$(ans NVME-SERIAL-1)" in "chosen: nvme0n1"*"rc=0") [ "$(cat "$R/choice")" = nvme0n1 ] && [ "$(cat "$R/choice-row")" = "$(printf '%s\n' "$rows" | awk -F'|' '$1 == "nvme0n1"')" ] && ok "answer: an offered disk is taken by its serial number (the disk as it was when chosen is kept, for the look before the erase)" || fail "choice files" ;; *) fail "answer NVME-SERIAL-1: $(ans NVME-SERIAL-1)" ;; esac
+rm -f "$R/choice" "$R/choice-row"
+case "$(ans /dev/nvme0n1)" in "chosen: nvme0n1"*"rc=0") [ "$(cat "$R/choice")" = nvme0n1 ] && ok "answer: an offered disk is taken (by name or /dev/ path)" || fail "choice file" ;; *) fail "answer nvme0n1: $(ans /dev/nvme0n1)" ;; esac
+echo "the detail" > "$R/detail"
+st=$(PATH="$T/bin:$PATH" SP_STICK_DIR="$T/a/sp" SP_RUN_DIR="$R" bash "$SPI" status)
+case "$st" in "state=choose"*"detail=the detail"*"domain=example.org"*"firmware="*"choice=nvme0n1") ok "status: state, detail, domain, firmware, choice" ;; *) fail "status: $st" ;; esac
+printf 'one\ntwo\nthree\n' > "$R/log"; echo installed > "$R/state"
+out=$(SP_RUN_DIR="$R" bash "$SPI" follow 2; echo "rc=$?")
+[ "$out" = "two"$'\n'"three"$'\n'"[sp-install] state=installed line=4"$'\n'"rc=0" ] && ok "follow: the log from a line on, then how it ended (for dash to go on from)" || fail "follow: $out"
+echo used > "$R/stick"; out=$(SP_RUN_DIR="$R" bash "$SPI" follow 4); rm -f "$R/stick"
+[ "$out" = "[sp-install] state=installed line=4 stick=used" ] && ok "follow: … and whether the stick was wiped" || fail "follow with stick: $out"
+echo failed > "$R/state"
+out=$(SP_RUN_DIR="$R" bash "$SPI" follow 4; echo "rc=$?")
+[ "$out" = "[sp-install] state=failed line=4"$'\n'"rc=1" ] && ok "follow: a failed install ends it with exit 1" || fail "follow failed: $out"
+out=$(SP_RUN_DIR="$R" bash "$SPI" run 2>&1; echo "rc=$?")
+case "$out" in *"root only"*"rc=1"|*"not the live installer from the stick"*"rc=1") ok "run: refused outside the live installer (nothing done)" ;; *) fail "run: $out" ;; esac
+
+# ── 5. this computer's own disks: never erased by a stick it wrote ───────────────────────────────────────────────────────────
+ne=$(PATH="$T/bin:$PATH" sp_never_erase /dev/sda | tr '\n' ' ')
+case " $ne" in *" BACKUP-SERIAL "*" NVME-SERIAL-1 "*" SERIAL-OF-THE-WRITER "*) case " $ne" in *" USBSTICK1 "*) fail "never-erase lists the stick itself" ;; *) ok "never-erase: the serial numbers of every disk here but the stick" ;; esac ;; *) fail "never-erase: '$ne'" ;; esac
+printf 'sda\tdisk\t15000000000\tusb\t1\t0\tUSBSTICK1\t-\tGeneric\tFlash Disk\t-\t-\nsdb\tdisk\t256060514304\tsata\t0\t0\tWD 12 34\t-\tATA\tSpaced\t-\t-\nsdc\tdisk\t256060514304\tsata\t0\t0\t-\t-\tATA\tNameless\t-\t-\nzram0\tdisk\t8000000000\t-\t0\t0\t-\t-\t-\t-\t-\t-\n' > "$T/odd.tsv"
+ne=$(FAKE_TSV="$T/odd.tsv" PATH="$T/bin:$PATH" sp_never_erase /dev/sda 2>"$T/ne.err")
+[ "$ne" = "WD 12 34" ] && ok "never-erase: a serial number with spaces stays one line (as the stick's installer reads it)" || fail "never-erase, spaces: '$ne'"
+printf 'WD 12 34\n' > "$T/a/sp-odd-ne"; out=$(FAKE_TSV="$T/odd.tsv" PATH="$T/bin:$PATH" SP_STICK_DIR="$T/a/sp" spi "$T/a/sp" "$T/run-o" "$T/a/stick" 'SP='"$T"'/spx; mkdir -p "$SP"; cp '"$T"'/a/sp-odd-ne "$SP/never-erase"; disk_rows' | awk -F'|' '$1 == "sdb" { print $5 }')
+case "$out" in *"computer that wrote this stick"*) ok "never-erase: … and the installer recognises that disk by it" ;; *) fail "never-erase, spaces, on the stick: '$out'" ;; esac
+grep -q "/dev/sdc of this computer has no serial number" "$T/ne.err" && ! grep -q zram "$T/ne.err" && ok "never-erase: a disk without a serial number is named (the stick cannot recognise it) — memory disks are not" || fail "never-erase, no serial: $(cat "$T/ne.err")"
+[ "$(FAKE_TSV="$T/odd.tsv" PATH="$T/bin:$PATH" sp_disk_ident /dev/sdb)" != "$(FAKE_TSV="$T/odd.tsv" PATH="$T/bin:$PATH" sp_disk_ident /dev/sdc)" ] && [ -n "$(PATH="$T/bin:$PATH" sp_disk_ident /dev/sda)" ] && ok "the stick to write: another drive at the same name is told apart (serial number, size, model)" || fail "sp_disk_ident"
+sys=$(sp_system_disks); if [ -n "$sys" ]; then bads=""; for x in $sys; do [ -b "$x" ] || bads=1; done; [ -z "$bads" ] && ok "this computer's own disks are found (never a stick to write): $(echo $sys)" || fail "sp_system_disks: $sys"; else echo "skip  sp_system_disks (no block device under / here)"; fi
+
+# ── 6. a stick written before and never used: nothing of that install stays on it ─────────────────────────────────────────────
+head -c $((70 * 1024 * 1024)) /dev/zero > "$T/pad"; sp_xorriso -outdev "$T/old.iso" -map "$T/f" /f -map "$T/pad" /pad >/dev/null 2>&1; rm -f "$T/pad"
+if [ -s "$T/old.iso" ]; then
+  again(){   # <wipe?>: the old stick (a bigger image, its block with a token), then written again with the small image
+    cp "$T/old.iso" "$T/reused"; printf 'CF_TUNNEL_TOKEN=%s\n' "$TOKEN" | sp_write_block "$T/reused" "$(stat -c %s "$T/old.iso")" "$T/a/key.pub" >/dev/null
+    [ -z "$1" ] || sp_wipe_old_block "$T/reused" >/dev/null
+    dd if="$T/a/keyed.iso" of="$T/reused" conv=notrunc status=none; : | sp_write_block "$T/reused" "$(stat -c %s "$T/a/keyed.iso")" "$T/a/key.pub" >/dev/null
+    grep -qaF "$TOKEN" "$T/reused" && echo there || echo gone
+  }
+  [ "$(again "")" = there ] && [ "$(again wipe)" = gone ] && ok "a stick written again: the unused credentials an earlier, bigger image left further up are wiped first" || fail "sp_wipe_old_block: without → $(again ""), with → $(again wipe)"
+  rm -f "$T/reused" "$T/old.iso"
+else fail "could not make the bigger old image"; fi
+echo; if [ "$bad" = 0 ]; then echo "all good"; else echo "$bad problem(s)"; fi; exit $(( bad > 0 ))

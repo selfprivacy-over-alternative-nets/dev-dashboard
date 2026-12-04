@@ -24,7 +24,7 @@ def view_cmd(cmd, nm):   # a catalog command as this view shows it: the transpor
 def matrix_cmds(cat, s, nm):   # this view's cells, as app.js cellCmd0 prints them: the setup's install, the make-reachable and the L3 cells
     setup, kind = s["id"], "vm" if s["method"] == "vm" else "box"
     ins = next(e for e in cat["installs"] if e["id"] == next(m["install"] for m in cat["setup_map"]["methods"] if m["id"] == s["method"]))
-    install = ins["cmd_template"].replace("{setup}", setup).replace("{wifi}", (ins.get("wifi_args") or "") if s.get("target_wifi") else "")
+    install = ins["cmd_template"].replace("{setup}", setup).replace("{wifi}", (ins.get("wifi_args_by_setup") or {}).get(setup, ins.get("wifi_args") or "") if s.get("target_wifi") else "")
     rch = next(e for e in cat["reaches"] if e["id"] == f"reach.portfwd-{nm}")
     reach = VM_REACH if kind == "vm" else view_cmd(rch["cmd_template"].replace("{setup}", setup), nm)
     row = next(r for r in cat["reach_rows"] if r["id"] == f"portfwd-{nm}")

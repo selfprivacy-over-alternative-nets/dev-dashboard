@@ -38,8 +38,15 @@ A step's dash commands (`cmd` / `cmdWhen`, FR152) are literal strings the fr152 
 FR163, via `checks/cf_step_cmds.py`) build from `catalog.json` the way the matrix does — never edit them by hand: change the catalog,
 re-run the scripts (each one's `--check` says whether the file is current; so does `./dash setups --check`). `catalog.json` is edited by
 hand: `tools/gen_catalog.py` is stale and would throw most of it away. On a USB stick the install step is ONE line that also makes the
-server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the tunnel token) is in the catalog entry's `asks`:
-dash asks it hidden — never put one on a command line or in a step's command.
+server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the tunnel token, the wifi's password) is in the catalog
+entry's `asks`: dash asks it hidden, or reads it from the user's KeePass database (`--keepass <file.kdbx>`: its password is asked once; an
+ask's `keepass` is the entry's title) — never put one on a command line or in a step's command.
+**The stick installs by itself (req 193): nothing is typed on the server.** `tools/e2e_install_usb.sh` puts the key, the domain, the disk
+rule (`--disk only|ask|<serial number>` — never a name like sda: names change between starts) and the serial numbers of this computer's disks into the image (`/sp/…`), and the credentials into one block
+after the image; the backend's `installer/sp-install.sh` (started by `nixos/sp-autoinstall.nix` in the live installer) erases the server's
+internal disk, installs `nixosConfigurations.selfprivacy-https` (`nixos/sp-box.nix`: the domain from a file, UEFI or BIOS), puts the
+credentials on the server's disk and overwrites the block with a "used" mark — a used stick holds no secret and never erases a disk again.
+The chain watches over SSH (`sp-install status|disks|answer|follow`), finds the installed server by the key, stamps and verifies it.
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
 month, the side it is for, ↗ its page) indented under it; a value is a provider (`vpn=pf-ovpn`, `vpn=v6-route64`; old level links are
@@ -63,6 +70,12 @@ the drive overview + confirm, the fresh key, the full command; req 192: the aske
 `python3 tools/test_verify_lan.py` (the USB install's verify on your home network, against a stand-in HTTPS server) and `bash tools/test_install_lib.sh <installer.iso>` (the image
 re-mastered with the key, the read-back verify, discovery by key, the pins from git). The installer's key module lives in the
 backend repo: `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/sp-install-key.nix`.
+The self-installing stick (req 193): `bash tools/test_sp_install.sh [<installer.iso>]` (no stick, no server, no root: the block after the
+image written here and read by the backend's `sp-install.sh`, a used stick, which disks are offered — fake lsblk —, the answer, the status)
+and, for real, `bash tools/test_usb_vm.sh --firmware bios|efi --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token]
+[--two-disks]` (a VirtualBox VM as the server, a complete run of the real chain for example.org; 20 to 50 minutes). A change in the backend
+reaches a real stick only once it is on the public repo's `main` (the image is built from `github:…?dir=backend`); the chain refuses an
+image without the self-installer before anything is erased.
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
 answers, the IPv6 way out, the box's tunnel, every decision of the level check, no address in the record).
 

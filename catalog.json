@@ -935,13 +935,27 @@
       ],
       "backend": "native",
       "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend",
-      "budget_s": 900,
-      "desc": "ONE chain per network variant (usb-0a: the cable into your router; usb-0d: wifi; usb-0c: cable + another wifi): the installer image from the public repo, with a FRESH key for this install, written to the stick you point at (shown with the other removable drives, confirmed by name) -> you boot+install it on the target -> the box is found by that key, stamped + verified. Every derived value is printed and recorded with the run (req 190).",
+      "budget_s": 3600,
+      "desc": "ONE chain per network variant (usb-0a: the cable into your router; usb-0d: wifi; usb-0c: cable + another wifi): the installer image from the public repo, with a FRESH key for this install, your domain and — in a block the installer wipes afterwards — the credentials the server needs (the wifi's password, the Cloudflare tunnel token), written to the stick you point at (shown with the other removable drives, confirmed by name) -> you start the server from the stick: it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server (req 193) -> the server is found by that key, stamped + verified. Every derived value is printed and recorded with the run (req 190).",
       "cwd": ".",
       "cmd": "tools/e2e_install_usb.sh",
-      "run": "# ONE-CHAIN usb install+verify. You give the stick (the path it is opened at on this computer) and your domain; the rest is\n# derived, offered or discovered and printed in full before anything runs (req 190):\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (usb-0d): add --wifi <SSID> (checked in range); cable + another wifi (usb-0c): --on usb-0c --wifi <SSID>.\n# The same, every value written out (what dash prints and records; pass any of these to skip its question):\n./dash run install.usb-0a --on usb-0a --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --key <SSH_KEY> --env USB_DEV=<USB_DEVICE> \\\n  --env USB_CONFIRMED=<USB_DEVICE> --env TRANSPORT=https --env ISO_FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default \\\n  --env FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend\n# And make it reachable at the end of the same run: add --reach <reach> [--name <name>] (req 192; e.g. --reach cloudflare --name buy:\n# dash asks for the tunnel token before the stick is written, then sets the tunnel up on the server it found).",
+      "run": "# ONE-CHAIN usb install+verify. You give the stick (the path it is opened at on this computer) and your domain; the rest is\n# derived, offered or discovered and printed in full before anything runs (req 190). The stick then installs by itself:\n# nothing is typed on the server (req 193).\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (usb-0d): add --wifi <SSID> (checked in range; its password is asked hidden and goes onto the stick);\n# cable + another wifi (usb-0c): --on usb-0c --wifi <SSID>.\n# Which of the SERVER's disks the stick erases: --disk only (the default: its one internal disk, shown on its screen for 30 s first)\n# | ask (you type which, here) | <the disk's serial number> (that disk, the same way; a name like sda is refused: it can be\n# another disk at the next start). Never a disk of this computer, never a USB drive or a memory card.\n# Your secrets from your KeePass database instead of one question each: --keepass <FILE.kdbx> (its password is asked once; the\n# entries \"Cloudflare tunnel token\" and \"Wifi <SSID>\", the value as the entry's password).\n# The same, every value written out (what dash prints and records; pass any of these to skip its question):\n./dash run install.usb-0a --on usb-0a --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env USB_DEV=<USB_DEVICE> --env USB_CONFIRMED=<USB_DEVICE> --env ISO_FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default \\\n  --env FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend\n# And make it reachable at the end of the same run: add --reach <reach> [--name <name>] (req 192; e.g. --reach cloudflare --name buy:\n# dash asks for the tunnel token before the stick is written; the stick carries it, the tunnel starts with the server, and dash\n# then proves that the server answers from the internet).",
       "cmd_template": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>{wifi}",
-      "wifi_args": " --wifi <SSID>"
+      "wifi_args": " --wifi <SSID>",
+      "wifi_args_by_setup": {
+        "usb-0c": " --on usb-0c --wifi <SSID>"
+      },
+      "asks": [
+        {
+          "env": "WIFI_PSK",
+          "when": "WIFI_SSID",
+          "what": "the wifi's password",
+          "check": "wpa_psk",
+          "keepass": "Wifi {WIFI_SSID}",
+          "why": "The password of the wifi the server joins (--wifi). The stick carries it to the server; the installer wipes it off the stick once the server has it.",
+          "prompt": "Password of that wifi (hidden): "
+        }
+      ]
     },
     {
       "id": "install.vm",
@@ -1070,9 +1084,9 @@
       "budget_s": 1200,
       "cwd": ".",
       "diagram": "flow.html#setup-map;reach=cloudflare;name=buy",
-      "desc": "Runs a headless Cloudflare named tunnel (its token from dash.cloudflare.com ▸ Networking ▸ Tunnels, asked hidden by dash — req 192) for the domain you bought (zone on Cloudflare); add the 5 public hostnames in the dashboard. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+      "desc": "Runs a headless Cloudflare named tunnel (its token from dash.cloudflare.com ▸ Networking ▸ Tunnels, asked hidden by dash — req 192) for the domain you bought (zone on Cloudflare); add the 5 public hostnames in the dashboard. On a server installed from a USB stick the tunnel is a service of its own system and its token came with the stick (req 193): this then checks it and proves the server answers from the internet. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
       "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method cloudflare --cf-named --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
-      "run": "# After installing the box (any box setup), make it reachable this way — dash asks for the tunnel token (hidden; never on a command line):\n./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>\n# A USB-stick install does it at the end of the same run (req 192):\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy",
+      "run": "# After installing the box (any box setup), make it reachable this way — dash asks for the tunnel token (hidden; never on a command line):\n./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>\n# A USB-stick install does it in the same run (req 192): the stick carries the token to the server (req 193), the tunnel starts with it:\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy\n# The token from your KeePass database (entry \"Cloudflare tunnel token\") instead of pasting it: add --keepass <FILE.kdbx>",
       "cmd_template": "./dash run reach.cloudflare-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
       "asks": [
         {
@@ -1080,7 +1094,8 @@
           "what": "the Cloudflare tunnel token",
           "check": "cf_tunnel_token",
           "why": "The tunnel token from step 1 (in KeePass; dash.cloudflare.com ▸ Networking ▸ Tunnels ▸ your tunnel: the eyJ… part of its install command).",
-          "prompt": "Cloudflare tunnel token (eyJ…, hidden — the whole install command is fine too): "
+          "prompt": "Cloudflare tunnel token (eyJ…, hidden — the whole install command is fine too): ",
+          "keepass": "Cloudflare tunnel token"
         }
       ]
     },

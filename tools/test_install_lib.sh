@@ -3,6 +3,7 @@
 # keeps its boot images; the read-back verify passes on a matching image and fails on one differing byte (on files, no sudo);
 # discovery finds the one host that accepts the key (ssh faked, neighbours faked); the stamp pins come from a directory's lock and
 # from the public repo (network).   bash tools/test_install_lib.sh [path-to-the-installer-iso]
+# (What the stick is given beyond the key, and its block after the image: tools/test_sp_install.sh.)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/install_lib.sh"
 bad=0; ok(){ echo "ok   $1"; }; fail(){ echo "FAIL $1"; bad=$((bad+1)); }
@@ -31,6 +32,17 @@ mkdir -p "$T/bin"; printf '#!/usr/bin/env bash\nfor a in "$@"; do [ "$a" = "root
 hit=$(PATH="$T/bin:$PATH" SP_SWEEP=0 SP_NEIGH_CMD="printf '10.9.9.8 dev eth0 lladdr aa:aa:aa:aa:aa:08 STALE\n10.9.9.9 dev eth0 lladdr aa:aa:aa:aa:aa:09 REACHABLE\n10.9.9.7 dev eth0  FAILED\n'" sp_discover_by_key "$T/key" 5)
 if [ "$hit" = "10.9.9.9 aa:aa:aa:aa:aa:09" ]; then ok "discovery: the one host that accepts the key, with its MAC"; else fail "discovery got '$hit'"; fi
 hit=$(PATH="$T/bin:$PATH" SP_SWEEP=0 SP_NEIGH_CMD="printf '10.9.9.8 dev eth0 lladdr aa:aa:aa:aa:aa:08 STALE\n'" sp_discover_by_key "$T/key" 1) && fail "discovery should give up" || ok "discovery: gives up after its time when no host accepts the key"
+# 3b. req 193: the same key opens the installer the stick started AND the server it installs — discovery tells them apart
+printf '#!/usr/bin/env bash\nhost=""; for a in "$@"; do case "$a" in root@*) host=${a#root@} ;; esac; done; cmd="${*: -1}"\ncase "$host:$cmd" in\n  10.9.9.8:*"/iso/sp/authorized_keys"*) exit 0 ;;\n  10.9.9.9:*"/etc/sp-installed"*) exit 0 ;;\n  10.9.9.8:true|10.9.9.9:true) exit 0 ;;\nesac\nexit 1\n' > "$T/bin/ssh"; chmod +x "$T/bin/ssh"
+NB="printf '10.9.9.8 dev eth0 lladdr aa:aa:aa:aa:aa:08 STALE\n10.9.9.9 dev eth0 lladdr aa:aa:aa:aa:aa:09 REACHABLE\n'"
+hit=$(PATH="$T/bin:$PATH" SP_SWEEP=0 SP_NEIGH_CMD="$NB" sp_sweep_by_key "$T/key" live)
+[ "$hit" = "10.9.9.8 aa:aa:aa:aa:aa:08" ] && ok "discovery (live): the installer the stick started, not the installed server" || fail "discovery live got '$hit'"
+hit=$(PATH="$T/bin:$PATH" SP_SWEEP=0 SP_NEIGH_CMD="$NB" sp_sweep_by_key "$T/key" installed)
+[ "$hit" = "10.9.9.9 aa:aa:aa:aa:aa:09" ] && ok "discovery (installed): the server the stick installed, not the installer" || fail "discovery installed got '$hit'"
+hit=$(PATH="$T/bin:$PATH" SP_SWEEP=0 SP_NEIGH_CMD="$NB" sp_sweep_by_key "$T/key" installed 10.9.9.8)
+[ "$hit" = "10.9.9.9 aa:aa:aa:aa:aa:09" ] && ok "discovery: an address to try first is only taken when it is what is looked for" || fail "discovery first-ip got '$hit'"
+hit=$(PATH="$T/bin:$PATH" SP_SWEEP=0 SP_NEIGH_CMD="$NB" sp_sweep_by_key "$T/key" live 10.9.9.8)
+[ "$hit" = "10.9.9.8 aa:aa:aa:aa:aa:08" ] && ok "discovery: … and taken at once when it is" || fail "discovery first-ip (hit) got '$hit'"
 # 4. the pins for the stamp
 p=$(sp_pins_from_flake "$HERE/../../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend")
 if echo "$p" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert set(d["pins"])=={"selfprivacy-api","nixpkgs"} and all(len(v)>=12 for v in d["pins"].values())' 2>/dev/null; then ok "pins from a directory's flake.lock"; else fail "pins dir: $p"; fi

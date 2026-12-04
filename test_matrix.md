@@ -151,23 +151,29 @@ check for that, so its preflight always refuses (printing the router setup). The
 ```
 
 USB stick (one chain, req 190: the installer image from the public repo, with a FRESH key for this install, written to the stick
-you point at — shown with the other removable drives and confirmed by name — → boot + install on the target → the server is found
-on your network by that key → stamp + verify). You give the stick's path (as opened on this computer) and your domain; everything
-else is derived and printed in full before anything runs, and recorded with the run:
+you point at — shown with the other removable drives and confirmed by name — → you start the server from the stick and it installs
+SelfPrivacy for your domain BY ITSELF, nothing is typed on the server (req 193) → the server is found on your network by that key →
+stamp + verify). You give the stick's path (as opened on this computer) and your domain; everything else is derived and printed in
+full before anything runs, and recorded with the run:
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN>
 ```
 And make it reachable in the same run (req 192): add the route — dash asks its secrets hidden before the stick is written (Cloudflare: the
-tunnel token), then sets the route up on the server it found, with this install's key (recorded as its own run):
+tunnel token); the stick carries them to the server (req 193: the tunnel starts with it, and the installer wipes them off the stick),
+then dash checks the route on the server it found, with this install's key (recorded as its own run):
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy
 ```
-usb-0d (the server on wifi afterwards): add `--wifi <SSID>` (checked in range); usb-0c (cable + another wifi): `--on usb-0c
---wifi <SSID>`. The USB chain writes no wifi config, so set the server's wifi up by hand during the install. The same line with
-every value written out (what dash prints and records; pass any of them to skip its question):
+usb-0d (the server on wifi afterwards): add `--wifi <SSID>` (checked in range; its password is asked hidden and goes onto the stick);
+usb-0c (cable + another wifi): `--on usb-0c --wifi <SSID>`. Which of the server's disks the stick erases: `--disk only` (the default:
+its one internal disk, shown on its screen for 30 s first) | `ask` (you type which, on this computer) | `<its serial number>` (that
+disk, the same way; a name like `sda` is refused — it can be another disk at the next start). Your secrets from
+your KeePass database instead of one question each: `--keepass <FILE.kdbx>` (its password is asked once; the entries *Cloudflare tunnel
+token* and *Wifi <SSID>*, the value as the entry's password). The same line with every value written out (what dash prints and
+records; pass any of them to skip its question):
 ```sh
-./dash run install.usb-0a --on usb-0a --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --key <SSH_KEY> \
-  --env USB_DEV=/dev/sdX --env USB_CONFIRMED=/dev/sdX --env TRANSPORT=https \
+./dash run install.usb-0a --on usb-0a --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> \
+  --env TRANSPORT=https --env USB_DEV=/dev/sdX --env USB_CONFIRMED=/dev/sdX \
   --env ISO_FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default \
   --env FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend
 ```

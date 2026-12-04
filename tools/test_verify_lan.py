@@ -4,7 +4,7 @@ stand-in server on this computer: a self-signed certificate like the box's (SAN 
 /graphql that wants the token. Passes for the right domain and token; fails when the server was built for another name (the domain
 never reached the install), when the token is wrong, or when nothing answers. Needs openssl and curl; no root, no network.
   python3 tools/test_verify_lan.py"""
-import http.server, json, os, ssl, subprocess, sys, tempfile, threading
+import http.server, json, os, ssl, subprocess, sys, tempfile, threading, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERIFY = os.path.join(HERE, "verify_install_native_ethernet.py")
@@ -65,6 +65,17 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a server built for another name (example.com) → FAIL: the domain did not reach the install", rc == 1 and "did not reach the install" in out, out)
     rc, out = verify("example.org", good.server_address[1], token="w" * 64)
     check("a wrong token → FAIL", rc == 1 and "FAIL token accepted" in out.replace("\033[31m", "").replace("\033[0m", ""), out)
+    # the chain's way: the token in the environment, on no command line (a stand-in curl writes its own command lines down)
+    wrap = os.path.join(tmp, "bin"); os.makedirs(wrap)
+    with open(os.path.join(wrap, "curl"), "w") as f:
+        f.write('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/argv.log"\nexec "%s" "$@"\n' % (tmp, shutil.which("curl")))
+    os.chmod(os.path.join(wrap, "curl"), 0o755)
+    r = subprocess.run([sys.executable, VERIFY, "--transport", "https-lan", "--domain", "example.org", "--lan-ip", "127.0.0.1",
+                        "--lan-port", str(good.server_address[1])], capture_output=True, text=True, timeout=120,
+                       env={**os.environ, "SP_API_TOKEN": TOKEN, "PATH": wrap + os.pathsep + os.environ["PATH"]})
+    check("the token given in the environment (SP_API_TOKEN) → VERIFIED", r.returncode == 0 and "VERIFIED" in r.stdout and "token=<64 chars>" in r.stdout, r.stdout)
+    argv = open(os.path.join(tmp, "argv.log")).read() if os.path.exists(os.path.join(tmp, "argv.log")) else ""
+    check("…and it is on none of curl's command lines (curl reads the header from its input)", "graphql" in argv and TOKEN not in argv, argv)
     port = good.server_address[1]
     good.shutdown(); good.server_close()
     rc, out = verify("example.org", port)

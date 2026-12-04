@@ -13776,7 +13776,7 @@
                 "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach cloudflare --name buy"
               ],
               "0d": [
                 "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
@@ -14219,7 +14219,7 @@
                 "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach cloudflare --name buy"
               ],
               "0d": [
                 "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
@@ -14548,7 +14548,7 @@
                 "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach cloudflare --name trycf"
               ],
               "0d": [
                 "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
@@ -14965,7 +14965,7 @@
                 "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach cloudflare --name trycf"
               ],
               "0d": [
                 "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
@@ -15441,7 +15441,7 @@
           "usb": {
             "net": {
               "0a": "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org",
-              "0c": "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID>",
+              "0c": "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID>",
               "0d": "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID>"
             }
           },
@@ -16704,7 +16704,7 @@
           "usb": {
             "net": {
               "0a": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>",
-              "0c": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID>",
+              "0c": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID>",
               "0d": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID>"
             }
           },

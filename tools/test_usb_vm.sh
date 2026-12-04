@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# The USB-stick install (req 193), run for real against a VirtualBox VM that stands in for the SERVER — a complete run from
+# nothing: the real chain (tools/e2e_install_usb.sh) writes the stick's image to a file, the VM gets that file as its first
+# disk and a blank second disk, starts from the "stick" and installs SelfPrivacy for example.org BY ITSELF; the chain finds it by
+# the key, follows the install, finds the installed server, stamps it and verifies it on the (host-only) network. Then this
+# test looks at what the chain cannot see: the used stick (marked, no credential on it, image intact), the server without the
+# stick after a power cycle, and that the used stick erases nothing on another computer.
+#
+#   bash tools/test_usb_vm.sh --firmware bios|efi --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir, for the stamp's pins>
+#                             [--token]       a (fake) Cloudflare tunnel token goes onto the stick: it must end up on the server's disk,
+#                                             root-only, and the chain must report that the tunnel did not connect (its only failure)
+#                             [--two-disks]   the VM has two internal disks: the stick is written for the serial number of the first
+#                                             (TARGET_DISK=<serial number>) and takes that one by itself, whatever its name is this start
+#                             [--screen-answer]  with --two-disks: the stick is told `only`, finds two disks and asks; nobody types at the
+#                                             chain (no terminal) — the answer (a name) comes from elsewhere, as from the server's screen
+#                             [--tag <name>]  names the VM and the work folder (default: the firmware), so two runs can go side by side
+#                             [--keep]        leave the VM and its disks (default: removed at the end)
+# Not through dash: no record is written. The domain is example.org, never yours. It takes 20 to 50 minutes and about 12 GB under
+# ~/.cache/sp-usb-vm/<firmware>/ (images live on disk, not in /tmp).
+# The host-only network needs VirtualBox's DHCP server (VBoxManage list dhcpservers); the VM's first card is NAT (the internet).
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/install_lib.sh"
+FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; TWO=""; KEEP=""; SCREEN=""; TAG=""
+while [ $# -gt 0 ]; do case "$1" in
+  --firmware) FW=$2; shift 2 ;; --iso) ISO=$2; shift 2 ;; --hostonly) NET=$2; shift 2 ;; --flake) FLAKE=$2; shift 2 ;;
+  --token) TOKEN=1; shift ;; --two-disks) TWO=1; shift ;; --keep) KEEP=1; shift ;; --screen-answer) SCREEN=1; shift ;; --tag) TAG=$2; shift 2 ;;
+  __boot) MODE=boot; STICK=$2; shift 2 ;;
+  *) echo "unknown argument: $1"; exit 2 ;;
+esac; done
+case "$FW" in bios|efi) ;; *) echo "--firmware bios|efi is required"; exit 2 ;; esac
+[ -f "$ISO" ] || { echo "--iso <installer.iso> is required (the image built from the backend: nix build <backend>#packages.x86_64-linux.default)"; exit 2; }
+[ -n "$NET" ] && VBoxManage list hostonlyifs | grep -qx "Name: *$NET" || { echo "--hostonly <vboxnetN> is required (VBoxManage list hostonlyifs)"; exit 2; }
+[ -f "$FLAKE/flake.lock" ] || { echo "--flake <the backend directory the image was built from> is required (its flake.lock gives the stamp's pins)"; exit 2; }
+PREFIX=$(VBoxManage list hostonlyifs | awk -v n="$NET" '$1 == "Name:" { f = ($2 == n) } f && $1 == "IPAddress:" { print $2 }' | cut -d. -f1-3)   # (from VirtualBox: the interface has no address while no VM uses it)
+[ -n "$PREFIX" ] || { echo "VirtualBox knows no IPv4 address for $NET (VBoxManage list hostonlyifs)"; exit 2; }
+TAG=${TAG:-$FW}; [[ "$TAG" =~ ^[A-Za-z0-9-]+$ ]] || { echo "--tag: letters, digits and - only"; exit 2; }
+[ -z "$SCREEN" ] || [ -n "$TWO" ] || { echo "--screen-answer goes with --two-disks"; exit 2; }
+VM="sp-usb-test-$TAG"; WORK="$HOME/.cache/sp-usb-vm/$TAG"
+SSHO="-o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=6"
+FAKE_TOKEN="eyJhIjoidGVzdC1vbmx5IiwidCI6Im5vdC1hLXJlYWwtdHVubmVsIiwicyI6InRlc3Qtb25seS1ub3QtYS1zZWNyZXQifQ"   # {"a":"test-only","t":"not-a-real-tunnel","s":"test-only-not-a-secret"}
+export SP_NEIGH_CMD="ip neigh | grep ' dev $NET '" SP_SWEEP_NETS="$PREFIX"   # the chain looks on the host-only network only
+bad=0; ok(){ echo "ok   $1"; }; fail(){ echo "FAIL $1"; bad=$((bad+1)); }
+vb(){ VBoxManage "$@"; }
+vm_state(){ vb showvminfo "$VM" --machinereadable 2>/dev/null | sed -n 's/^VMState="\(.*\)"/\1/p'; }
+vm_off(){ vb controlvm "$VM" acpipowerbutton >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do [ "$(vm_state)" = poweroff ] && return 0; sleep 2; done
+  vb controlvm "$VM" poweroff >/dev/null 2>&1 || true; sleep 3; }
+vm_gone(){ if vb showvminfo "$VM" >/dev/null 2>&1; then vb controlvm "$VM" poweroff >/dev/null 2>&1 || true; sleep 2; vb unregistervm "$VM" --delete >/dev/null 2>&1 || true; fi
+  local m; for m in "$WORK/stick.vdi" "$WORK/target.vdi" "$WORK/target2.vdi" "$WORK/blank.vdi"; do vb closemedium disk "$m" --delete >/dev/null 2>&1 || true; rm -f "$m"; done; }
+pull_stick(){ vb storageattach "$VM" --storagectl SATA --port 0 --device 0 --medium none; }
+vb_serial(){   # <vdi>: the serial number VirtualBox gives that disk in the VM — "VB", the first 8 hex digits of its UUID, "-", its last 4 bytes backwards
+  local u l; u=$(vb showmediuminfo disk "$1" | awk '$1 == "UUID:" { print $2 }'); l=${u: -8}
+  printf 'VB%s-%s%s%s%s\n' "${u%%-*}" "${l:6:2}" "${l:4:2}" "${l:2:2}" "${l:0:2}"
+}
+
+if [ "${MODE:-}" = boot ]; then   # (called by the chain once the stick's image is written: the VM starts from it)
+  vb convertfromraw "$STICK" "$WORK/stick.vdi" --format VDI >/dev/null || exit 1
+  vb createvm --name "$VM" --ostype Linux_64 --register --basefolder "$WORK/vm" >/dev/null || exit 1
+  vb modifyvm "$VM" --memory 4096 --cpus 4 --firmware "$FW" --nic1 nat --nic2 hostonly --hostonlyadapter2 "$NET" \
+    --boot1 disk --boot2 none --boot3 none --boot4 none --audio-driver none --graphicscontroller vmsvga --vram 16 --rtc-use-utc on || exit 1
+  vb storagectl "$VM" --name SATA --add sata --controller IntelAhci --portcount 4 || exit 1
+  vb storageattach "$VM" --storagectl SATA --port 0 --device 0 --type hdd --medium "$WORK/stick.vdi" --hotpluggable on || exit 1   # the "stick": first, and it can be pulled
+  vb storageattach "$VM" --storagectl SATA --port 1 --device 0 --type hdd --medium "$WORK/target.vdi" || exit 1
+  [ -z "$TWO" ] || vb storageattach "$VM" --storagectl SATA --port 2 --device 0 --type hdd --medium "$WORK/target2.vdi" || exit 1
+  vb startvm "$VM" --type headless >/dev/null || exit 1
+  echo "   (test: the VM $VM starts from the stick's image — $FW, 4096 MiB, a blank 40 GB disk$( [ -z "$TWO" ] || echo " and a blank 20 GB disk"))"
+  exit 0
+fi
+
+echo "== the USB-stick install against a VirtualBox VM as the server: $FW$( [ -z "$TOKEN" ] || echo ", with a (fake) tunnel token")$( [ -z "$TWO" ] || echo ", two internal disks") =="
+vb list dhcpservers | grep -q "HostInterfaceNetworking-$NET" || { echo "no DHCP server on $NET (VBoxManage dhcpserver add --interface=$NET …)"; exit 2; }
+vm_gone; rm -rf "$WORK"; mkdir -p "$WORK"
+ssh-keygen -q -t ed25519 -N "" -C "sp-usb-test $FW" -f "$WORK/key"
+ssh-keygen -q -t ed25519 -N "" -C "another key" -f "$WORK/other"
+# the server's disks exist before the stick is written: the first one's serial number is what a stick can be written for
+vb createmedium disk --filename "$WORK/target.vdi" --size 40000 --format VDI >/dev/null || exit 1
+[ -z "$TWO" ] || vb createmedium disk --filename "$WORK/target2.vdi" --size 20000 --format VDI >/dev/null || exit 1
+SER1=$(vb_serial "$WORK/target.vdi"); [[ "$SER1" =~ ^VB[0-9a-f]{8}-[0-9a-f]{8}$ ]] || { echo "could not work out the first disk's serial number ('$SER1')"; exit 2; }
+SER2=""; [ -z "$TWO" ] || SER2=$(vb_serial "$WORK/target2.vdi")
+READY="$WORK/stick-ready.sh"
+printf '#!/usr/bin/env bash\nexec bash %q --firmware %q --iso %q --hostonly %q --flake %q --tag %q %s __boot "$1"\n' "$HERE/test_usb_vm.sh" "$FW" "$ISO" "$NET" "$FLAKE" "$TAG" "$( [ -z "$TWO" ] || echo --two-disks)" > "$READY"; chmod +x "$READY"
+t0=$(date +%s)
+( export DOMAIN=example.org TRANSPORT=https KEY="$WORK/key" ISO="$ISO" FLAKE="$FLAKE" SP_STICK_FILE="$WORK/stick.img" SP_STICK_READY="$READY" SP_CACHE="$WORK/cache"
+  [ -z "$TOKEN" ] || export CF_TUNNEL_TOKEN="$FAKE_TOKEN"
+  [ -z "$TWO" ] || [ -n "$SCREEN" ] || export TARGET_DISK="$SER1"     # (given before the server ever started: its 40 GB disk, by serial number — its name differs from start to start)
+  exec bash "$HERE/e2e_install_usb.sh" ) > "$WORK/chain.log" 2>&1 < /dev/null &
+CH=$!
+tail -n +1 -f "$WORK/chain.log" --pid=$CH 2>/dev/null | sed -u 's/\r/\n/g' | grep --line-buffered -v '^[0-9]* bytes .* copied\|^$' &
+pulled=""; answered=""
+while kill -0 "$CH" 2>/dev/null; do
+  if [ -z "$pulled" ] && grep -q "PULL THE STICK OUT" "$WORK/chain.log"; then pulled=1; sleep 5; pull_stick && echo "   (test: the stick is pulled out of the running VM)"; fi
+  if [ -n "$SCREEN" ] && [ -z "$answered" ] && grep -q "of the disk to ERASE and put SelfPrivacy on" "$WORK/chain.log"; then answered=1; sleep 12   # (the chain has waited a while)
+    lip=$(sed -n 's/.*found: the installer runs on the server at root@\([0-9.]*\).*/\1/p' "$WORK/chain.log" | tail -1)
+    rows=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$lip" 'sp-install disks' 2>/dev/null)
+    stick=$(printf '%s\n' "$rows" | awk '/the stick this installer started from/ { print $2; exit }')
+    good=$(printf '%s\n' "$rows" | awk -v s="serial number $SER1 " '$1 == ">" && index($0, s) { print $2; exit }')   # the 40 GB disk's name THIS start (VirtualBox's BIOS starts from that disk only)
+    out=$(timeout 60 ssh -n -i "$WORK/key" $SSHO "root@$lip" "sp-install answer sdz; sp-install answer $stick; sp-install answer $good" 2>&1 | tr '\n' '|')
+    echo "   (test: answered as from the server's screen — a disk that is not there, the stick ($stick), then $good: $out)"; printf '%s\n%s\n%s\n' "$out" "$stick" "$good" > "$WORK/screen-answer.txt"
+  fi
+  sleep 3
+done
+wait "$CH"; rc=$?; sleep 1
+echo; echo "== the chain ended with exit $rc after $(( ($(date +%s) - t0) / 60 )) min; now what the chain cannot see =="
+log="$WORK/chain.log"
+IP=$(sed -n 's/^\[dash-found\] IP=\([0-9.]*\).*/\1/p' "$log" | tail -1)
+box(){ timeout 60 ssh -n -i "$WORK/key" $SSHO "root@$IP" "$@" 2>/dev/null; }
+
+if [ -n "$TOKEN" ]; then
+  if [ "$rc" = 1 ] && grep -q "the tunnel did not connect to Cloudflare" "$log" && grep -q "== 9. the Cloudflare tunnel" "$log"; then ok "chain: everything passed up to the tunnel, and the fake token is reported as not connecting (exit 1)"
+  else fail "chain with a fake token: exit $rc (expected 1, at the tunnel step)"; fi
+else
+  [ "$rc" = 0 ] && ok "chain: exit 0" || fail "chain: exit $rc"
+fi
+grep -q "verified: .* holds the image byte for byte" "$log" && ok "chain: the stick's image read back" || fail "chain: no read-back verify"
+grep -q "found: the installer runs on the server at root@$PREFIX\." "$log" && ok "chain: the live installer found by the key" || fail "chain: live installer not found"
+if [ -n "$SCREEN" ]; then
+  grep -q "the server has more than one internal disk: the stick cannot choose by itself" "$log" && grep -q "(answered on the server's screen)" "$log" && ok "chain: told 'only', the stick found two internal disks and asked; the answer came from elsewhere and the chain went on" || fail "chain: the 'only' rule with two disks"
+  { read -r out; read -r stick; read -r good; } < "$WORK/screen-answer.txt" 2>/dev/null || out=""
+  case "$out" in *"'sdz' is not a disk of this computer"*"$stick is the stick this installer started from"*"chosen: $good"*) ok "stick: asked for a disk, it refuses one that is not there and the stick itself, and takes an offered one" ;; *) fail "stick: answers → $out" ;; esac
+elif [ -n "$TWO" ]; then grep -q "ERASING sd[a-z] (.*) — the disk this stick was written for, serial number $SER1 — in 30 seconds" "$log" && ! grep -q "of the disk to ERASE and put SelfPrivacy on" "$log" && ok "chain: two internal disks — the stick took the one whose serial number it was written for, by itself (shown for 30 seconds, no question)" || fail "chain: the stick did not take the disk by its serial number"
+else grep -q "ERASING sd[a-z] (.*) — this computer's only internal disk — in 30 seconds" "$log" && ok "chain: one internal disk — shown for 30 seconds, then used without a question" || fail "chain: no countdown for the one disk"; fi
+grep -q "the stick can come out of the server: it holds no credential any more and never installs again" "$log" && ok "chain: told by the stick that it wiped itself" || fail "chain: no word that the stick was wiped"
+grep -q -- "-- 4/6  nixos-install" "$log" && grep -q "installed; the server restarts from its own disk\|== installed:" "$log" && ok "chain: the install's own output was followed to its end" || fail "chain: the install was not followed to the end"
+[ -n "$IP" ] && ok "chain: the installed server found by the key at $IP" || fail "chain: no [dash-found] IP"
+grep -q "== 8. VERIFY over transport=https" "$log" && ok "chain: stamped, and verified on the home network (the certificate is for example.org, the token is accepted)" || fail "chain: verify not reached"
+if [ "$FW" = bios ]; then [ -n "$pulled" ] && ok "bios: the stick started again after the install, said PULL THE STICK OUT, and the server restarted from its disk once it was out" || fail "bios: the pull-the-stick path did not happen"; fi
+
+if [ -n "$IP" ]; then
+  [ "$(box 'cat /etc/nixos/domain')" = example.org ] && box 'grep -q "^domain=example.org$" /etc/sp-installed' && ok "server: installed for example.org" || fail "server: domain"
+  want=$( [ "$FW" = efi ] && echo uefi || echo bios )
+  box "grep -q '^firmware=$want\$' /etc/sp-installed" && ok "server: installed as $want" || fail "server: firmware $(box 'cat /etc/sp-installed' | tr '\n' ' ')"
+  [ "$(box 'findmnt -n -o LABEL /')" = selfprivacy ] && [ "$(box 'findmnt -n -o SOURCE /' | sed 's/[0-9]*$//')" != "" ] && ok "server: runs from its own disk ($(box 'findmnt -n -o SOURCE /'))" || fail "server: root is $(box 'findmnt -n -o SOURCE,LABEL /')"
+  if [ -n "$TWO" ]; then
+    on=$(box 'lsblk -dno SERIAL "/dev/$(lsblk -no PKNAME "$(findmnt -n -o SOURCE /)" | head -1)"' | tr -d ' ')
+    [ "$on" = "$SER1" ] && ok "server: it is on the disk that was meant (serial number $SER1, the 40 GB one)" || fail "server: it is on the disk with serial number '$on', not $SER1"
+    # (the other disk by ITS serial number: on a UEFI server the stick is still in, with partitions of its own)
+    other=$(box "d=\$(lsblk -dn -o NAME,SERIAL | awk -v s=$SER2 '\$2 == s { print \$1 }'); [ -n \"\$d\" ] && lsblk -ln -o TYPE /dev/\$d | grep -c part")
+    [ "$other" = 0 ] && ok "server: its other disk (serial number $SER2, the 20 GB one) is untouched: no partition on it" || fail "server: the other disk ($SER2) has '$other' partition(s)"
+  fi
+  if [ "$FW" = efi ]; then [ "$(box 'findmnt -n -o FSTYPE /boot')" = vfat ] && box 'test -d /sys/firmware/efi && bootctl is-installed >/dev/null 2>&1' && ok "server: UEFI — systemd-boot on its EFI partition" || fail "server: /boot is $(box 'findmnt -n -o FSTYPE,SOURCE /boot')"
+  else box 'test ! -d /sys/firmware/efi && test -d /boot/grub' && ok "server: BIOS — GRUB on the disk" || fail "server: no /boot/grub"; fi
+  box 'systemctl is-active --quiet selfprivacy-api nginx sshd' && ok "server: the API, the web server and SSH run" || fail "server: $(box 'systemctl is-active selfprivacy-api nginx sshd' | tr '\n' ' ')"
+  [ "$(box 'stat -c %a /etc/selfprivacy/secrets.json')" = 600 ] && [ "$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' | wc -c)" = 65 ] && ok "server: its own API token, made on it (64 hex, root only)" || fail "server: secrets.json"
+  box 'test -s /etc/dev-test-build.json && jq -e .system /etc/dev-test-build.json >/dev/null' && ok "server: stamped with its build identity" || fail "server: no stamp"
+  ssh -n -i "$WORK/other" $SSHO "root@$IP" true 2>/dev/null && fail "server: another key gets in" || ok "server: another key is refused"
+  out=$(ssh -n -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=0 $SSHO "root@$IP" true 2>&1)
+  echo "$out" | grep -q "Permission denied (publickey)" && ok "server: SSH offers the key only — no password login" || fail "server: password auth → $out"
+  case "$(box 'getent shadow root | cut -d: -f2')" in *'$'*) fail "server: root has a password hash" ;; *) ok "server: root has no password (none works on its screen either)" ;; esac
+  if [ -n "$TOKEN" ]; then
+    [ "$(box 'cat /etc/selfprivacy/cloudflared.env')" = "TUNNEL_TOKEN=$FAKE_TOKEN" ] && [ "$(box 'stat -c %a:%U /etc/selfprivacy/cloudflared.env')" = 600:root ] && ok "server: the tunnel token from the stick is on its disk, root only" || fail "server: cloudflared.env"
+    box 'systemctl cat selfprivacy-cloudflared >/dev/null 2>&1 && journalctl -u selfprivacy-cloudflared --no-pager -n 50 | grep -qi "cloudflared\|tunnel"' && ok "server: the tunnel service started with it (and Cloudflare refuses the fake token)" || fail "server: the tunnel service never ran"
+    box 'ps -eo args | grep -v grep | grep -q "eyJ"' && fail "server: the token is on a command line" || ok "server: the token is on no command line"
+  else
+    box 'test ! -e /etc/selfprivacy/cloudflared.env && ! systemctl is-active --quiet selfprivacy-cloudflared' && ok "server: no token given — no tunnel service runs" || fail "server: a tunnel without a token"
+  fi
+fi
+
+echo "== the used stick =="
+vm_off
+vb storageattach "$VM" --storagectl SATA --port 0 --device 0 --medium none >/dev/null 2>&1 || true
+rm -f "$WORK/stick-after.raw"; vb clonemedium disk "$WORK/stick.vdi" "$WORK/stick-after.raw" --format RAW >/dev/null 2>&1 || fail "could not read the stick back"
+if [ -f "$WORK/stick-after.raw" ]; then
+  n=$(stat -c %s "$WORK/cache/installer-with-key.iso"); off=$(( (n + 1048575) / 1048576 ))
+  cmp -s -n "$n" "$WORK/cache/installer-with-key.iso" "$WORK/stick-after.raw" && ok "stick: its image is intact after the install" || fail "stick: the image changed"
+  [ "$(dd if="$WORK/stick-after.raw" bs=1M skip="$off" count=1 status=none | head -c 10)" = "SP-DONE-V1" ] && ok "stick: marked as used" || fail "stick: not marked as used ($(dd if="$WORK/stick-after.raw" bs=1M skip="$off" count=1 status=none | head -c 13 | tr -d '\000'))"
+  if [ -n "$TOKEN" ]; then grep -qaF "$FAKE_TOKEN" "$WORK/stick-after.raw" && fail "stick: the token is still on it" || ok "stick: the token is no longer on it"
+    grep -qaF "$FAKE_TOKEN" "$WORK/stick.img" && ok "stick: (and it was on it before the install)" || fail "stick: the token was never on the stick"; fi
+  vb closemedium disk "$WORK/stick-after.raw" --delete >/dev/null 2>&1 || true; rm -f "$WORK/stick-after.raw"
+fi
+
+echo "== the server without the stick, after a power cycle =="
+vb startvm "$VM" --type headless >/dev/null
+if hit=$(sp_discover_by_key "$WORK/key" 300 installed "$IP"); then IP=${hit%% *}
+  for _ in $(seq 1 40); do box 'systemctl is-active --quiet selfprivacy-api nginx' && break; sleep 3; done
+  box 'systemctl is-active --quiet selfprivacy-api nginx' && ok "server: starts from its own disk without the stick; the API and the web server run ($IP)" || fail "server: up without the stick, but the API does not run"
+  code=""; for _ in $(seq 1 40); do code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "api.example.org:443:$IP" https://api.example.org/api/version || true); [ "$code" = 200 ] && break; sleep 3; done   # (the API answers a little after its service says it runs)
+  [ "$code" = 200 ] && ok "server: https://api.example.org/api/version answers 200 at its address" || fail "server: api/version → $code"
+  [ -z "$TOKEN" ] || { [ "$(box 'cat /etc/selfprivacy/cloudflared.env')" = "TUNNEL_TOKEN=$FAKE_TOKEN" ] && ok "server: the token is still there after the restart" || fail "server: the token is gone after the restart"; }
+else fail "server: did not come back without the stick"; fi
+
+echo "== the used stick in another computer (a blank disk): it must erase nothing =="
+vm_off
+vb storageattach "$VM" --storagectl SATA --port 1 --device 0 --medium none >/dev/null
+vb storageattach "$VM" --storagectl SATA --port 2 --device 0 --medium none >/dev/null 2>&1 || true   # (--two-disks: the other computer has neither of the first one's disks)
+vb createmedium disk --filename "$WORK/blank.vdi" --size 40000 --format VDI >/dev/null
+vb storageattach "$VM" --storagectl SATA --port 0 --device 0 --type hdd --medium "$WORK/stick.vdi" --hotpluggable on
+vb storageattach "$VM" --storagectl SATA --port 1 --device 0 --type hdd --medium "$WORK/blank.vdi"
+[ "$FW" != efi ] || vb modifynvram "$VM" inituefivarstore >/dev/null 2>&1 || true   # another computer: no boot entry of the old install
+vb startvm "$VM" --type headless >/dev/null
+if hit=$(sp_discover_by_key "$WORK/key" 420 live ""); then LIP=${hit%% *}; s=""
+  for _ in $(seq 1 40); do s=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$LIP" 'sp-install status' 2>/dev/null | sed -n 's/^state=//p'); [ "$s" = starting ] || [ -z "$s" ] || break; sleep 3; done
+  d=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$LIP" 'sp-install status' 2>/dev/null | sed -n 's/^detail=//p')
+  [ "$s" = failed ] && case "$d" in *"has done its install"*"erases nothing any more"*) true ;; *) false ;; esac && ok "used stick: it starts, says it has done its install, and stops" || fail "used stick: state=$s detail=$d"
+  sleep 45   # (longer than the countdown: had it gone on, the disk would be partitioned by now)
+  parts=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$LIP" 's=$(lsblk -no PKNAME "$(findmnt -n -o SOURCE /iso)" | head -1); lsblk -ln -o NAME,TYPE,PKNAME | awk -v s="$s" '"'"'$2 == "part" && $3 != s'"'"' | wc -l' 2>/dev/null)
+  [ "$parts" = 0 ] && ok "used stick: the other computer's disk is untouched (no partition on it)" || fail "used stick: the blank disk has '$parts' partition(s)"
+else fail "used stick: the installer did not come up on the blank computer"; fi
+
+if [ -z "$KEEP" ]; then vm_gone; rm -f "$WORK/stick.img" "$WORK/cache/installer-with-key.iso"; echo "(the VM and its disks are removed; the logs stay in $WORK)"; else echo "(kept: VM $VM, $WORK)"; fi
+echo; if [ "$bad" = 0 ]; then echo "all good ($FW)"; else echo "$bad problem(s) ($FW)"; fi; exit $(( bad > 0 ))
