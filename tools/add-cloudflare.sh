@@ -28,6 +28,7 @@
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/prompt_lib.sh"   # shared input validators (is_domain, …)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/net_lib.sh"      # box_global_ipv6 (routable-IPv6 autodetect)
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cf_lib.sh"       # cf_settings: the look at Cloudflare and the registrar (req 196)
 
 PLAN=0; KEY=""; IP=""; METHOD=""; DOMAIN_KIND=""; DOMAIN=""; CF_MODE=""; NGROK_TOKEN=""
 CF_TUNNEL_TOKEN="${CF_TUNNEL_TOKEN:-}"   # req 192: the tunnel token comes in the environment (dash asks it hidden), never on a command line
@@ -432,18 +433,33 @@ case "$METHOD" in
         if printf 'TUNNEL_TOKEN=%s\n' "$CF_TUNNEL_TOKEN" | box 'umask 077; mkdir -p /etc/selfprivacy; cat > /etc/selfprivacy/cloudflared.env.new; if cmp -s /etc/selfprivacy/cloudflared.env.new /etc/selfprivacy/cloudflared.env; then rm -f /etc/selfprivacy/cloudflared.env.new; systemctl is-active --quiet selfprivacy-cloudflared || systemctl restart selfprivacy-cloudflared; echo same; else mv /etc/selfprivacy/cloudflared.env.new /etc/selfprivacy/cloudflared.env; systemctl restart selfprivacy-cloudflared; echo new; fi' | grep -q same; then
           msg "${G}✓ the server already holds this tunnel token (it came with the stick); its tunnel service is left as it is.${X}"
         else msg "the tunnel token is on the server now (/etc/selfprivacy/cloudflared.env, root only); its tunnel service was restarted with it."; fi
+        CFU=selfprivacy-cloudflared
         _reg=""; for _ in $(seq 1 20); do box "systemctl is-active --quiet selfprivacy-cloudflared && journalctl -u selfprivacy-cloudflared --no-pager -n 200 2>/dev/null | grep -q 'Registered tunnel connection'" && { _reg=1; break; }; sleep 3; done
         if [ -n "$_reg" ]; then msg "${G}✓ the tunnel runs as a service of the server (it comes back after a restart) and Cloudflare registered its connection.${X}"
         else msg "${Y}the tunnel service did not connect to Cloudflare — a wrong or deleted token? ssh root@$IP journalctl -u selfprivacy-cloudflared${X}"; fail_later "cloudflared connector not connected"; fi
       else
+      CFU=cloudflared-sp
       install_service cloudflared-sp "$CF tunnel --no-autoupdate run --token $CF_TUNNEL_TOKEN"
       if box "systemctl is-active --quiet cloudflared-sp"; then msg "${G}✓ connector running on the box (headless — no box login).${X}"
       else msg "${Y}connector installed but not active yet — ssh root@$IP journalctl -u cloudflared-sp${X}"; fail_later "cloudflared connector not active"; fi
       fi
-      msg "In the Cloudflare dashboard add these ${B}Public Hostnames${X} to that tunnel, each → ${B}https://localhost:443${X} (origin: TLS ▸ No TLS Verify):"
-      for s in "${SUBS[@]}"; do msg "   ${B}$s.$DOMAIN${X}"; done
-      msg "${GR}(Adding a public hostname auto-creates its DNS CNAME in the zone — still no box access.)${X}"
-      prove_public "api.$DOMAIN"
+      # req 196: the route rests on settings at your registrar and at Cloudflare that this script cannot make — they are read
+      # back here (the tunnel's routes from the server's own cloudflared, the nameservers, DNSSEC, each name, the world's
+      # resolvers, Cloudflare's edge). Something to put right fails the step now, with what to do and where — it is not waited
+      # for: ten minutes of "address not published yet" told nobody that a DNSSEC record at the registrar was in the way.
+      _cf_hint=""; _cf_wait=1
+      if [ -n "$APPLY_FAILED" ]; then cf_routes_howto; _cf_wait=0     # no connected tunnel: nothing to read back yet
+      else
+        cf_settings "$CFU"
+        case "$?" in
+          0) ;;                                                       # everything in place: the proof below passes at once
+          1) _cf_wait=0
+             [ "$INTERACTIVE" = 1 ] || fail_later "the settings at Cloudflare or at your registrar are not right yet — the points above say which, where and what to do; then run this step again" ;;
+          2) _cf_hint="the world's resolvers do not all show the settings yet (above: until about when) — run this step again then" ;;
+          *) cf_routes_howto ;;                                       # the look could not be made: said by hand, then the wait
+        esac
+      fi
+      [ "$_cf_wait" = 0 ] || prove_public "api.$DOMAIN" "$_cf_hint"
       print_app_cmd "api.$DOMAIN"
     else
       msg "Minting a free ${B}quick tunnel${X} (no account) — Cloudflare assigns you a random public URL (printed below)."

@@ -1166,3 +1166,57 @@
    no difference left; the plan of the user's own line is `install.usb-0d`, then `reach.cloudflare-buy`, both free to run.
    **NOT verified:** a whole `reach.cloudflare-buy` run on that server (it needs the domain on Cloudflare first); a stamp written by
    a new dash-run install (the VM runs call the chain without dash; the function is tried with dash's own empty view).
+
+196. **A route over Cloudflare with your own domain: the settings at Cloudflare and at your registrar are looked at before anything is asked — and so before a stick is written.**
+   *From the third real install, 2026-12-08: the install passed in 6 minutes, then `reach.cloudflare-buy` printed "address not
+   published yet (DNS)" 23 times and failed after 10 minutes. Nothing on the server was wrong. At the registrar a DNSSEC record of
+   the provider before Cloudflare was still there (every checking resolver answers "server failure" for the whole domain), four
+   address records of that provider stood in the way of the names, and the tunnel had no routes yet. Asked: "If this cloudflare
+   option is chosen, can you perform a thorough verification of the cloudflare and registrar settings before flashing the usb?"*
+   - **What is looked at** (`tools/cf_check.py --domain <YOUR_DOMAIN>`; it only LOOKS, at what anyone on the internet can see — no
+     Cloudflare login, no token, nothing changed anywhere; about a second), each point with ✓ or ✗ and, under a ✗, where to click
+     and what to fill in (the dashboard's labels of 2026-12, links without an account number):
+     1. *your registrar* — the registry of the domain's ending is asked where it sends the domain: Cloudflare's nameservers, the
+        two Cloudflare gave this domain, and no others next to them;
+     2. *DNSSEC* — the registry's DNSSEC record must match the key the domain is signed with, or not be there;
+     3. *Cloudflare* — its nameservers answer for the domain, and for each name of the route (api, cloud, git, matrix, meet) with
+        Cloudflare's own addresses. The tunnel's own name instead = the domain is still "Pending" at Cloudflare, or the record is
+        "DNS only"; an address of someone else = a record of an earlier provider is in the way (which, and where to delete it);
+        nothing = no route yet (the exact fields of *Routes ▸ Add route ▸ Published application*);
+     4. *the world* — three public resolvers must answer for the domain; when all is set right and they still hold an old DNSSEC
+        record, it says for how many more minutes, and until about what time;
+     5. *the way in* — each name is asked over HTTPS at Cloudflare's own address: a certificate for the name, and Cloudflare's
+        answer — "no server on this tunnel yet" (error 1033) before the install, the API's own answer after it;
+     6. *the routes* (after the install) — what Cloudflare sent the server's tunnel, read from the server's own cloudflared: every
+        name → `https://localhost:443`, certificate verification off.
+     Exit 0 everything right · 1 something to put right · 2 everything set right, the world's resolvers not yet · 3 it could not
+     look (no way to the nameservers from this network — a VPN that answers DNS itself; or a fault of the look itself).
+   - **Before anything is asked.** `dash run` makes this look right after the checkouts' check (req 195) — before the KeePass
+     password, the drive to erase, the wifi's password and the tunnel token — for every entry of the run whose catalog entry names a
+     `look_first` tool (`reach.cloudflare-buy`; the install line's `--reach cloudflare --name buy` and the make-reachable step by
+     itself). Something to put right **stops the run**: *looked at before anything was asked: nothing was typed, written or
+     erased*, then the line that installs without the route, written out, and the line that makes the server reachable later.
+     Exit 2 and 3 let the run go on, with a note. `SP_CF_CHECK=0` in front of the line skips the look.
+     *Changed by this: the routes are wanted BEFORE the install* (the setup-map story still shows them after it, as step cf3 —
+     with them in place the server answers from the internet the moment its tunnel connects).
+   - **After the install, the same look instead of a blind wait.** `tools/add-cloudflare.sh` (named tunnel), once the server's
+     tunnel is connected, reads the routes from the server (`tools/cf_lib.sh`: the newest "Updated to new configuration" line of
+     this run of the tunnel's service; when the server's log no longer reaches back to that service's start, the routes are left
+     out of the look instead of being called missing) and makes the look with `--server`. Something to put right is looked at
+     again for a minute (a server that has just connected), then **fails the step with the report** — the ten minutes of "address
+     not published yet" are not waited. Exit 2: the wait as before, and if it runs out, what to wait for. Exit 3: the routes said
+     by hand, then the wait. The by-hand text now uses Cloudflare's current labels (it said "Public Hostnames" and "No TLS Verify").
+   - **What it cannot see before the install** (no login, no token used): whether the token is valid, and the routes' own values
+     (Service URL, certificate verification) — both are seen the moment the server's tunnel connects (step 9 of the install; point
+     6 above). Of the token only the tunnel's id is ever read (`--token-env`, after the install: a name that points to another
+     tunnel than the token's is said).
+   Code: `tools/cf_check.py`, `tools/cf_lib.sh`, `tools/add-cloudflare.sh`, `dash` (`cloudflare_first`), `catalog.json`
+   (`look_first`). Tests, all without the internet, a domain or a server: `python3 tools/test_cf_check.py ./dash` (the DNS questions
+   over the wire against a nameserver on this computer; every state of a domain on a pretend internet — the three states of
+   2026-12-08 among them; the routes line; the screen; dash's wiring), `bash tools/test_cf_reach.sh` (what is read from the server,
+   what the look is given, what the step does with each answer), `python3 tools/test_install_args.py ./dash` (a run: the look
+   before any question; a look that finds something stops it). **Tried 2026-12-08 on the real thing, reading only:** the real
+   domain, with its registrar's DNSSEC switch-off not yet through at the registry → exit 1 in one second: registrar ✓, DNSSEC ✗
+   (the record's key), Cloudflare not proxying ✗ (expected until then), the three resolvers ✗; the same from the installed
+   server's side: the routes ✓ (five names, configuration no. 5). **NOT verified:** a whole run that passes (it needs the registry
+   to drop the record first); the "DNS only" and "no certificate yet" answers against a real domain (pretend internet only).

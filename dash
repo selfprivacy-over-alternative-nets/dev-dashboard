@@ -1396,6 +1396,63 @@ def checks_first(args, cat, state=None, out=None):
     return not bad
 
 
+def _line_without(argv, flags):
+    """A command line's arguments without the given value flags and their values (--reach cloudflare, --reach=cloudflare)."""
+    out, skip = [], False
+    for w in argv:
+        if skip:
+            skip = False
+        elif w in flags:
+            skip = True
+        elif not any(w.startswith(f + "=") for f in flags):
+            out.append(w)
+    return out
+
+
+def cloudflare_first(args, cat, run=None, out=None, argv=None):
+    """req 196: a route with your own domain over Cloudflare rests on settings at two companies that no run can make for you —
+    at your registrar (the nameservers, DNSSEC) and at Cloudflare (the domain active, a route for each name). They are looked at
+    before a run asks anything, and so before a stick is written or a disk erased: for every entry of the run (run_plan: the
+    install's --reach step too) whose catalog entry names a `look_first` tool, that tool runs with the run's domain
+    (tools/cf_check.py: it only reads what anyone can see, see its head). Its exit code decides: 1 = something is to be put
+    right → False, the run stops; 2 = set right but the world's resolvers do not show it yet, 3 = it could not look from this
+    network → a note, the run goes on. SP_CF_CHECK=0 skips the look (a test's pretend domain; a look you know to be wrong).
+    `run(argv)` stands in for the tool in the test."""
+    if os.environ.get("SP_CF_CHECK") == "0":
+        return True
+    out = out or print
+    for e, env in run_plan(args, cat):
+        tool = e.get("look_first")
+        domain = getattr(args, "domain", None) or _env_get(env, "DOMAIN")
+        if not tool or not domain:   # (no domain yet: the run's own preparation asks for it or refuses)
+            continue
+        path = os.path.join(ROOT, tool)
+        if run is None and not os.path.isfile(path):
+            rc = 3
+            out(f"{AMBER}  {tool} is not in this checkout{OFF}")
+        else:
+            rc = (run or subprocess.call)([sys.executable, path, "--domain", domain])
+        if rc == 0:
+            continue
+        if rc == 1:
+            out(f"{GREY}  (looked at before anything was asked: nothing was typed, written or erased){OFF}")
+            out(f"  Put the points above right — from the top down — and run the same line again.")
+            if getattr(args, "to_usb", None) and getattr(args, "reach", None):
+                line = "./dash " + shlex.join(_line_without(sys.argv[1:] if argv is None else argv, ("--reach", "--name")))
+                on, _err = derive_install_setup(args.to_usb, getattr(args, "wifi", None), getattr(args, "on", None), cat)
+                out(f"  To install now and make the server reachable later, the same line without --reach {args.reach}"
+                    + (f" --name {args.name}" if getattr(args, "name", None) else "") + f":\n    {line}\n"
+                    f"  and, once the points are right (the install shows the server's address and the key it made):\n"
+                    f"    {reach_cmd_full(e['id'], on or '<SETUP>', '<BOX_LAN_IP>', ['KEY=<SSH_KEY>', 'DOMAIN=' + domain])}")
+            return False
+        if rc == 2:
+            out(f"{GREY}  (the run goes on: everything is set right. Its last step — the proof from the internet — waits for the world's\n"
+                f"   resolvers; if they take longer than its ten minutes, that step fails and is run again by itself, later.){OFF}")
+        else:
+            out(f"{GREY}  (the run goes on; the settings at Cloudflare and at your registrar are not verified.){OFF}")
+    return True
+
+
 def needs_box(entry):
     """True if the test runs against a deployed target box, so the box's deployment identity
     must match the current code. Per-entry `needs_box` wins (the reach.* apply entries set it); else
@@ -2767,6 +2824,8 @@ def cmd_run(args):
     if _gate:
         sys.exit(_gate)
     if not checks_first(args, load_catalog()):   # req 195: the checkouts' state, for every step of this run, before any question
+        sys.exit(1)
+    if not cloudflare_first(args, load_catalog()):   # req 196: … and, for a route over Cloudflare, the settings at Cloudflare and your registrar
         sys.exit(1)
     _prep = None
     _kp = None

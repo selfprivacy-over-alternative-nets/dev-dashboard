@@ -254,9 +254,18 @@ def fake_run_entry(e, *a, **k):
     return {"status": "pass"}
 class TTY(io.StringIO):
     def isatty(self): return True
-saved = (d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin)
+saved = (d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first)
 d.run_entry, d.install_run_prep, d.alignment_gate = fake_run_entry, lambda args, cat: dict(prep, env=list(prep["env"])), lambda: None
-getpass.getpass, sys.stdin = (lambda p="": FAKE), TTY()
+CF_LOOKS, CF_READY = [], True      # req 196: the look at Cloudflare and the registrar is its own test (tools/test_cf_check.py); here a stand-in
+def fake_cloudflare_first(args, cat):
+    CF_LOOKS.append((args.domain, list(calls_run), getpass_calls[0]))
+    return CF_READY
+d.cloudflare_first = fake_cloudflare_first
+getpass_calls = [0]
+def counted_getpass(p=""):
+    getpass_calls[0] += 1
+    return FAKE
+getpass.getpass, sys.stdin = counted_getpass, TTY()
 def run(**over):
     global INSTALL_STATUS, FOUND
     INSTALL_STATUS, FOUND = over.get("status", "pass"), over.get("found", True)
@@ -282,6 +291,11 @@ try:
           r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and f"CF_TUNNEL_TOKEN={FAKE}" in r_k.get("extra_env", []), str(r_k))
     check("…recorded with its written-out command, without the token", r_k.get("cmd_full", "").startswith("./dash run reach.cloudflare-buy --on usb-0a --ip 198.51.100.7") and FAKE not in r_k.get("cmd_full", ""), r_k.get("cmd_full"))
     check("…and the token is nowhere in what dash printed", FAKE not in o and FAKE[:20] not in o)
+    check("…and before anything was asked or run, the settings at Cloudflare and the registrar were looked at (req 196)", CF_LOOKS == [("example.org", [], 0)], str(CF_LOOKS))
+    CF_READY = False
+    o = run()
+    check("…a look that finds something to put right stops the run: nothing asked, nothing run", calls_run == [] and CF_LOOKS[-1] == ("example.org", [], CF_LOOKS[-1][2]) and getpass_calls[0] == CF_LOOKS[-1][2], str((calls_run, CF_LOOKS, getpass_calls)))
+    CF_READY = True
     o = run(status="fail")
     check("a failed install runs no route, and says the command to run once it is installed", [c[0] for c in calls_run] == ["install.usb-0a"] and "./dash run reach.cloudflare-buy --on usb-0a --ip <BOX_LAN_IP>" in o, o[-300:])
     o = run(found=False)
@@ -299,7 +313,7 @@ try:
     check("…and neither secret is in what dash printed", "wifi-pass-123" not in o and FAKE not in o, o[-300:])
     prep = prep_plain
 finally:
-    d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin = saved
+    d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first = saved
 
 # ==== req 193: the stick carries the credentials; one password (the KeePass database's) instead of a question per secret ====
 import tempfile, shutil as _sh, subprocess as _sp

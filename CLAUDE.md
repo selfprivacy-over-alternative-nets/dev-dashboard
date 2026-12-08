@@ -55,6 +55,12 @@ nixos-install output (2000 lines) is such a bar (`sp_stick_line`); every line of
 it) through the checkout checks — behind / dirty / pin, worded in one place, `state_refusals` — before any question. A pin and a
 checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake
 (`stamp_json` in the chain), and one written without them is read through the flake revision it names (`stamp_pins`).
+**A route over Cloudflare with your own domain is looked at first (req 196):** `cloudflare_first` runs the catalog entry's `look_first`
+tool (`tools/cf_check.py --domain …`: it only reads what anyone can see — the registrar's nameservers, DNSSEC, each name's record at
+Cloudflare, public resolvers, Cloudflare's edge) before any question; exit 1 (something to put right) stops the run, 2 (resolvers not
+yet) and 3 (could not look) let it go on. `tools/add-cloudflare.sh` makes the same look with `--server` once the tunnel is connected
+(`tools/cf_lib.sh`: the routes from the server's cloudflared) and fails at once instead of waiting ten minutes. Cloudflare's labels and
+its address list are dated in `cf_check.py`: a change at the site is a change there (and in the how-to, FR162).
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
 month, the side it is for, ↗ its page) indented under it; a value is a provider (`vpn=pf-ovpn`, `vpn=v6-route64`; old level links are
@@ -86,6 +92,8 @@ and, for real, `bash tools/test_usb_vm.sh --firmware bios|efi --iso <installer.i
 installer takes a partition by its NUMBER, never by its place in lsblk's list). A change in the backend
 reaches a real stick only once it is on the public repo's `main` (the image is built from `github:…?dir=backend`); the chain refuses an
 image without the self-installer before anything is erased.
+The look at Cloudflare and the registrar (req 196), without the internet, a domain or a server: `python3 tools/test_cf_check.py ./dash`
+and `bash tools/test_cf_reach.sh`; for real it only reads: `python3 tools/cf_check.py --domain <YOUR_DOMAIN>`.
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
 answers, the IPv6 way out, the box's tunnel, every decision of the level check, no address in the record).
 
