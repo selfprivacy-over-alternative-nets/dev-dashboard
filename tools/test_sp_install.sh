@@ -202,6 +202,73 @@ if grep -q '^take_parts(){' "$SPI"; then
   grep -q 'esp=\${parts\[0\]}' "$SPI" && fail "the installer still takes a partition by its place in lsblk's list" || ok "the installer takes no partition by its place in a list any more"
 else fail "this sp-install.sh takes the partitions just made by their place in lsblk's list (take_parts is missing): the install of 2026-12-08 failed on that"; fi
 
+# ── 3d. / and /boot are named by the ID that is ON the partition, and the installed system is checked before the restart ─────
+# (2026-12-08, the same computer, the install after: the live system still listed the file system that had been on the EFI
+#  partition before — nixos-generate-config took that left-over name for /boot, and the installed server waited at its start for
+#  a partition that was nowhere: "Timed out waiting for device /dev/disk/by-uuid/…", emergency mode, the root account locked.)
+if grep -q '^hardware_file(){' "$SPI"; then
+  mkdir -p "$T/bin3" "$T/mnt/etc/nixos"
+  # blkid -p … <partition>: the ID on the partition itself (the stand-in reads it from $FAKE_IDS: "<partition> <id>" lines)
+  printf '#!/usr/bin/env bash\ncase " $* " in *" -p "*) ;; *) echo "blkid without -p (the system'"'"'s list, not the partition)" >&2; exit 9;; esac\nawk -v d="${@: -1}" '"'"'$1 == d { print $2; f = 1 } END { exit f ? 0 : 2 }'"'"' "$FAKE_IDS"\n' > "$T/bin3/blkid"
+  # nixos-generate-config as it was that day: asked for the file systems it names /boot by the left-over ID
+  cat > "$T/bin3/nixos-generate-config" <<'EOG'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FAKE_ASKED"
+[ -z "${FAKE_HW_BROKEN:-}" ] || { printf '{ ... }:\n{\n  imports = [ ];\n'; exit 0; }
+printf '{ config, lib, pkgs, modulesPath, ... }:\n\n{\n  imports =\n    [ (modulesPath + "/installer/scan/not-detected.nix")\n    ];\n\n'
+printf '  boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "usb_storage" "sd_mod" ];\n  boot.kernelModules = [ "kvm-intel" ];\n\n'
+case " $* " in *" --no-filesystems "*) ;; *)
+  printf '  fileSystems."/" =\n    { device = "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444";\n      fsType = "ext4";\n    };\n\n'
+  printf '  fileSystems."/boot" =\n    { device = "/dev/disk/by-uuid/0BAD-01D0";\n      fsType = "vfat";\n      options = [ "fmask=0077" "dmask=0077" ];\n    };\n\n  swapDevices = [ ];\n\n' ;;
+esac
+printf '  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";\n}\n\n'
+EOG
+  printf '#!/usr/bin/env bash\n[ -n "${FAKE_FSTAB:-}" ] && [ -f "$FAKE_FSTAB" ] && cat "$FAKE_FSTAB"\n' > "$T/bin3/chroot"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$T/bin3/nixos-enter"
+  chmod +x "$T/bin3"/*
+  printf '/dev/nvme0n1p1 C0DE-0001\n/dev/nvme0n1p2 aaaaaaaa-1111-4222-8333-444444444444\n/dev/sdc1 bbbbbbbb-1111-4222-8333-444444444444\n' > "$T/ids"
+  HW="$T/mnt/etc/nixos/hardware-configuration.nix"
+  hw(){ rm -f "$HW" "$T/asked"; FAKE_IDS="${3:-$T/ids}" FAKE_ASKED="$T/asked" SP_MNT="$T/mnt" PATH="$T/bin3:$PATH" spi "$T/a/sp" "$T/run-h" "$T/a/stick" "ESP=$1; ROOT=$2; hardware_file; echo written"; }   # called as the install calls it: a plain line, so a command that fails inside it ends the installer (set -e)
+  out=$(hw /dev/nvme0n1p1 /dev/nvme0n1p2)
+  grep -q 'device = "/dev/disk/by-uuid/C0DE-0001"' "$HW" 2>/dev/null && ! grep -q '0BAD-01D0' "$HW" && [ "$(grep -c 'fileSystems\."/boot"' "$HW")" = 1 ] \
+    && ok "the hardware file: /boot is named by the ID read on the EFI partition itself — not by the left-over name nixos-generate-config would have taken" || fail "hardware_file → $out; $(grep -n 'by-uuid' "$HW" 2>&1 | tr '\n' ' ')"
+  grep -q 'device = "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444"' "$HW" && [ "$(grep -c 'fileSystems\."/" =' "$HW")" = 1 ] && grep -q 'fsType = "ext4"' "$HW" && grep -q 'options = \[ "fmask=0077" "dmask=0077" \]' "$HW" \
+    && ok "the hardware file: / by the ID on the system's partition (ext4); /boot as vfat that only root reads" || fail "hardware_file wrote: $(grep -n 'fileSystems\|fsType\|options' "$HW" | tr '\n' ' ')"
+  grep -q -- '--no-filesystems' "$T/asked" && grep -q '"nvme" "xhci_pci"' "$HW" && grep -q 'not-detected.nix' "$HW" && [ "$(tail -n 1 "$HW")" = "}" ] && [ "$(grep -c '^}$' "$HW")" = 1 ] && [ ! -e "$HW.part" ] \
+    && ok "the hardware file: nixos-generate-config is asked for the hardware only (--no-filesystems); what it found stays, the file is one closed set" || fail "hardware_file asked '$(cat "$T/asked" 2>/dev/null)' and wrote $(wc -l < "$HW") lines ending in '$(tail -n 1 "$HW")'"
+  if command -v nix-instantiate >/dev/null 2>&1; then
+    nix-instantiate --parse "$HW" >/dev/null 2>"$T/parse.err" && ok "the hardware file: Nix reads it (nix-instantiate --parse)" || fail "the hardware file is not Nix: $(head -3 "$T/parse.err")"
+  else echo "skip  nix-instantiate is not on this computer: the hardware file is not parsed here"; fi
+  grep -q '/ is the file system aaaaaaaa-1111-4222-8333-444444444444 on /dev/nvme0n1p2, /boot is C0DE-0001 on /dev/nvme0n1p1' <<< "$out" && ok "… and the install's log says which file system is on which partition" || fail "hardware_file said: $out"
+  out=$(hw "" /dev/sdc1); grep -q 'by-uuid/bbbbbbbb-1111-4222-8333-444444444444' "$HW" && ! grep -q '/boot' "$HW" && ok "the hardware file, BIOS: the one partition, no /boot" || fail "hardware_file (bios) → $out"
+  printf '/dev/nvme0n1p2 aaaaaaaa-1111-4222-8333-444444444444\n' > "$T/ids-noesp"
+  case "$(hw /dev/nvme0n1p1 /dev/nvme0n1p2 "$T/ids-noesp")" in *"== failed: cannot read the ID of the file system just made on /dev/nvme0n1p1, the EFI partition"*) [ "$(cat "$T/run-h/state")" = failed ] && ok "a partition whose file system cannot be read (blkid ends with an error, as the real one does): stopped, naming the partition — not ended without a word" || fail "an unreadable EFI partition: the state is $(cat "$T/run-h/state" 2>/dev/null)" ;; *) fail "an unreadable EFI partition did not stop the install with its reason: $(hw /dev/nvme0n1p1 /dev/nvme0n1p2 "$T/ids-noesp" | tail -2 | tr '\n' ' ')" ;; esac
+  case "$(FAKE_HW_BROKEN=1 hw /dev/nvme0n1p1 /dev/nvme0n1p2)" in *"== failed: nixos-generate-config wrote a hardware file this installer cannot put the file systems into"*) ok "a hardware file that is not one closed set: stopped, nothing is guessed" ;; *) fail "a broken hardware file was taken" ;; esac
+  # before the restart: the installed system's own list (/etc/fstab) against the disk
+  tab(){ printf '# This is a generated file.  Do not edit!\n\n# Filesystems.\n%s\n\n# Swap devices.\n' "$1" > "$T/fstab"; }
+  cs(){ FAKE_FSTAB="${3-$T/fstab}" FAKE_IDS="${FAKE_IDS_FOR_CS:-$T/ids}" SP_MNT="$T/mnt" PATH="$T/bin3:$PATH" spi "$T/a/sp" "$T/run-c" "$T/a/stick" "ESP=$1; ROOT=$2; check_start; echo goes-on"; }
+  tab "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444 / ext4 x-initrd.mount 0 1"$'\n'"/dev/disk/by-uuid/C0DE-0001 /boot vfat fmask=0077,dmask=0077 0 2"
+  out=$(cs /dev/nvme0n1p1 /dev/nvme0n1p2); case "$out" in *"checked: what the installed system waits for at its start (/ and /boot) is on this disk"*goes-on) ok "before the restart: the installed system waits for / and /boot under the IDs that are on the disk → it restarts" ;; *) fail "check_start → $out" ;; esac
+  tab "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444 / ext4 x-initrd.mount 0 1"$'\n'"/dev/disk/by-uuid/0BAD-01D0 /boot vfat fmask=0077,dmask=0077 0 2"
+  out=$(cs /dev/nvme0n1p1 /dev/nvme0n1p2); case "$out" in *"== failed: the system just installed would look for /boot on /dev/disk/by-uuid/0BAD-01D0 when it starts, but the file system made for it has the ID C0DE-0001: it would not start — stopped before the restart"*"the stick can be used again"*) [ "$(cat "$T/run-c/state")" = failed ] && ok "before the restart: a system that would wait for a /boot that is not there (that day's fault) → stopped BEFORE the restart, saying which ID it waits for and which one is there" || fail "check_start said it but the state is $(cat "$T/run-c/state")" ;; *) fail "a system waiting for a left-over /boot would have been restarted: $out" ;; esac
+  tab "/dev/disk/by-uuid/C0DE-0001 /boot vfat fmask=0077,dmask=0077 0 2"
+  case "$(cs /dev/nvme0n1p1 /dev/nvme0n1p2)" in *"would look for / on nothing when it starts"*) ok "before the restart: no / in the installed system's list → stopped" ;; *) fail "a list without / passed" ;; esac
+  tab "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444 / ext4 x-initrd.mount 0 1"$'\n'"/dev/disk/by-uuid/C0DE-0001 /boot vfat fmask=0077,dmask=0077 0 2"$'\n'"/dev/disk/by-uuid/dddddddd-1111-4222-8333-444444444444 /data ext4 defaults 0 2"
+  case "$(cs /dev/nvme0n1p1 /dev/nvme0n1p2)" in *"would wait for /dev/disk/by-uuid/dddddddd-1111-4222-8333-444444444444 (/data) when it starts, which this installer did not make"*) ok "before the restart: one more partition the system would wait for, which the installer did not make → stopped" ;; *) fail "a list with a partition nobody made passed" ;; esac
+  tab "/dev/disk/by-uuid/bbbbbbbb-1111-4222-8333-444444444444 / ext4 x-initrd.mount 0 1"$'\n'"tmpfs /tmp tmpfs defaults 0 0"
+  case "$(cs "" /dev/sdc1)" in *"is on this disk"*goes-on) ok "before the restart, BIOS: / alone is enough; what is no partition (tmpfs) is not asked for" ;; *) fail "check_start (bios) → $(cs "" /dev/sdc1)" ;; esac
+  out=$(cs /dev/nvme0n1p1 /dev/nvme0n1p2 "$T/no-such-fstab"); case "$out" in *"could not be read back — not checked against the disk"*goes-on) ok "the installed system's list cannot be read back: said, and the install goes on (the file systems were written from the partitions' own IDs)" ;; *) fail "an unreadable list → $out" ;; esac
+  tab "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444 / ext4 x-initrd.mount 0 1"$'\n'"/dev/disk/by-uuid/C0DE-0001 /boot vfat fmask=0077,dmask=0077 0 2"
+  out=$(FAKE_IDS_FOR_CS="$T/ids-noesp" cs /dev/nvme0n1p1 /dev/nvme0n1p2); case "$out" in *"== failed: the system just installed would look for /boot on /dev/disk/by-uuid/C0DE-0001 when it starts, but the file system made for it has the ID (unreadable)"*) ok "before the restart: a partition that cannot be read any more → stopped, with its reason" ;; *) fail "check_start with an unreadable partition → $(tail -2 <<< "$out" | tr '\n' ' ')" ;; esac
+  body=$(awk '/^do_install\(\)\{/,/^}/' "$SPI")
+  a=$(grep -n 'hardware_file' <<< "$body" | head -1 | cut -d: -f1); b=$(grep -n 'nixos-install ' <<< "$body" | head -1 | cut -d: -f1)
+  c=$(grep -n 'check_start' <<< "$body" | head -1 | cut -d: -f1); d=$(grep -n 'secrets_apply' <<< "$body" | head -1 | cut -d: -f1); e=$(grep -n 'stick_done' <<< "$body" | head -1 | cut -d: -f1)
+  [ -n "$a" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ] && [ "$c" -lt "$d" ] && [ "$d" -lt "$e" ] \
+    && ok "the install: the hardware file before nixos-install; the check after it and before the credentials go onto the disk and the stick is marked used" || fail "do_install's order: hardware_file $a, nixos-install $b, check_start $c, secrets_apply $d, stick_done $e"
+  grep -v '^[[:space:]]*#' "$SPI" | grep 'nixos-generate-config --' | grep -qv -- '--no-filesystems' && fail "the installer still lets nixos-generate-config name the file systems" || ok "the installer never lets nixos-generate-config name a file system"
+  grep -v '^[[:space:]]*#' "$SPI" | grep -q 'for [a-z_]* in /dev/disk/by-uuid/\|ls [^|]*/dev/disk/by-uuid\|readlink[^|]*by-uuid' && fail "the installer reads the system's list of IDs" || ok "the installer reads no ID from the system's list (/dev/disk/by-uuid)"
+else fail "this sp-install.sh lets nixos-generate-config name / and /boot (hardware_file is missing): the install of 2026-12-08 21:44 could not start on that"; fi
+
 # ── 4. the answer, the status, the log for dash ──────────────────────────────────────────────────────────────────────────────
 R="$T/run-a"; mkdir -p "$R"; printf '%s\n' "$rows" > "$R/rows"
 ans(){ PATH="$T/bin:$PATH" SP_STICK_DIR="$T/a/sp" SP_RUN_DIR="$R" bash "$SPI" answer "$1" 2>&1; echo "rc=$?"; }

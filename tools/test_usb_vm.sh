@@ -19,6 +19,11 @@
 #                                             (2026-12-08: partition 2 came first, the system went onto the EFI partition)
 #                             [--used-disk]   that disk holds an earlier SelfPrivacy install already (its two partitions, with their
 #                                             file systems): the second install on a computer
+#                             [--left-over-id]  while the stick counts down, the live installer's list of IDs (/dev/disk/by-uuid) gets a
+#                                             left-over name that points at the EFI partition — as the system itself left one there
+#                                             on 2026-12-08 (the file system of the install before): nixos-generate-config took it
+#                                             for /boot, and the installed server waited at its start for a partition that was
+#                                             nowhere. The installer must name / and /boot by the IDs on the partitions themselves
 #                             [--tag <name>]  names the VM and the work folder (default: the firmware), so two runs can go side by side
 #                             [--keep]        leave the VM and its disks (default: removed at the end)
 # Not through dash: no record is written. The domain is example.org, never yours. It takes 20 to 50 minutes and about 12 GB under
@@ -27,11 +32,11 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/install_lib.sh"
-FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; TWO=""; KEEP=""; SCREEN=""; TAG=""; NVME=""; USED=""
+FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; TWO=""; KEEP=""; SCREEN=""; TAG=""; NVME=""; USED=""; STALE=""
 while [ $# -gt 0 ]; do case "$1" in
   --firmware) FW=$2; shift 2 ;; --iso) ISO=$2; shift 2 ;; --hostonly) NET=$2; shift 2 ;; --flake) FLAKE=$2; shift 2 ;;
   --token) TOKEN=1; shift ;; --two-disks) TWO=1; shift ;; --keep) KEEP=1; shift ;; --screen-answer) SCREEN=1; shift ;; --tag) TAG=$2; shift 2 ;;
-  --nvme) NVME=1; shift ;; --used-disk) USED=1; shift ;;
+  --nvme) NVME=1; shift ;; --used-disk) USED=1; shift ;; --left-over-id) STALE=1; shift ;;
   __boot) MODE=boot; STICK=$2; shift 2 ;;
   *) echo "unknown argument: $1"; exit 2 ;;
 esac; done
@@ -45,6 +50,7 @@ TAG=${TAG:-$FW}; [[ "$TAG" =~ ^[A-Za-z0-9-]+$ ]] || { echo "--tag: letters, digi
 [ -z "$SCREEN" ] || [ -n "$TWO" ] || { echo "--screen-answer goes with --two-disks"; exit 2; }
 [ -z "$NVME" ] || [ "$FW" = efi ] || { echo "--nvme goes with --firmware efi (VirtualBox's BIOS starts from no NVMe disk)"; exit 2; }
 [ -z "$NVME" ] || [ -z "$TWO" ] || { echo "--nvme and --two-disks do not go together (VirtualBox gives every NVMe disk the same serial number)"; exit 2; }
+[ -z "$STALE" ] || [ "$FW" = efi ] || { echo "--left-over-id goes with --firmware efi (the left-over name is the EFI partition's)"; exit 2; }
 [ -z "$USED" ] || [ "$FW" = efi ] || { echo "--used-disk goes with --firmware efi (the earlier install it puts on the disk is a UEFI one)"; exit 2; }
 DN='sd[a-z]'; [ -z "$NVME" ] || DN='nvme[0-9]n[0-9]'   # the internal disk's name in the stick's lines
 VM="sp-usb-test-$TAG"; WORK="$HOME/.cache/sp-usb-vm/$TAG"
@@ -107,14 +113,29 @@ t0=$(date +%s)
   exec bash "$HERE/e2e_install_usb.sh" ) > "$WORK/chain.log" 2>&1 < /dev/null &
 CH=$!
 tail -n +1 -f "$WORK/chain.log" --pid=$CH 2>/dev/null | sed -u 's/\r/\n/g' | grep --line-buffered -v '^[0-9]* bytes .* copied\|^$' &
-pulled=""; answered=""; looked=""
+pulled=""; answered=""; looked=""; planted=""
+LEFT=0000-0BAD   # (sorts before any real ID: what a tool that takes "the first name that fits" takes)
+plant_id(){   # --left-over-id: once the stick has chosen its disk (the countdown), a left-over name for that disk's first partition
+  [ -n "$STALE" ] && [ -z "$planted" ] || return 0
+  local lip d
+  d=$(sed -n "s/.*ERASING \\($DN\\) (.*/\\1/p" "$WORK/chain.log" | head -1); [ -n "$d" ] || return 0
+  planted=1; case "$d" in nvme*) d="${d}p1" ;; *) d="${d}1" ;; esac
+  lip=$(sed -n 's/.*found: the installer runs on the server at root@\([0-9.]*\).*/\1/p' "$WORK/chain.log" | tail -1)
+  timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$lip" "mkdir -p /dev/disk/by-uuid && ln -sfn ../../$d /dev/disk/by-uuid/$LEFT && ls -l /dev/disk/by-uuid/$LEFT" > "$WORK/left-over.txt" 2>&1 \
+    && echo "   (test: a left-over name is in the live installer's list of IDs now: /dev/disk/by-uuid/$LEFT → $d)" || echo "   (test: could not put the left-over name there: $(cat "$WORK/left-over.txt"))"
+}
 look_parts(){   # once the new disk is opened (step 3): the disk as the live installer made it — which partition got which device number, and where the system goes
   [ -z "$looked" ] && grep -q -- "-- 3/6  the configuration from the stick" "$WORK/chain.log" || return 0
   looked=1; local lip
   lip=$(sed -n 's/.*found: the installer runs on the server at root@\([0-9.]*\).*/\1/p' "$WORK/chain.log" | tail -1)
   timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$lip" 'd=$(lsblk -no PKNAME "$(findmnt -n -o SOURCE /mnt)" | head -1); lsblk -ln -b -o NAME,MAJ:MIN,SIZE,FSTYPE,MOUNTPOINT "/dev/$d"' > "$WORK/parts-at-install.txt" 2>/dev/null || true
+  # the IDs, three ways: on the partitions themselves, the names the live system lists for the EFI partition, what the hardware file says
+  timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$lip" 'e=$(findmnt -n -o SOURCE /mnt/boot); echo "on-esp $(blkid -p -s UUID -o value "$e")"; echo "on-root $(blkid -p -s UUID -o value "$(findmnt -n -o SOURCE /mnt)")"
+    for l in /dev/disk/by-uuid/*; do [ "$(readlink -f "$l")" = "$e" ] && echo "listed-for-esp ${l##*/}"; done
+    sed -n "s/.*device = \"\\(.*\\)\";.*/in-file \\1/p" /mnt/etc/nixos/hardware-configuration.nix' > "$WORK/ids-at-install.txt" 2>/dev/null || true
 }
 while kill -0 "$CH" 2>/dev/null; do
+  plant_id
   look_parts
   if [ -z "$pulled" ] && grep -q "PULL THE STICK OUT" "$WORK/chain.log"; then pulled=1; sleep 5; pull_stick && echo "   (test: the stick is pulled out of the running VM)"; fi
   if [ -n "$SCREEN" ] && [ -z "$answered" ] && grep -q "of the disk to ERASE and put SelfPrivacy on" "$WORK/chain.log"; then answered=1; sleep 12   # (the chain has waited a while)
@@ -149,6 +170,17 @@ if [ -n "$SCREEN" ]; then
 elif [ -n "$TWO" ]; then grep -q "ERASING $DN (.*) — the disk this stick was written for, serial number $SER1 — in 30 seconds" "$log" && ! grep -q "of the disk to ERASE and put SelfPrivacy on" "$log" && ok "chain: two internal disks — the stick took the one whose serial number it was written for, by itself (shown for 30 seconds, no question)" || fail "chain: the stick did not take the disk by its serial number"
 else grep -q "ERASING $DN (.*) — this computer's only internal disk — in 30 seconds" "$log" && ok "chain: one internal disk — shown for 30 seconds, then used without a question" || fail "chain: no countdown for the one disk"; fi
 [ -z "$USED" ] || { grep -q 'holds now: vfat "SPBOOT", ext4 "selfprivacy"' "$WORK"/cache/install-logs/*.log 2>/dev/null && ok "stick: it found the earlier install on the disk (and erased it after the countdown)" || fail "stick: the earlier install on the disk was not shown"; }
+if [ "$FW" = efi ] && [ -s "$WORK/ids-at-install.txt" ]; then   # (looked at while nixos-install ran)
+  one=$(awk '$1 == "on-esp" { print $2 }' "$WORK/ids-at-install.txt"); two=$(awk '$1 == "on-root" { print $2 }' "$WORK/ids-at-install.txt")
+  [ -n "$one" ] && [ -n "$two" ] && grep -qx "in-file /dev/disk/by-uuid/$one" "$WORK/ids-at-install.txt" && grep -qx "in-file /dev/disk/by-uuid/$two" "$WORK/ids-at-install.txt" && [ "$(grep -c '^in-file ' "$WORK/ids-at-install.txt")" = 2 ] \
+    && ok "install: the hardware file names / and /boot by the IDs that are on the two partitions ($two, $one)" || fail "install: the hardware file names other IDs than the partitions hold — $(tr '\n' ';' < "$WORK/ids-at-install.txt")"
+  if [ -n "$STALE" ]; then
+    grep -qx "listed-for-esp $LEFT" "$WORK/ids-at-install.txt" && ok "install: (the left-over name $LEFT was in the live system's list for the EFI partition when the hardware file was written)" \
+      || fail "install: the left-over name was not in the list any more when the hardware file was written — this run did not try what it should ($(tr '\n' ';' < "$WORK/ids-at-install.txt"))"
+  fi
+elif [ "$FW" = efi ]; then fail "install: the IDs were not looked at while it installed (no $WORK/ids-at-install.txt)"; fi
+grep -q "checked: what the installed system waits for at its start" "$log" && ok "install: before the restart, what the installed system waits for at its start was checked against the disk" \
+  || fail "install: the installed system's own list of file systems was not checked before the restart"
 if [ -s "$WORK/parts-at-install.txt" ]; then   # (name, device number, bytes, file system, where it is opened — while nixos-install ran)
   first=$(awk '$1 ~ /[0-9]$/ && NF >= 4 { print $1; exit }' "$WORK/parts-at-install.txt" | sed 's/.*[^0-9]\([0-9]*\)$/\1/')
   nums=$(awk 'NR > 1 { printf "%s%s is %s", (n++ ? ", " : ""), $1, $2 }' "$WORK/parts-at-install.txt")

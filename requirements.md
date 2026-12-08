@@ -1011,7 +1011,7 @@
    serial numbers with spaces, a disk without one, the earlier image's leftovers); `python3 tools/test_verify_lan.py` (+2: the token
    from the environment, on none of `curl`'s command lines); `bash tools/test_install_lib.sh` (+4: live installer and installed server
    told apart); and **for real, in VirtualBox** — `bash tools/test_usb_vm.sh --firmware bios|efi
-   --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token] [--two-disks] [--screen-answer] [--nvme] [--used-disk]`:
+   --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token] [--two-disks] [--screen-answer] [--nvme] [--used-disk] [--left-over-id]`:
    the real chain, a VM as the server that starts from the stick's image (its first disk, hot-pluggable) with a blank second disk
    (`--two-disks`: and a third; the stick is then written for the second one's serial number; `--nvme`: that disk is an NVMe SSD, UEFI
    only; `--used-disk`: it holds an earlier install's two partitions and file systems), example.org.
@@ -1087,6 +1087,49 @@
    fixed image, all checks good: UEFI + NVMe + an earlier install + a (fake) token, twice (33 checks each; once with the numbers in
    order, once with partition 2 first); the same without a token (28 checks, partition 2 first); BIOS + SATA (28 checks).
    Not verified: the fixed image on the real computer (it reaches a stick only from the public repo's `main`).
+   **The fourth real install could not start, 2026-12-08 21:44 — `/boot` was named by a left-over ID** (the fixed image, on the same
+   computer; the install itself passed all six steps in 4 minutes). After its restart the server's screen said *Timed out waiting
+   for device /dev/disk/by-uuid/…*, *Failed to start Networking Setup*, *Cannot open access to console, the root account is
+   locked* — emergency mode on a server that takes no password: no way in at all. The installer let `nixos-generate-config` name
+   the file systems. That tool does not read a partition's ID from the partition: it takes the FIRST name in the live system's
+   list `/dev/disk/by-uuid/` whose device number is the partition's. On a disk that held an install before, that list can still
+   hold the name of the file system that was on the same partition until a minute ago (the system — systemd 258's udev — loses
+   track of it when the kernel hands the old partitions' device numbers to the new ones); when that left-over name sorts before
+   the new one, it is taken. The system came up from its own disk (`/` was right), then waited 90 seconds for a `/boot` that was
+   nowhere. Chance again: the third install, the same evening, had the same code path.
+   **Put right in the backend's `installer/sp-install.sh`:** the installer made the file systems, so it names them itself, by the ID
+   it reads ON each partition (`fs_id`: `blkid -p`, which asks the partition, never the system's list); `nixos-generate-config` is
+   asked for the hardware only (`--no-filesystems`; `hardware_file`). And before the restart — before the credentials go onto the
+   disk and the stick is marked used — the installed system's own `/etc/fstab` is read back and every partition it will wait for
+   must be on the disk under that ID (`check_start`): a system that could not start stops the install THERE, with what it waits
+   for and what is there, and the stick is good for another try.
+   **Tests:** `bash tools/test_sp_install.sh` (+18: the hardware file with a stand-in `nixos-generate-config` that names `/boot` by
+   a left-over ID, as that day; BIOS; an unreadable partition; a broken hardware file; the check before the restart — right, that
+   day's fault, no `/`, a partition nobody made, an unreadable partition, BIOS, a list that cannot be read; the order in the
+   install; it FAILS on the installer as it was. The two steps are called as the install calls them, as plain lines: a first
+   version of this fix ended the installer without a word when `blkid` found no file system — `set -e` — and a test that called
+   the step with `&&` behind it could not see that) and `tools/test_usb_vm.sh --left-over-id` (while the stick counts down, the live system's list gets a
+   left-over name that points at the EFI partition and sorts first; the test reads the IDs on the partitions, the names listed for
+   the EFI partition and what the hardware file says, and the server must start without the stick).
+   **Verified 2026-12-08** (VirtualBox 7.2.6, an NVMe disk that holds an install, the installer image itself: systemd 258, kernel
+   6.12.69). The installer's erase + partition + file-system steps, repeated on one disk: `nixos-generate-config` named `/boot`
+   by the ID of the file system BEFORE in 3 of 30 rounds and in 1 of 60 — each time the live system's list held two names for the
+   EFI partition, the left-over one sorting first; the fixed installer's hardware file was right, and read by Nix, in 60 of 60
+   (that round too). Complete runs from nothing, one at a time: `--firmware efi --nvme --used-disk --left-over-id` on **the image
+   as it was** — the test fails it (7 problems, among them: the hardware file names `/boot` by the left-over name, nothing was checked before
+   the restart, the server does not come back), and after the restart the server's screen shows *Timed out waiting for device
+   /dev/disk/by-uuid/0000-0BAD*, *Dependency failed for /boot*, *Failed to start Networking Setup*, *Cannot open access to
+   console, the root account is locked*: the lines of the real computer; the same, with a (fake) token, on **the fixed image** —
+   all 36 checks good (the left-over name was in the list when the hardware file was written; the file names the IDs on the
+   partitions; the check before the restart ran; the server starts without the stick); `--firmware bios` on the fixed image —
+   all 29 checks good (`/` alone, named and checked the same way). `tools/test_sp_install.sh` on the fixed image: 99 checks.
+   Not verified: the fixed image on the real computer; that the name the real computer waited for was a left-over one (its screen
+   showed the same lines; the ID in the first of them was not noted).
+   *Seen on the way, not put right:* twice a VM's install stopped in step 4 while this computer was busy with something else (a
+   second VM installing; an image being built) — the system builds a few Python packages from source, each runs its own tests,
+   and a test that depends on timing failed (strawberry-graphql: `test_channel_listen_timeout`; sanic: two of `test_tls.py`).
+   Alone, the same install passed every time. A slow or busy server can meet that; the install then stops with the build's own
+   lines, nothing is half-installed, and the stick is good for another try.
 
 194. **A run shows its steps in colour, and a long step as ONE progress bar — not a thousand lines.**
    *Asked 2026-12-04, after the first real install: "make step 4/6 just a progress bar instead of a copy of the whole [nixos-install
