@@ -576,7 +576,7 @@ case "$METHOD" in
     # printed JSON). Note Tailscale may suffix it (e.g. selfprivacy-1) if an old offline node still holds
     # the name 'selfprivacy', so don't hard-code it. Whitespace-tolerant for the same reason as ts_state.
     ts_name(){ box "$TS --socket=$SOCK status --json 2>/dev/null" | sed -nE 's/.*"DNSName"[[:space:]]*:[[:space:]]*"([^"]+)\.".*/\1/p' | head -1; }
-    # ts_name returns the FULL MagicDNS name (e.g. selfprivacy.tail-example.ts.net) — right for the URL, but
+    # ts_name returns the FULL MagicDNS name (e.g. selfprivacy.<tailnet>.ts.net) — right for the URL, but
     # the collision check must compare only the FIRST LABEL (the hostname Tailscale may suffix): clean =
     # 'selfprivacy', collision = 'selfprivacy-9'. Comparing the whole name would NEVER equal 'selfprivacy'
     # and loop forever even when the name is already clean (fixed 2026-10-11).

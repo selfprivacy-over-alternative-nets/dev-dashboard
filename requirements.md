@@ -530,7 +530,7 @@
    service" — MUST RENDER, never skeleton-load forever.** For a tunnel / provider-NONE setup
    `requiredDnsRecords` is `[]` (nothing to create), so this section must resolve to an empty / "no records
    needed" state, NOT perpetual loading placeholders. (CONFIRMED via screenshot 2026-10-11: the domain
-   header shows the funnel URL `selfprivacy.tail-example.ts.net` and "Records are OK" renders — req 160 met —
+   header shows the funnel URL `selfprivacy.<tailnet>.ts.net` and "Records are OK" renders — req 160 met —
    but this required-records list is stuck on grey skeleton bars. handover13's "app needs NO change" claim
    was wrong for this section. The left-nav **Services** tab, driven by `services.allServices`, loads fine;
    this is specifically the Domain & DNS records list when there are zero required records.)
