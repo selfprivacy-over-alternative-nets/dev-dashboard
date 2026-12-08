@@ -65,7 +65,8 @@ its address list are dated in `cf_check.py`: a change at the site is a change th
 see it — the registry's database (RDAP, where the ending's registry has one) AND every nameserver of the registry — and so tells
 "not passed on by the registrar" (exit 1) from "passed on, not published everywhere yet" (exit 2): registered and active, the
 nameservers (Cloudflare's, and the two of THIS domain), DNSSEC, the public resolvers. A registrar's own pages are never read (login).
-Not run by `dash` yet: `cf_check.py` still has its own two registrar lines.
+`cf_check.py` takes its registrar part from it (a finding's `part`: registered · nameservers · dnssec · world, then cloudflare) and
+shows two headings, *Your registrar* then *Cloudflare*, each with its own count; `tools/dns_wire.py` is the DNS code both use.
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
 month, the side it is for, ↗ its page) indented under it; a value is a provider (`vpn=pf-ovpn`, `vpn=v6-route64`; old level links are
@@ -100,7 +101,8 @@ image without the self-installer before anything is erased.
 The look at Cloudflare and the registrar (req 196), without the internet, a domain or a server: `python3 tools/test_cf_check.py ./dash`
 and `bash tools/test_cf_reach.sh`; for real it only reads: `python3 tools/cf_check.py --domain <YOUR_DOMAIN>`.
 The look at the registrar alone (req 197), without the internet, a domain or a registrar: `python3 tools/test_registrar_check.py`;
-for real it only reads: `python3 tools/registrar_check.py --domain <YOUR_DOMAIN>`.
+for real it only reads: `python3 tools/registrar_check.py --domain <YOUR_DOMAIN>`. A test of either look must hand `gather` a pretend
+`rdap` (the registry's database): without one it asks the real registry.
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
 answers, the IPv6 way out, the box's tunnel, every decision of the level check, no address in the record).
 

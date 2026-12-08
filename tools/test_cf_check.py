@@ -227,9 +227,20 @@ class World:
         self.cf_ips = set()             # addresses outside Cloudflare's published list where Cloudflare answers all the same
         self.edge_cert = None           # Cloudflare's edge, asked for a name it does not proxy: True = a certificate (the domain is
                                         # active there), False = none (still Pending), None = no answer
-        self.asked_http = []
+        self.asked_http, self.asked_db = [], []
         for k, v in kw.items():
             setattr(self, k, v)
+
+    def rdap(self, name):
+        """The registry's database (tools/registrar_check.py asks it; its own test: tools/test_registrar_check.py): it holds what
+        the registrar lists — never the real internet."""
+        self.asked_db.append(c.fq(name))
+        if self.dead:
+            return {"error": "unreachable"}
+        if not self.registered or c.fq(name) != self.zone:
+            return {"found": False}
+        return {"found": True, "status": ["active"], "ns": sorted(c.fq(n) for n in self.ns), "ds": sorted(self.ds),
+                "registrar": "Example Registrar B.V.", "reseller": None, "changed": None, "expires": None}
 
     def addrs(self, name):
         return {"lia.ns.cloudflare.com.": [NS1], "tom.ns.cloudflare.com.": [NS2], "cloudflare.com.": [EDGE]}.get(c.fq(name), [OTHER])
@@ -243,12 +254,16 @@ class World:
                 return R(ra=True, an=[rr(name, NS, "ns.filter.example.")])
             return R(ns=[rr("org.", NS, "a0.org.afilias-nst.info.")], ar=[rr("a0.org.afilias-nst.info.", A, REG)])
         if server == REG:
+            if name == "org." and t == NS:
+                return R(aa=True, an=[rr("org.", NS, "a0.org.afilias-nst.info.")], ar=[rr("a0.org.afilias-nst.info.", A, REG)])
             if not self.registered or not (name == self.zone or name.endswith("." + self.zone)):
                 return R(3, aa=True, ns=[rr("org.", SOA, "a0.org.afilias-nst.info.")])
             if t == DS and name == self.zone:
                 return R(aa=True, an=[rr(self.zone, DS, {"tag": k, "alg": 13}, 3600) for k in self.ds])
             return R(ns=[rr(self.zone, NS, n) for n in self.ns])
         if server in (NS1, NS2, OTHER):
+            if getattr(self, "ns_silent", False):
+                return None
             if server in (NS1, NS2) and not self.known:
                 return R(5)
             if name == self.zone:
@@ -281,6 +296,8 @@ class World:
                 return R(2, ra=True)
             if t == DS:
                 return R(ra=True, an=[rr(name, DS, {"tag": 4711, "alg": 13}, self.ds_ttl)] if self.ds_ttl else [])
+            if t == NS:
+                return R(ra=True, an=[rr(name, NS, n, 3000) for n in (self.zone_ns or self.ns)])
             return R(ra=True, an=[rr(name, SOA, "lia.ns.cloudflare.com.")])
         return None
 
@@ -299,7 +316,7 @@ NOW = 1796760000          # a fixed moment, so "until about HH:MM" can be checke
 
 
 def look(wd, domain="example.org", server=False, routes="absent", tunnel=None, names=c.NAMES):
-    f = c.gather(domain, names, dns=wd, http=wd.get, roots=[ROOT], addrs=wd.addrs, resolvers=RES, server=server)
+    f = c.gather(domain, names, dns=wd, http=wd.get, roots=[ROOT], addrs=wd.addrs, resolvers=RES, server=server, rdap=wd.rdap)
     found = c.judge(f, server=server, routes=routes, tunnel=tunnel, now=NOW)
     return f, found, c.verdict(found)
 
@@ -312,11 +329,17 @@ def has(found, level, *parts):
     return any(x["level"] == level and all(p in x["text"] + "\n" + "\n".join(x["fix"]) for p in parts) for x in found)
 
 
-f, found, v = look(World())
+wd = World()
+f, found, v = look(wd)
 check("everything in place before the install: nothing to put right (exit 0)", v == 0 and not lv(found, "bad") and not lv(found, "wait"), str(found))
+check("… the registrar's part comes first and is the registrar look's (req 197): registered, nameservers, DNSSEC, the world — then Cloudflare's",
+      [x["part"] for x in found][:4] == ["registered", "nameservers", "dnssec", "world"] and {x["part"] for x in found[4:]} == {"cloudflare"}
+      and wd.asked_db == ["example.org."], str([x["part"] for x in found]) + str(wd.asked_db))
 check("… the registrar, DNSSEC, the names, the world and the way in are each said to be right",
-      has(found, "ok", "your registrar", "lia.ns.cloudflare.com, tom.ns.cloudflare.com") and has(found, "ok", "DNSSEC: no record at the registry")
-      and has(found, "ok", "api, cloud, git, matrix, meet", "Cloudflare proxies it") and has(found, "ok", "public resolvers", "answer for example.org")
+      has(found, "ok", "registered: example.org is active at the registry of .org — registrar: Example Registrar B.V.")
+      and has(found, "ok", "nameservers: Cloudflare's two (lia.ns.cloudflare.com, tom.ns.cloudflare.com)", "in the registry's database", "the two Cloudflare gave example.org")
+      and has(found, "ok", "DNSSEC: off — no key in the registry's database")
+      and has(found, "ok", "api, cloud, git, matrix, meet", "Cloudflare proxies it") and has(found, "ok", "public resolvers", "go to Cloudflare's nameservers for example.org")
       and has(found, "ok", "reach a Cloudflare tunnel that has no server yet (error 1033)", "before the install"), str(found))
 wd = World()
 look(wd)
@@ -325,25 +348,27 @@ check("the way in is asked at Cloudflare's own address, for each name — api by
 
 f, found, v = look(World(ns=["ns1.registrar.example.", "ns2.registrar.example."], names={n: ("missing",) for n in c.NAMES}))
 check("the domain is not at Cloudflare: said first, with what to do at the registrar (exit 1)",
-      v == 1 and found[0]["level"] == "bad" and has(found, "bad", "your registrar sends example.org to ns1.registrar.example, ns2.registrar.example — not to Cloudflare",
-                                                    "replace the domain's nameservers with the two Cloudflare shows you"), str(found[:1]))
+      v == 1 and [x["part"] for x in found if x["level"] == "bad"][0] == "nameservers"
+      and has(found, "bad", "nameservers: the registry's database lists ns1.registrar.example, ns2.registrar.example for example.org — not Cloudflare's",
+              "replace the domain's nameservers with the two Cloudflare shows you"), str(found[:2]))
 
 # the three states of the real domain, 2026-12-08
 old = {"api": ("plain", "198.51.100.7"), "cloud": ("plain", "198.51.100.7"), "git": ("plain", "198.51.100.7"), "meet": ("plain", "198.51.100.7"), "matrix": ("missing",)}
 f, found, v = look(World(ds=[4711], names=old, world="SERVFAIL"))
 check("2026-12-08, first: an old DNSSEC record at the registry → the whole domain fails, with what to do at the registrar",
-      v == 1 and has(found, "bad", "DNSSEC: the registry still holds a DNSSEC record for example.org (key 4711)", "is not signed there",
-                     "website and mail too", "At your registrar switch DNSSEC off for example.org (remove its DS record)"), str(lv(found, "bad")))
+      v == 1 and has(found, "bad", "DNSSEC: the registry's database holds a DNSSEC record for example.org (key 4711)", "is not signed at Cloudflare",
+                     "website and mail too", "At your registrar switch DNSSEC off for example.org"), str(lv(found, "bad")))
 check("… records of an earlier provider in the way: which names, where they point, where to delete them, how to add the route",
       has(found, "bad", "is in the way", "api → 198.51.100.7", "meet → 198.51.100.7", c.RECORDS, c.TUNNELS, "Routes ▸ Add route ▸ Published application",
           "Service URL: https://localhost:443", "Disable TLS certificate verification: on") and "matrix →" not in "".join(lv(found, "bad")), str(lv(found, "bad")))
 check("… the name that has nothing: no route yet", has(found, "bad", "no route yet for matrix", "Subdomain: the name (matrix)   Domain: example.org"))
-check("… and the resolvers' \"server failure\" is laid at the DNSSEC record, not at a second cause", has(found, "bad", "public resolvers", "the DNSSEC record above") and not lv(found, "wait"))
+check("… and the resolvers' \"server failure\" is laid at the DNSSEC record, not counted as a second point",
+      has(found, "note", "public resolvers", "\"server failure\"", "follows from the point above") and not lv(found, "wait") and not has(found, "bad", "public resolvers"), str(found))
 raw = {n: ("raw", TUN) for n in c.NAMES}
 f, found, v = look(World(ds=[4711], names=raw, world="SERVFAIL"))
 check("2026-12-08, second: the routes are added, the registry not yet through → Cloudflare is not proxying: a note that follows from the "
       "DNSSEC point, nothing to do for it itself — one point to put right, not two",
-      v == 1 and len(lv(found, "bad")) == 2 and has(found, "note", "it answers with the tunnel's own name, not with its addresses",
+      v == 1 and len(lv(found, "bad")) == 1 and has(found, "note", "it answers with the tunnel's own name, not with its addresses",
                                                      "not proxying example.org yet: that follows from the point above, nothing to do for this one itself")
       and not any("tunnel's own name" in t for t in lv(found, "bad")), str(found))
 f, found, v = look(World(world="SERVFAIL", ds_ttl=1790))
@@ -392,10 +417,25 @@ f, found, v = look(World(ns=CFNS + ["ns1.registrar.example."]))
 check("the registrar lists a third nameserver next to Cloudflare's two", v == 1 and has(found, "bad", "and others as well: ns1.registrar.example", "only Cloudflare's two may be listed"))
 f, found, v = look(World(zone_ns=["ada.ns.cloudflare.com.", "bob.ns.cloudflare.com."]))
 check("the registrar lists two Cloudflare nameservers, but not the two this domain was given", v == 1 and has(found, "bad", "but Cloudflare gave this domain ada.ns.cloudflare.com, bob.ns.cloudflare.com"))
+f, found, v = look(World(zone_ns=["ada.ns.cloudflare.com.", "bob.ns.cloudflare.com."], names=raw))
+check("… and names that show the tunnel's own name then: a note that follows from the registrar's point — one point, at the registrar",
+      v == 1 and [x["part"] for x in found if x["level"] == "bad"] == ["nameservers"]
+      and has(found, "note", "not proxying example.org yet: that follows from the point above"), str(found))
+try:
+    look(World(ns_silent=True))
+    check("the domain's own nameservers do not answer from this network: it says it could not look", False)
+except c.CannotCheck as e:
+    check("the domain's own nameservers do not answer from this network: it says it could not look — never 'no route'",
+          "the nameservers of example.org (lia.ns.cloudflare.com, tom.ns.cloudflare.com) do not answer from this network" in str(e), str(e))
+f, found, v = look(World(ns=["ns1.registrar.example.", "ns2.registrar.example."]))
+check("nameservers of another provider, and every name of the route answered by Cloudflare all the same (only some names handed to "
+      "Cloudflare): no fault — a note (exit 0)",
+      v == 0 and has(found, "note", "example.org is not on Cloudflare's own nameservers (ns1.registrar.example, ns2.registrar.example), but its names do go through Cloudflare: fine")
+      and has(found, "ok", "api, cloud, git, matrix, meet", "Cloudflare proxies it"), str(found))
 f, found, v = look(World(known=False))
 check("Cloudflare's nameservers refuse the domain: not in a Cloudflare account", v == 1 and has(found, "bad", "do not answer for example.org", "is not in a Cloudflare account"))
 f, found, v = look(World(ds=[2371], keys=[2371, 34505]))
-check("DNSSEC switched on at Cloudflare and entered at the registrar: right", v == 0 and has(found, "ok", "DNSSEC: the registry's record matches the key"))
+check("DNSSEC switched on at Cloudflare and entered at the registrar: right", v == 0 and has(found, "ok", "DNSSEC: on, and right", "(key 2371)"), str(found))
 f, found, v = look(World(ds=[4711], keys=[2371], world="SERVFAIL"))
 check("DNSSEC on at Cloudflare, the registry still names the old key", v == 1 and has(found, "bad", "(key 4711)", "is signed with another key"))
 f, found, v = look(World(world="SERVFAIL", unchecked="SERVFAIL"))
@@ -424,10 +464,11 @@ wd = World(names={"api": ("plain", "203.0.113.5")}, cf_ips={"203.0.113.5"})
 f, found, v = look(wd, names=["api"])
 check("an address that is not in the list of Cloudflare's, but Cloudflare answers there: proxied", v == 0 and f["names"]["api"]["kind"] == "proxied")
 f, found, v = look(World(registered=False))
-check("a domain the registry does not know: said, and nothing else", v == 1 and len(found) == 1 and has(found, "bad", "the registry knows no domain for example.org", "typing mistake"))
+check("a domain the registry does not know: said, and nothing else", v == 1 and len(found) == 1 and has(found, "bad", "the registry of .org knows no domain example.org", "typing mistake"), str(found))
 f, found, v = look(World(names={"api": ("missing",)}), domain="home.example.org", names=["api"])
 check("a domain inside a bigger one (home.example.org): the registrar and DNSSEC are the bigger one's, the route's fields are split right",
-      f["zone"] == "example.org." and has(found, "ok", "sends example.org to Cloudflare's nameservers") and has(found, "bad", "Subdomain: the name (api.home)   Domain: example.org"), str(found))
+      f["zone"] == "example.org." and has(found, "ok", "registered: example.org is active") and has(found, "ok", "nameservers: Cloudflare's two", "gave example.org")
+      and has(found, "bad", "Subdomain: the name (api.home)   Domain: example.org"), str(found))
 try:
     look(World(hijack=True))
     check("a network that answers DNS itself (a VPN's filter): it says it could not look", False)
@@ -485,19 +526,36 @@ print("== 4. the screen, the exit code, the token")
 f, found, v = look(World(ds=[4711], names=old, world="SERVFAIL"))
 o = io.StringIO()
 rc = c.render(found, "example.org", color=False, out=o)
-check("the screen: a heading, a mark for each point, what to do under it, the count — no colour codes in a file",
-      rc == 1 and "== Cloudflare and your registrar: is example.org ready for the tunnel? ==" in o.getvalue() and "   ✗ DNSSEC:" in o.getvalue()
-      and "       At your registrar switch DNSSEC off" in o.getvalue() and "points to put right" in o.getvalue() and "\033" not in o.getvalue(), o.getvalue()[:300])
+t = o.getvalue()
+check("the screen: your registrar under its own heading, then Cloudflare under its own — a mark for each point, what to do under it, "
+      "a count for each — no colour codes in a file",
+      rc == 1 and 0 < t.index("== Your registrar: are the settings of example.org right for Cloudflare? ==") < t.index("   ✗ DNSSEC:")
+      < t.index("       At your registrar switch DNSSEC off") < t.index("1 point to put right at your registrar.")
+      < t.index("== Cloudflare: is example.org ready for the tunnel? ==") < t.index("   ✗ Cloudflare: a record that is not the tunnel's is in the way")
+      < t.index("2 points to put right at Cloudflare") and "\033" not in t, t)
 o = io.StringIO()
 c.render(found, "example.org", color=True, out=o)
 check("… colour on a terminal", "\033[1;31m" in o.getvalue() and "\033[32m" in o.getvalue())
 o = io.StringIO()
 c.render(look(World(names=raw, edge_cert=False))[1], "example.org", out=o)
-check("one point: the count, and no advice on the order (each point says what to do where)",
-      o.getvalue().rstrip().endswith("1 point to put right.") and "first one first" not in o.getvalue() and "top down" not in o.getvalue(), o.getvalue()[-200:])
+check("one point, at Cloudflare: the registrar is said to be right, the count says where the point is, and no advice on the order",
+      o.getvalue().rstrip().endswith("1 point to put right at Cloudflare.") and "everything at your registrar is right — nothing to do there." in o.getvalue()
+      and "first one first" not in o.getvalue() and "top down" not in o.getvalue(), o.getvalue()[-300:])
 o = io.StringIO()
 c.render(look(World(ds=[4711], names=old, world="SERVFAIL"))[1], "example.org", out=o)
-check("several points: the first one first", "points to put right — the first one first: a later one often follows from it." in o.getvalue(), o.getvalue()[-200:])
+check("several points at Cloudflare: the first one first", "2 points to put right at Cloudflare — the first one first: a later one often follows from it." in o.getvalue(), o.getvalue()[-200:])
+o = io.StringIO()
+c.render(look(World(ds=[4711], names=raw, world="SERVFAIL"))[1], "example.org", out=o)
+check("the one point is at the registrar: Cloudflare's part says so, and counts nothing of its own",
+      "1 point to put right at your registrar." in o.getvalue()
+      and o.getvalue().rstrip().endswith("nothing to put right at Cloudflare itself — first the point at your registrar, above."), o.getvalue()[-300:])
+o = io.StringIO()
+rc = c.render(look(World(registered=False))[1], "example.org", out=o)
+check("a domain the registry does not know: only the registrar's part is shown", rc == 1 and "== Your registrar:" in o.getvalue() and "== Cloudflare:" not in o.getvalue(), o.getvalue())
+o = io.StringIO()
+rc = c.render(look(World(world="SERVFAIL", ds_ttl=1790))[1], "example.org", out=o)
+check("set right, not everywhere yet (exit 2): both parts say so", rc == 2 and "nothing to do there but wait." in o.getvalue()
+      and o.getvalue().rstrip().endswith("everything is set right; it has not reached everywhere yet."), o.getvalue()[-300:])
 o = io.StringIO()
 check("… the last line says when the server can be installed", c.render(look(World())[1], "example.org", out=o) == 0 and "everything is in place — the server can be installed." in o.getvalue())
 import base64

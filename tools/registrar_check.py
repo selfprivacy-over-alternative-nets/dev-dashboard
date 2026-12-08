@@ -34,7 +34,7 @@ import argparse, base64, datetime, json, os, struct, sys, time, urllib.error, ur
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cf_check as c      # the DNS questions as they go over the wire, and the walk from the root down to the registry
+import dns_wire as c      # the DNS questions as they go over the wire, and the walk from the root down to the registry
 
 BOOTSTRAP = "https://data.iana.org/rdap/dns.json"     # RFC 9224: which registry's database answers for which ending
 SOON = 30 * 86400                                      # a registration that ends within 30 days is said
@@ -191,13 +191,19 @@ def gather(domain, dns=None, rdap=rdap_look, roots=None, addrs=c.system_addrs, r
         r = c._first(dns, ips[n], zone, "SOA") if ips[n] else None
         per[n] = None if r is None else {"status": r.status, "aa": r.aa}
     f["ns_answers"] = per
-    cf = [a for n in sorted(named) if n.endswith(".ns.cloudflare.com.") and per[n] and per[n]["status"] == "NOERROR" and per[n]["aa"]
-          for a in ips[n]]
+
+    def answering(only_cloudflare):
+        return list(dict.fromkeys(a for n in sorted(named) if per[n] and per[n]["status"] == "NOERROR" and per[n]["aa"]
+                                  and (n.endswith(".ns.cloudflare.com.") or not only_cloudflare) for a in ips[n]))
+
+    cf = answering(True)
+    f["servers"] = cf or answering(False)     # where the domain's own records are asked: Cloudflare's nameservers when it has them
     f["zone_ns"] = f["dnskey"] = None
     if cf:
         r = c._first(dns, cf, zone, "NS")
         f["zone_ns"] = sorted(r.data("NS")) if r is not None else None
-        r = c._first(dns, cf, zone, "DNSKEY", do=True)
+    if f["servers"]:
+        r = c._first(dns, f["servers"], zone, "DNSKEY", do=True)
         f["dnskey"] = None if r is None else sorted(x["tag"] for x in r.data("DNSKEY") if isinstance(x, dict))
     world = {}
     for ip in resolvers:
@@ -243,14 +249,16 @@ def how_long(ttl, now):
             if ttl else "for up to an hour")
 
 
-def judge(f, now=None):
-    """The facts → [{"level": ok|bad|wait|note, "text", "fix": [lines]}]: registered, nameservers, DNSSEC, the world — the order
-    a person puts them right in. bad = to put right at the registrar; wait = set right there, not everywhere yet."""
+def judge(f, now=None, via_cloudflare=False):
+    """The facts → [{"level": ok|bad|wait|note, "text", "fix": [lines], "part": registered|nameservers|dnssec|world}], in the
+    order a person puts them right in. bad = to put right at the registrar; wait = set right there, not everywhere yet.
+    `via_cloudflare`: the caller has seen the route's names answered by Cloudflare all the same — then nameservers that are not
+    Cloudflare's own are no fault (a domain that hands only some names to Cloudflare)."""
     now = now or time.time()
-    out = []
+    out, part = [], ["registered"]
 
     def add(level, text, *fix):
-        out.append({"level": level, "text": text, "fix": list(fix)})
+        out.append({"level": level, "text": text, "fix": list(fix), "part": part[0]})
 
     dom, zone = f["domain"].rstrip("."), f["zone"].rstrip(".")
     ending = "." + f["parent"].rstrip(".") if f["parent"].rstrip(".") else "the root"
@@ -290,6 +298,7 @@ def judge(f, now=None):
     lock = ([f"(The registry shows {zone} as locked against changes — status: {', '.join(locked)}: at your registrar the lock "
              "has to come off first.)"] if locked else [])
     # 2. nameservers: the database, every nameserver of the registry, and Cloudflare's own word on which two are this domain's
+    part[0] = "nameservers"
     reg = f.get("registry") or {}
     said = {s: p["ns"] for s, p in reg.items() if p.get("ns") is not None}
     if not said:
@@ -306,6 +315,9 @@ def judge(f, now=None):
         other = [n for n in want if not n.endswith(".ns.cloudflare.com.")]
         add("bad", f"nameservers: {where} lists Cloudflare's nameservers for {zone}, and others as well: {short(other)}",
             f"At your registrar remove {short(other)}: only Cloudflare's two may be listed.", *lock)
+    elif not is_cf(want) and via_cloudflare:
+        ns_bad = False
+        add("note", f"nameservers: {zone} is not on Cloudflare's own nameservers ({short(want)}), but its names do go through Cloudflare: fine")
     elif not is_cf(want):
         add("bad", f"nameservers: {where} lists {short(want)} for {zone} — not Cloudflare's",
             f"Add {zone} to your Cloudflare account (dash.cloudflare.com), then at your registrar replace the domain's nameservers "
@@ -339,6 +351,7 @@ def judge(f, now=None):
                 add("note", "Cloudflare's own nameservers could not be asked from this network: that these two are the ones "
                             f"Cloudflare gave {zone} is not verified")
     # 3. DNSSEC: the key in the database and the record each nameserver of the registry publishes, against the domain's own keys
+    part[0] = "dnssec"
     keys = f.get("dnskey")
     db_ds = db.get("ds") if have else None
     pub = {s: p["ds"] for s, p in reg.items() if p.get("ds") is not None}
@@ -352,7 +365,7 @@ def judge(f, now=None):
         return f"key {', '.join(map(str, tags))}"
 
     fails = "Every resolver that checks DNSSEC answers \"server failure\" for the whole domain — its website and mail too"
-    signed = "is signed with another key" if keys else "is not signed at Cloudflare"
+    signed = "is signed with another key" if keys else "is not signed at Cloudflare" if is_cf(want) else "is not signed"
     off = f"At your registrar switch DNSSEC off for {zone} (remove its key — the DS record)."
     ds_bad = ds_wait = False
     tags = db_ds if db_ds is not None else pub_tags
@@ -386,6 +399,7 @@ def judge(f, now=None):
         add("ok", "DNSSEC: off — " + ("no key in the registry's database" if db_ds is not None else "")
                   + (", " if db_ds is not None and pub else "") + (f"no record at {some_of(sorted(pub), pub, 'any')}" if pub else ""))
     # 4. the world: which nameservers public resolvers go to, and whether they answer
+    part[0] = "world"
     world = f.get("world") or {}
     seen = {ip: w for ip, w in world.items() if w.get("status")}
     down = {ip: w for ip, w in seen.items() if w["status"] == "SERVFAIL"}
@@ -413,7 +427,9 @@ def judge(f, now=None):
                         f"for {zone} — {how_long(ttl, now)}",
                 "Nothing to do but wait: a resolver remembers a domain's nameservers for a while.")
         if not down and not stale:
-            add("ok" if not ds_wait else "note", f"the world: public resolvers ({', '.join(seen)}) go to Cloudflare's nameservers for {zone} and get an answer")
+            goes = (f"go to {'Cloudflare' if is_cf(want) else 'the domain'}'s nameservers for {zone} and get an answer"
+                    if want and all(w.get("ns") for w in seen.values()) else f"answer for {zone}")
+            add("ok" if not ds_wait else "note", f"the world: public resolvers ({', '.join(seen)}) {goes}")
     return out
 
 

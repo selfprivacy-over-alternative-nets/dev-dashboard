@@ -1270,13 +1270,25 @@
      Under the points it says where this was read, and what was left out because it plays no part while the nameservers are
      Cloudflare's (glue records, the registrar's own DNS records, DynDNS); automatic renewal is the one setting that shows only at
      the registrar.
-   - **Not in `dash run` yet.** The look of req 196 keeps its own two lines on the registrar (the first registry nameserver that
-     answers; no database). The plan: that look takes its registrar part from this one, under a heading of its own — left for a
-     next step, because `tools/cf_check.py` and `cloudflare_first` were being changed in another chat at that very moment.
-   Code: `tools/registrar_check.py` (it uses `cf_check.py`'s DNS questions and its walk from the root). Tests, without the
-   internet, a domain or a registrar: `python3 tools/test_registrar_check.py` (the database over a real connection to a web server
-   on this computer and every shape of its answer; every state of a domain on a pretend internet with a three-nameserver registry;
-   the screen; the exit codes). **Tried 2026-12-08 on the real domain, reading only:** registered ✓ (the registrar's name, the
-   last change that evening — the DNSSEC switch-off), nameservers ✓ (the database, all 3 nameservers of the registry, Cloudflare's
-   own word), DNSSEC ✓ (off in both places), the world ✓ → exit 0: nothing left to do at the registrar. **NOT verified against a
-   real domain:** every state other than "everything right" (pretend internet only), and a registry without a database.
+   - **In `dash run`, as the first part of the look of req 196** (asked the same evening, on seeing the install line still show
+     the old two lines: "It looks like your checks are not yet in. Why not?" — they had been left in a worktree, uncommitted and
+     not wired in). `tools/cf_check.py` now takes its registrar part from this look — one place decides it — and shows two
+     parts, each under its own heading and with its own count: *Your registrar: are the settings of <domain> right for
+     Cloudflare?* (the four points above), then *Cloudflare: is <domain> ready for the tunnel?* (each name's record, the way in,
+     the routes; *N points to put right at Cloudflare*, or *nothing to put right at Cloudflare itself — first the point at your
+     registrar, above*). A point at Cloudflare that follows from an open point at the registrar — also one that is only waited
+     for — stays a note. A domain the registry does not publish shows the registrar's part only. Nothing changed in `dash` or the
+     catalog for this: `cloudflare_first` runs `tools/cf_check.py` as before, and so does the look after the install.
+     *Changed by this in req 196:* its points 1, 2 and 4 (the registrar, DNSSEC, the world) are this look's, with this look's
+     wording; a "server failure" of the resolvers that follows from a DNSSEC point is a note, no longer a second ✗.
+   Code: `tools/registrar_check.py`, `tools/cf_check.py`, `tools/dns_wire.py` (the DNS questions as they go over the wire and
+   the walk from the root, moved out of `cf_check.py` so both looks use them). Tests, without the internet, a domain or a
+   registrar (run with the network cut off as well): `python3 tools/test_registrar_check.py` (the database over a real
+   connection to a web server on this computer and every shape of its answer; every state of a domain on a pretend internet with
+   a three-nameserver registry; the screen; the exit codes), `python3 tools/test_cf_check.py ./dash` (the two parts in order, the
+   registrar's findings steering Cloudflare's, the two headings and counts). **Tried 2026-12-08 on the real domain, reading
+   only:** by itself — registered ✓ (the registrar's name, the last change that evening: the DNSSEC switch-off), nameservers ✓
+   (the database, all 3 nameservers of the registry, Cloudflare's own word), DNSSEC ✓ (off in both places), the world ✓ → exit 0:
+   nothing left to do at the registrar; as part of the look, an hour later — the same four ✓, then Cloudflare: the five names
+   proxied ✓ (the domain had become active), no certificate for them yet ✗ → exit 1. **NOT verified against a real domain:**
+   every registrar state other than "everything right" (pretend internet only), and a registry without a database.

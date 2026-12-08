@@ -147,6 +147,7 @@ class World:
         self.cf = {NS1: CFNS, NS2: CFNS}   # which pair each Cloudflare nameserver says the domain has; None = it does not know the domain
         self.cf_dead = False
         self.keys = []                  # the keys the domain is signed with at Cloudflare
+        self.old_keys = []              # … and at the provider before
         self.res = "NOERROR"            # what public resolvers answer; "SERVFAIL" = with DNSSEC checking on
         self.unchecked = "NOERROR"      # … and with it off
         self.res_ns = list(CFNS)        # the nameservers they go to
@@ -198,6 +199,8 @@ class World:
                 return R(aa=True, an=[rr(name, KEYT, {"flags": 257, "alg": 13, "tag": k}) for k in self.keys])
             return R(aa=True)
         if server == OTHER:
+            if t == KEYT:
+                return R(aa=True, an=[rr(name, KEYT, {"flags": 257, "alg": 13, "tag": k}) for k in self.old_keys])
             return R(aa=True, an=[rr(name, SOA, OLDNS[0])] if t == SOA else [])
         if server in RES:
             if self.res == "SERVFAIL" and (not cd or self.unchecked != "NOERROR"):
@@ -309,9 +312,24 @@ check("DNSSEC on with the key the domain is signed with at Cloudflare: right",
       v == 0 and has(found, "ok", "DNSSEC: on, and right — the registry's record (key 4711) names the key example.org is signed with"), str(found))
 f, found, v = look(World(db=db(ds=[4711]), reg_ds=[4711], keys=[222]))
 check("DNSSEC on with another key than the domain is signed with: to put right", v == 1 and has(found, "bad", "(key 4711), and the domain is signed with another key"), str(found))
-f, found, v = look(World(db=db(ns=OLDNS, ds=[4711]), reg_ns=OLDNS, reg_ds=[4711], res_ns=OLDNS, cf={NS1: None, NS2: None}))
+f, found, v = look(World(db=db(ns=OLDNS, ds=[4711]), reg_ns=OLDNS, reg_ds=[4711], res_ns=OLDNS, cf={NS1: None, NS2: None}, old_keys=[4711]))
 check("not at Cloudflare yet, the old provider's DNSSEC on: one point (the nameservers), and the warning to switch DNSSEC off first",
       v == 1 and len(lv(found, "bad")) == 1 and has(found, "note", "DNSSEC: on at the registry (key 4711)", "Switch it off at your registrar BEFORE the nameservers go to Cloudflare"), str(found))
+f, found, v = look(World(db=db(ns=OLDNS, ds=[4711]), reg_ns=OLDNS, reg_ds=[4711], res_ns=OLDNS, cf={NS1: None, NS2: None}))
+check("… and a key there that the old provider does not sign with either: two points",
+      v == 1 and len(lv(found, "bad")) == 2 and has(found, "bad", "(key 4711), and the domain is not signed."), str(found))
+f, found, v = look(World(db=db(ns=OLDNS), reg_ns=OLDNS, res_ns=OLDNS, cf={NS1: None, NS2: None}))
+g2 = m.judge(f, now=NOW, via_cloudflare=True)
+check("nameservers of another provider while the route's names are seen to go through Cloudflare all the same (the caller says so): no fault",
+      m.verdict(g2) == 0 and has(g2, "note", "example.org is not on Cloudflare's own nameservers (ns1.registrar.example, ns2.registrar.example), but its names do go through Cloudflare: fine")
+      and has(g2, "ok", "the world: public resolvers (1.1.1.1, 8.8.8.8, 9.9.9.9) go to the domain's nameservers for example.org"), str(g2))
+g3 = m.judge(look(World(db=db(ns=CFNS + ["ns1.registrar.example."]), reg_ns=CFNS + ["ns1.registrar.example."]))[0], now=NOW, via_cloudflare=True)
+check("… but Cloudflare's nameservers WITH another one next to them stay a fault", m.verdict(g3) == 1 and has(g3, "bad", "and others as well: ns1.registrar.example"), str(g3))
+check("… the domain's own records are then asked at the nameservers it has; at Cloudflare's when it has those",
+      f["servers"] == [OTHER] and look(World())[0]["servers"] == [NS1, NS2] and look(World(ns_at={RC: OLDNS}))[0]["servers"] == [NS1, NS2], str(f["servers"]))
+f, found, v = look(World(db=db(ds=[4711]), reg_ds=[4711], res="SERVFAIL"))
+check("every finding says which part it is about (the look at Cloudflare reads that)",
+      [x["part"] for x in found] == ["registered", "nameservers", "dnssec", "world"] and [x["level"] for x in found] == ["ok", "ok", "bad", "note"], str(found))
 f, found, v = look(World(db=db(ds=[4711]), reg_ds=[4711], cf_dead=True))
 check("a key at the registry, Cloudflare's nameservers not to be asked: said, not judged",
       v == 0 and has(found, "note", "DNSSEC: the registry holds a record for example.org (key 4711)", "could not be asked from this network"), str(found))
