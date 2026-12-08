@@ -32,7 +32,8 @@ set -uo pipefail
 
 PLAN=0; KEY=""; IP=""; METHOD=""; DOMAIN_KIND=""; DOMAIN=""; CF_MODE=""; NGROK_TOKEN=""
 CF_TUNNEL_TOKEN="${CF_TUNNEL_TOKEN:-}"   # req 192: the tunnel token comes in the environment (dash asks it hidden), never on a command line
-PINGGY_TOKEN=""; LT_SUBDOMAIN=""; DOMAIN_SOURCE=""; DUCKDNS_TOKEN=""; TAILSCALE_AUTHKEY=""
+PINGGY_TOKEN=""; LT_SUBDOMAIN=""; DOMAIN_SOURCE=""; DUCKDNS_TOKEN=""
+TAILSCALE_AUTHKEY="${TAILSCALE_AUTHKEY:-}"   # req 198: the auth key comes in the environment too (dash asks it hidden), never on a command line
 DEFAULT_DOMAIN=""; SETUP="${SP_SETUP:-cable-0a}"; EXPERT_MODE=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -50,7 +51,7 @@ while [ $# -gt 0 ]; do
     --lt-subdomain)   LT_SUBDOMAIN="$2";  shift 2;;   # localtunnel requested subdomain prefix
     --domain-source)  DOMAIN_SOURCE="$2"; shift 2;;   # eu-org | duckdns | afraid | other (free-domain source)
     --duckdns-token)  DUCKDNS_TOKEN="$2"; shift 2;;   # DuckDNS token (auto-update the A/AAAA record)
-    --tailscale-authkey) TAILSCALE_AUTHKEY="$2"; shift 2;;  # Tailscale auth key (tskey-auth-…) for Funnel
+    --tailscale-authkey) TAILSCALE_AUTHKEY="$2"; shift 2;;  # (still taken; prefer TAILSCALE_AUTHKEY in the environment or the question: a flag lands in shell history)
     --default-domain) DEFAULT_DOMAIN="$2"; shift 2;;  # suggested domain (plan only)
     --setup)          SETUP="$2";        shift 2;;
     --expert-mode)    EXPERT_MODE=1;      shift 1;;   # show the FULL method menu instead of the recommended default
@@ -514,10 +515,22 @@ case "$METHOD" in
     # session before deciding — a mid-reconnect 'Starting' would otherwise read as 'not joined' and we'd
     # ask for a key and register a new node. Break early on NeedsLogin (a genuinely logged-out box) so a
     # first-time install doesn't wait needlessly.
-    _st=""; for _ in $(seq 1 12); do _st=$(ts_state); { [ "$_st" = Running ] || [ "$_st" = NeedsLogin ]; } && break; sleep 2; done
+    _st=""; for _ in $(seq 1 12); do _st=$(ts_state); { [ "$_st" = Running ] || [ "$_st" = NeedsLogin ] || [ "$_st" = NeedsMachineAuth ]; } && break; sleep "${SP_TS_POLL:-2}"; done
     # Prompt for + verify an auth key, re-asking until the box reaches Running (req 143). Factored into a
     # function so the name-collision gate (req 157) can RE-JOIN after the operator deletes stale nodes.
     # Uses the global TAILSCALE_AUTHKEY, cleared to force a fresh single-use key on each (re)join.
+    # req 198: device approval is switched on in the tailnet and the key was not made "Pre-approved": the server is registered
+    # (the key is spent) but may not talk until you approve it. Guided like the two gates below: said, then looked at again.
+    ts_approval(){
+      msg ""
+      msg "${Y}${B}── the server waits for your approval ──${X}"
+      msg "  Your tailnet has device approval switched on, and this auth key was not made ${B}Pre-approved${X}."
+      msg "  Approve the server: ${C}https://login.tailscale.com/admin/machines${X} ▸ the machine with the badge ${B}Needs approval${X} ▸ its menu ▸ ${B}Approve${X}"
+      if [ "$INTERACTIVE" != 1 ]; then
+        msg "${Y}Then run this step again. It needs no new key (the server is registered): leave the key's question blank.${X}"; exit 3
+      fi
+      while [ "$(ts_state)" = NeedsMachineAuth ]; do ask "  ▸ press ENTER once you've approved it: " >/dev/null; done
+    }
     ts_join(){
       # A FRESH auth key is needed for EVERY setup: Tailscale keys are SINGLE-USE by default — consumed
       # the instant a box joins. There's no offline way to tell a spent key from a good one, so we VERIFY
@@ -533,6 +546,11 @@ case "$METHOD" in
         msg "     ${Y}A key works ONLY ONCE — generate a NEW one for every box you set up.${X} ${GR}(Tick ${X}${B}Reusable${X}${GR} when generating if you'll set up several.)${X}"
         msg ""
       fi
+      if [ -z "$TAILSCALE_AUTHKEY" ] && [ "$INTERACTIVE" != 1 ]; then   # req 198: under dash the key's question may be left blank — right only for a server that has joined
+        msg "${R}The server is not in your tailnet yet, and no Tailscale auth key was given.${X}"
+        msg "  Run this step again and paste a NEW key at its question: ${C}https://login.tailscale.com/admin/settings/keys${X} ▸ ${B}Generate auth key${X} ▸ ${B}Generate key${X}"
+        exit 2
+      fi
       while :; do
         TAILSCALE_AUTHKEY=$(need "$TAILSCALE_AUTHKEY" --tailscale-authkey "  ▸ paste the Tailscale auth key (tskey-auth-…) and press Enter: ") || exit 2
         if [ "${TAILSCALE_AUTHKEY#tskey-}" = "$TAILSCALE_AUTHKEY" ]; then
@@ -544,9 +562,13 @@ case "$METHOD" in
         # good one drives the node to Running. --timeout + outer `timeout` guarantee it can't hang. We
         # CAPTURE the output so we can tell a rejected key apart from a mere connectivity problem.
         msg "checking your auth key (joining the tailnet) …"
-        _up=$(box "timeout 45 $TS --socket=$SOCK up --authkey='$TAILSCALE_AUTHKEY' --hostname=selfprivacy --accept-dns=false --timeout=30s" 2>&1)
+        # req 198: the key goes over SSH on stdin into a file only root reads — never on a command line, here or on the server (the
+        # process list shows those) — and the file is gone again when the try is over
+        _up=$(printf '%s\n' "$TAILSCALE_AUTHKEY" | box "umask 077; mkdir -p /run/tailscale; cat > /run/tailscale/sp-authkey; timeout 45 $TS --socket=$SOCK up --auth-key=file:/run/tailscale/sp-authkey --hostname=selfprivacy --accept-dns=false --timeout=30s; rc=\$?; rm -f /run/tailscale/sp-authkey; exit \$rc" 2>&1)
         printf '%s\n' "$_up" | grep -v 'Permanently added' | sed 's/^/  /' >&2
-        [ "$(ts_state)" = Running ] && { msg "${G}✓ auth key accepted — the box is on your tailnet.${X}"; break; }
+        _now=$(ts_state)
+        [ "$_now" = Running ] && { msg "${G}✓ auth key accepted — the box is on your tailnet.${X}"; break; }
+        [ "$_now" = NeedsMachineAuth ] && { ts_approval; msg "${G}✓ approved — the box is on your tailnet.${X}"; break; }
         msg ""
         if printf '%s' "$_up" | grep -qiE 'invalid key|not valid|expired|already been used|unauthorized'; then
           # Tailscale actually REJECTED the key → it's spent/expired. THIS is the single-use case.
@@ -561,7 +583,7 @@ case "$METHOD" in
           msg "  ${GR}• See the real reason on the box: ${X}${GR}ssh root@$IP journalctl -u tailscaled-sp -n 20${X}"
         fi
         if [ "$INTERACTIVE" != 1 ]; then
-          msg "${Y}non-interactive: fix the above, pass a fresh ${X}${B}--tailscale-authkey${X}${Y} if needed, and re-run.${X}"; exit 1
+          msg "${Y}Put the above right and run this step again — with a NEW auth key if Tailscale rejected this one (the install is not repeated).${X}"; exit 1
         fi
         msg ""
         TAILSCALE_AUTHKEY=""   # wipe the key and re-prompt in place
@@ -569,6 +591,8 @@ case "$METHOD" in
     }
     if [ "$_st" = Running ]; then
       msg "${G}box is already on your tailnet${X} — keeping the existing session (no new auth key needed)."
+    elif [ "$_st" = NeedsMachineAuth ]; then   # registered by an earlier run of this step, still not approved
+      ts_approval; msg "${G}✓ approved — the box is on your tailnet.${X}"
     else
       ts_join
     fi
@@ -596,7 +620,7 @@ case "$METHOD" in
       msg "  ${B}2.${X} Delete ${B}ALL${X} machines named ${B}selfprivacy${X} / ${B}selfprivacy-N${X} — ${B}including this ${C}$TSLABEL${X} (row menu → ${B}Delete${X})."
       msg "     ${GR}A brand-new Tailscale account has none of these; only repeated re-installs create them.${X}"
       if [ "$INTERACTIVE" != 1 ]; then
-        msg "${Y}non-interactive: delete the leftover ${B}selfprivacy*${X}${Y} node(s) at the URL above, then re-run this exact command.${X}"
+        msg "${Y}Delete them all at the link above, then run this step again with a NEW auth key (the one just used is spent; the install is not repeated).${X}"
         exit 3
       fi
       ask "  ▸ press ENTER once you've deleted them — I'll re-join and VERIFY the clean name: " >/dev/null
@@ -628,7 +652,7 @@ case "$METHOD" in
       msg "     ${GR}If the page has nothing to click, first open ${X}${C}https://login.tailscale.com/admin/dns${X}${GR}, turn on ${X}${B}HTTPS Certificates${X}${GR}, then reopen the link above.${X}"
       msg ""
       if [ "$INTERACTIVE" != 1 ]; then
-        msg "${Y}non-interactive: enable Funnel at the URL above, then re-run this exact command.${X}"; exit 3
+        msg "${Y}Click Enable Funnel at the link above, then run this step again. It needs no new key (the server is in your tailnet): leave the key's question blank.${X}"; exit 3
       fi
       _ans=$(ask "  ▸ press ENTER once you've clicked Enable Funnel (or type s then ENTER to skip): ")
       [ "${_ans,,}" = s ] && { msg "${Y}skipped — once Funnel is enabled, finish by running this ${B}on THIS laptop${X}${Y}:${X} ${GR}ssh root@$IP $FUNNEL${X}"; fail_later "Funnel skipped"; break; }

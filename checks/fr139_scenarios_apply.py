@@ -4,6 +4,7 @@ from a backup. Run from dev-dashboard AFTER fr124_steps_apply.py (which writes t
 Re-runnable: it replaces what it wrote before."""
 import copy, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from keep_layout import put   # an editor change to an item survives a re-run
+from ts_step_cmds import step_cmds   # FR164: the install again shows the same dash line as the first install
 
 p = sys.argv[1]
 d = json.load(open(p))
@@ -48,10 +49,10 @@ d["steps"] += [
      "caption": "You install again. The one-time auth key was used up by the first install, so you get a new one from Tailscale.",
      "play": [{"run": "e4"}, {"get": "key"}, {"pop": "new key ✓"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "tsr1", "showWhen": when("reinstall"), "label": "install again", "title": "Clean out the old machine, then register again",
-     "show": copy.deepcopy(S["ts1"]["show"]),
+     "show": copy.deepcopy(S["ts1"]["show"]), "cmdWhen": step_cmds()["tsr1"],
      "caption": "Tailscale still has your old machine: its name and its IP address are still in the closet. They go out first "
-                "(remove the old machine in Tailscale's admin console), else the new server would get the name selfprivacy-1. "
-                "Then it registers as before and gets the same name back.",
+                "(delete the old machine on the Machines page of Tailscale's admin console, before you run the command), else the new server "
+                "would get the name selfprivacy-1 and the run would stop at its last step. Then it registers as before and gets the same name back.",
      "play": r1},
     {"id": "tsr2", "showWhen": when("reinstall"), "label": "phonebook", "title": "Tailscale writes the name again", "show": copy.deepcopy(S["ts2"]["show"]),
      "caption": "Tailscale's helper writes your name in its phonebook again. It points to Tailscale's relay, which now passes "

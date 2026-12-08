@@ -3,6 +3,7 @@
 # fixes applied the way checks/fr152_portfwd_steps_apply.py applies them (TRANSPORT=https, the DuckDNS name, no address).
 # The install step = the setup's install cell, the phonebook step = the make-reachable cell, the friend step = the L3 cells
 # (one line with the seven flows, L3.addremove.desktop on its own). FR163: the Cloudflare stories too (checks/cf_step_cmds.py).
+# FR164: and the Tailscale story (checks/ts_step_cmds.py).
 # Run from dev-dashboard with ./dash serve 8099 up.
 import glob, json, re, sys
 sys.path.insert(0, "docs"); import gen_flow_svg as G
@@ -76,4 +77,38 @@ with sync_playwright() as p:
                 for lines in got.values():
                     for ln in lines or []:
                         check(not re.search(r"\d+\.\d+\.\d+\.\d+|eyJ", ln), f"{view}: no address or token in {ln[:60]}")
+    # FR164: the Tailscale story — the install step (first and again) = on a USB stick the install cell + `--reach tailscale` (req 198: the
+    # same run makes the server reachable; the auth key is asked, never on the line), elsewhere the install cell then the make-reachable
+    # cell, the VM its install cell and the matrix's "not wired" words; the friend step = the L3 cells; every other step none (by hand)
+    from ts_step_cmds import view_cmd as ts_view, NAME as TS_NAME
+    for s in cat["setups"]:
+        for sc, ins_lbl, friend_lbl in (("first", "install", "friend"), ("reinstall", "install again", None)):
+            st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "tailscale", "scenario": sc})
+            steps = [x for x in d["steps"] if G.when_ok(x.get("showWhen"), st)]
+            view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=tailscale;scenario={sc}"
+            by = {x["label"]: x for x in steps}
+            got = {k: G.cmds_of(v, st) for k, v in by.items()}
+            inst = cell(install_of[s["method"]], s["id"])
+            if s["method"] == "usb":
+                want = [ts_view(inst + " --reach tailscale")]
+            elif s["method"] == "vm":
+                want = [ts_view(inst), VM_REACH]
+            else:
+                want = [ts_view(inst), ts_view(cell("reach.tailscale", s["id"]))]
+            check(got.get(ins_lbl) == want, f"{view} {ins_lbl}: {got.get(ins_lbl)}")
+            if s["method"] == "usb":
+                ln = got[ins_lbl][0]
+                check(ln.startswith("./dash run install --to-usb <USB_STICK_PATH> ") and f" --domain {TS_NAME}" in ln and ln.endswith(" --reach tailscale") and "--name" not in ln
+                      and ("--wifi <SSID>" in ln) == bool(s.get("target_wifi")), f"{view}: one line installs and makes it reachable")
+            if friend_lbl:
+                l3 = {f: cell(f"L3.{f}.desktop", s["id"], "tailscale") for f in FLOWS + ["addremove"]}
+                if l3["connect"].startswith("#"):   # not wired: the matrix's words, line by line
+                    want_l3 = [ts_view(x) for x in l3["connect"].split("\n")]
+                else:
+                    want_l3 = [ts_view(l3["connect"].replace("L3.connect.desktop", " ".join(f"L3.{f}.desktop" for f in FLOWS), 1)), ts_view(l3["addremove"])]
+                check(got.get(friend_lbl) == want_l3, f"{view} {friend_lbl}: {got.get(friend_lbl)}")
+            check(all(not got.get(k) for k in by if k not in (ins_lbl, friend_lbl)), f"{view}: the other steps show no command ({[k for k in by if got.get(k) and k not in (ins_lbl, friend_lbl)]})")
+            for lines in got.values():
+                for ln in lines or []:
+                    check(not re.search(r"\d+\.\d+\.\d+\.\d+|tskey|AUTHKEY|eyJ", ln), f"{view}: no address or key in {ln[:60]}")
     print("page errors:", errs, "| total problems:", bad + len(errs)); b.close()

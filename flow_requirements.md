@@ -2077,7 +2077,29 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   reinstall) with its matrix twin's cells the same way, and that a USB line ends in `--reach cloudflare --name …` with no token on it;
   `python3 checks/fr145_cloudflare_steps_apply.py --check docs/diagrams/setup-map.json` exits 1 when a Cloudflare step's commands are not
   what the catalog gives — `./dash setups --check` runs it too (only the commands: the script's other edits are later scripts' to change).
-  Still without commands: the Tailscale and Direct IPv6 stories (FR152's promise, not kept there yet).
+  Still without commands: the Tailscale and Direct IPv6 stories (FR152's promise, not kept there yet). *Changed since:* the Tailscale
+  story has them (FR164).
+
+- **FR164. The Tailscale story shows its dash commands; on a USB stick one line installs and makes the server reachable.** (User,
+  2026-12-08, on step 1 of `setup-map;method=usb;net=0d;reach=tailscale;scenario=first`: *That does not show the command I need to run to
+  install tailscale over usb. Ensure it does …*) FR152's promise — kept for the port-forward stories (FR152) and the Cloudflare stories
+  (FR163) — now holds for the Tailscale story: its commands are built from `catalog.json` the way the matrix builds its cells
+  (`checks/ts_step_cmds.py`; written by `checks/fr124_steps_apply.py` — `ts1`, `ts3` — and `checks/fr139_scenarios_apply.py` — `tsr1`).
+  **The install step** (`ts1` *Install, then register at Tailscale*; again `tsr1`) — on a USB stick ONE line: `./dash run install --to-usb
+  <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale` (the server on wifi only: `… --wifi <SSID> --reach tailscale`; cable to R,
+  wifi to another router: `… --on usb-0c --wifi <SSID> --reach tailscale`), which looks at Tailscale, asks for the auth key hidden before
+  the stick is written and joins the server it found to your tailnet (requirements.md req 198); a cable / wifi install ends before the
+  server is on its own network, so there the install line is followed by `./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key
+  <SSH_KEY>` (the key asked); the VM: its install line and the matrix's *not wired for the VM* words. **The friend step** (`ts3`): the
+  matrix's L3 cells — Tailscale has no automated L3 yet, so its words line by line (`./dash app --domain selfprivacy.<TAILNET>.ts.net …`,
+  `./dash report …`). The other steps show none (by hand at Tailscale; the backup). No key is ever on a line. The captions say what the line
+  does: `ts1` — *dash looks at Tailscale first, then asks for the one-time auth key (hidden: paste it from KeePass), and builds SelfPrivacy
+  with a placeholder name (selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key.*; `tsr1` —
+  the old machine is deleted on Tailscale's Machines page *before you run the command*, else the new server would be named selfprivacy-1 and
+  the run would stop at its last step. **Checks:** `checks/parity_cmds.py` compares every Tailscale view (10 setups × first and reinstall)
+  with its matrix twin's cells, and that a USB line ends in `--reach tailscale` with no key on it; `python3 checks/ts_step_cmds.py --check
+  docs/diagrams/setup-map.json` exits 1 when a Tailscale step's commands are not what the catalog gives — `./dash setups --check` runs it
+  too. Still without commands: the Direct IPv6 stories.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

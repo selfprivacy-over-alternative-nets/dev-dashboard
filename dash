@@ -428,12 +428,18 @@ def derive_transport(domain, extra_env):
     return _env_get(extra_env, "TRANSPORT") or ("https" if domain else None)
 
 
+PLACEHOLDER_DOMAIN = "selfprivacy.box"   # what an install line names where the route gives the server its public name (catalog: the Tailscale and quick-tunnel lines)
+
+
 def domain_check(domain, resolve=None):
     """(ok, message): the syntax of a domain name, then whether DNS knows it. A DuckDNS name is claimed on duckdns.org before
     anything else (step 0 of its story), so an unknown one is refused; a bought domain may not point anywhere yet (a warning)."""
     resolve = resolve or socket.getaddrinfo
     if not domain or not _DOMAIN_RE.match(domain):
         return False, f"'{domain}' is not a domain name (like yourname.duckdns.org or example.org)"
+    if domain.lower() == PLACEHOLDER_DOMAIN:   # (req 198: not looked up — it is no name of yours, and a "does not resolve, a typo?" warning would mislead)
+        return True, (f"{domain}: the placeholder name the server is built with — its public name comes from the route "
+                      f"(Tailscale, Cloudflare's quick tunnel)")
     try:
         resolve(domain, None)
         return True, f"{domain} exists in DNS ✓"
@@ -459,13 +465,14 @@ def ensure_fresh_key(path):
 
 
 _EYJ_RE = re.compile(r"\beyJ[A-Za-z0-9+/_=-]{20,}")   # a Cloudflare tunnel token (base64 of {"a":…,"t":…,"s":…}), or any JWT part
+_TSKEY_RE = re.compile(r"\btskey-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")   # any key Tailscale hands out (auth key, API token, client secret)
 
 
 def redact_cmdline(s):
-    """A command line safe to print and store: no API token, no tunnel token, no wifi password."""
+    """A command line safe to print and store: no API token, no tunnel token, no Tailscale key, no wifi password."""
     s = re.sub(r"(--token|--cf-tunnel-token)\s+\S+", r"\1 <redacted>", s)
-    s = re.sub(r"((?:WIFI_PSK|PSK|PASSWORD|PASS|TOKEN)=)\S+", r"\1<redacted>", s)
-    return _EYJ_RE.sub("<redacted-eyJ>", s)
+    s = re.sub(r"((?:WIFI_PSK|PSK|PASSWORD|PASS|TOKEN|AUTHKEY)=)\S+", r"\1<redacted>", s)
+    return _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", s))
 
 
 # ── A run's secrets are ASKED, never typed on a command line (req 192): a catalog entry lists what it needs in `asks`
@@ -507,7 +514,35 @@ def wpa_psk(v):
     return None, "a wifi password has 8 to 63 characters (letters, digits, signs), or is the 64-character hex key"
 
 
-ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token, "wpa_psk": wpa_psk}
+# what Tailscale's other keys are, by the word after "tskey-": pasted for an auth key they would only fail on the server, after the install
+_TSKEY_KINDS = {"api": "an API access token", "client": "an OAuth client's secret", "scim": "a SCIM key", "webhook": "a webhook's secret"}
+
+
+def ts_authkey(v):
+    """(key, None) or (None, why): what was pasted, reduced to a Tailscale auth key — the whole command Tailscale shows
+    (`tailscale up --auth-key=tskey-auth-…`) is fine, its tskey-… word is kept. Checked by SHAPE only (req 198): whether a key
+    is still good — not used up, not expired — Tailscale tells only when a machine joins with it, and that uses a one-time
+    key up. A refusal never repeats what was pasted."""
+    v = (v or "").strip()
+    if not v:
+        return None, "nothing was given: an auth key starts with tskey-auth-"
+    words = re.findall(r"tskey-[^\s'\"=]*", v)
+    if not words:
+        return None, ("no tskey-… word in what you pasted — an auth key starts with tskey-auth- "
+                      "(login.tailscale.com/admin/settings/keys ▸ Generate auth key ▸ Generate key)")
+    v = words[-1]
+    if not re.fullmatch(r"tskey(-[A-Za-z0-9]+)+", v):
+        return None, "an auth key holds only letters, digits and dashes after tskey- (cut off, or something stuck to it, while copying?)"
+    parts = v.split("-")
+    if parts[1] in _TSKEY_KINDS:
+        return None, (f"that is {_TSKEY_KINDS[parts[1]]} (tskey-{parts[1]}-…), not an auth key — "
+                      "the Keys page's section Auth keys ▸ Generate auth key gives one that starts with tskey-auth-")
+    if len(parts) < 3 or len(parts[-1]) < 16 or (parts[1] == "auth" and len(parts) != 4):
+        return None, "that is not one whole auth key (tskey-auth-, a short word, a dash, a long word) — cut off, or more than the key, while copying?"
+    return v, None
+
+
+ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token, "wpa_psk": wpa_psk, "ts_authkey": ts_authkey}
 # a disk's NAME as Linux gives it at a start (the same check as tools/prompt_lib.sh is_disk_name): never a way to say which of the
 # server's disks a stick erases — it can be another disk at the next start; a serial number cannot (req 193)
 DISK_NAME = re.compile(r"(/dev/)?(sd[a-z]+|hd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)")
@@ -587,12 +622,15 @@ class KeePass:
         return v, hits[0]
 
 
-def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None):
+def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
     """The entry's `asks` that the env does not hold yet — read from your KeePass database when `--keepass` gave one (`kp`; the
     item's `keepass` is the entry's title, {NAME} = a value of the env), else asked hidden (getpass) — and checked; the env
     with them added, or None after a printed reason. An item with `when` is only needed while the env holds that name (the
-    wifi's password: only with a wifi). A value already in the env (--env NAME=…) is checked the same way. The parameters
-    after `env` exist so the test can stand in for the terminal."""
+    wifi's password: only with a wifi). A value already in the env (--env NAME=…) is checked the same way. req 198: an item
+    with `blank` may be left unanswered — its text says when that is right (a Tailscale auth key: the server is in your tailnet
+    already) — but never on a fresh install (`fresh`: nothing is on the server yet, so the run needs it); an item's `once` is
+    said when the value comes from KeePass (a key that works once: an entry kept from an earlier install is used up). The
+    parameters after `env` exist so the test can stand in for the terminal."""
     isatty = sys.stdin.isatty() if isatty is None else isatty
     if ask_secret is None and isatty:
         import getpass
@@ -604,6 +642,7 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None):
             continue
         given = _env_get(out, k)
         v = None
+        may_skip = bool(a.get("blank")) and not fresh
         if not given and kp and a.get("keepass"):   # req 193: one password (the database's) instead of one question per secret
             if not kp.open():
                 return None
@@ -620,6 +659,8 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None):
                     v = None
                 else:
                     print(f"     {a.get('what', k)}: from your KeePass database (entry \"{where}\"), {len(v)} characters ✓ (never printed or put on a command line)")
+                    if a.get("once"):
+                        print(f"{AMBER}     {a['once']}{OFF}")
         if v is not None:
             pass
         elif given:
@@ -629,22 +670,31 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None):
                 return None
         else:
             if not ask_secret:
+                if may_skip:   # (no terminal: the step goes without it, and says so itself if it turns out to need it)
+                    continue
                 print(f"{RED}{k}{OFF}  {entry['id']} needs {a.get('what', k)}; there is no terminal to ask for it on (it is asked hidden, "
                       f"never put on a command line) — run this in a terminal" + (f" ({a['why']})" if a.get("why") else ""))
                 return None
             if a.get("why"):
                 print(f"     {a['why']}")
+            if may_skip:
+                print(f"     {a['blank']}")
             while True:
                 v = (ask_secret(a["prompt"]) or "").strip()
+                if not v and may_skip:
+                    break
                 if not v:
                     print("aborted — nothing written.")
                     return None
                 v2, why = chk(v) if chk else (v, None)
                 if why:
-                    print(f"{AMBER}  {why} — paste it again, or leave blank to abort{OFF}")
+                    print(f"{AMBER}  {why} — paste it again, or leave blank to {'go on without it' if may_skip else 'abort'}{OFF}")
                     continue
                 v = v2
                 break
+            if not v:   # left blank where that is an answer: the run goes without it
+                print(f"     {a.get('what', k)}: none given")
+                continue
             print(f"     {a.get('what', k)}: {len(v)} characters ✓ (for this run only — never printed, recorded or put on a command line)")
         out = [kv for kv in out if not kv.startswith(k + "=")] + [f"{k}={v}"]
     return out
@@ -654,8 +704,9 @@ def install_reach_prep(args, prep, cat, ask_secret=None, isatty=None, kp=None):
     """req 192: `--reach R [--name N]` on a USB-stick install = make the server reachable that way at the end of the same run:
     the make-reachable entry reach.R-N (reach.R where the reach has no names) runs on the server the chain found by its key,
     with this install's key and domain. Its secrets are asked now (or read from your KeePass database, `kp`) — before the
-    stick is written — so the rest needs only your hands on the server; req 193: the stick carries them to the server.
-    Returns {"entry", "env"} or None after a printed reason."""
+    stick is written — so the rest needs only your hands on the server; req 193: the stick carries them to the server
+    (req 198: all but one marked `"stick": false` in the catalog — a Tailscale auth key stays in this run's memory, and dash
+    hands it to the server over SSH once it is installed). Returns {"entry", "env"} or None after a printed reason."""
     reach, name = args.reach, getattr(args, "name", None)
     rid = f"reach.{reach}" + (f"-{name}" if name else "")
     e = entry_by_id(cat, rid)
@@ -665,15 +716,16 @@ def install_reach_prep(args, prep, cat, ask_secret=None, isatty=None, kp=None):
         return None
     on = prep["on"]
     if (setup_entry(on, cat) or {}).get("method") != "usb":
+        # (the entry's own line: a route that takes no domain of yours — Tailscale, the quick tunnel — is not shown with one)
+        line = (e.get("cmd_template") or f"./dash run {rid} --on {{setup}} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>").replace("{setup}", on)
         print(f"{RED}reach{OFF}  --reach on an install works for a USB-stick install (it finds the server at its final address by its key); "
-              f"after a {on} install the server moves to its own network — make it reachable then: "
-              f"./dash run {rid} --on {on} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>")
+              f"after a {on} install the server moves to its own network — make it reachable then: {line}")
         return None
     if on not in (e.get("setups") or []):
         print(f"{RED}reach{OFF}  {rid} is not wired for {on}")
         return None
     keep = {"KEY", "DOMAIN"} | {a["env"] for a in e.get("asks") or []}
-    env = ask_secrets(e, [kv for kv in prep["env"] if kv.split("=", 1)[0] in keep], ask_secret=ask_secret, isatty=isatty, kp=kp)
+    env = ask_secrets(e, [kv for kv in prep["env"] if kv.split("=", 1)[0] in keep], ask_secret=ask_secret, isatty=isatty, kp=kp, fresh=True)
     if env is None:
         return None
     return {"entry": e, "env": env}
@@ -1038,6 +1090,10 @@ def cmd_setups(args):
             sys.exit(1)
         # FR163: so do the Cloudflare stories' (the install line that makes the server reachable, the friend's L3 lines)
         rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr145_cloudflare_steps_apply.py"), "--check", DIAGRAM_JSON])
+        if rc:
+            sys.exit(1)
+        # FR164: … and the Tailscale story's (the install line that makes the server reachable, the friend's lines)
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "ts_step_cmds.py"), "--check", DIAGRAM_JSON])
         if rc:
             sys.exit(1)
         # FR153: the VPN toggle and its story are what their script writes — an earlier step script re-run without it
@@ -1424,7 +1480,7 @@ def cloudflare_first(args, cat, run=None, out=None, argv=None):
     for e, env in run_plan(args, cat):
         tool = e.get("look_first")
         domain = getattr(args, "domain", None) or _env_get(env, "DOMAIN")
-        if not tool or not domain:   # (no domain yet: the run's own preparation asks for it or refuses)
+        if not tool or not domain or e.get("reach") != "cloudflare":   # (no domain yet: the run's own preparation asks for it or refuses; a Tailscale route: tailscale_first)
             continue
         path = os.path.join(ROOT, tool)
         if run is None and not os.path.isfile(path):
@@ -1453,6 +1509,48 @@ def cloudflare_first(args, cat, run=None, out=None, argv=None):
                 f"   resolvers; if they take longer than its ten minutes, that step fails and is run again by itself, later.){OFF}")
         else:
             out(f"{GREY}  (the run goes on; the settings at Cloudflare and at your registrar are not verified.){OFF}")
+    return True
+
+
+def tailscale_first(args, cat, run=None, out=None, argv=None):
+    """req 198: the Tailscale route rests on settings of your tailnet that no run can make for you — MagicDNS, HTTPS
+    certificates, Funnel allowed, and (before a fresh install) no machine named selfprivacy left from an earlier one. They are
+    looked at before a run asks anything, and so before a stick is written or a disk erased: for every entry of the run
+    (run_plan: the install's --reach step too) on the Tailscale route whose catalog entry names a `look_first` tool, that tool
+    runs (tools/ts_check.py: it only looks — Tailscale's control server from this network, and your tailnet through the
+    Tailscale app on this computer where there is one; see its head). `--fresh` tells it that the server is not installed yet
+    (a USB-stick install line). Its exit code decides: 1 = something is to be put right → False, the run stops; 3 = not
+    everything could be seen from this computer (no Tailscale app here) → it has said what, and where you see it yourself;
+    the run goes on. SP_TS_CHECK=0 skips the look (a test; the app here logged in to another tailnet than the key's).
+    `run(argv)` stands in for the tool in the test."""
+    if os.environ.get("SP_TS_CHECK") == "0":
+        return True
+    out = out or print
+    for e, _env in run_plan(args, cat):
+        tool = e.get("look_first")
+        if not tool or e.get("reach") != "tailscale":
+            continue
+        usb = getattr(args, "to_usb", None)
+        path = os.path.join(ROOT, tool)
+        if run is None and not os.path.isfile(path):
+            rc = 3
+            out(f"{AMBER}  {tool} is not in this checkout{OFF}")
+        else:
+            rc = (run or subprocess.call)([sys.executable, path] + (["--fresh"] if usb else []))
+        if rc == 1:   # (the look has said what to do where, under each ✗: here only what was not done yet, and the line to run again)
+            line = sys.argv[1:] if argv is None else argv
+            out(f"{GREY}  (looked at first: nothing asked, " + (f"{usb} not written, no disk erased" if usb else "nothing sent to the server") + f"){OFF}")
+            out(f"  Once the ✗ above is done, run this same line again:\n    ./dash {shlex.join(line)}")
+            if usb and getattr(args, "reach", None):
+                on, _err = derive_install_setup(usb, getattr(args, "wifi", None), getattr(args, "on", None), cat)
+                out(f"  To install now and make the server reachable later, the same line without --reach {args.reach}:\n"
+                    f"    ./dash {shlex.join(_line_without(line, ('--reach', '--name')))}\n"
+                    f"  and, once the ✗ above is done (the install shows the server's address and the key it made):\n"
+                    f"    {reach_cmd_full(e['id'], on or '<SETUP>', '<BOX_LAN_IP>', ['KEY=<SSH_KEY>'])}")
+            return False
+        if rc != 0:
+            out(f"{GREY}  (the run goes on. What could not be seen from here is checked on the server at the run's last step — after the\n"
+                f"   install; a point that is not right stops that step with what to do, and only that step is run again.){OFF}")
     return True
 
 
@@ -2595,7 +2693,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     tags = f"{GREY}[net={net_tag} on={method_tag}]{OFF}"
     # Never let a box API token reach the terminal transcript or the log (logs are committed by ./dash publish):
     # redact the token values this run knows (--token → API_TOKEN, --dart-define=API_TOKEN=…) and any 64-hex string.
-    # req 192: so are the secrets the entry asks for (a tunnel token …) and anything shaped like one (eyJ…).
+    # req 192: so are the secrets the entry asks for (a tunnel token …) and anything shaped like one (eyJ…; req 198: tskey-…).
     _secret_vals = {v for v in [_env_get(extra_env, k) for k in SECRET_ENV] + [os.environ.get(k) for k in SECRET_ENV]
                     + [_env_get(extra_env, a["env"]) for a in entry.get("asks") or []]
                     + re.findall(r"API_TOKEN=(\S+)", cmd) if v and len(v) >= 8}
@@ -2603,7 +2701,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     def _redact(text):
         for v in _secret_vals:
             text = text.replace(v, "<redacted>")
-        return _EYJ_RE.sub("<redacted-eyJ>", _HEX64_RE.sub("<redacted-64hex>", text))
+        return _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", _HEX64_RE.sub("<redacted-64hex>", text)))
 
     print(f"{BOLD}▶ {entry['id']}{OFF} {tags}  {GREY}{_redact(cmd)}{OFF}")
     rec_handle = start_recording(run_id) if record else None
@@ -2830,6 +2928,8 @@ def cmd_run(args):
         sys.exit(1)
     if not cloudflare_first(args, load_catalog()):   # req 196: … and, for a route over Cloudflare, the settings at Cloudflare and your registrar
         sys.exit(1)
+    if not tailscale_first(args, load_catalog()):   # req 198: … and, for the Tailscale route, Tailscale and your tailnet's settings
+        sys.exit(1)
     _prep = None
     _kp = None
     if getattr(args, "keepass", None):   # req 193: the one password you type opens the database the run's secrets are read from
@@ -2850,10 +2950,17 @@ def cmd_run(args):
             sys.exit(1)
         # req 193: nothing is typed on the server, so the STICK carries the route's secrets to it (the chain writes them into the
         # stick's block; the installer puts them on the server's disk and wipes them off the stick): the install's chain gets them.
+        # req 198: … all but a secret its catalog item marks `"stick": false` (the Tailscale auth key: the server's system has no
+        # Tailscale service of its own to give it to) — that one stays in this run's memory, for the step after the install.
         _asked = {a["env"] for a in _then["entry"].get("asks") or []}
-        args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked] + [kv for kv in _then["env"] if kv.split("=", 1)[0] in _asked]
-        if _asked:
-            print(f"     the stick carries {', '.join(sorted(_asked))} to the server (the installer wipes it off the stick once the server has it)")
+        _stick = {a["env"] for a in _then["entry"].get("asks") or [] if a.get("stick", True)}
+        args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked] + [kv for kv in _then["env"] if kv.split("=", 1)[0] in _stick]
+        if _stick:
+            print(f"     the stick carries {', '.join(sorted(_stick))} to the server (the installer wipes it off the stick once the server has it)")
+        _kept = sorted(k for k in _asked - _stick if _env_get(_then["env"], k))
+        if _kept:
+            print(f"     {', '.join(_kept)} is not put on the stick: it stays in this run's memory, and once the server is installed dash hands it over SSH "
+                  f"to the server (keep this window open till the run ends — a run that ends before that asks it again)")
         print(f"{BOLD}then{OFF} — once the server is found: {_then['entry']['id']} on it, with this install's key "
               f"(recorded as its own run)\n")
     entries = select(args)

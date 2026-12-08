@@ -1,7 +1,11 @@
 """FR124 — the Tailscale view told in steps (docs/diagrams/network_explanations.md "Steps and components").
-Writes d["steps"] into the diagram. Run from dev-dashboard: python3 checks/fr124_steps_apply.py docs/diagrams/setup-map.json"""
+Writes d["steps"] into the diagram. Run from dev-dashboard: python3 checks/fr124_steps_apply.py docs/diagrams/setup-map.json
+FR164: the steps that run something carry their dash commands (checks/ts_step_cmds.py, from catalog.json the way the matrix builds its
+cells): python3 checks/ts_step_cmds.py --check docs/diagrams/setup-map.json says whether the file's are current."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from keep_layout import put   # an editor change to an item survives a re-run
+from ts_step_cmds import step_cmds
+CMDS = step_cmds()   # FR164: {step id: cmdWhen}
 
 p = sys.argv[1]
 d = json.load(open(p))
@@ -28,8 +32,10 @@ d["steps"] = [
      "caption": "First you make a Tailscale account and get a one-time auth key from Tailscale.",
      "play": [{"run": "e4"}, {"pop": "account ✓"}, {"get": "key"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "ts1", "showWhen": TS, "label": "install", "title": "Install, then register at Tailscale",
-     "show": ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up"],
-     "caption": "You give the one-time auth key you got from Tailscale to your SelfPrivacy server. "
+     "show": ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up"], "cmdWhen": CMDS["ts1"],
+     # FR164 / req 198: what the command does before anything is written — it looks at Tailscale, then asks for the key
+     "caption": "dash looks at Tailscale first, then asks for the one-time auth key (hidden: paste it from KeePass), and builds SelfPrivacy "
+                "with a placeholder name (selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. "
                 "That machine registers itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
      "play": [{"get": ["key", "light"]}, {"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"get": "ip"}, {"run": "e_ts_up"},
               # FR128 / FR129 / FR132: at Tailscale — a ledge with the fire bowl, two safes and a shelf with two boards; first a
@@ -68,7 +74,7 @@ d["steps"] = [
      # phone and takes it, and Mario goes home (FR148: all in this step, so the friend's step starts with your friend on the way)
      "play": [{"run": ["e_share", "e_sharevm"]}, {"who": "jazz", "appear": "friend"}, {"give": "domain", "to": "jazz"}, {"run": ["e_share", "e_sharevm"], "back": True}, {"wait": 0.4}]},
     {"id": "ts3", "showWhen": TS, "label": "friend", "title": "A friend opens the link",
-     "show": ["friend", "e_friend", "e_ts_friend"], "visitors": True,   # FR126: someone comes in at the router's gates
+     "show": ["friend", "e_friend", "e_ts_friend"], "visitors": True, "cmdWhen": CMDS["ts3"],   # FR126: someone comes in at the router's gates
      "caption": "Your friend opens the Tailscale address to call you on Jitsi Meet. The phone looks the name up in the DNS "
                 "phonebook and gets the address it points to, then goes through the internet, Tailscale's relay and the tunnel "
                 "to your SelfPrivacy server, and the call comes back the same way.",

@@ -3236,7 +3236,60 @@
       "title": "Make a Tailscale account"
     },
     {
-      "caption": "You give the one-time auth key you got from Tailscale to your SelfPrivacy server. That machine registers itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
+      "caption": "dash looks at Tailscale first, then asks for the one-time auth key (hidden: paste it from KeePass), and builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.tailscale --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach tailscale"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.tailscale --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          }
+        }
+      },
       "id": "ts1",
       "label": "install",
       "play": [
@@ -3535,6 +3588,70 @@
     },
     {
       "caption": "Your friend opens the Tailscale address to call you on Jitsi Meet. The phone looks the name up in the DNS phonebook and gets the address it points to, then goes through the internet, Tailscale's relay and the tunnel to your SelfPrivacy server, and the call comes back the same way.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0b": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0b --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0c --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0c --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "vm": [
+            "# not wired: L3 over Tailscale · https on the VM has no automated test yet (the VM is not reachable over a public route)"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          }
+        }
+      },
       "id": "ts3",
       "label": "friend",
       "play": [
@@ -3659,7 +3776,60 @@
       "title": "Get a new auth key"
     },
     {
-      "caption": "Tailscale still has your old machine: its name and its IP address are still in the closet. They go out first (remove the old machine in Tailscale's admin console), else the new server would get the name selfprivacy-1. Then it registers as before and gets the same name back.",
+      "caption": "Tailscale still has your old machine: its name and its IP address are still in the closet. They go out first (delete the old machine on the Machines page of Tailscale's admin console, before you run the command), else the new server would get the name selfprivacy-1 and the run would stop at its last step. Then it registers as before and gets the same name back.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.tailscale --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach tailscale"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
+                "./dash run reach.tailscale --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.tailscale --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+              ]
+            }
+          }
+        }
+      },
       "id": "tsr1",
       "label": "install again",
       "play": [

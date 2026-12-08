@@ -1292,3 +1292,81 @@
    nothing left to do at the registrar; as part of the look, an hour later — the same four ✓, then Cloudflare: the five names
    proxied ✓ (the domain had become active), no certificate for them yet ✗ → exit 1. **NOT verified against a real domain:**
    every registrar state other than "everything right" (pretend internet only), and a registry without a database.
+198. **The Tailscale route on a USB stick: one line installs and makes the server reachable — Tailscale is looked at, and the auth key asked, before the stick is written.**
+   - **Asked 2026-12-08**, on step 1 of `setup-map;method=usb;net=0d;reach=tailscale;scenario=first`: "That does not show the
+     command I need to run to install tailscale over usb. Ensure it does, then ensure the tailscale usb command also performs
+     any necessary checks it needs to do a-priori like the cloudflare usb installation option does" — with their Cloudflare line
+     (`./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy`).
+   - **What was wrong.** The story showed no command (flow_requirements.md FR164). And the line that did exist — `--reach
+     tailscale` on an install — checked nothing of its own: the make-reachable entry had no `asks`, so the auth key was never
+     asked; the install ran its full length and the step after it stopped on a missing `TAILSCALE_AUTHKEY`. The one documented
+     way to give the key was `--env TAILSCALE_AUTHKEY=…` — a secret on a command line, against req 192.
+   - **The line:** `./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box [--wifi <SSID>] --reach tailscale`
+     (`selfprivacy.box`: the placeholder name the server is built with, as for the quick tunnel — its public name comes from
+     Tailscale; dash says so, and no longer warns that the name "does not resolve, a typo?"). Before the stick is written, in
+     this order:
+     1. *the checkouts* (req 195) — for the install and for `reach.tailscale`.
+     2. *the look at Tailscale* — `tailscale_first` runs the catalog entry's `look_first` tool, `python3 tools/ts_check.py
+        --fresh` (`--fresh` = the server is not installed yet). It only looks. (a) Tailscale's control server answers from this
+        network — the server dials it from the same one; no answer while another site answers = blocked here (✗), no answer from
+        anywhere = this computer is offline (?). (b) Where the Tailscale app runs on this computer, logged in to your tailnet
+        (`tailscale status --json`, nothing is changed): MagicDNS on, HTTPS certificates on, Funnel allowed, and no machine
+        named `selfprivacy` or `selfprivacy-N` left from an earlier install — each ✗ with the page and the button (Machines ▸
+        the machine's ⋯ menu; DNS ▸ Enable MagicDNS, Enable HTTPS; Access controls ▸ Funnel ▸ Add Funnel to policy). Where the
+        app is not there, not running or logged out: a `?` that says so and lists those three pages with what to look for on
+        each. Exit 0 = all seen and right · 1 = something to put right: the run stops — nothing asked, the stick not written —
+        with the same line to run again, and the way to install now and make the server reachable later (the line without
+        `--reach`, then `./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>`) · 3 = not everything could
+        be seen from this computer: said, and the run goes on (the step on the server checks it). Nothing of the tailnet is kept
+        or printed — not its name, not an address, not who is logged in. `SP_TS_CHECK=0` skips the look (the app here is logged
+        in to another tailnet than the key's).
+     3. *the auth key* — asked hidden (the catalog's `asks`, check `ts_authkey`), or read from the KeePass database (`--keepass
+        <FILE.kdbx>`, the entry titled *Tailscale auth key*) with the warning that a key works once, so an entry kept from an
+        earlier install is spent. Before the question: that it must be a NEW key, and where one is made (the Keys page ▸
+        Generate auth key ▸ Generate key). Checked by its shape only: the whole command Tailscale shows is cut down to its key;
+        an API access token, an OAuth client's secret, a cut-off paste are refused with what they are — what was pasted is never
+        repeated. On an install a blank answer aborts: nothing is written.
+     4. the drive's overview and confirmation, the wifi's password — as before (reqs 190, 193).
+   - **What cannot be checked beforehand, and what is done instead.** The route runs on a single-use auth key alone (reqs 155,
+     156: no API key in the flow, no stored identity). So nobody but Tailscale can say whether a key is still good — it says so
+     when a machine joins with it, which uses the key up — and without the app on this computer no setting of the tailnet can be
+     seen (they are not public). For those the look names the page and the action, and **the step after the install stops with
+     what the next run needs**: a key Tailscale rejects → *a NEW key; the install is not repeated*; the name was taken (req 157)
+     → *delete the old machines, then a NEW key*; Funnel never switched on for the tailnet (req 158) → *the one-click link; no
+     new key — leave the question blank*; a tailnet that approves every new machine (new: the state `NeedsMachineAuth`) →
+     *approve it on the Machines page; no new key*. No key and a server that never joined: stopped at once, with where a new key
+     comes from.
+   - **The key does not ride on the stick** (the catalog ask's `"stick": false` — decided without the user: the server's system
+     has no Tailscale service of its own to hand a key to, and req 193 left every route but Cloudflare's to be set up over SSH
+     after the install; nothing is typed on the server either way). It stays in the run's memory — dash says so, and that the
+     window stays open till the run ends — and once the server is installed it goes over SSH on stdin into a file only root
+     reads, `tailscale up --auth-key=file:…`, and the file is removed: the key is on no command line — not ssh's on this
+     computer, not tailscale's on the server — and is redacted wherever it could show (`tskey-…`, `AUTHKEY=`;
+     `TAILSCALE_AUTHKEY` is in `SECRET_ENV`). A run that ends before that step asks it again.
+   - **The step on its own** — `./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>`, after any install:
+     the same look (without `--fresh`: a machine named like the server may be this server — a note), the same question, which
+     may be left blank when the server is in your tailnet already (the step run again after a stop: no key is spent on it).
+     Without a terminal it runs without a key and says itself when it turns out to need one.
+   - *Changed by this:* req 192's "a route's secrets are asked before the stick is written" now holds for the Tailscale route;
+     the catalog's `reach.tailscale` lost `--env TAILSCALE_AUTHKEY=<…>` from its command and from its line in the matrix;
+     `--reach <route>` on a cable install is refused with the route's own line (no `--env DOMAIN=` where the route takes none);
+     `cloudflare_first` (req 196) leaves a Tailscale line alone.
+   Code: `tools/ts_check.py` (new), `dash` (`tailscale_first`, `ts_authkey`, `ask_secrets`' `blank` / `once` / `fresh`, the
+   `stick` mark in `cmd_run`, `PLACEHOLDER_DOMAIN`, the redaction), `catalog.json` (`reach.tailscale`: `look_first`, `asks`),
+   `tools/add-cloudflare.sh` (`--method tailscale`: the key from the environment, into a file; `ts_approval`; the stops'
+   wording). Tests, without the internet, a tailnet, a stick or a server: `python3 tools/test_ts_check.py ./dash` (the control
+   server reachable / blocked / offline; the app absent, not running, logged out, and logged in to a made-up tailnet in each
+   state that matters; what is said and where to click; nothing of the tailnet kept or printed; the exit codes; the wiring in
+   dash — the look before any question, `--fresh` only for an install, a Cloudflare line not looked at here and a Tailscale line
+   not at Cloudflare), `python3 tools/test_install_args.py ./dash` (the catalog entry, the key's shape, the question on an
+   install and on the step alone, KeePass with its warning, the whole run: the install's chain WITHOUT the key, the route WITH
+   it, the key nowhere in what is printed or recorded), `bash tools/test_ts_reach.sh` (the real `add-cloudflare.sh --method
+   tailscale` against a stand-in server: a good key, a rejected one, the name taken, Funnel off, a machine to approve, the
+   question left blank; the key on no command line and its file gone again — 12 of its 19 checks fail on the script as it was).
+   **Tried 2026-12-08, for real:** the look on this computer (Tailscale answers ✓; no app here → the `?` with the three pages,
+   exit 3); the real Tailscale program 1.104.7, started without logging in, answers the way the look reads it (*not logged in*);
+   the whole line with a drive path that does not exist: the look, then the drive refused, nothing written. **NOT verified:**
+   anything against a real tailnet or a real server — no install was run with this line, no key was used, and the app's answer
+   when logged in (MagicDNS, HTTPS, Funnel, the machines) was read from made-up answers only. *Limits that stay:* the tailnet's
+   settings are seen beforehand only where the Tailscale app runs on this computer; `tailscaled-sp` on the server is started
+   from `/run` and is gone after a restart of the server (as before this requirement).

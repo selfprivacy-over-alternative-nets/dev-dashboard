@@ -181,7 +181,7 @@ records; pass any of them to skip its question):
 ### Reach — make the installed box reachable (one route; `--on` = the setup you installed)
 ```sh
 ./dash run reach.onion            --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519
-./dash run reach.tailscale        --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --env TAILSCALE_AUTHKEY=<tskey-auth-...>
+./dash run reach.tailscale        --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>   # the auth key is asked, hidden (req 198); a USB-stick install: … --domain selfprivacy.box --reach tailscale
 ./dash run reach.cloudflare-buy   --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>   # the tunnel token is asked, hidden (req 192)
 ./dash run reach.cloudflare-trycf --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519
 ./dash run reach.ipv6-buy         --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=your-domain.example

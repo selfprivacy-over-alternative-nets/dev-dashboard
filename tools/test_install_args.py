@@ -139,6 +139,9 @@ ok, msg = d.domain_check("yourname.duckdns.org", resolve=gai_ok)
 check("a claimed DuckDNS name passes", ok, msg)
 ok, msg = d.domain_check("example.org", resolve=gai_fail)
 check("a bought domain that does not resolve yet is a warning, not a refusal", ok and "warn" in msg.lower(), msg)
+def gai_never(*a, **k): raise AssertionError("the placeholder name was looked up")
+ok, msg = d.domain_check("selfprivacy.box", resolve=gai_never)
+check("the placeholder name (a Tailscale or quick-tunnel line) is said to be one — not looked up, no 'a typo?' warning (req 198)", ok and "placeholder" in msg and "warning" not in msg, msg)
 # ---- a fresh key per install, named after the domain and the moment ----
 when = datetime.datetime(2026, 11, 11, 15, 30)
 kp = d.fresh_key_path("yourname.duckdns.org", when=when)
@@ -542,5 +545,163 @@ check("a server on another API commit is 'other code' — unless both commits ho
       d.box_pin_diffs(st, want, same=lambda a, b: False) == ["selfprivacy-api: box=5d8117d0de30 vs code=bf2b18ae6c6d"]
       and d.box_pin_diffs(st, want, same=lambda a, b: True) == []
       and d.box_pin_diffs(st, dict(want, nixpkgs="ffffffffffff"), same=lambda a, b: True) == ["nixpkgs: box=23d72dabcb3b vs code=ffffffffffff"])
+# ==== req 198: the Tailscale route on a USB install — looked at first, its auth key asked before the stick is written, never on the stick ====
+def tsk(kind):      # a made-up key of Tailscale's shape, put together here: no line of this file holds the shape of a real one
+    return "tskey-" + (kind + "-" if kind else "") + "kTESTtest1" + "CNTRL-" + "a1B2c3D4e5F6g7H8" * 2
+TSK = tsk("auth")
+TSE = d.entry_by_id(cat, "reach.tailscale")
+TSA = (TSE.get("asks") or [{}])[0]
+check("the catalog's reach.tailscale asks for TAILSCALE_AUTHKEY — checked as an auth key, kept off the stick, with its KeePass entry",
+      [(x["env"], x["check"], x.get("stick"), x.get("keepass")) for x in TSE.get("asks") or []] == [("TAILSCALE_AUTHKEY", "ts_authkey", False, "Tailscale auth key")], str(TSE.get("asks")))
+check("…it says that a key works once, where a new one is made, and when the question may be left blank",
+      "works once" in TSA.get("why", "") and "Generate auth key" in TSA.get("why", "") and "blank" in TSA.get("blank", "") and "spent" in TSA.get("once", ""))
+check("…and neither its command, its line in the matrix nor its how-to puts the key on a command line",
+      all("TAILSCALE_AUTHKEY" not in TSE[k] and "--auth" not in TSE[k] for k in ("cmd", "cmd_template", "run")), TSE["cmd_template"])
+check("…the how-to shows the one line of a USB install", "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale" in TSE["run"])
+check("the auth key is one of the secrets dash never prints, logs or records", "TAILSCALE_AUTHKEY" in d.SECRET_ENV)
+# ---- the key's shape (whether it is still good, only Tailscale knows — and asking uses a one-time key up) ----
+check("an auth key is taken as it is", d.ts_authkey(TSK) == (TSK, None) and d.ts_authkey(f"  {TSK}\n") == (TSK, None))
+check("the whole command Tailscale shows is cut down to its key", d.ts_authkey(f"tailscale up --auth-key={TSK}") == (TSK, None)
+      and d.ts_authkey(f"curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up --auth-key='{TSK}'") == (TSK, None))
+check("the older form of an auth key (tskey-<word>-<word>) is taken too", d.ts_authkey(tsk(""))[1] is None)
+for bad_in, why in ((tsk("api"), "an API access token"), (tsk("client"), "an OAuth client's secret"),
+                    (TSK[:30], "not one whole auth key"), (TSK + "-more", "not one whole auth key"), ("tskey-auth-", "only letters, digits and dashes"),
+                    ("hello world", "no tskey-"), ("", "nothing was given"), (FAKE, "no tskey-")):
+    v, msg = d.ts_authkey(bad_in)
+    check(f"refused ({why}): {bad_in[:18]}…", v is None and why in (msg or ""), str(msg))
+check("no word of a refusal repeats what was pasted", all((d.ts_authkey(x)[1] or "").find(x[11:]) < 0 for x in (tsk("api"), TSK[:30], TSK + "-more")))
+red = d.redact_cmdline(f"x --auth-key={TSK} --env TAILSCALE_AUTHKEY={TSK} AUTHKEY={TSK} {TSK}")
+check("an auth key is redacted wherever it shows (flag, env, bare)", TSK not in red and TSK[:22] not in red and "a1B2c3D4" not in red, red)
+# ---- asked hidden: on a fresh install it is needed; for the step on its own it may be left blank (the server joined before) ----
+answers = ["not a key", tsk("api"), f"tailscale up --auth-key={TSK}"]
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(TSE, ["KEY=/k"], ask_secret=lambda p: answers.pop(0), isatty=True, fresh=True)
+check("a wrong paste re-asks (and says what it is: an API token is not an auth key), the right one is kept", env == ["KEY=/k", f"TAILSCALE_AUTHKEY={TSK}"] and answers == []
+      and "an API access token" in out.getvalue(), out.getvalue())
+check("…the terminal shows its length, never the key; before the question: that the key must be a NEW one", TSK not in out.getvalue() and "a1B2c3D4" not in out.getvalue()
+      and f"{len(TSK)} characters" in out.getvalue() and "A NEW Tailscale auth key" in out.getvalue(), out.getvalue())
+check("…and on a fresh install nothing says it may be left blank (nothing is on the server yet)", "Leave it blank" not in out.getvalue() and "leave blank to abort" in out.getvalue(), out.getvalue())
+with contextlib.redirect_stdout(io.StringIO()):
+    check("a fresh install: a blank answer aborts; no terminal → refused", d.ask_secrets(TSE, [], ask_secret=lambda p: "", isatty=True, fresh=True) is None
+          and d.ask_secrets(TSE, [], isatty=False, fresh=True) is None)
+    check("given with --env TAILSCALE_AUTHKEY=… (automation): checked, not asked; refused when it is not an auth key",
+          d.ask_secrets(TSE, [f"TAILSCALE_AUTHKEY={TSK}"], isatty=False, fresh=True) == [f"TAILSCALE_AUTHKEY={TSK}"]
+          and d.ask_secrets(TSE, ["TAILSCALE_AUTHKEY=abc"], isatty=False, fresh=True) is None)
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(TSE, ["KEY=/k"], ask_secret=lambda p: "", isatty=True)
+check("the step on its own (the server may be in your tailnet already): blank is an answer — the run goes on without a key, and says so",
+      env == ["KEY=/k"] and "Leave it blank when this server is in your tailnet already" in out.getvalue() and "none given" in out.getvalue(), out.getvalue())
+answers = ["nope", ""]
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(TSE, [], ask_secret=lambda p: answers.pop(0), isatty=True)
+check("…a wrong paste there says that blank goes on without it", env == [] and "leave blank to go on without it" in out.getvalue(), out.getvalue())
+with contextlib.redirect_stdout(io.StringIO()) as out:
+    check("…and without a terminal the step runs without a key (it says itself when it turns out to need one)", d.ask_secrets(TSE, ["KEY=/k"], isatty=False) == ["KEY=/k"] and out.getvalue() == "", out.getvalue())
+# ---- from the KeePass database: read, and warned that a kept key may be the spent one ----
+DB["Tailscale auth key"] = TSK
+os.environ.pop("SP_KEEPASS_PASSWORD", None)
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(TSE, [], ask_secret=never, isatty=True, kp=d.KeePass(os.path.abspath(path), ask_secret=lambda p: "db-password", isatty=True, cli=fake_cli), fresh=True)
+check("--keepass: the auth key comes from the entry \"Tailscale auth key\", nothing else is asked", env == [f"TAILSCALE_AUTHKEY={TSK}"], str(env and [kv.split("=")[0] for kv in env]))
+check("…with the warning that a key works once (an entry kept from an earlier install is spent), and never the key itself",
+      "A key works once" in out.getvalue() and "Put a new one in the entry first" in out.getvalue() and TSK not in out.getvalue() and "a1B2c3D4" not in out.getvalue(), out.getvalue())
+DB["Tailscale auth key"] = tsk("api")
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(TSE, [], ask_secret=lambda p: TSK, isatty=True, kp=d.KeePass(os.path.abspath(path), ask_secret=lambda p: "db-password", isatty=True, cli=fake_cli), fresh=True)
+check("--keepass, an entry that holds another kind of Tailscale key: said, and asked instead", env == [f"TAILSCALE_AUTHKEY={TSK}"] and "an API access token" in out.getvalue() and "asked instead" in out.getvalue(), out.getvalue())
+del DB["Tailscale auth key"]
+# ---- --reach tailscale on an install ----
+prep_ts = dict(prep, env=[kv if not kv.startswith("DOMAIN=") else "DOMAIN=selfprivacy.box" for kv in prep["env"]])
+with contextlib.redirect_stdout(io.StringIO()):
+    t = d.install_reach_prep(reach_args("tailscale", None), prep_ts, cat, ask_secret=lambda p: TSK, isatty=True)
+check("--reach tailscale on a USB install → reach.tailscale with the install's key and the auth key", t and t["entry"]["id"] == "reach.tailscale"
+      and sorted(t["env"]) == sorted([f"KEY={kp}", "DOMAIN=selfprivacy.box", f"TAILSCALE_AUTHKEY={TSK}"]), str(t and [kv.split("=")[0] for kv in t["env"]]))
+with contextlib.redirect_stdout(io.StringIO()):
+    check("…the key is needed there: a blank answer stops the run before the stick is written", d.install_reach_prep(reach_args("tailscale", None), prep_ts, cat, ask_secret=lambda p: "", isatty=True) is None)
+o = io.StringIO()
+with contextlib.redirect_stdout(o):
+    t3 = d.install_reach_prep(reach_args("tailscale", None), {**prep_ts, "on": "cable-0a"}, cat, ask_secret=never, isatty=True)
+check("--reach tailscale on a cable install is refused, with the route's own line for afterwards (no domain of yours: Tailscale names the server)",
+      t3 is None and "./dash run reach.tailscale --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>" in o.getvalue() and "DOMAIN" not in o.getvalue(), o.getvalue())
+full = d.reach_cmd_full("reach.tailscale", "usb-0a", "198.51.100.7", [f"KEY={kp}", f"TAILSCALE_AUTHKEY={TSK}"])
+check("the make-reachable run's written-out command: its setup, the found address, the key — never the auth key",
+      full == f"./dash run reach.tailscale --on usb-0a --ip 198.51.100.7 --key {kp}", full)
+check("an install line's plan with --reach tailscale: the install, then reach.tailscale",
+      [e["id"] for e, _ in d.run_plan(types.SimpleNamespace(to_usb="/dev/sdz", domain="selfprivacy.box", wifi="HomeWifi", on=None, env=[], reach="tailscale", name=None, ids=["install"]), cat)]
+      == ["install.usb-0d", "reach.tailscale"])
+# ---- the whole run: the look, the key asked, the install WITHOUT the key, then the route WITH it on the found server ----
+saved = (d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first, d.tailscale_first)
+real_cf = d.cloudflare_first
+TS_LOOKS, TS_READY, CF_RAN = [], True, []
+getpass_calls = [0]
+def counted_ts_getpass(p=""):
+    getpass_calls[0] += 1
+    return "wifi-pass-123" if "wifi" in p.lower() else TSK
+def fake_tailscale_first(args, cat):
+    TS_LOOKS.append((args.reach, list(calls_run), getpass_calls[0]))
+    return TS_READY
+d.run_entry, d.install_run_prep, d.alignment_gate = fake_run_entry, lambda args, cat: dict(prep_ts, env=list(prep_ts["env"])), lambda: None
+d.cloudflare_first = lambda args, cat: real_cf(args, cat, run=lambda argv: CF_RAN.append(argv) or 0)
+d.tailscale_first = fake_tailscale_first
+getpass.getpass, sys.stdin = counted_ts_getpass, TTY()
+def run_ts(**over):
+    global INSTALL_STATUS, FOUND
+    INSTALL_STATUS, FOUND = over.get("status", "pass"), over.get("found", True)
+    calls_run.clear()
+    a = R(); a.__dict__.update(dict(ids=["install"], on=None, env=[], key=None, token=None, to_usb="/dev/sdb", domain="selfprivacy.box", wifi=None,
+                                    reach="tailscale", name=None, config=None, net=None, record=False, server_log=None, ip=None,
+                                    allow_dirty=False, vpn=None, all=False, level=None, category=None, tag=None))
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        try:
+            d.cmd_run(a)
+        except SystemExit:
+            pass
+    return o.getvalue()
+try:
+    o = run_ts()
+    (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
+    check("one command runs the install, then reach.tailscale", (i_id, r_id) == ("install.usb-0a", "reach.tailscale"), str([c[0] for c in calls_run]))
+    check("…before anything was asked or run, Tailscale was looked at (req 198) — and Cloudflare was not (no domain of yours on this route)",
+          TS_LOOKS == [("tailscale", [], 0)] and CF_RAN == [], str((TS_LOOKS, CF_RAN)))
+    check("…the auth key was asked once, before the install", getpass_calls[0] == 1, str(getpass_calls))
+    check("…the install's chain does NOT get the auth key: it is not put on the stick", not any("TAILSCALE" in kv or TSK in kv for kv in i_k.get("extra_env") or []),
+          str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
+    check("…and dash says so: it stays in this run's memory, the window is to be kept open — and never that the stick carries it",
+          "TAILSCALE_AUTHKEY is not put on the stick" in o and "keep this window open" in o and "the stick carries" not in o, o[:600])
+    check("…the install without --reach (it is the next run's) and without the guided finish", i_k.get("reach") is None and i_k.get("finish") is False, str(i_k.get("reach")))
+    check("…the route runs on the server the chain found, with the install's key and the auth key",
+          r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and f"TAILSCALE_AUTHKEY={TSK}" in r_k.get("extra_env", []),
+          str([kv.split("=")[0] for kv in r_k.get("extra_env") or []]))
+    check("…recorded with its written-out command, without the auth key", r_k.get("cmd_full", "").startswith("./dash run reach.tailscale --on usb-0a --ip 198.51.100.7")
+          and "tskey" not in r_k.get("cmd_full", "") and "TAILSCALE" not in r_k.get("cmd_full", ""), r_k.get("cmd_full"))
+    check("…and the auth key is nowhere in what dash printed", TSK not in o and "a1B2c3D4" not in o)
+    TS_READY = False
+    n = getpass_calls[0]
+    o = run_ts()
+    check("a look that finds something to put right stops the run: nothing asked, nothing run", calls_run == [] and getpass_calls[0] == n and TS_LOOKS[-1] == ("tailscale", [], n), str((calls_run, TS_LOOKS)))
+    TS_READY = True
+    o = run_ts(status="fail")
+    check("a failed install runs no route, and says the command to run once it is installed (the key is asked again there)",
+          [c[0] for c in calls_run] == ["install.usb-0a"] and "./dash run reach.tailscale --on usb-0a --ip <BOX_LAN_IP>" in o and "asked again" in o and TSK not in o, o[-300:])
+    o = run_ts(found=False)
+    check("no address reported → no route, the command to run instead", [c[0] for c in calls_run] == ["install.usb-0a"] and "<BOX_LAN_IP>" in o and TSK not in o, o[-300:])
+    prep_ts_plain = prep_ts
+    prep_ts = dict(prep_ts_plain, ids=["install.usb-0d"], on="usb-0d", env=prep_ts_plain["env"] + ["WIFI_SSID=HomeWifi", "TARGET_DISK=only"])
+    o = run_ts()
+    (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
+    ie = i_k.get("extra_env") or []
+    check("a wifi install: the wifi's password is asked too and rides on the stick — the auth key still does not",
+          i_id == "install.usb-0d" and "WIFI_PSK=wifi-pass-123" in ie and not any("TAILSCALE" in kv for kv in ie) and f"TAILSCALE_AUTHKEY={TSK}" in r_k.get("extra_env", [])
+          and not any(kv.startswith("WIFI_PSK=") for kv in r_k.get("extra_env", [])), str(([kv.split("=")[0] for kv in ie], [kv.split("=")[0] for kv in r_k.get("extra_env") or []])))
+    check("…and neither secret is in what dash printed", "wifi-pass-123" not in o and TSK not in o, o[-300:])
+    prep_ts = prep_ts_plain
+finally:
+    d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first, d.tailscale_first = saved
 print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
 sys.exit(1 if bad else 0)

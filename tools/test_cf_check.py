@@ -648,8 +648,9 @@ else:
     body = src[src.index("def cmd_run(args):"):]
     check("in a run the look comes right after the checkouts' check and before the first question (KeePass, the drive, the token)",
           0 < body.index("checks_first(") < body.index("cloudflare_first(") < body.index("KeePass(") < body.index("install_run_prep(") < body.index("ask_secrets("))
-    check("the catalog names the look on the bought-domain route only",
-          [e["id"] for e in cat["reaches"] if e.get("look_first")] == ["reach.cloudflare-buy"] and d.entry_by_id(cat, "reach.cloudflare-buy")["look_first"] == "tools/cf_check.py")
+    check("the catalog names the look on the bought-domain route only (the Tailscale route names a look of its own, req 198)",
+          [e["id"] for e in cat["reaches"] if e.get("look_first") == "tools/cf_check.py"] == ["reach.cloudflare-buy"]
+          and [e["id"] for e in cat["reaches"] if e.get("look_first") and e.get("reach") == "cloudflare"] == ["reach.cloudflare-buy"])
 
 print("\nall good" if ok else "\nPROBLEMS")
 sys.exit(0 if ok else 1)
