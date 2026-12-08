@@ -1181,7 +1181,11 @@
      2. *DNSSEC* — the registry's DNSSEC record must match the key the domain is signed with, or not be there;
      3. *Cloudflare* — its nameservers answer for the domain, and for each name of the route (api, cloud, git, matrix, meet) with
         Cloudflare's own addresses. The tunnel's own name instead = the domain is still "Pending" at Cloudflare, or the record is
-        "DNS only"; an address of someone else = a record of an earlier provider is in the way (which, and where to delete it);
+        "DNS only" — which of the two, Cloudflare's edge says: it hands out a certificate for the name only once the domain is
+        active there (none → *Pending Nameserver Update*: activated by itself within a day, the Overview page's button asks for a
+        look now, nothing to change in the records; one → "DNS only": which names to switch to Proxied, where; not reached → the
+        Overview page tells, with what to do for each). While a point at the registrar is open, this one is a note that follows
+        from it, not a second point to put right; an address of someone else = a record of an earlier provider is in the way (which, and where to delete it);
         nothing = no route yet (the exact fields of *Routes ▸ Add route ▸ Published application*);
      4. *the world* — three public resolvers must answer for the domain; when all is set right and they still hold an old DNSSEC
         record, it says for how many more minutes, and until about what time;
@@ -1194,8 +1198,9 @@
    - **Before anything is asked.** `dash run` makes this look right after the checkouts' check (req 195) — before the KeePass
      password, the drive to erase, the wifi's password and the tunnel token — for every entry of the run whose catalog entry names a
      `look_first` tool (`reach.cloudflare-buy`; the install line's `--reach cloudflare --name buy` and the make-reachable step by
-     itself). Something to put right **stops the run**: *looked at before anything was asked: nothing was typed, written or
-     erased*, then the line that installs without the route, written out, and the line that makes the server reachable later.
+     itself). Something to put right **stops the run**: what was not done yet (*nothing asked, <the stick> not written, no disk
+     erased* — or, for the make-reachable step, *nothing sent to the server*), the very line to run again once the ✗ is done, then
+     the line that installs without the route, written out, and the line that makes the server reachable later.
      Exit 2 and 3 let the run go on, with a note. `SP_CF_CHECK=0` in front of the line skips the look.
      *Changed by this: the routes are wanted BEFORE the install* (the setup-map story still shows them after it, as step cf3 —
      with them in place the server answers from the internet the moment its tunnel connects).
@@ -1220,3 +1225,15 @@
    (the record's key), Cloudflare not proxying ✗ (expected until then), the three resolvers ✗; the same from the installed
    server's side: the routes ✓ (five names, configuration no. 5). **NOT verified:** a whole run that passes (it needs the registry
    to drop the record first); the "DNS only" and "no certificate yet" answers against a real domain (pretend internet only).
+   - **2026-12-08, later — asked:** the closing lines (*1 point to put right — put right from the top down: a later one often
+     follows from an earlier one* · *looked at before anything was asked: nothing was typed, written or erased* · *Put the points
+     above right — from the top down — and run the same line again*) "Is vague, be concrete on what the user should do where. (Or
+     be silent if that is already said)." — while the user's records page showed the five names Proxied and the look still said
+     "Pending, or DNS only", and the page's three TXT records stood at "DNS only" with no word on whether that was right. Now each
+     ✗ says what to do where, and the look tells Pending from "DNS only" itself (point 3: Cloudflare's edge, asked for the name's
+     certificate; Cloudflare's docs read 2026-12-08: a Pending domain answers every name, also a Proxied one, with the record's
+     own value); a TXT or MX record is said to stay "DNS only"; the count line only counts (the order advice only for several
+     points); dash says what was not done yet and writes out the line to run again. **Tried on the real domain, reading only:**
+     registrar ✓, DNSSEC ✓ (off), Cloudflare's edge without a certificate → *not activated yet: Pending Nameserver Update*, the
+     resolvers ✓ → exit 1. The edge's certificate answer was first tried by hand: one Cloudflare address hands out the
+     certificate of any active domain (five unrelated ones), and none for a domain not active there.

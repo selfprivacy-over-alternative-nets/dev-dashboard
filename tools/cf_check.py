@@ -11,8 +11,9 @@ It only LOOKS, and only at what anyone on the internet can see: no Cloudflare lo
                      from the provider before makes every checking resolver answer "server failure" for the WHOLE domain
   3. Cloudflare      its nameservers must answer for the domain, and for each name of the route (api cloud git matrix meet)
                      with Cloudflare's own addresses: the name has its route and Cloudflare proxies it. The tunnel's raw
-                     name instead = the domain is still "Pending" at Cloudflare (or the record is "DNS only"); an address of
-                     someone else = a record from an earlier provider is in the way; nothing = no route yet
+                     name instead = the domain is still "Pending" at Cloudflare, or the record is "DNS only" — which of the
+                     two: Cloudflare's edge is asked for the name's certificate (it has one only once the domain is active
+                     there); an address of someone else = a record from an earlier provider is in the way; nothing = no route yet
   4. the world       three public resolvers (1.1.1.1, 8.8.8.8, 9.9.9.9) must answer for the domain; when they hold an old
                      DNSSEC record it says for how long
   5. the way in      each name is asked over HTTPS at Cloudflare: a certificate for the name, and Cloudflare's answer —
@@ -43,6 +44,13 @@ CF_NETS = [ipaddress.ip_network(n) for n in """173.245.48.0/20 103.21.244.0/22 1
 2c0f:f248::/32""".split()]
 TUNNELS = "https://dash.cloudflare.com/?to=/:account/tunnels"            # (Cloudflare fills in :account and :zone itself)
 RECORDS = "https://dash.cloudflare.com/?to=/:account/:zone/dns/records"
+OVERVIEW = "https://dash.cloudflare.com/?to=/:account/:zone"
+# Cloudflare's docs, read 2026-12-08: a domain not yet active there shows "Pending Nameserver Update" on its Overview page, and
+# its nameservers answer every name — also one set to Proxied — with the record's own value; the Overview page can ask for an
+# earlier look at the nameservers; only A, AAAA and CNAME records can be proxied (TXT, MX never)
+# (developers.cloudflare.com/dns/zone-setups/reference/domain-status/, …/dns/proxy-status/, …/troubleshooting/pending-nameservers/)
+PENDING = "Pending Nameserver Update"
+EDGE_NAME = "cloudflare.com"     # any address of Cloudflare's edge hands out the certificate of any domain active there
 SERVICE = "https://localhost:443"
 
 
@@ -349,6 +357,15 @@ def gather(domain, names=NAMES, dns=None, http=https_get, roots=None, addrs=syst
             f["names"][n] = classify(dns, good, f"{n}.{domain}")
         w = classify(dns, good, f"sp-check-{random.randrange(10**8)}.{domain}")
         f["wildcard"] = w if w["kind"] not in ("missing", "unknown") else None
+    # a name that shows the tunnel's raw name: is the domain active at Cloudflare (its edge has a certificate for the name — so
+    # the record is "DNS only") or not (no certificate: still Pending)? None = could not ask
+    raw = [n for n, c in f["names"].items() if c["kind"] == "raw-tunnel"]
+    f["edge_cert"] = None
+    if raw and http:
+        edge = [a for a in addrs(EDGE_NAME) if in_cloudflare(a)]
+        if edge:
+            h = http(edge[0], f"{raw[0]}.{domain}".rstrip("."), "/")
+            f["edge_cert"] = True if "status" in h else False if h.get("error") == "tls" else None
     world = {}
     for ip in resolvers:
         r = dns.ask(ip, zone, "SOA", rd=True)
@@ -485,13 +502,36 @@ def judge(f, server=False, routes="absent", tunnel=None, now=None):
             add("bad", f"Cloudflare: {', '.join(n for n in raw if names[n]['tunnel'] != tunnel)} point to another tunnel "
                        f"({', '.join(i[:8] + '…' for i in ids if i != tunnel)}) than the one whose token you gave ({tunnel[:8]}…)",
                 f"Take the token of the tunnel these names belong to, or move the routes to your tunnel:  {TUNNELS}")
-        why = ("expected until the point" + ("s" if (not reg_ok and ds_bad) else "") + " above "
-               + ("are" if (not reg_ok and ds_bad) else "is") + " put right") if (not reg_ok or ds_bad) else None
-        add("bad", f"Cloudflare: for {', '.join(raw)} it answers with the tunnel's own name, not with its addresses — Cloudflare "
-                   f"is not proxying {zone}" + (f" ({why})" if why else ""),
-            f"Either {zone} is still \"Pending\" at Cloudflare (its Overview page says so; it becomes active once the nameservers and "
-            "DNSSEC at the registrar are right — the check can be started again on that page),",
-            f"or the records' Proxy status is \"DNS only\": switch them to Proxied —  {RECORDS}")
+        said = ", ".join(raw)
+        txt = "(A TXT or MX record — SPF, DKIM, DMARC — can never be proxied: \"DNS only\" is right for those.)"
+        if not reg_ok or ds_bad:
+            # Cloudflare activates a domain only once the registrar is right: this follows from the point(s) above
+            add("note", f"Cloudflare: for {said} it answers with the tunnel's own name, not with its addresses — Cloudflare is not "
+                        f"proxying {zone} yet: that follows from the point" + ("s" if (not reg_ok and ds_bad) else "") + " above, "
+                        "nothing to do for this one itself")
+        elif f.get("edge_cert") is False:
+            add("bad", f"Cloudflare has not activated {zone} yet: it is still \"{PENDING}\" there. Until then Cloudflare answers "
+                       f"every name with the record's own value, also the names set to Proxied ({said}: the tunnel's own name)",
+                "Your registrar is right (the ✓ above): Cloudflare activates the domain by itself at its next look at the nameservers —",
+                "within minutes to hours, at most a day — and sends you an email when it has.",
+                f"To have it look now: the domain's Overview page  {OVERVIEW}  ▸ the button that checks the nameservers",
+                "   (Cloudflare allows that only now and then).",
+                "Nothing to change in the DNS records. " + txt)
+        elif f.get("edge_cert"):
+            add("bad", f"Cloudflare: {said} are set to \"DNS only\" — Cloudflare gives out the tunnel's own name instead of its "
+                       "addresses, and that name leads nowhere",
+                f"Switch {'each of them' if len(raw) > 1 else 'it'} to Proxied:  {RECORDS}",
+                "   the record ▸ Edit ▸ Proxy status: Proxied ▸ Save",
+                "   " + txt.replace("(A TXT", "(Only these. A TXT"))
+        else:
+            add("bad", f"Cloudflare: for {said} it answers with the tunnel's own name, not with its addresses — Cloudflare is "
+                       f"not proxying {zone}",
+                f"Look at the domain's Overview page:  {OVERVIEW}",
+                f"   it says \"{PENDING}\" → Cloudflare has not activated the domain yet: the button there checks the",
+                "     nameservers now (or wait: at most a day, Cloudflare sends an email when it is done) — nothing to change",
+                f"   it says Active → the records are \"DNS only\": switch {said} to Proxied —  {RECORDS}",
+                "     the record ▸ Edit ▸ Proxy status: Proxied ▸ Save",
+                "   " + txt)
     if not names and reg_ok:
         add("bad", f"Cloudflare's nameservers gave no answer about the names of {dom}")
     # 4. the world: public resolvers
@@ -600,8 +640,9 @@ def render(findings, domain, server=False, color=False, out=None):
             print(f"       {line}", file=out)
     v = verdict(findings)
     n = sum(1 for x in findings if x["level"] == "bad")
-    if v == 1:
-        print(f"   {c.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right{c.get('0', '')} — put right from the top down: a later one often follows from an earlier one.", file=out)
+    if v == 1:   # (each point says what to do where: the count only says how many, and for several, which first)
+        print(f"   {c.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right{c.get('0', '')}"
+              + (" — the first one first: a later one often follows from it." if n > 1 else "."), file=out)
     elif v == 2:
         print(f"   {c.get('wait', '')}everything is set right; the world's resolvers do not all show it yet.{c.get('0', '')}", file=out)
     else:

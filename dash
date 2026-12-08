@@ -1435,14 +1435,17 @@ def cloudflare_first(args, cat, run=None, out=None, argv=None):
         if rc == 0:
             continue
         if rc == 1:
-            out(f"{GREY}  (looked at before anything was asked: nothing was typed, written or erased){OFF}")
-            out(f"  Put the points above right — from the top down — and run the same line again.")
-            if getattr(args, "to_usb", None) and getattr(args, "reach", None):
+            # (cf_check has said what to do where, under each ✗: here only what was not done yet, and the line to run again)
+            usb = getattr(args, "to_usb", None)
+            out(f"{GREY}  (looked at first: nothing asked, " + (f"{usb} not written, no disk erased" if usb else "nothing sent to the server")
+                + f"){OFF}")
+            out(f"  Once the ✗ above is done, run this same line again:\n    ./dash {shlex.join(sys.argv[1:] if argv is None else argv)}")
+            if usb and getattr(args, "reach", None):
                 line = "./dash " + shlex.join(_line_without(sys.argv[1:] if argv is None else argv, ("--reach", "--name")))
                 on, _err = derive_install_setup(args.to_usb, getattr(args, "wifi", None), getattr(args, "on", None), cat)
                 out(f"  To install now and make the server reachable later, the same line without --reach {args.reach}"
                     + (f" --name {args.name}" if getattr(args, "name", None) else "") + f":\n    {line}\n"
-                    f"  and, once the points are right (the install shows the server's address and the key it made):\n"
+                    f"  and, once the ✗ above is done (the install shows the server's address and the key it made):\n"
                     f"    {reach_cmd_full(e['id'], on or '<SETUP>', '<BOX_LAN_IP>', ['KEY=<SSH_KEY>', 'DOMAIN=' + domain])}")
             return False
         if rc == 2:

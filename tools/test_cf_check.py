@@ -225,12 +225,14 @@ class World:
         self.http = {n: {"status": 530, "cf": True, "code": 1033, "body": "error code: 1033"} for n in c.NAMES}
         self.hijack = self.dead = False
         self.cf_ips = set()             # addresses outside Cloudflare's published list where Cloudflare answers all the same
+        self.edge_cert = None           # Cloudflare's edge, asked for a name it does not proxy: True = a certificate (the domain is
+                                        # active there), False = none (still Pending), None = no answer
         self.asked_http = []
         for k, v in kw.items():
             setattr(self, k, v)
 
     def addrs(self, name):
-        return {"lia.ns.cloudflare.com.": [NS1], "tom.ns.cloudflare.com.": [NS2]}.get(c.fq(name), [OTHER])
+        return {"lia.ns.cloudflare.com.": [NS1], "tom.ns.cloudflare.com.": [NS2], "cloudflare.com.": [EDGE]}.get(c.fq(name), [OTHER])
 
     def ask(self, server, name, rtype, rd=False, cd=False, do=False):
         name, t = c.fq(name), c.T[rtype]
@@ -286,6 +288,10 @@ class World:
         self.asked_http.append((ip, host, path))
         if not (c.in_cloudflare(ip) or ip in self.cf_ips):
             return {"status": 200, "cf": False, "code": None, "body": "the site of an earlier provider"}
+        if (self.names.get(host.split(".")[0]) or ("-",))[0] == "raw":
+            if self.edge_cert is None:
+                return {"error": "connect", "detail": "timed out"}
+            return {"status": 403, "cf": True, "code": None, "body": ""} if self.edge_cert else {"error": "tls", "detail": "handshake failure"}
         return dict(self.http[host.split(".")[0]])
 
 
@@ -335,16 +341,44 @@ check("… the name that has nothing: no route yet", has(found, "bad", "no route
 check("… and the resolvers' \"server failure\" is laid at the DNSSEC record, not at a second cause", has(found, "bad", "public resolvers", "the DNSSEC record above") and not lv(found, "wait"))
 raw = {n: ("raw", TUN) for n in c.NAMES}
 f, found, v = look(World(ds=[4711], names=raw, world="SERVFAIL"))
-check("2026-12-08, second: the routes are added, the registry not yet through → Cloudflare is not proxying, expected until DNSSEC is right",
-      v == 1 and has(found, "bad", "it answers with the tunnel's own name, not with its addresses", "is not proxying example.org (expected until the point above is put right)",
-                     "still \"Pending\" at Cloudflare", "Proxy status is \"DNS only\""), str(lv(found, "bad")))
+check("2026-12-08, second: the routes are added, the registry not yet through → Cloudflare is not proxying: a note that follows from the "
+      "DNSSEC point, nothing to do for it itself — one point to put right, not two",
+      v == 1 and len(lv(found, "bad")) == 2 and has(found, "note", "it answers with the tunnel's own name, not with its addresses",
+                                                     "not proxying example.org yet: that follows from the point above, nothing to do for this one itself")
+      and not any("tunnel's own name" in t for t in lv(found, "bad")), str(found))
 f, found, v = look(World(world="SERVFAIL", ds_ttl=1790))
 check("2026-12-08, third: the registry is through, resolvers still hold the old record → all set right, wait — and until when (exit 2)",
       v == 2 and not lv(found, "bad") and has(found, "wait", "still hold the old DNSSEC record", "for up to 30 more minutes (until about ", "Nothing to do but wait"), str(found))
 
 f, found, v = look(World(names=raw))
-check("the names show the tunnel's own name with the registrar right: Pending at Cloudflare, or DNS only — no 'expected until'",
-      v == 1 and has(found, "bad", "is not proxying example.org", "Overview page") and "expected until" not in "".join(lv(found, "bad")))
+check("the names show the tunnel's own name with the registrar right, Cloudflare's edge not reached: which page tells Pending from "
+      "DNS only, and what to do for each",
+      v == 1 and has(found, "bad", "is not proxying example.org", "Look at the domain's Overview page:  " + c.OVERVIEW,
+                     "it says \"Pending Nameserver Update\" → Cloudflare has not activated the domain yet: the button there checks the",
+                     "it says Active → the records are \"DNS only\": switch api, cloud, git, matrix, meet to Proxied —  " + c.RECORDS,
+                     "Edit ▸ Proxy status: Proxied ▸ Save", "TXT or MX record — SPF, DKIM, DMARC — can never be proxied"), str(lv(found, "bad")))
+wd = World(names=raw, edge_cert=False)
+f, found, v = look(wd)
+check("2026-12-08, fourth: registrar right, the names set to Proxied, the domain not yet active — Cloudflare's edge has no certificate "
+      "for it: Pending, said as one cause, where to ask for a look now, and that the records need no change",
+      v == 1 and len(lv(found, "bad")) == 1
+      and has(found, "bad", "Cloudflare has not activated example.org yet: it is still \"Pending Nameserver Update\" there",
+              "also the names set to Proxied (api, cloud, git, matrix, meet: the tunnel's own name)", "Your registrar is right (the ✓ above)",
+              "at most a day", "the domain's Overview page  " + c.OVERVIEW + "  ▸ the button that checks the nameservers",
+              "Nothing to change in the DNS records.", "\"DNS only\" is right for those")
+      and not has(found, "bad", "Proxy status: Proxied") and not has(found, "bad", "it says Active"), str(lv(found, "bad")))
+check("… the edge is asked once, at Cloudflare's own address, for the first such name", wd.asked_http == [(EDGE, "api.example.org", "/")], str(wd.asked_http))
+f, found, v = look(World(names=dict(raw, cloud=("proxied",)), edge_cert=True))
+check("the domain is active at Cloudflare (its edge has the certificate), names still show the tunnel's own name: they are DNS only — "
+      "which ones, where, and which records stay DNS only",
+      v == 1 and has(found, "bad", "Cloudflare: api, git, matrix, meet are set to \"DNS only\"", "Switch each of them to Proxied:  " + c.RECORDS,
+                     "the record ▸ Edit ▸ Proxy status: Proxied ▸ Save", "(Only these. A TXT or MX record — SPF, DKIM, DMARC — can never be proxied")
+      and has(found, "ok", "Cloudflare: cloud — proxied") and not has(found, "bad", "Pending"), str(found))
+f, found, v = look(World(names=dict({n: ("proxied",) for n in c.NAMES}, meet=("raw", TUN)), edge_cert=True))
+check("… one such name: 'it', not 'each of them'", has(found, "bad", "meet are set to \"DNS only\"", "Switch it to Proxied"), str(lv(found, "bad")))
+wd = World()
+look(wd)
+check("all names proxied: the edge is not asked about a certificate", all(h[2] != "/" or h[1].split(".")[0] != "api" for h in wd.asked_http) and len(wd.asked_http) == len(c.NAMES))
 f, found, v = look(World(names=raw), tunnel="11111111-2222-4333-8444-555555555555")
 check("… and a token of another tunnel than the names point to is said (first eight characters only)",
       has(found, "bad", "point to another tunnel (0a1b2c3d…) than the one whose token you gave (11111111…)") and TUN not in json.dumps(found))
@@ -458,6 +492,13 @@ o = io.StringIO()
 c.render(found, "example.org", color=True, out=o)
 check("… colour on a terminal", "\033[1;31m" in o.getvalue() and "\033[32m" in o.getvalue())
 o = io.StringIO()
+c.render(look(World(names=raw, edge_cert=False))[1], "example.org", out=o)
+check("one point: the count, and no advice on the order (each point says what to do where)",
+      o.getvalue().rstrip().endswith("1 point to put right.") and "first one first" not in o.getvalue() and "top down" not in o.getvalue(), o.getvalue()[-200:])
+o = io.StringIO()
+c.render(look(World(ds=[4711], names=old, world="SERVFAIL"))[1], "example.org", out=o)
+check("several points: the first one first", "points to put right — the first one first: a later one often follows from it." in o.getvalue(), o.getvalue()[-200:])
+o = io.StringIO()
 check("… the last line says when the server can be installed", c.render(look(World())[1], "example.org", out=o) == 0 and "everything is in place — the server can be installed." in o.getvalue())
 import base64
 tok = base64.b64encode(json.dumps({"a": "0123456789abcdef0123456789abcdef", "t": TUN.upper(), "s": "c2VjcmV0"}).encode()).decode().rstrip("=")
@@ -507,15 +548,22 @@ else:
           and seen[0][1].endswith("tools/cf_check.py") and os.path.isfile(seen[0][1]) and not o, str(seen) + str(o))
     seen, o = [], []
     line = ["run", "install", "--to-usb", "/dev/sdz", "--domain", "example.org", "--wifi", "Home Wifi", "--reach", "cloudflare", "--name=buy"]
-    check("something to put right (exit 1): the run stops — nothing was asked, written or erased — and it writes out the line that installs without the route",
-          d.cloudflare_first(args(), cat, run=run(1, seen), out=o.append, argv=line) is False and "nothing was typed, written or erased" in "\n".join(o)
+    check("something to put right (exit 1): the run stops — nothing asked, the stick not written, no disk erased — it writes out the very "
+          "line to run again, and the line that installs without the route",
+          d.cloudflare_first(args(), cat, run=run(1, seen), out=o.append, argv=line) is False
+          and "(looked at first: nothing asked, /dev/sdz not written, no disk erased)" in "\n".join(o)
+          and "  Once the ✗ above is done, run this same line again:\n    ./dash run install --to-usb /dev/sdz --domain example.org --wifi 'Home Wifi' --reach cloudflare --name=buy" in "\n".join(o)
+          and "top down" not in "\n".join(o) and "Put the points above right" not in "\n".join(o)
           and "without --reach cloudflare --name buy" in "\n".join(o)
           and "    ./dash run install --to-usb /dev/sdz --domain example.org --wifi 'Home Wifi'\n" in "\n".join(o)
           and "    ./dash run reach.cloudflare-buy --on usb-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=example.org" in "\n".join(o), "\n".join(o))
     seen, o = [], []
-    check("… for the make-reachable step alone there is no such line: put right, run again",
-          d.cloudflare_first(args(to_usb=None, domain=None, reach=None, name=None, ids=["reach.cloudflare-buy"], env=["DOMAIN=example.net"]), cat, run=run(1, seen), out=o.append) is False
-          and "run the same line again" in "\n".join(o) and "without --reach" not in "\n".join(o), "\n".join(o))
+    reach_line = ["run", "reach.cloudflare-buy", "--on", "usb-0a", "--ip", "192.0.2.10", "--key", "/home/u/.ssh/sp_key", "--env", "DOMAIN=example.net"]
+    check("… for the make-reachable step alone: nothing sent to the server, its very line to run again, no install line",
+          d.cloudflare_first(args(to_usb=None, domain=None, reach=None, name=None, ids=["reach.cloudflare-buy"], env=["DOMAIN=example.net"]), cat, run=run(1, seen), out=o.append, argv=reach_line) is False
+          and "(looked at first: nothing asked, nothing sent to the server)" in "\n".join(o)
+          and "run this same line again:\n    ./dash run reach.cloudflare-buy --on usb-0a --ip 192.0.2.10 --key /home/u/.ssh/sp_key --env DOMAIN=example.net" in "\n".join(o)
+          and "without --reach" not in "\n".join(o), "\n".join(o))
     seen, o = [], []
     check("set right but not visible everywhere yet (exit 2): the run goes on, and says what that means for its last step",
           d.cloudflare_first(args(), cat, run=run(2, seen), out=o.append) is True and "last step" in "\n".join(o), "\n".join(o))
