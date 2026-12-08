@@ -50,7 +50,7 @@ def backend_up():
 
 def main():
     if not m.THEORY7_DOMAIN:
-        log("FATAL: HTTPS_DEV_DOMAIN is not set (theory7.<YOUR_DOMAIN>: in CI the repository variable of that name)")
+        log("FATAL: HTTPS_DEV_DOMAIN is not set (theory7.<YOUR_DOMAIN>: in CI the repository secret of that name)")
         return 2
     log(f"target: https://{m.THEORY7_DOMAIN}  flows: {', '.join(FLOWS)}")
 

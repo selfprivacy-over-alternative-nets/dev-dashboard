@@ -1428,8 +1428,9 @@
    - **A value is given on the run, never a default in a file** (the explicit-commands rule): `dash`'s https transport needs
      `HTTPS_DEV_DOMAIN=theory7.<YOUR_DOMAIN>` (it stops and says so without it; `tools/ci_l3_https.py` too),
      `setup-theory7-https.sh` needs `DOMAIN=…`, `tools/retarget_device.sh` needs `PIN_IP=<TARGET_IP_ON_CABLE>`. The
-     `L3 https` workflow runs only where the repo variable `HTTPS_DEV_DOMAIN` is set, and masks it (and the domain under
-     it) in the log. The docs and the catalog show placeholders.
+     `L3 https` workflow runs only where the repo variable `L3_HTTPS` is `on`; the name is the repo SECRET
+     `HTTPS_DEV_DOMAIN` (a variable would be printed in the step's env at the top of a public log — only secrets are
+     masked there; the domain under it is masked by the step). The docs and the catalog show placeholders.
    - **A guard.** `.githooks/pre-push` scans every commit a push sends (its added lines and its message) with
      `selfprivacy-context/tools/scan_sensitive.py` and the local deny list, and refuses the push on a finding; on a
      computer without them it says so and lets it go. `SP_PUSH_SCAN=0 git push …` for a finding that is no real value.

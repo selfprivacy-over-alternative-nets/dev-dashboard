@@ -32,18 +32,20 @@ jobs:
   l3-https:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 40
-    # The trusted name (theory7.<YOUR_DOMAIN>) is not in this public repo: it is the repository variable
-    # HTTPS_DEV_DOMAIN (Settings ▸ Secrets and variables ▸ Actions ▸ Variables). Without it the job is skipped.
-    if: ${{ vars.HTTPS_DEV_DOMAIN != '' }}
+    # Runs only where the repository VARIABLE L3_HTTPS is "on" (this computer's self-hosted runner exists; a job's `if`
+    # cannot read a secret). The trusted name (theory7.<YOUR_DOMAIN>) is not in this public repo: it is the repository
+    # SECRET HTTPS_DEV_DOMAIN (Settings ▸ Secrets and variables ▸ Actions). A secret, never a variable: GitHub prints a
+    # step's env values at the top of its log, and masks only secrets there.
+    if: ${{ vars.L3_HTTPS == 'on' }}
     steps:
       - name: Run L3 https flows over the trusted local name
         env:
           CI_FLOWS: ${{ github.event.inputs.flows }}
-          HTTPS_DEV_DOMAIN: ${{ vars.HTTPS_DEV_DOMAIN }}
+          HTTPS_DEV_DOMAIN: ${{ secrets.HTTPS_DEV_DOMAIN }}
         run: |
           set -euo pipefail
-          # The log of a public repo is public: the name and its domain are masked in it
-          echo "::add-mask::${HTTPS_DEV_DOMAIN}"; echo "::add-mask::${HTTPS_DEV_DOMAIN#*.}"
+          # The log of a public repo is public: the secret is masked by GitHub, the domain under it here
+          if [ -n "${HTTPS_DEV_DOMAIN:-}" ]; then echo "::add-mask::${HTTPS_DEV_DOMAIN#*.}"; fi
           # Machine-bound integration test: run in the canonical working tree, where the sibling
           # SelfPrivacy app repo, the VBox VM, the SSH tunnel and Caddy all live. Sync the tracked
           # test/orchestration files to the pushed commit so CI tests exactly what was pushed.

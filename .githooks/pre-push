@@ -5,8 +5,9 @@
 # Enable once per clone:  git config core.hooksPath .githooks
 # A finding that is not a real value (the scanner's generic patterns can be wrong): SP_PUSH_SCAN=0 git push …
 set -euo pipefail
-top=$(git rev-parse --show-toplevel)
-scanner="$top/../selfprivacy-context/tools/scan_sensitive.py"
+# next to the MAIN checkout (a worktree, e.g. under ~/.cache/sp-wt/, shares its .git): <parent>/selfprivacy-context
+common=$(cd "$(git rev-parse --git-common-dir)" && pwd)
+scanner="$(dirname "$(dirname "$common")")/selfprivacy-context/tools/scan_sensitive.py"
 deny="$HOME/selfprivacy-private/redaction-map.txt"
 if [ "${SP_PUSH_SCAN:-1}" = 0 ]; then echo "[pre-push] scan skipped (SP_PUSH_SCAN=0)" >&2; exit 0; fi
 if [ ! -f "$scanner" ] || [ ! -f "$deny" ]; then
