@@ -1413,6 +1413,29 @@
    when logged in (MagicDNS, HTTPS, Funnel, the machines) was read from made-up answers only. *Limits that stay:* the tailnet's
    settings are seen beforehand only where the Tailscale app runs on this computer; `tailscaled-sp` on the server is started
    from `/run` and is gone after a restart of the server (as before this requirement).
+199. **`./dash app` starts the app from a Linux build dir configured with this computer's compiler — like the L3 run does with its shell's (req 180).**
+   - **Hit 2026-12-08**, right after a USB install with `--reach cloudflare --name buy` passed: the `./dash app …` line that
+     install printed stopped before the app built — `CMake Error in …/flutter_secure_storage_linux/linux/CMakeLists.txt:
+     Imported target "PkgConfig::LIBSECRET" includes non-existent path "/nix/store/…-libsecret-0.21.7-dev/include/libsecret-1"`
+     → `Error: Unable to generate build files`. **Asked 2026-12-09**: build the fix into dash, and commit it.
+   - **What was wrong.** The app's gitignored `build/linux` is shared by two toolchains: dash's L3 run (the app flake's
+     `.#linux` shell, req 180) and `./dash app` (the system Flutter, which takes the `clang++` on PATH). CMake keeps the
+     compiler and every library path it found in its cache for good. Req 180 made the L3 run discard a dir another
+     compiler configured; `./dash app` did not, so after an L3 run it reused a cache that named Nix's compiler,
+     pkg-config and libsecret — store paths Nix had collected since.
+   - **Built.** One function, `clear_stale_linux_build(app, cxx, whose)`: a `build/linux/*/*/CMakeCache.txt` whose
+     `CMAKE_CXX_COMPILER` is not `cxx` (or any cache when `cxx` is not known) → `build/linux` is removed and it says which
+     cache, both compilers and whose. The L3 run calls it with the `.#linux` shell's `clang++` (the code it replaces, moved
+     here unchanged — except that a cache naming no compiler no longer crashes it); `./dash app` calls it with this
+     computer's, before `flutter run`. The command `./dash app` runs is unchanged.
+   - **Tests.** `python3 tools/test_linux_build_dir.py ./dash` (no app, Flutter, Nix or box: made-up app dirs and caches;
+     kept when the compiler is the same, removed when the other toolchain configured it — both ways —, the whole
+     `build/linux` when one mode's cache is stale, no compiler known, a cache naming none; `./dash app` with `flutter`
+     stood in for: removed before Flutter starts, the same arguments, the token not printed; the L3 run calls the same
+     function). **Tried 2026-12-08/09, for real:** the stale dir removed by hand, then `flutter build linux --debug` with the
+     system Flutter 3.44.8 → `✓ Built build/linux/x64/debug/bundle/selfprivacy` (29 s), and the app ran against the
+     installed server through Cloudflare; with the fix, the real app dir (configured with this computer's `clang++`) is
+     kept. **NOT verified:** a whole `./dash app` after a real L3 run, nor an L3 run after `./dash app`.
 200. **No real value of ours in this public repo — not in its files, not in its history; a value a run needs is given on the run.**
    - **Asked 2026-12-08/09**, after req 197 took the tailnet's name out of the files: *"Remove all that data from public
      record."* — the tailnet's name in older commits, and what the scan still found in the repos' history: the domain (and

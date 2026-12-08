@@ -3279,6 +3279,26 @@ def _flutter_app_dir():
     return None
 
 
+def clear_stale_linux_build(app, cxx, whose):
+    """Remove the app's `build/linux` when CMake configured it with another C++ compiler than the `clang++` this
+    build will run (req 180: dash's L3 run in the app flake's `.#linux` shell; req 199: `./dash app` with the system
+    Flutter). CMake keeps the compiler and every library path it found in its cache for good, so a build after the
+    other toolchain's links a hybrid host/Nix binary (a hidden build input, req 91), or — once Nix has collected the
+    store paths the cache names — cannot even generate its build files. `cxx` = that `clang++` ("" = not known: any
+    cache is stale); `whose` words it ("this shell's"). Returns the message it printed, or None (kept, or none)."""
+    for cache in sorted(glob.glob(os.path.join(app, "build", "linux", "*", "*", "CMakeCache.txt"))):
+        with open(cache, errors="replace") as f:
+            m = re.search(r"^CMAKE_CXX_COMPILER:\w+=(.*)$", f.read(), re.M)
+        had = m.group(1).strip() if m else ""
+        if not cxx or (m and had != cxx):
+            msg = (f"{AMBER}stale Linux build dir{OFF} — {os.path.relpath(cache, app)} was configured with "
+                   f"{had or 'no compiler it names'}, not {whose} {cxx or 'clang++ (none found)'}: removing build/linux")
+            print(msg)
+            shutil.rmtree(os.path.join(app, "build", "linux"), ignore_errors=True)
+            return msg
+    return None
+
+
 def cmd_app(args):
     """Launch the SelfPrivacy Flutter app against the box's PUBLIC url — works FROM ANYWHERE (the app
     reaches the box over the public tunnel, not the LAN). Every argument is EXPLICIT and REQUIRED
@@ -3291,6 +3311,9 @@ def cmd_app(args):
     appdir = _flutter_app_dir()
     if not appdir:
         print(f"{RED}SelfPrivacy Flutter app not found locally (no selfprivacy.org.app/pubspec.yaml). Clone it first.{OFF}"); return
+    # The system Flutter's CMake takes the `clang++` on PATH (req 199). An L3 run left the build dir configured in the
+    # app flake's `.#linux` shell: Nix's compiler and libraries, whose store paths Nix may have collected since.
+    clear_stale_linux_build(appdir, shutil.which("clang++") or "", "this computer's")
     cmd = ["flutter", "run", "-d", "linux",
            f"--dart-define=HTTPS_DOMAIN={args.domain}"] + (["--dart-define=HTTPS_APEX=1"] if args.apex else []) + \
           [f"--dart-define=API_TOKEN={args.token}"]
@@ -4372,13 +4395,7 @@ def run_l3_flutter(address, token, pf, net="tor", socks_port=9050, flow="provide
         # would silently link a hybrid host/Nix binary: a hidden build input (req 91) — so start that dir clean.
         _shell_cxx = (_sh(f"cd '{app}' && TMPDIR='{l3_tmp}' nix develop .#linux -c bash -c 'command -v clang++'",
                           timeout=900).stdout or "").strip().splitlines()[-1:] or [""]
-        for _cache in glob.glob(os.path.join(app, "build", "linux", "*", "*", "CMakeCache.txt")):
-            _m = re.search(r"^CMAKE_CXX_COMPILER:\w+=(.*)$", open(_cache, errors="replace").read(), re.M)
-            if not _shell_cxx[0] or (_m and _m.group(1).strip() != _shell_cxx[0]):
-                print(f"{AMBER}stale Linux build dir{OFF} — {os.path.relpath(_cache, app)} was configured with "
-                      f"{_m.group(1).strip()}, not this shell's {_shell_cxx[0]}: removing build/linux")
-                shutil.rmtree(os.path.join(app, "build", "linux"), ignore_errors=True)
-                break
+        clear_stale_linux_build(app, _shell_cxx[0], "this shell's")
         _pub = (f"cd '{app}' && TMPDIR='{l3_tmp}' nix develop .#linux -c bash -c 'export FLUTTER_SUPPRESS_ANALYTICS=true; "
                 f"flutter config --enable-linux-desktop >/dev/null 2>&1; flutter pub get{{}}'")
         print(f"{GREY}flutter pub get --enforce-lockfile on the committed app (pinned flutter: the app flake's .#linux shell)…{OFF}")
