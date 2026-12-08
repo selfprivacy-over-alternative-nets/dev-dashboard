@@ -1237,3 +1237,46 @@
      registrar ✓, DNSSEC ✓ (off), Cloudflare's edge without a certificate → *not activated yet: Pending Nameserver Update*, the
      resolvers ✓ → exit 1. The edge's certificate answer was first tried by hand: one Cloudflare address hands out the
      certificate of any active domain (five unrelated ones), and none for a domain not active there.
+197. **The settings at your registrar get a look of their own — read at the registry, where every one of them that plays a part ends up.**
+   - **Asked 2026-12-08**, with the registrar's own DNSSEC page (*not active · this domain uses external nameservers · no DNSSEC
+     keys*) next to a look (req 196) that still stopped at its Cloudflare point: "Can you make a separate check on the registrar
+     whether the dnssec is off setting and other required settings from the registrar are configured correctly? (I think a lot on
+     this is already done and I think it is not possible but I thought I'd at least ask)."
+   - **What is not possible:** reading the registrar's own pages — they are behind the user's login, and every registrar has its
+     own. **What is, and says more:** a setting at a registrar plays a part in the route only through what the registrar passes on
+     to the registry of the domain's ending, and the registry shows that to anyone, in two places: its **database** (RDAP; IANA's
+     list says which registry answers for which ending — .nl, .com, .net, .org, .uk have one; .de, .eu, .be not: then the
+     nameservers alone decide, and the look says so) and its **nameservers**, every one of which is asked. The two can differ for a
+     while, and that difference is the answer to "I switched it off an hour ago": *still in the database* = the registrar has not
+     passed it on (to put right there); *gone from the database, still published by some nameserver* = only to wait for.
+   - **`python3 tools/registrar_check.py --domain <YOUR_DOMAIN> [--json]`** — it only reads; four points:
+     1. *registered* — in the registry and active; the registrar by the name the registry has for it (and the reseller), the time
+        of the last change there. A domain the registry publishes nothing for is said with its status and what to do: on hold at
+        the registrar (unpaid bill, the holder's email address never confirmed), on hold at the registry, no nameservers set,
+        ended (still to restore, or about to be given up), not registered at all. A registration that ends within 30 days is a
+        note (where the registry shows the date — .nl does not); so is a move to another registrar under way.
+     2. *nameservers* — the database names Cloudflare's nameservers and no others; all the registry's nameservers publish them
+        (one that lags: which, and *nothing to do but wait*); and they are the two Cloudflare gave THIS domain (Cloudflare's own
+        nameservers are asked: another account's pair, or a domain removed from Cloudflare, is said).
+     3. *DNSSEC* — off (no key in the database, no record at any nameserver of the registry), or on with the very key the domain
+        is signed with. A key the domain is not signed with: *switch DNSSEC off at your registrar*, and *done that already? your
+        registrar has not passed it on*. Off in the database but still published by some nameserver: to wait for. Nameservers not
+        at Cloudflare yet and DNSSEC on: the warning to switch it off BEFORE the nameservers go over.
+     4. *the world* — three public resolvers: whether they go to Cloudflare's nameservers yet (if not: for how many more
+        minutes, until about what time) and whether they answer; a "server failure" that follows from a point above is a note,
+        not a second point.
+     Something to put right on a domain the registry shows as locked against changes names the lock: it has to come off first.
+     Exit 0 everything right · 1 something to put right at the registrar · 2 set right, not everywhere yet · 3 it could not look.
+     Under the points it says where this was read, and what was left out because it plays no part while the nameservers are
+     Cloudflare's (glue records, the registrar's own DNS records, DynDNS); automatic renewal is the one setting that shows only at
+     the registrar.
+   - **Not in `dash run` yet.** The look of req 196 keeps its own two lines on the registrar (the first registry nameserver that
+     answers; no database). The plan: that look takes its registrar part from this one, under a heading of its own — left for a
+     next step, because `tools/cf_check.py` and `cloudflare_first` were being changed in another chat at that very moment.
+   Code: `tools/registrar_check.py` (it uses `cf_check.py`'s DNS questions and its walk from the root). Tests, without the
+   internet, a domain or a registrar: `python3 tools/test_registrar_check.py` (the database over a real connection to a web server
+   on this computer and every shape of its answer; every state of a domain on a pretend internet with a three-nameserver registry;
+   the screen; the exit codes). **Tried 2026-12-08 on the real domain, reading only:** registered ✓ (the registrar's name, the
+   last change that evening — the DNSSEC switch-off), nameservers ✓ (the database, all 3 nameservers of the registry, Cloudflare's
+   own word), DNSSEC ✓ (off in both places), the world ✓ → exit 0: nothing left to do at the registrar. **NOT verified against a
+   real domain:** every state other than "everything right" (pretend internet only), and a registry without a database.
