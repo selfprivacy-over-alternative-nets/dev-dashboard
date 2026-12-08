@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Refuse a push that would put a real value back into this PUBLIC repo (2026-12-09: its history was rewritten to take the
+# real domain, LAN addresses, MAC, wifi name and tokens out). Scans the added lines and the messages of every commit the
+# push sends with selfprivacy-context's scanner and the local deny list; on a machine without them it only says so.
+# Enable once per clone:  git config core.hooksPath .githooks
+# A finding that is not a real value (the scanner's generic patterns can be wrong): SP_PUSH_SCAN=0 git push …
+set -euo pipefail
+top=$(git rev-parse --show-toplevel)
+scanner="$top/../selfprivacy-context/tools/scan_sensitive.py"
+deny="$HOME/selfprivacy-private/redaction-map.txt"
+if [ "${SP_PUSH_SCAN:-1}" = 0 ]; then echo "[pre-push] scan skipped (SP_PUSH_SCAN=0)" >&2; exit 0; fi
+if [ ! -f "$scanner" ] || [ ! -f "$deny" ]; then
+  echo "[pre-push] no scanner or deny list on this machine — the push is not scanned for real values" >&2; exit 0
+fi
+zero=0000000000000000000000000000000000000000
+out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
+n=0
+while read -r _lref lsha _rref rsha; do
+  [ "$lsha" = "$zero" ] && continue                                  # a branch deleted: nothing sent
+  if [ "$rsha" = "$zero" ] || ! git cat-file -e "$rsha^{commit}" 2>/dev/null; then
+    range=("$lsha" --not --remotes="$1")                             # a new branch, or one the remote had at an unknown commit
+  else
+    range=("$rsha..$lsha")
+  fi
+  for c in $(git rev-list "${range[@]}"); do
+    n=$((n + 1))
+    { git log -1 --format=%B "$c"; git show --format= --no-color --unified=0 "$c" | grep '^+' | grep -v '^+++' || true; } > "$out/$c.txt"
+  done
+done
+[ "$n" = 0 ] && exit 0
+if ! python3 "$scanner" --deny "$deny" "$out" >&2; then
+  echo "[pre-push] REFUSED: a commit of this push holds a value from the deny list or a secret (see above; values masked)." >&2
+  echo "           Take it out (and out of the commit, not just a later one), then push again." >&2
+  exit 1
+fi
+echo "[pre-push] $n commit(s) scanned: no real value" >&2

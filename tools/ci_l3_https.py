@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""CI entrypoint for the L3 `https` flows over the trusted real domain (theory7.your-domain.example).
+"""CI entrypoint for the L3 `https` flows over the trusted real domain (theory7.<YOUR_DOMAIN>, given as HTTPS_DEV_DOMAIN).
 
 Runs on a SELF-HOSTED GitHub Actions runner on the dev machine — the only place this can run: the
 backend is a local VBox VM reached over an SSH tunnel + a Caddy/mkcert reverse-proxy that serves a
-browser-trusted cert for a real your-domain.example subdomain, and the flow drives the real Flutter app
+browser-trusted cert for a real subdomain of yours, and the flow drives the real Flutter app
 headlessly (Xvfb). GitHub's cloud runners cannot reach any of that.
 
 Ensures the VM + tunnel + Caddy are up, waits for the backend to answer over HTTPS with a VALID cert,
@@ -49,6 +49,9 @@ def backend_up():
 
 
 def main():
+    if not m.THEORY7_DOMAIN:
+        log("FATAL: HTTPS_DEV_DOMAIN is not set (theory7.<YOUR_DOMAIN>: in CI the repository variable of that name)")
+        return 2
     log(f"target: https://{m.THEORY7_DOMAIN}  flows: {', '.join(FLOWS)}")
 
     # 1. VM up.

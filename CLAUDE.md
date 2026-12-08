@@ -128,6 +128,9 @@ answers, the IPv6 way out, the box's tunnel, every decision of the level check, 
 - No secrets and no real domains in diagrams. This repo is **public**: never commit IP addresses, onion addresses,
   tokens, passwords or your domain — check with
   `python3 ../selfprivacy-context/tools/scan_sensitive.py --deny /home/a/selfprivacy-private/redaction-map.txt <files>`.
+  Its history was rewritten on 2026-12-09 to take such values out (req 200): a value a run needs (`HTTPS_DEV_DOMAIN`,
+  `DOMAIN`, `PIN_IP`, `--domain`) is given on the run, never a default in a file. `git config core.hooksPath .githooks`
+  also turns on the pre-push guard, which refuses a push whose commits hold a value of the deny list.
 - Several Claude chats may work in this checkout at once; commit and push only when asked.
 
 `prototypes/` holds the early design pages of the nested tunnels and the router gates. The work's wider context —

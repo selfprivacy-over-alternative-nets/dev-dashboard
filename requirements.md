@@ -1413,3 +1413,29 @@
    when logged in (MagicDNS, HTTPS, Funnel, the machines) was read from made-up answers only. *Limits that stay:* the tailnet's
    settings are seen beforehand only where the Tailscale app runs on this computer; `tailscaled-sp` on the server is started
    from `/run` and is gone after a restart of the server (as before this requirement).
+200. **No real value of ours in this public repo — not in its files, not in its history; a value a run needs is given on the run.**
+   - **Asked 2026-12-08/09**, after req 197 took the tailnet's name out of the files: *"Remove all that data from public
+     record."* — the tailnet's name in older commits, and what the scan still found in the repos' history: the domain (and
+     its label), the LAN addresses, a MAC address, the wifi's name, the VM test token, API tokens, recovery passwords, onion
+     and public addresses.
+   - **Done 2026-12-09.** The history of the four public repos (this one, the backend + app repo, the app, tor-tests) was
+     rewritten with `git filter-repo` and force-pushed: every real value replaced by a stand-in (`your-domain.example`,
+     documentation addresses `203.0.113.N`, a LAN address in the same /24 with another host number, `02:00:00:00:00:01`,
+     `Example WiFi`, `tail-example`, `REDACTED-…`); only the commits that held a value and the commits after them changed,
+     so every older commit keeps its ID. The VM test token became one made-up value everywhere, so an old commit still
+     runs; the submodule and flake pins and the commit IDs named in messages and files point to the rewritten commits.
+     The VirtualBox host-only addresses (the same on every computer) stayed.
+   - **A value is given on the run, never a default in a file** (the explicit-commands rule): `dash`'s https transport needs
+     `HTTPS_DEV_DOMAIN=theory7.<YOUR_DOMAIN>` (it stops and says so without it; `tools/ci_l3_https.py` too),
+     `setup-theory7-https.sh` needs `DOMAIN=…`, `tools/retarget_device.sh` needs `PIN_IP=<TARGET_IP_ON_CABLE>`. The
+     `L3 https` workflow runs only where the repo variable `HTTPS_DEV_DOMAIN` is set, and masks it (and the domain under
+     it) in the log. The docs and the catalog show placeholders.
+   - **A guard.** `.githooks/pre-push` scans every commit a push sends (its added lines and its message) with
+     `selfprivacy-context/tools/scan_sensitive.py` and the local deny list, and refuses the push on a finding; on a
+     computer without them it says so and lets it go. `SP_PUSH_SCAN=0 git push …` for a finding that is no real value.
+     Enable once per clone: `git config core.hooksPath .githooks` (the same switch as the diagram hook).
+   - **Tried 2026-12-09:** the guard on a throwaway clone and remote — a clean change goes, a change with a real LAN
+     address is refused, a new branch of commits the remote has goes; the scan of every rewritten branch finds no value
+     of the deny list. **NOT verified:** an `L3 https` run with the variable set, a cable install with `PIN_IP` given.
+     *What stays outside git:* GitHub keeps the old commits reachable by ID (and in its pull-request refs) until its
+     support purges them; old Actions logs; forks and clones made before.

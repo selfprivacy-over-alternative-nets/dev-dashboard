@@ -19,7 +19,7 @@
 #   Q3 transport?     -> cloudflare | tailscale | ipv6 | ngrok | pinggy | localtunnel | router | none (free).
 #
 # Standalone / non-interactive apply (every choice explicit, no silent defaults):
-#   bash tools/add-cloudflare.sh --key ~/.ssh/pcname_ed25519 --ip 192.168.1.202 \
+#   bash tools/add-cloudflare.sh --key ~/.ssh/pcname_ed25519 --ip <BOX_LAN_IP> \
 #        --method cloudflare --domain-kind free [--cf-named|--cf-quick] [--domain example.com] \
 #        [--ngrok-token <tok>] [--setup cable-0a]
 #   bash tools/add-cloudflare.sh --plan --default-domain example.com      # decide early, no box

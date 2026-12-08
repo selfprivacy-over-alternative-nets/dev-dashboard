@@ -3769,7 +3769,7 @@ HTTPS_TUNNEL_DOMAIN = f"127.0.0.1.nip.io:{HTTPS_TUNNEL_PORT}"
 # to the same 8443 SSH tunnel -> VM nginx. The app connects straight to https://<domain>/graphql
 # (HTTPS_APEX=1, no api. prefix) and VALIDATES the cert against the mkcert root (HTTPS_CA) — a REAL
 # cert check over a real domain, replacing the old self-signed nip.io "trust anything" behaviour.
-THEORY7_DOMAIN = os.environ.get("HTTPS_DEV_DOMAIN", "theory7.your-domain.example")
+THEORY7_DOMAIN = os.environ.get("HTTPS_DEV_DOMAIN", "")    # theory7.<YOUR_DOMAIN>: a target, given every run (no default)
 MKCERT_CA = os.path.expanduser("~/.local/share/mkcert/rootCA.pem")
 
 
@@ -3778,6 +3778,9 @@ def _ensure_theory7():
     plus the Caddy user-service that serves https://THEORY7_DOMAIN with a mkcert cert. Returns
     (domain, ca_path_or_None). No sudo — /etc/hosts, the cert, the CA and setcap were provisioned once
     by setup-theory7-https.sh; here we only (re)start the tunnel + the user-service."""
+    if not THEORY7_DOMAIN:
+        sys.exit("the https transport needs its trusted local name: HTTPS_DEV_DOMAIN=theory7.<YOUR_DOMAIN> in front of the "
+                 "line (the name setup-theory7-https.sh made the certificate for)")
     _ensure_https_tunnel()  # 8443 -> VM:443
     up = _sh("ss -tlnp 2>/dev/null | grep -q '127.0.0.1:443 '").returncode == 0
     if not up:
@@ -4285,7 +4288,7 @@ def run_l3_flutter(address, token, pf, net="tor", socks_port=9050, flow="provide
                                            # (a box already has it provisioned at install)
     if net == "https" and is_box:
         # Box over PUBLIC clearnet HTTPS: the app dials the box's real public domain (e.g.
-        # api.your-domain.example) and validates its Let's Encrypt cert against the SYSTEM trust store — no
+        # api.<YOUR_DOMAIN>) and validates its Let's Encrypt cert against the SYSTEM trust store — no
         # SSH tunnel, no mkcert CA. A bad/expired cert fails red.
         address = target["https_domain"]
         dart_defines = (f"--dart-define=HTTPS_DOMAIN={address} --dart-define=API_TOKEN={token} "
@@ -4296,7 +4299,7 @@ def run_l3_flutter(address, token, pf, net="tor", socks_port=9050, flow="provide
             dart_defines += f" --dart-define=HTTPS_CA={SYSTEM_CA_BUNDLE}"
         print(f"{GREY}box https: dialing https://{address}/graphql (cert validated against {SYSTEM_CA_BUNDLE}){OFF}")
     elif net == "https":
-        # VM over clearnet HTTPS: trusted real domain (theory7.your-domain.example) via Caddy+mkcert + an SSH
+        # VM over clearnet HTTPS: trusted real domain (theory7.<YOUR_DOMAIN>) via Caddy+mkcert + an SSH
         # tunnel to the VM nginx — NOT the old self-signed nip.io hack. App connects to
         # https://<domain>/graphql (HTTPS_APEX) and validates the cert against the mkcert CA
         # (HTTPS_CA), so a bad cert fails red.
@@ -4640,7 +4643,7 @@ def cmd_rerecord(args):
             sys.exit(1)
     elif net == "tor":
         address, socks = base_onion, 9050
-    else:  # https — run_l3_flutter resolves theory7.your-domain.example + the mkcert CA itself
+    else:  # https — run_l3_flutter resolves theory7.<YOUR_DOMAIN> + the mkcert CA itself
         address, socks = None, None
 
     print(f"{BOLD}re-recording {len(flows)} {net} flow(s):{OFF} {', '.join(flows)}")

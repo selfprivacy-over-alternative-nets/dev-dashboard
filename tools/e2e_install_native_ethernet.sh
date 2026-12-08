@@ -19,8 +19,8 @@ set -euo pipefail
 # All user-facing args are REQUIRED (no implicit defaults): the written command is the
 # whole truth on any network/device. Omitting one fails fast telling you what to set.
 FLAKE=${FLAKE:?required: path to deploy flake, e.g. FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer}
-IP=${IP:?required: target IP, e.g. IP=192.168.100.250 (cable-* direct-cable installer) or IP=192.168.1.202 (wifi-*: via router R)}
-MAC=${MAC:?required: target NIC MAC for LAN discovery, e.g. MAC=02:00:00:00:00:01}
+IP=${IP:?required: target IP — for cable-* the direct-cable installer address (your netboot pin), for wifi-* the box on your router}
+MAC=${MAC:?required: target NIC MAC for LAN discovery, e.g. MAC=<TARGET_NIC_MAC>}
 KEY=${KEY:?required: ssh deploy key path, e.g. KEY=$HOME/.ssh/pcname_ed25519}
 DOMAIN=${DOMAIN:?required: public domain, e.g. DOMAIN=example.com}
 NETBOOT=${NETBOOT:?required: auto (start the direct-cable netboot server) or off}

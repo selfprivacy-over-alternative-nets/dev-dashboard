@@ -52,11 +52,11 @@ Install over lan:
 # Install SelfPrivacy backend to target (setup cable-0a = LAN cable, then its cable into your router R —
 # the setups are the setup diagram's Install × Network views: ./dash setups, networks.md):
 ./dash run install.cable-0a --on cable-0a \
-  --ip 192.168.100.250 \
+  --ip <TARGET_IP_ON_CABLE> \
   --key ~/.ssh/pcname_ed25519 \
   --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=02:00:00:00:00:01 \
-  --env DOMAIN=your-domain.example \
+  --env MAC=<TARGET_NIC_MAC> \
+  --env DOMAIN=<YOUR_DOMAIN> \
   --env NETBOOT=auto \
   --env TRANSPORT=none
 ```
@@ -73,7 +73,7 @@ pin + `disko.nix` from the target's own hardware) — see `../selfprivacy-altnet
 # app vs a deployed box (box setups need --ip/--key/--token; the token is the box's secret API token —
 # take it from your KeePass, never paste it into a file):
 ./dash run L3.connect.desktop --on cable-0b --reach portfwd --name buy --net https \
-  --ip 192.168.1.202 --key ~/.ssh/pcname_ed25519 --token <API_TOKEN>
+  --ip <BOX_LAN_IP> --key ~/.ssh/pcname_ed25519 --token <API_TOKEN>
 ```
 
 Run a whole group at once by listing ids: `./dash run L3.connect.desktop L3.login.desktop … --on … --reach … --net …`.
@@ -170,7 +170,7 @@ VBoxManage controlvm "SelfPrivacy-Tor-Test" natpf1 "ssh,tcp,127.0.0.1,2222,,22"
 command 1 — it should print nothing outside `127.x`.
 
 > `setup-theory7-https.sh` installs a local **mkcert** root CA (system + Firefox) — browser-trusted HTTPS for
-> the VM (`https://theory7.your-domain.example`). Guard `~/.local/share/mkcert/rootCA-key.pem` (never copy/sync it);
+> the VM (`https://theory7.<YOUR_DOMAIN>`). Guard `~/.local/share/mkcert/rootCA-key.pem` (never copy/sync it);
 > `mkcert -uninstall` to revoke. See `../handover2.md`.
 
 ## Integrity — why a green cell is trustworthy

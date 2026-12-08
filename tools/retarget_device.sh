@@ -19,11 +19,12 @@
 #   TARGET_IP   the netbooted installer's current IP, or `auto` to read the newest non-pinned
 #               lease from $LEASES (e.g. TARGET_IP=auto  or  TARGET_IP=192.168.100.37)
 #   KEY         ssh key that the installer authorizes (e.g. KEY=$HOME/.ssh/pcname_ed25519)
+#   PIN_IP      the fixed installer IP the MAC is pinned to — the address on the dhcp-host line of
+#               your ~/netboot/dnsmasq.conf (it is yours: never a default)
 # Optional (sane, explicit defaults):
 #   OS_DISK      which disk gets the OS — a serial, a /dev/disk/by-id/NAME, or a disk name (sda,
 #                nvme0n1). Default: auto = the largest INTERNAL (non-USB, non-removable) disk.
 #   STORAGE_DISK a 2nd disk mounted at /mnt/storage (nofail). Default: none → single-disk layout.
-#   PIN_IP       the fixed installer IP to pin the MAC to (default 192.168.100.250).
 #   DNSMASQ      path to the netboot dnsmasq.conf (default ~/netboot/dnsmasq.conf).
 #   DISKO        path to the deploy disko.nix     (default <repo>/selfprivacy-altnet-deployer/disko.nix).
 #   LEASES       dnsmasq lease file for TARGET_IP=auto (default /tmp/netboot-leases).
@@ -34,7 +35,7 @@ set -euo pipefail
 
 TARGET_IP=${TARGET_IP:?required: netbooted installer IP, or 'auto' (e.g. TARGET_IP=auto or TARGET_IP=192.168.100.37)}
 KEY=${KEY:?required: ssh key the installer authorizes, e.g. KEY=$HOME/.ssh/pcname_ed25519}
-PIN_IP=${PIN_IP:-192.168.100.250}
+PIN_IP=${PIN_IP:?required: the fixed installer IP of your netboot pin (the address on the dhcp-host line of ~/netboot/dnsmasq.conf), e.g. PIN_IP=<TARGET_IP_ON_CABLE>}
 OS_DISK=${OS_DISK:-auto}
 STORAGE_DISK=${STORAGE_DISK:-}
 DNSMASQ=${DNSMASQ:-$HOME/netboot/dnsmasq.conf}

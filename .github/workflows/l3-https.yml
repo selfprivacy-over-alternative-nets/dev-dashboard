@@ -1,7 +1,7 @@
-name: L3 https (your-domain.example · self-hosted)
+name: L3 https (self-hosted)
 
 # The `https` L3 flows drive the REAL Flutter app against the local SelfPrivacy VM over
-# https://theory7.your-domain.example — Caddy terminates a browser-trusted mkcert cert and reverse-proxies
+# https://theory7.<YOUR_DOMAIN> — Caddy terminates a browser-trusted mkcert cert and reverse-proxies
 # through an SSH tunnel to the VM's nginx, and the app VALIDATES that cert. That backend and trusted
 # domain only exist on the dev machine, and the flow needs a display (Xvfb) + Flutter — so this can
 # ONLY run on a SELF-HOSTED runner on that machine. GitHub's cloud runners cannot reach any of it.
@@ -32,12 +32,18 @@ jobs:
   l3-https:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 40
+    # The trusted name (theory7.<YOUR_DOMAIN>) is not in this public repo: it is the repository variable
+    # HTTPS_DEV_DOMAIN (Settings ▸ Secrets and variables ▸ Actions ▸ Variables). Without it the job is skipped.
+    if: ${{ vars.HTTPS_DEV_DOMAIN != '' }}
     steps:
-      - name: Run L3 https flows over theory7.your-domain.example
+      - name: Run L3 https flows over the trusted local name
         env:
           CI_FLOWS: ${{ github.event.inputs.flows }}
+          HTTPS_DEV_DOMAIN: ${{ vars.HTTPS_DEV_DOMAIN }}
         run: |
           set -euo pipefail
+          # The log of a public repo is public: the name and its domain are masked in it
+          echo "::add-mask::${HTTPS_DEV_DOMAIN}"; echo "::add-mask::${HTTPS_DEV_DOMAIN#*.}"
           # Machine-bound integration test: run in the canonical working tree, where the sibling
           # SelfPrivacy app repo, the VBox VM, the SSH tunnel and Caddy all live. Sync the tracked
           # test/orchestration files to the pushed commit so CI tests exactly what was pushed.

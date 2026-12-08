@@ -52,11 +52,11 @@ until `./dash setups --check` says `aligned`. Full tables + diagram links: [`net
 ```
 FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer      # the deploy flake (#box)
 KEY=/home/a/.ssh/pcname_ed25519                            # ssh deploy key
-MAC=02:00:00:00:00:01                                      # target NIC MAC
-DOMAIN=your-domain.example                                         # public domain (reach rows with --name buy)
-# IP: for install.cable-* the direct-cable installer's address 192.168.100.250; for install.wifi-* / install.usb-* the
-# target's address on router R (192.168.1.202). After ANY install (reach.*, L3, report) the box is on router R:
-# use its LAN IP there (192.168.1.202).
+MAC=<TARGET_NIC_MAC>                                       # target NIC MAC
+DOMAIN=<YOUR_DOMAIN>                                       # public domain (reach rows with --name buy)
+# IP: for install.cable-* the direct-cable installer's address (your netboot pin); for install.wifi-* / install.usb-* the
+# target's address on router R. After ANY install (reach.*, L3, report) the box is on router R:
+# use its LAN IP there.
 # API token: per box + secret, never written down here — read it from your KeePass (state/keepass/<host>.kdbx).
 ```
 
@@ -118,16 +118,16 @@ Replace FLAKE/KEY/MAC/DOMAIN/IP with your values above; `<API_TOKEN>` is the box
 ### D0 — install a fresh box. LAN cable (direct-cable netboot), one command per Network variant:
 ```sh
 ./dash run install.cable-0a --on cable-0a \
-  --ip 192.168.100.250 --key /home/a/.ssh/pcname_ed25519 \
+  --ip <TARGET_IP_ON_CABLE> --key /home/a/.ssh/pcname_ed25519 \
   --env NETBOOT=auto --env TRANSPORT=none \
   --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=02:00:00:00:00:01 --env DOMAIN=your-domain.example
+  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN>
 # cable-0b / cable-0d / cable-0c leave the server on wifi — same command plus its wifi spec:
 ./dash run install.cable-0d --on cable-0d \
-  --ip 192.168.100.250 --key /home/a/.ssh/pcname_ed25519 \
+  --ip <TARGET_IP_ON_CABLE> --key /home/a/.ssh/pcname_ed25519 \
   --env NETBOOT=auto --env TRANSPORT=none \
   --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=02:00:00:00:00:01 --env DOMAIN=your-domain.example \
+  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN> \
   --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>
 ```
 `TRANSPORT=none` = install-only (stays on the cable). For the full install **+ live verify** use
@@ -138,15 +138,15 @@ Wifi (netboot through router R) — **not runnable yet**: it needs R configured 
 check for that, so its preflight always refuses (printing the router setup). The commands, for when it is wired:
 ```sh
 ./dash run install.wifi-0a --on wifi-0a \
-  --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 \
+  --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 \
   --env NETBOOT=off --env TRANSPORT=https \
   --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=02:00:00:00:00:01 --env DOMAIN=your-domain.example
+  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN>
 ./dash run install.wifi-0d --on wifi-0d \
-  --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 \
+  --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 \
   --env NETBOOT=off --env TRANSPORT=https \
   --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=02:00:00:00:00:01 --env DOMAIN=your-domain.example \
+  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN> \
   --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>
 ```
 
@@ -180,14 +180,14 @@ records; pass any of them to skip its question):
 
 ### Reach — make the installed box reachable (one route; `--on` = the setup you installed)
 ```sh
-./dash run reach.onion            --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519
+./dash run reach.onion            --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ./dash run reach.tailscale        --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>   # the auth key is asked, hidden (req 198); a USB-stick install: … --domain selfprivacy.box --reach tailscale
 ./dash run reach.cloudflare-buy   --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>   # the tunnel token is asked, hidden (req 192)
-./dash run reach.cloudflare-trycf --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519
-./dash run reach.ipv6-buy         --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=your-domain.example
-./dash run reach.ipv6-duckdns     --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org --env DUCKDNS_TOKEN=<DUCKDNS_TOKEN>
-./dash run reach.portfwd-buy      --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=your-domain.example
-./dash run reach.portfwd-duckdns  --on cable-0a --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org
+./dash run reach.cloudflare-trycf --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
+./dash run reach.ipv6-buy         --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<YOUR_DOMAIN>
+./dash run reach.ipv6-duckdns     --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org --env DUCKDNS_TOKEN=<DUCKDNS_TOKEN>
+./dash run reach.portfwd-buy      --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<YOUR_DOMAIN>
+./dash run reach.portfwd-duckdns  --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org
 ```
 
 ### D1 — read-only suite on that box (order-free) [🟢]
@@ -195,11 +195,11 @@ records; pass any of them to skip its question):
 ./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop \
            L3.nextcloud.desktop L3.users.desktop L3.menus.desktop \
            --on cable-0a --reach onion --net tor \
-           --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
+           --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
 ./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop \
            L3.nextcloud.desktop L3.users.desktop L3.menus.desktop \
            --on cable-0a --reach portfwd --name buy --net https \
-           --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
+           --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
 ```
 (Use the `--reach`/`--name` of the route you applied: `cloudflare --name buy`, `ipv6 --name buy|duckdns`,
 `portfwd --name buy|duckdns`. Over `ipv6` and `portfwd` add the run's VPN level, `--vpn off|v6|pf|v6pf` (`portfwd`:
@@ -210,14 +210,14 @@ app and log each flow by hand:
 ```sh
 ./dash app --domain <HOST> --token <API_TOKEN> --apex
 ./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> \
-  --on cable-0a --reach tailscale --net https --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519
+  --on cable-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ```
 
 ### D3 — service add/remove, on its OWN fresh box [🟡⟳]
 ```sh
 # (install a fresh box first, as in D0), then:
 ./dash run L3.addremove.desktop --on cable-0a --reach onion --net tor \
-  --ip 192.168.1.202 --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
+  --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
 ```
 
 | id | scope | group |

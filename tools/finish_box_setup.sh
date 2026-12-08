@@ -11,7 +11,7 @@
 #
 # Run standalone any time (e.g. to re-check DNS later):
 #   bash tools/finish_box_setup.sh --domain example.com --key ~/.ssh/pcname_ed25519 \
-#        [--ip 192.168.1.201] [--mac 02:00:00:00:00:01] [--wifi 'Example WiFi'] [--setup cable-0d]
+#        [--ip <BOX_LAN_IP>] [--mac <TARGET_NIC_MAC>] [--wifi '<WIFI_NAME>'] [--setup cable-0d]
 # --domain and --key are required; the rest are optional aids.
 set -uo pipefail
 

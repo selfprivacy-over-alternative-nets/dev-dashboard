@@ -9,10 +9,10 @@
 # via /etc/hosts. Loopback verandert nooit met je netwerk.
 #
 # Veilig om vaker te draaien: elke stap is idempotent (guard/skip).
-# Herbruikbaar: pas DOMAIN/UPSTREAM aan of geef ze mee als env-var.
+# DOMAIN is verplicht (env-var), UPSTREAM mag je meegeven als env-var.
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-theory7.your-domain.example}"
+DOMAIN="${DOMAIN:?required: the trusted local name, e.g. DOMAIN=theory7.<YOUR_DOMAIN> (a name under a domain of yours)}"
 UPSTREAM="${UPSTREAM:-127.0.0.1:8443}"      # bestaande ssh-tunnel -> VM:443
 BIN="$HOME/.local/bin"
 CERTDIR="$HOME/.local/share/theory7-tls"
