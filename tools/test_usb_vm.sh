@@ -13,6 +13,12 @@
 #                                             (TARGET_DISK=<serial number>) and takes that one by itself, whatever its name is this start
 #                             [--screen-answer]  with --two-disks: the stick is told `only`, finds two disks and asks; nobody types at the
 #                                             chain (no terminal) — the answer (a name) comes from elsewhere, as from the server's screen
+#                             [--nvme]        the server's internal disk is an NVMe SSD (as in most computers of the last years), not a
+#                                             SATA one — with --firmware efi (VirtualBox's BIOS starts from no NVMe disk). There the
+#                                             kernel hands out the partitions' device numbers as they are free, in any order
+#                                             (2026-12-08: partition 2 came first, the system went onto the EFI partition)
+#                             [--used-disk]   that disk holds an earlier SelfPrivacy install already (its two partitions, with their
+#                                             file systems): the second install on a computer
 #                             [--tag <name>]  names the VM and the work folder (default: the firmware), so two runs can go side by side
 #                             [--keep]        leave the VM and its disks (default: removed at the end)
 # Not through dash: no record is written. The domain is example.org, never yours. It takes 20 to 50 minutes and about 12 GB under
@@ -21,10 +27,11 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/install_lib.sh"
-FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; TWO=""; KEEP=""; SCREEN=""; TAG=""
+FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; TWO=""; KEEP=""; SCREEN=""; TAG=""; NVME=""; USED=""
 while [ $# -gt 0 ]; do case "$1" in
   --firmware) FW=$2; shift 2 ;; --iso) ISO=$2; shift 2 ;; --hostonly) NET=$2; shift 2 ;; --flake) FLAKE=$2; shift 2 ;;
   --token) TOKEN=1; shift ;; --two-disks) TWO=1; shift ;; --keep) KEEP=1; shift ;; --screen-answer) SCREEN=1; shift ;; --tag) TAG=$2; shift 2 ;;
+  --nvme) NVME=1; shift ;; --used-disk) USED=1; shift ;;
   __boot) MODE=boot; STICK=$2; shift 2 ;;
   *) echo "unknown argument: $1"; exit 2 ;;
 esac; done
@@ -36,6 +43,10 @@ PREFIX=$(VBoxManage list hostonlyifs | awk -v n="$NET" '$1 == "Name:" { f = ($2 
 [ -n "$PREFIX" ] || { echo "VirtualBox knows no IPv4 address for $NET (VBoxManage list hostonlyifs)"; exit 2; }
 TAG=${TAG:-$FW}; [[ "$TAG" =~ ^[A-Za-z0-9-]+$ ]] || { echo "--tag: letters, digits and - only"; exit 2; }
 [ -z "$SCREEN" ] || [ -n "$TWO" ] || { echo "--screen-answer goes with --two-disks"; exit 2; }
+[ -z "$NVME" ] || [ "$FW" = efi ] || { echo "--nvme goes with --firmware efi (VirtualBox's BIOS starts from no NVMe disk)"; exit 2; }
+[ -z "$NVME" ] || [ -z "$TWO" ] || { echo "--nvme and --two-disks do not go together (VirtualBox gives every NVMe disk the same serial number)"; exit 2; }
+[ -z "$USED" ] || [ "$FW" = efi ] || { echo "--used-disk goes with --firmware efi (the earlier install it puts on the disk is a UEFI one)"; exit 2; }
+DN='sd[a-z]'; [ -z "$NVME" ] || DN='nvme[0-9]n[0-9]'   # the internal disk's name in the stick's lines
 VM="sp-usb-test-$TAG"; WORK="$HOME/.cache/sp-usb-vm/$TAG"
 SSHO="-o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=6"
 FAKE_TOKEN="eyJhIjoidGVzdC1vbmx5IiwidCI6Im5vdC1hLXJlYWwtdHVubmVsIiwicyI6InRlc3Qtb25seS1ub3QtYS1zZWNyZXQifQ"   # {"a":"test-only","t":"not-a-real-tunnel","s":"test-only-not-a-secret"}
@@ -61,25 +72,34 @@ if [ "${MODE:-}" = boot ]; then   # (called by the chain once the stick's image 
     --boot1 disk --boot2 none --boot3 none --boot4 none --audio-driver none --graphicscontroller vmsvga --vram 16 --rtc-use-utc on || exit 1
   vb storagectl "$VM" --name SATA --add sata --controller IntelAhci --portcount 4 || exit 1
   vb storageattach "$VM" --storagectl SATA --port 0 --device 0 --type hdd --medium "$WORK/stick.vdi" --hotpluggable on || exit 1   # the "stick": first, and it can be pulled
-  vb storageattach "$VM" --storagectl SATA --port 1 --device 0 --type hdd --medium "$WORK/target.vdi" || exit 1
+  if [ -n "$NVME" ]; then
+    vb storagectl "$VM" --name NVMe --add pcie --controller NVMe --portcount 1 || exit 1
+    vb storageattach "$VM" --storagectl NVMe --port 0 --device 0 --type hdd --medium "$WORK/target.vdi" || exit 1
+  else vb storageattach "$VM" --storagectl SATA --port 1 --device 0 --type hdd --medium "$WORK/target.vdi" || exit 1; fi
   [ -z "$TWO" ] || vb storageattach "$VM" --storagectl SATA --port 2 --device 0 --type hdd --medium "$WORK/target2.vdi" || exit 1
   vb startvm "$VM" --type headless >/dev/null || exit 1
-  echo "   (test: the VM $VM starts from the stick's image — $FW, 4096 MiB, a blank 40 GB disk$( [ -z "$TWO" ] || echo " and a blank 20 GB disk"))"
+  echo "   (test: the VM $VM starts from the stick's image — $FW, 4096 MiB, a $( [ -n "$USED" ] && echo "40 GB disk with an earlier install on it" || echo "blank 40 GB disk")$( [ -z "$NVME" ] || echo " (NVMe)")$( [ -z "$TWO" ] || echo " and a blank 20 GB disk"))"
   exit 0
 fi
 
-echo "== the USB-stick install against a VirtualBox VM as the server: $FW$( [ -z "$TOKEN" ] || echo ", with a (fake) tunnel token")$( [ -z "$TWO" ] || echo ", two internal disks") =="
+echo "== the USB-stick install against a VirtualBox VM as the server: $FW$( [ -z "$TOKEN" ] || echo ", with a (fake) tunnel token")$( [ -z "$TWO" ] || echo ", two internal disks")$( [ -z "$NVME" ] || echo ", an NVMe disk")$( [ -z "$USED" ] || echo ", an earlier install on the disk") =="
 vb list dhcpservers | grep -q "HostInterfaceNetworking-$NET" || { echo "no DHCP server on $NET (VBoxManage dhcpserver add --interface=$NET …)"; exit 2; }
 vm_gone; rm -rf "$WORK"; mkdir -p "$WORK"
 ssh-keygen -q -t ed25519 -N "" -C "sp-usb-test $FW" -f "$WORK/key"
 ssh-keygen -q -t ed25519 -N "" -C "another key" -f "$WORK/other"
 # the server's disks exist before the stick is written: the first one's serial number is what a stick can be written for
-vb createmedium disk --filename "$WORK/target.vdi" --size 40000 --format VDI >/dev/null || exit 1
+if [ -n "$USED" ]; then   # what an earlier install left: GPT, a 512 MiB EFI partition (vfat "SPBOOT"), the rest ext4 "selfprivacy"
+  raw="$WORK/target.raw"; truncate -s 40000M "$raw"
+  printf 'label: gpt\nstart=2048, size=1048576, type=U, name=ESP\nstart=1050624, type=L, name=selfprivacy\n' | /usr/sbin/sfdisk -q "$raw" >/dev/null || { echo "could not partition $raw (sfdisk)"; exit 2; }
+  /usr/sbin/mkfs.vfat -F 32 -n SPBOOT --offset 2048 "$raw" $((512 * 1024)) >/dev/null 2>&1 || { echo "could not make the earlier install's EFI file system (mkfs.vfat --offset)"; exit 2; }
+  /usr/sbin/mkfs.ext4 -q -F -L selfprivacy -E offset=$((1050624 * 512)) "$raw" $((40000 - 513 - 1))M || { echo "could not make the earlier install's ext4 file system"; exit 2; }
+  vb convertfromraw "$raw" "$WORK/target.vdi" --format VDI >/dev/null || exit 1; rm -f "$raw"
+else vb createmedium disk --filename "$WORK/target.vdi" --size 40000 --format VDI >/dev/null || exit 1; fi
 [ -z "$TWO" ] || vb createmedium disk --filename "$WORK/target2.vdi" --size 20000 --format VDI >/dev/null || exit 1
 SER1=$(vb_serial "$WORK/target.vdi"); [[ "$SER1" =~ ^VB[0-9a-f]{8}-[0-9a-f]{8}$ ]] || { echo "could not work out the first disk's serial number ('$SER1')"; exit 2; }
 SER2=""; [ -z "$TWO" ] || SER2=$(vb_serial "$WORK/target2.vdi")
 READY="$WORK/stick-ready.sh"
-printf '#!/usr/bin/env bash\nexec bash %q --firmware %q --iso %q --hostonly %q --flake %q --tag %q %s __boot "$1"\n' "$HERE/test_usb_vm.sh" "$FW" "$ISO" "$NET" "$FLAKE" "$TAG" "$( [ -z "$TWO" ] || echo --two-disks)" > "$READY"; chmod +x "$READY"
+printf '#!/usr/bin/env bash\nexec bash %q --firmware %q --iso %q --hostonly %q --flake %q --tag %q %s __boot "$1"\n' "$HERE/test_usb_vm.sh" "$FW" "$ISO" "$NET" "$FLAKE" "$TAG" "$( [ -z "$TWO" ] || echo --two-disks)$( [ -z "$NVME" ] || echo " --nvme")$( [ -z "$USED" ] || echo " --used-disk")" > "$READY"; chmod +x "$READY"
 t0=$(date +%s)
 ( export DOMAIN=example.org TRANSPORT=https KEY="$WORK/key" ISO="$ISO" FLAKE="$FLAKE" SP_STICK_FILE="$WORK/stick.img" SP_STICK_READY="$READY" SP_CACHE="$WORK/cache"
   [ -z "$TOKEN" ] || export CF_TUNNEL_TOKEN="$FAKE_TOKEN"
@@ -87,8 +107,15 @@ t0=$(date +%s)
   exec bash "$HERE/e2e_install_usb.sh" ) > "$WORK/chain.log" 2>&1 < /dev/null &
 CH=$!
 tail -n +1 -f "$WORK/chain.log" --pid=$CH 2>/dev/null | sed -u 's/\r/\n/g' | grep --line-buffered -v '^[0-9]* bytes .* copied\|^$' &
-pulled=""; answered=""
+pulled=""; answered=""; looked=""
+look_parts(){   # once the new disk is opened (step 3): the disk as the live installer made it — which partition got which device number, and where the system goes
+  [ -z "$looked" ] && grep -q -- "-- 3/6  the configuration from the stick" "$WORK/chain.log" || return 0
+  looked=1; local lip
+  lip=$(sed -n 's/.*found: the installer runs on the server at root@\([0-9.]*\).*/\1/p' "$WORK/chain.log" | tail -1)
+  timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$lip" 'd=$(lsblk -no PKNAME "$(findmnt -n -o SOURCE /mnt)" | head -1); lsblk -ln -b -o NAME,MAJ:MIN,SIZE,FSTYPE,MOUNTPOINT "/dev/$d"' > "$WORK/parts-at-install.txt" 2>/dev/null || true
+}
 while kill -0 "$CH" 2>/dev/null; do
+  look_parts
   if [ -z "$pulled" ] && grep -q "PULL THE STICK OUT" "$WORK/chain.log"; then pulled=1; sleep 5; pull_stick && echo "   (test: the stick is pulled out of the running VM)"; fi
   if [ -n "$SCREEN" ] && [ -z "$answered" ] && grep -q "of the disk to ERASE and put SelfPrivacy on" "$WORK/chain.log"; then answered=1; sleep 12   # (the chain has waited a while)
     lip=$(sed -n 's/.*found: the installer runs on the server at root@\([0-9.]*\).*/\1/p' "$WORK/chain.log" | tail -1)
@@ -100,6 +127,7 @@ while kill -0 "$CH" 2>/dev/null; do
   fi
   sleep 3
 done
+look_parts   # (an install that stopped right there: the live installer is still up, the disk as it left it)
 wait "$CH"; rc=$?; sleep 1
 echo; echo "== the chain ended with exit $rc after $(( ($(date +%s) - t0) / 60 )) min; now what the chain cannot see =="
 log="$WORK/chain.log"
@@ -118,8 +146,16 @@ if [ -n "$SCREEN" ]; then
   grep -q "the server has more than one internal disk: the stick cannot choose by itself" "$log" && grep -q "(answered on the server's screen)" "$log" && ok "chain: told 'only', the stick found two internal disks and asked; the answer came from elsewhere and the chain went on" || fail "chain: the 'only' rule with two disks"
   { read -r out; read -r stick; read -r good; } < "$WORK/screen-answer.txt" 2>/dev/null || out=""
   case "$out" in *"'sdz' is not a disk of this computer"*"$stick is the stick this installer started from"*"chosen: $good"*) ok "stick: asked for a disk, it refuses one that is not there and the stick itself, and takes an offered one" ;; *) fail "stick: answers → $out" ;; esac
-elif [ -n "$TWO" ]; then grep -q "ERASING sd[a-z] (.*) — the disk this stick was written for, serial number $SER1 — in 30 seconds" "$log" && ! grep -q "of the disk to ERASE and put SelfPrivacy on" "$log" && ok "chain: two internal disks — the stick took the one whose serial number it was written for, by itself (shown for 30 seconds, no question)" || fail "chain: the stick did not take the disk by its serial number"
-else grep -q "ERASING sd[a-z] (.*) — this computer's only internal disk — in 30 seconds" "$log" && ok "chain: one internal disk — shown for 30 seconds, then used without a question" || fail "chain: no countdown for the one disk"; fi
+elif [ -n "$TWO" ]; then grep -q "ERASING $DN (.*) — the disk this stick was written for, serial number $SER1 — in 30 seconds" "$log" && ! grep -q "of the disk to ERASE and put SelfPrivacy on" "$log" && ok "chain: two internal disks — the stick took the one whose serial number it was written for, by itself (shown for 30 seconds, no question)" || fail "chain: the stick did not take the disk by its serial number"
+else grep -q "ERASING $DN (.*) — this computer's only internal disk — in 30 seconds" "$log" && ok "chain: one internal disk — shown for 30 seconds, then used without a question" || fail "chain: no countdown for the one disk"; fi
+[ -z "$USED" ] || { grep -q 'holds now: vfat "SPBOOT", ext4 "selfprivacy"' "$WORK"/cache/install-logs/*.log 2>/dev/null && ok "stick: it found the earlier install on the disk (and erased it after the countdown)" || fail "stick: the earlier install on the disk was not shown"; }
+if [ -s "$WORK/parts-at-install.txt" ]; then   # (name, device number, bytes, file system, where it is opened — while nixos-install ran)
+  first=$(awk '$1 ~ /[0-9]$/ && NF >= 4 { print $1; exit }' "$WORK/parts-at-install.txt" | sed 's/.*[^0-9]\([0-9]*\)$/\1/')
+  nums=$(awk 'NR > 1 { printf "%s%s is %s", (n++ ? ", " : ""), $1, $2 }' "$WORK/parts-at-install.txt")
+  sysp=$(awk '$NF == "/mnt" { print $3 }' "$WORK/parts-at-install.txt")
+  [ "${sysp:-0}" -ge 30000000000 ] && ok "install: the system went onto the big partition ($(( sysp / 1000000000 )) GB) — device numbers this time: $nums$( [ "$first" = 1 ] || echo " (partition $first first in lsblk's list: the order that broke the install of 2026-12-08)")" \
+    || fail "install: the system went onto a partition of ${sysp:-?} bytes — $(tr '\n' ';' < "$WORK/parts-at-install.txt")"
+else fail "install: could not look at the partitions while it installed"; fi
 grep -q "the stick can come out of the server: it holds no credential any more and never installs again" "$log" && ok "chain: told by the stick that it wiped itself" || fail "chain: no word that the stick was wiped"
 grep -q -- "-- 4/6  nixos-install" "$log" && grep -q "installed; the server restarts from its own disk\|== installed:" "$log" && ok "chain: the install's own output was followed to its end" || fail "chain: the install was not followed to the end"
 [ -n "$IP" ] && ok "chain: the installed server found by the key at $IP" || fail "chain: no [dash-found] IP"
@@ -138,6 +174,9 @@ if [ -n "$IP" ]; then
     other=$(box "d=\$(lsblk -dn -o NAME,SERIAL | awk -v s=$SER2 '\$2 == s { print \$1 }'); [ -n \"\$d\" ] && lsblk -ln -o TYPE /dev/\$d | grep -c part")
     [ "$other" = 0 ] && ok "server: its other disk (serial number $SER2, the 20 GB one) is untouched: no partition on it" || fail "server: the other disk ($SER2) has '$other' partition(s)"
   fi
+  pn(){ box 'cat "/sys/class/block/$(basename "$(readlink -f "$(findmnt -n -o SOURCE '"$1"')")")/partition"'; }   # the partition NUMBER behind a folder
+  if [ "$FW" = efi ]; then [ "$(pn /)|$(pn /boot)" = "2|1" ] && [ "$(box 'df -B1 --output=size / | tail -1' | tr -d ' ')" -ge 30000000000 ] && [ "$(box 'df -B1 --output=size /boot | tail -1' | tr -d ' ')" -le 1073741824 ] && ok "server: the system is on partition 2 (the big one), /boot on partition 1 (the 512 MiB EFI partition)" || fail "server: / is partition $(pn /), /boot is partition $(pn /boot) — $(box 'df -h / /boot' | tr '\n' ';')"
+  else [ "$(pn /)" = 1 ] && [ "$(box 'df -B1 --output=size / | tail -1' | tr -d ' ')" -ge 30000000000 ] && ok "server: the system is on partition 1, the whole disk" || fail "server: / is partition $(pn /) — $(box 'df -h /' | tr '\n' ';')"; fi
   if [ "$FW" = efi ]; then [ "$(box 'findmnt -n -o FSTYPE /boot')" = vfat ] && box 'test -d /sys/firmware/efi && bootctl is-installed >/dev/null 2>&1' && ok "server: UEFI — systemd-boot on its EFI partition" || fail "server: /boot is $(box 'findmnt -n -o FSTYPE,SOURCE /boot')"
   else box 'test ! -d /sys/firmware/efi && test -d /boot/grub' && ok "server: BIOS — GRUB on the disk" || fail "server: no /boot/grub"; fi
   box 'systemctl is-active --quiet selfprivacy-api nginx sshd' && ok "server: the API, the web server and SSH run" || fail "server: $(box 'systemctl is-active selfprivacy-api nginx sshd' | tr '\n' ' ')"
@@ -181,7 +220,8 @@ else fail "server: did not come back without the stick"; fi
 
 echo "== the used stick in another computer (a blank disk): it must erase nothing =="
 vm_off
-vb storageattach "$VM" --storagectl SATA --port 1 --device 0 --medium none >/dev/null
+if [ -n "$NVME" ]; then vb storageattach "$VM" --storagectl NVMe --port 0 --device 0 --medium none >/dev/null
+else vb storageattach "$VM" --storagectl SATA --port 1 --device 0 --medium none >/dev/null; fi
 vb storageattach "$VM" --storagectl SATA --port 2 --device 0 --medium none >/dev/null 2>&1 || true   # (--two-disks: the other computer has neither of the first one's disks)
 vb createmedium disk --filename "$WORK/blank.vdi" --size 40000 --format VDI >/dev/null
 vb storageattach "$VM" --storagectl SATA --port 0 --device 0 --type hdd --medium "$WORK/stick.vdi" --hotpluggable on

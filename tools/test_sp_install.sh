@@ -170,6 +170,38 @@ case "$(same "$T/gone.tsv")" in *"is not there any more"*"nothing erased"*) ok "
 sed 's/^nvme0n1\tdisk\t500107862016\tnvme\t0\t0/nvme0n1\tdisk\t500107862016\tusb\t0\t0/' "$T/disks.tsv" > "$T/usb.tsv"
 case "$(same "$T/usb.tsv")" in *"nvme0n1 is a USB or removable drive"*"nothing erased"*) ok "before the erase: the chosen disk no longer one that may be erased → nothing erased" ;; *) fail "same_disk, not offered → $(same "$T/usb.tsv")" ;; esac
 
+# ── 3c. the partitions just made are taken by their NUMBER, and checked before anything goes onto them ───────────────────────
+# (2026-12-08, a real computer with an NVMe disk: the kernel gave partition 2 the lower device number, lsblk listed it first, the
+#  installer took "the first" for the EFI partition — the system went onto the 512 MiB one and nixos-install ran out of room.)
+if grep -q '^take_parts(){' "$SPI"; then
+  mkdir -p "$T/sys/block/nvme0n1/nvme0n1p1" "$T/sys/block/nvme0n1/nvme0n1p2" "$T/sys/block/nvme0n1/queue" "$T/sys/block/sdc/sdc1"
+  echo 1 > "$T/sys/block/nvme0n1/nvme0n1p1/partition"; echo 2 > "$T/sys/block/nvme0n1/nvme0n1p2/partition"; echo 1 > "$T/sys/block/sdc/sdc1/partition"
+  # lsblk's list as it was that day: partition 2 before partition 1
+  awk -F'\t' '$1 == "nvme0n1p1" { held = $0; next } { print } $1 == "nvme0n1p2" { print held }' "$T/disks.tsv" > "$T/p2first.tsv"
+  [ "$(FAKE_TSV="$T/p2first.tsv" PATH="$T/bin:$PATH" lsblk -ln -o PATH,TYPE /dev/nvme0n1 | awk '$2 == "part" { print $1; exit }')" = /dev/nvme0n1p2 ] || fail "(test: the stand-in list does not have partition 2 first)"
+  tp(){ FAKE_TSV="${3:-$T/disks.tsv}" PATH="$T/bin:$PATH" spi "$T/a/sp" "$T/run-p" "$T/a/stick" "FW=$1; DISK=/dev/$2; if take_parts; then echo \"esp=\$ESP root=\$ROOT\"; else echo not-yet; fi"; }
+  [ "$(tp uefi nvme0n1 "$T/p2first.tsv")" = "esp=/dev/nvme0n1p1 root=/dev/nvme0n1p2" ] && ok "partitions: taken by their number — partition 1 is the EFI one and partition 2 the system's, also when the list has partition 2 first (an NVMe disk)" || fail "take_parts, partition 2 listed first → $(tp uefi nvme0n1 "$T/p2first.tsv")"
+  [ "$(tp uefi nvme0n1)|$(tp bios sdc)" = "esp=/dev/nvme0n1p1 root=/dev/nvme0n1p2|esp= root=/dev/sdc1" ] && ok "partitions: UEFI — the EFI partition and the system's; BIOS — the one partition" || fail "take_parts → $(tp uefi nvme0n1)|$(tp bios sdc)"
+  rm -rf "$T/sys/block/nvme0n1/nvme0n1p2"; one=$(tp uefi nvme0n1)
+  mkdir -p "$T/sys/block/nvme0n1/nvme0n1p3"; echo 3 > "$T/sys/block/nvme0n1/nvme0n1p3/partition"; odd=$(tp uefi nvme0n1)
+  mkdir -p "$T/sys/block/nvme0n1/nvme0n1p2"; echo 2 > "$T/sys/block/nvme0n1/nvme0n1p2/partition"; three=$(tp uefi nvme0n1); rm -rf "$T/sys/block/nvme0n1/nvme0n1p3"
+  [ "$one|$odd|$three|$(tp bios nvme0n1)|$(tp uefi sdc)|$(tp uefi sdz)" = "not-yet|not-yet|not-yet|not-yet|not-yet|not-yet" ] && ok "partitions: not all there yet, one too many, another number, another layout than the firmware's → it does not go on" || fail "take_parts on a wrong set → $one|$odd|$three|$(tp bios nvme0n1)|$(tp uefi sdc)|$(tp uefi sdz)"
+  sizes(){ FAKE_TSV="$1" PATH="$T/bin:$PATH" spi "$T/a/sp" "$T/run-p" "$T/a/stick" "FW=uefi; DISK=/dev/nvme0n1; ESP=/dev/nvme0n1p1; ROOT=/dev/nvme0n1p2; check_parts 500107862016 && echo sizes-fine"; }
+  [ "$(sizes "$T/disks.tsv")" = sizes-fine ] && ok "partitions: the system's is the big one and the EFI one is small → it goes on" || fail "check_parts → $(sizes "$T/disks.tsv")"
+  awk -F'\t' -v OFS='\t' '$1 == "nvme0n1p1" { $3 = 499000000000 } $1 == "nvme0n1p2" { $3 = 536870912 } { print }' "$T/disks.tsv" > "$T/sizes.tsv"
+  case "$(sizes "$T/sizes.tsv")" in *"== failed: the partition for the system, /dev/nvme0n1p2, is 512.0 MB on a disk of 465.8 GB"*"stopped before anything is installed"*) ok "partitions: a small one where the system should go → stopped before a file system is made, and it says why" ;; *) fail "check_parts, sizes swapped → $(sizes "$T/sizes.tsv")" ;; esac
+  mkdir -p "$T/bin2"
+  printf '#!/usr/bin/env bash\necho "$FAKE_SRC"\n' > "$T/bin2/findmnt"; printf '#!/usr/bin/env bash\nprintf "Avail\\n%%s\\n" "$FAKE_AVAIL"\n' > "$T/bin2/df"; chmod +x "$T/bin2/findmnt" "$T/bin2/df"
+  room(){ FAKE_SRC="$1" FAKE_AVAIL="$2" PATH="$T/bin2:$T/bin:$PATH" spi "$T/a/sp" "$T/run-p" "$T/a/stick" "ROOT=/dev/nvme0n1p2; check_target 1024209543168 && echo target-fine"; }
+  [ "$(room /dev/nvme0n1p2 950000000000)" = target-fine ] && ok "before the download: the system's partition is what the install goes onto, with the room of the disk → it goes on" || fail "check_target → $(room /dev/nvme0n1p2 950000000000)"
+  case "$(room /dev/nvme0n1p2 288358400)" in *"== failed: the new system partition (/dev/nvme0n1p2) has 275.0 MB of room on a disk of 953.9 GB"*"stopped before anything is installed"*) ok "before the download: 275 MB of room on a 954 GB disk (that day's numbers) → stopped there, and it says why" ;; *) fail "check_target, no room → $(room /dev/nvme0n1p2 288358400)" ;; esac
+  case "$(room /dev/nvme0n1p1 950000000000)|$(room "" 950000000000)" in *"holds /dev/nvme0n1p1 instead of /dev/nvme0n1p2"*"|"*"holds nothing instead of /dev/nvme0n1p2"*) ok "before the download: another partition, or nothing, where the install goes → stopped there" ;; *) fail "check_target, wrong source → $(room /dev/nvme0n1p1 950000000000)|$(room "" 950000000000)" ;; esac
+  out=$(spi "$T/a/sp" "$T/run-m" "$T/a/stick" 'must "making a thing" sh -c "echo quiet; echo also-quiet >&2"; echo went-on; must "making the swap" sh -c "echo no space left >&2; exit 3"; echo not-reached'; echo "rc=$?")
+  [ "$out" = "went-on"$'\n'"no space left"$'\n'"== failed: making the swap did not work — the lines above say why"$'\n'"rc=1" ] && [ "$(cat "$T/run-m/state")" = failed ] \
+    && ok "a disk step that fails: what it said is in the log, the install stops and names the step (a step that works says nothing)" || fail "must → $out"
+  grep -q 'esp=\${parts\[0\]}' "$SPI" && fail "the installer still takes a partition by its place in lsblk's list" || ok "the installer takes no partition by its place in a list any more"
+else fail "this sp-install.sh takes the partitions just made by their place in lsblk's list (take_parts is missing): the install of 2026-12-08 failed on that"; fi
+
 # ── 4. the answer, the status, the log for dash ──────────────────────────────────────────────────────────────────────────────
 R="$T/run-a"; mkdir -p "$R"; printf '%s\n' "$rows" > "$R/rows"
 ans(){ PATH="$T/bin:$PATH" SP_STICK_DIR="$T/a/sp" SP_RUN_DIR="$R" bash "$SPI" answer "$1" 2>&1; echo "rc=$?"; }

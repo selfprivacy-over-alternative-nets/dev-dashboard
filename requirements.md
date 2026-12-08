@@ -1011,9 +1011,10 @@
    serial numbers with spaces, a disk without one, the earlier image's leftovers); `python3 tools/test_verify_lan.py` (+2: the token
    from the environment, on none of `curl`'s command lines); `bash tools/test_install_lib.sh` (+4: live installer and installed server
    told apart); and **for real, in VirtualBox** — `bash tools/test_usb_vm.sh --firmware bios|efi
-   --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token] [--two-disks] [--screen-answer]`: the real chain, a VM as
-   the server that starts from the stick's image (its first disk, hot-pluggable) with a blank second disk (`--two-disks`: and a third;
-   the stick is then written for the second one's serial number), example.org.
+   --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token] [--two-disks] [--screen-answer] [--nvme] [--used-disk]`:
+   the real chain, a VM as the server that starts from the stick's image (its first disk, hot-pluggable) with a blank second disk
+   (`--two-disks`: and a third; the stick is then written for the second one's serial number; `--nvme`: that disk is an NVMe SSD, UEFI
+   only; `--used-disk`: it holds an earlier install's two partitions and file systems), example.org.
    **Verified 2026-12-04** — three complete runs from nothing on the final code (VirtualBox 7.2.6, 4 GB, the image built from the
    backend as it is in the checkout; each: the chain's own steps, then what the chain cannot see — the server's state over SSH, the
    used stick read back, a power cycle without the stick, the used stick started on another, blank computer), all checks good:
@@ -1060,6 +1061,32 @@
    several disks, a wifi-only install (no cable at all), and the route's own step after the install — it was refused by the pin gate
    (the backend's lock names the API's commit before a merge that changed no file) and would then have been refused once more: the
    stamp of that server holds no pins. Both are put right in req 195, without touching the server or the lock.
+   **The second real install failed, 2026-12-08 — the partitions were taken by their place in a list** (`install.usb-0d`, 7m33s: *No
+   space left on device* under `/mnt/nix/store`, seconds into step 4/6; the same computer, its disk now holding the first install).
+   Looked at on the live installer as it stood there, failed: the system's file system was on the 512 MiB partition (32768 files at
+   most — full a third of the way into the first download) and the EFI file system on the 954 GB one. The installer had made the two
+   partitions right and then taken "the first in lsblk's list" for the EFI partition — and lsblk lists by device number. On a SATA
+   disk partition N has the disk's number + N; on an **NVMe** disk the kernel hands the numbers out as they are free, and right after
+   the old partitions are deleted that is any order (that day: partition 2 got 259:1, partition 1 got 259:3). Chance decides: the
+   first real install ran the same code, and so did a third one the same evening, which passed.
+   **Put right in the backend's `installer/sp-install.sh`:** a partition is taken by its NUMBER, as the kernel records it
+   (`/sys/block/<disk>/<partition>/partition` — `take_parts`: exactly the partitions of the layout, or it waits and then stops);
+   before a file system is made, the system's partition must be the big one and the EFI one the small one (`check_parts`); before
+   anything is downloaded, what is opened at `/mnt` must be that partition, with the room of the disk (`check_target`); and a disk
+   step that fails names itself and shows what its command said (`must`: partitioning, the file systems, opening them, the copy,
+   the swap) — in the VM the same mix-up ended as *the install stopped (exit 1) — the lines above say why* with no line that said
+   why (the 4 GB of swap did not fit; its error went to no log).
+   **Tests:** `bash tools/test_sp_install.sh` (+10: by number also with partition 2 first in the list, a wrong set of partitions,
+   the sizes, the room — with that day's numbers —, a failing step; it FAILS on the installer as it was) and `tools/test_usb_vm.sh
+   --nvme --used-disk` (the VM's disk is an NVMe SSD that holds an earlier install; while it installs the test reads which
+   partition got which device number and where the system goes; on the server: `/` is partition 2 and big, `/boot` partition 1).
+   **Verified 2026-12-08** (VirtualBox 7.2.6, its NVMe controller): the image that failed, `--nvme --used-disk` — it failed there
+   too (run 1, right after step 3) and passed step 3 with the numbers in order (run 2): chance, as on the real computer. Twelve
+   rounds of the installer's erase + partition steps on one such disk: partition 2 first in lsblk's list in 5 of them (four times
+   with the very numbers of the real computer), the fixed installer's choice right in all 12. Complete runs from nothing on the
+   fixed image, all checks good: UEFI + NVMe + an earlier install + a (fake) token, twice (33 checks each; once with the numbers in
+   order, once with partition 2 first); the same without a token (28 checks, partition 2 first); BIOS + SATA (28 checks).
+   Not verified: the fixed image on the real computer (it reaches a stick only from the public repo's `main`).
 
 194. **A run shows its steps in colour, and a long step as ONE progress bar — not a thousand lines.**
    *Asked 2026-12-04, after the first real install: "make step 4/6 just a progress bar instead of a copy of the whole [nixos-install

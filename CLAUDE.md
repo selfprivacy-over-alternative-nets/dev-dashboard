@@ -81,7 +81,9 @@ backend repo: `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/sp-install-key.
 The self-installing stick (req 193): `bash tools/test_sp_install.sh [<installer.iso>]` (no stick, no server, no root: the block after the
 image written here and read by the backend's `sp-install.sh`, a used stick, which disks are offered — fake lsblk —, the answer, the status)
 and, for real, `bash tools/test_usb_vm.sh --firmware bios|efi --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token]
-[--two-disks]` (a VirtualBox VM as the server, a complete run of the real chain for example.org; 20 to 50 minutes). A change in the backend
+[--two-disks] [--nvme] [--used-disk]` (a VirtualBox VM as the server, a complete run of the real chain for example.org; 20 to 50 minutes;
+`--nvme --used-disk` = an NVMe disk that holds an earlier install, where the kernel numbers the new partitions' devices in any order — the
+installer takes a partition by its NUMBER, never by its place in lsblk's list). A change in the backend
 reaches a real stick only once it is on the public repo's `main` (the image is built from `github:…?dir=backend`); the chain refuses an
 image without the self-installer before anything is erased.
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
