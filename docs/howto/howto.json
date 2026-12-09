@@ -60,5 +60,150 @@
       "imageKind": "schematic",
       "notes": "Cloudflare's page names no field label for the name and prints no install command; that the command ends in the tunnel token (cloudflared service install eyJ…) is how the dashboard has shown it. Its 'wait for the tunnel to connect, then Continue' is skipped here: your server connects only in step 2, and the tunnel already exists once Create Tunnel is selected."
     }
+  ],
+  "ts-account-key": [
+    {
+      "v": 1,
+      "checked": "2026-12-09",
+      "site": "Tailscale",
+      "title": "Make a Tailscale account and an API access token",
+      "source": "https://tailscale.com/docs/reference/key-secret-management",
+      "expect": [
+        "To create an API access token, open the [Keys](https://console.tailscale.com/admin/settings/keys) page of the admin console, go to the **API access tokens** section, then select **Generate access token**.",
+        "API access tokens, auth keys, and OAuth keys are generated with an expiry that you can adjust at the time they are generated."
+      ],
+      "also": [
+        {
+          "source": "https://tailscale.com/docs/how-to/quickstart",
+          "expect": [
+            "On the **Sign up with your identity provider** page",
+            "On the **Welcome to Tailscale** page, select either **Business use** or **Personal use**."
+          ]
+        }
+      ],
+      "tabs": [
+        "Settings"
+      ],
+      "rows": [
+        {
+          "say": "Sign up at login.tailscale.com with a login you already have: Google, Microsoft, GitHub, Apple or OIDC (Tailscale has no password of its own)",
+          "href": "https://login.tailscale.com/start",
+          "act": [
+            {
+              "choose": [
+                "Sign up with Google",
+                "Sign up with Microsoft",
+                "Sign up with GitHub",
+                "Sign up with Apple",
+                "Sign up with OIDC"
+              ]
+            }
+          ]
+        },
+        {
+          "say": "Welcome to Tailscale › Personal use. The pages that then ask you to add a device can wait: go on with the next link",
+          "act": [
+            {
+              "click": "Personal use"
+            }
+          ],
+          "where": "(the page Tailscale shows once you have signed up)"
+        },
+        {
+          "say": "Settings › Keys › API access tokens: Generate access token › Description: selfprivacy; expiry: 1 day is enough for an install › confirm",
+          "href": "https://console.tailscale.com/admin/settings/keys",
+          "menu": [
+            "Settings",
+            "Keys"
+          ],
+          "act": [
+            {
+              "open": "https://console.tailscale.com/admin/settings/keys"
+            },
+            {
+              "click": "Generate access token"
+            },
+            {
+              "type": "selfprivacy",
+              "field": "Description"
+            }
+          ]
+        },
+        {
+          "say": "Copy the token (tskey-api-…) into KeePass now: Tailscale shows it only once. dash asks for it; with it, dash does the rest at Tailscale",
+          "act": [
+            {
+              "point": "tskey-api-",
+              "secret": true,
+              "before": "",
+              "tail": "••••••••••••••••••••",
+              "label": "↑ your API access token: copy it now",
+              "say": "copy the whole token — it starts with  tskey-api-"
+            }
+          ]
+        }
+      ],
+      "image": "docs/howto/ts-account-key/ts-account-key.v1.2026-12-09.gif",
+      "imageKind": "schematic",
+      "notes": "Tailscale keeps no password: you sign up with an identity provider. Everything else at Tailscale dash does with the token, through Tailscale's API (req 202, tools/ts_api.py): MagicDNS and HTTPS certificates on, Funnel's line in the policy file, a machine left from an earlier install deleted once you say yes, the server's one-time auth key. The token can do what your account can: a short expiry is safest, and it never leaves your computer. The admin pages are named at console.tailscale.com, as Tailscale's docs name them."
+    }
+  ],
+  "ts-api-token": [
+    {
+      "v": 1,
+      "checked": "2026-12-09",
+      "site": "Tailscale",
+      "title": "A new API access token, if yours has run out",
+      "source": "https://tailscale.com/docs/reference/key-secret-management",
+      "expect": [
+        "To create an API access token, open the [Keys](https://console.tailscale.com/admin/settings/keys) page of the admin console, go to the **API access tokens** section, then select **Generate access token**.",
+        "API access tokens, auth keys, and OAuth keys are generated with an expiry that you can adjust at the time they are generated."
+      ],
+      "tabs": [
+        "Settings"
+      ],
+      "rows": [
+        {
+          "say": "Log in at login.tailscale.com, with the same login as the first time",
+          "href": "https://login.tailscale.com/login"
+        },
+        {
+          "say": "Settings › Keys › API access tokens: Generate access token › Description: selfprivacy; expiry: 1 day is enough for an install › confirm",
+          "href": "https://console.tailscale.com/admin/settings/keys",
+          "menu": [
+            "Settings",
+            "Keys"
+          ],
+          "act": [
+            {
+              "open": "https://console.tailscale.com/admin/settings/keys"
+            },
+            {
+              "click": "Generate access token"
+            },
+            {
+              "type": "selfprivacy",
+              "field": "Description"
+            }
+          ]
+        },
+        {
+          "say": "Copy the token (tskey-api-…) into KeePass now: Tailscale shows it only once. dash asks for it; with it, dash does the rest at Tailscale",
+          "act": [
+            {
+              "point": "tskey-api-",
+              "secret": true,
+              "before": "",
+              "tail": "••••••••••••••••••••",
+              "label": "↑ your API access token: copy it now",
+              "say": "copy the whole token — it starts with  tskey-api-"
+            }
+          ]
+        }
+      ],
+      "image": "docs/howto/ts-api-token/ts-api-token.v1.2026-12-09.gif",
+      "imageKind": "schematic",
+      "notes": "Only when the token in KeePass has run out (Tailscale then refuses it, and dash says so before anything is written): the server's one-time auth key dash makes itself, at every install."
+    }
   ]
 }

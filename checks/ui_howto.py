@@ -1,4 +1,4 @@
-# ui_howto.py — FR162: the Cloudflare tunnel step's how-to in the editor (localhost:8099): the block under the caption (where to log in, the
+# ui_howto.py — FR162: the Cloudflare tunnel step's how-to (FR166: and the Tailscale stories' step 0) in the editor (localhost:8099): the block under the caption (where to log in, the
 # deep link with :account, what to do, the newest version's date and number), its rows = the static SVG's rows = the manifest's; links open
 # in a new tab; hovering "show how" shows the picture above the caption (loaded, not over the caption) and leaving hides it; other steps have
 # no block. Never saves (aborts **/save**). Run from dev-dashboard:  python3 checks/ui_howto.py <dir for the pictures>
@@ -47,7 +47,26 @@ with sync_playwright() as p:
     show.hover(); pg.wait_for_timeout(300); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(200); pg.mouse.move(200, 200)
     for i in (0, 2, 3):
         go(BASE.format(m="usb", n=";net=0a", i=i)); check(rows() == [], f"step {i}: no how-to block")
-    go("setup-map;method=cable;net=0a;reach=tailscale;scenario=first;step=0;play=0"); check(rows() == [], "a Tailscale step: no how-to block")
+    # FR166 / req 202: the Tailscale stories' steps done by hand at Tailscale — the first install's account + API access token, the
+    # reinstall's new token (only if the old one has run out: dash makes the server's auth key itself)
+    for hid, scen in (("ts-account-key", "first"), ("ts-api-token", "reinstall")):
+        T = M[hid][-1]; tw = [[r["text"], r["href"]] for r in G.how_rows(T)]
+        for m, n in (("usb", ";net=0a"), ("cable", ";net=0a"), ("wifi", ";net=0d")):
+            go(f"setup-map;method={m}{n};reach=tailscale;scenario={scen};step=0;play=0"); got = rows()
+            check(got == tw, f"Tailscale {scen}, {m}: step 0's block = {hid}'s newest version ({len(got)} rows)")
+        G.default_state = lambda t, st={"method": "usb", "net": "0a", "reach": "tailscale", "scenario": scen, "step": 0}: dict(st)
+        sv = [[G.html.unescape(t), G.html.unescape(h)] for h, t in re.findall(r'<g class="stephow" data-k="[a-z]+" data-href="([^"]*)"><title>(.*?)</title>', G.render(d))]
+        check(sv == tw, f"Tailscale {scen}: the static SVG's rows are the same ({len(sv)})")
+        go(f"setup-map;method=usb;net=0a;reach=tailscale;scenario={scen};step=0;play=0")
+        if OUT: pg.locator("#stepcap").screenshot(path=f"{OUT}/howto-caption-{hid}.png")
+        pg.locator("#stepcap .sc-hshow").hover(); pg.wait_for_timeout(500)
+        tp = pg.evaluate("() => { const p = document.getElementById('howpop'), im = p && p.querySelector('img'); return p && !p.hidden ? { w: im.naturalWidth, src: im.getAttribute('src') } : null; }")
+        check(bool(tp) and tp["w"] > 0 and tp["src"] == T["image"], f"Tailscale {scen}: hover on 'show how' shows {hid}'s picture, loaded ({tp})")
+        if OUT: pg.screenshot(path=f"{OUT}/howto-hover-{hid}.png")
+        pg.mouse.move(200, 200); pg.wait_for_timeout(300)
+        r = pg.request.get("http://localhost:8099/" + T["image"]); check(r.status == 200 and r.headers.get("content-type", "").startswith("image/gif"), f"{hid}'s picture is served ({r.status})")
+    for i in (1, 2):
+        go(f"setup-map;method=usb;net=0a;reach=tailscale;scenario=first;step={i};play=0"); check(rows() == [], f"Tailscale first, step {i}: no how-to block")
     go(BASE.format(m="usb", n=";net=0a", i=1)); show = pg.locator("#stepcap .sc-hshow"); show.hover(); pg.wait_for_timeout(300)
     pg.evaluate("() => document.querySelector('#stepcap .sc-ctl button[title^=\"next step\"]').click()"); pg.wait_for_timeout(400)
     check(pg.evaluate("() => document.getElementById('howpop').hidden"), "on to the next step: the picture goes with the block")

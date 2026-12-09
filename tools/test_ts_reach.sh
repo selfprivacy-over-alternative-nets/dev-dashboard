@@ -4,7 +4,7 @@
 # script sends "to the server" in a folder that plays the server's disk, with a stand-in `tailscale` whose answers each
 # case sets (a key it takes or rejects, a name that is taken, Funnel off, a tailnet that wants every machine approved).
 # Shown: the key never is on a command line (here or on the server) and its file is gone afterwards; every stop says
-# whether the next run needs a NEW key or none.
+# whether the next run needs a NEW key or none (req 202: dash makes that key itself, with your API access token).
 #   bash tools/test_ts_reach.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,6 +48,8 @@ case " $* " in
   *" funnel status "*)
     [ "$(cat "$S/funnel")" = on ] && printf '# Funnel on:\n#     - https://%s.tail0000.ts.net\n\nhttps://%s.tail0000.ts.net (Funnel on)\n|-- / proxy https+insecure://localhost:443\n' "$name" "$name";;
   *" funnel --bg "*)
+    n=$(cat "$S/funnel-after" 2>/dev/null || echo 0)   # (req 202: Funnel's line reaches the server only after n more tries)
+    if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$S/funnel-after"; printf 'Funnel is not enabled on your tailnet.\nTo enable, visit:\n\n         https://login.tailscale.com/f/funnel?node=nTESTnodeCNTRL\n'; exit 0; fi
     if [ "$(cat "$S/funnel-allowed")" = yes ]; then echo on > "$S/funnel"; echo "Available on the internet:"; echo "https://$name.tail0000.ts.net/"
     else printf 'Funnel is not enabled on your tailnet.\nTo enable, visit:\n\n         https://login.tailscale.com/f/funnel?node=nTESTnodeCNTRL\n'; fi;;
   *" logout "*) echo NeedsLogin > "$S/state";;
@@ -79,8 +81,8 @@ grep -q 'https://selfprivacy.tail0000.ts.net' <<< "$OUT"; check "the address Tai
 
 echo "== 2. the key's question left blank"
 server; step ""
-[ "$RC" = 2 ] && grep -q 'not in your tailnet yet, and no Tailscale auth key was given' <<< "$OUT" && grep -q 'Generate auth key' <<< "$OUT"
-check "a server that has not joined: stopped at once, with where a NEW key comes from" $? "rc=$RC"
+[ "$RC" = 2 ] && grep -q 'not in your tailnet yet, and no Tailscale auth key was given' <<< "$OUT" && grep -q "makes the server's one-time key itself" <<< "$OUT"
+check "a server that has not joined: stopped at once — dash makes a NEW key when the step runs again" $? "rc=$RC"
 ! grep -q ' up ' "$SRV/ts-argv"; check "… nothing was tried on the server" $?
 server state=Running; step ""
 [ "$RC" = 0 ] && grep -q 'already on your tailnet' <<< "$OUT" && ! grep -q ' up ' "$SRV/ts-argv"; check "a server that is in the tailnet already: no key needed, none used" $? "rc=$RC"
@@ -89,21 +91,24 @@ server state=Running; step "$KEY_GOOD"
 
 echo "== 3. what stops the step, and what the next run needs"
 server; step "$KEY_SPENT"
-[ "$RC" = 1 ] && grep -q 'rejected by Tailscale' <<< "$OUT" && grep -q 'with a NEW auth key if Tailscale rejected this one' <<< "$OUT" && nowhere "$KEY_SPENT"
+[ "$RC" = 1 ] && grep -q 'rejected by Tailscale' <<< "$OUT" && grep -q 'dash makes a NEW auth key for it' <<< "$OUT" && nowhere "$KEY_SPENT"
 check "a key Tailscale rejects (used up, expired): a NEW key, the install is not repeated" $? "rc=$RC $(tail -2 <<< "$OUT")"
 [ ! -e "$SRV/fs/run/tailscale/sp-authkey" ]; check "… the rejected key's file is gone too" $?
 server; step "eyJ-not-a-tailscale-key"
 [ "$RC" = 2 ] && grep -q "isn't a Tailscale auth key" <<< "$OUT" && ! grep -q ' up ' "$SRV/ts-argv"; check "something that is no Tailscale key: not sent to the server" $? "rc=$RC"
 server name-given=selfprivacy-1; step "$KEY_GOOD"
-[ "$RC" = 3 ] && grep -q 'leftover-node collision' <<< "$OUT" && grep -q 'admin/machines' <<< "$OUT" && grep -q 'with a NEW auth key (the one just used is spent' <<< "$OUT"
+[ "$RC" = 3 ] && grep -q 'leftover-node collision' <<< "$OUT" && grep -q 'admin/machines' <<< "$OUT" && grep -q 'dash makes a NEW auth key for it (the one just used is spent' <<< "$OUT"
 check "the name was taken (a machine left from an earlier install): delete them, then a NEW key" $? "rc=$RC $(tail -2 <<< "$OUT")"
 server funnel-allowed=no; step "$KEY_GOOD"
-[ "$RC" = 3 ] && grep -q 'https://login.tailscale.com/f/funnel?node=nTESTnodeCNTRL' <<< "$OUT" && grep -q "needs no new key (the server is in your tailnet): leave the key's question blank" <<< "$OUT"
+[ "$RC" = 3 ] && grep -q 'https://login.tailscale.com/f/funnel?node=nTESTnodeCNTRL' <<< "$OUT" && grep -q "the server is in your tailnet: the key dash makes for that run goes unused" <<< "$OUT"
 check "Funnel never switched on for the tailnet: the one-click link, and the next run needs NO key" $? "rc=$RC $(tail -2 <<< "$OUT")"
 echo yes > "$SRV/ts/funnel-allowed"; step ""
 [ "$RC" = 0 ] && grep -q 'already on your tailnet' <<< "$OUT" && grep -q 'done (tailscale)' <<< "$OUT"; check "… that next run, the question left blank, finishes the route" $? "rc=$RC"
+server funnel-after=2; step "$KEY_GOOD"
+[ "$RC" = 0 ] && grep -q 'done (tailscale)' <<< "$OUT" && ! grep -q 'switch Funnel ON' <<< "$OUT"
+check "Funnel's line reaches the server a moment after the API added it (req 202): looked at again, the step passes" $? "rc=$RC $(tail -2 <<< "$OUT")"
 server after-up=NeedsMachineAuth; step "$KEY_GOOD"
-[ "$RC" = 3 ] && grep -q 'waits for your approval' <<< "$OUT" && grep -q 'Needs approval' <<< "$OUT" && grep -q "leave the key's question blank" <<< "$OUT"
+[ "$RC" = 3 ] && grep -q 'waits for your approval' <<< "$OUT" && grep -q 'Needs approval' <<< "$OUT" && grep -q "the key dash makes for that run goes unused" <<< "$OUT"
 check "a tailnet that wants every machine approved: said, with where to approve; the next run needs NO key" $? "rc=$RC $(tail -2 <<< "$OUT")"
 step ""
 [ "$RC" = 3 ] && grep -q 'waits for your approval' <<< "$OUT" && ! grep -q 'no Tailscale auth key was given' <<< "$OUT"; check "… run again before it is approved: the same, and no key asked for" $? "rc=$RC"

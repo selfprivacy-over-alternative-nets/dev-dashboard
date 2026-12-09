@@ -535,7 +535,7 @@ case "$METHOD" in
       msg "  Your tailnet has device approval switched on, and this auth key was not made ${B}Pre-approved${X}."
       msg "  Approve the server: ${C}https://login.tailscale.com/admin/machines${X} ▸ the machine with the badge ${B}Needs approval${X} ▸ its menu ▸ ${B}Approve${X}"
       if [ "$INTERACTIVE" != 1 ]; then
-        msg "${Y}Then run this step again. It needs no new key (the server is registered): leave the key's question blank.${X}"; exit 3
+        msg "${Y}Then run this step again (the server is registered: the key dash makes for that run goes unused).${X}"; exit 3
       fi
       while [ "$(ts_state)" = NeedsMachineAuth ]; do ask "  ▸ press ENTER once you've approved it: " >/dev/null; done
     }
@@ -556,7 +556,7 @@ case "$METHOD" in
       fi
       if [ -z "$TAILSCALE_AUTHKEY" ] && [ "$INTERACTIVE" != 1 ]; then   # req 198: under dash the key's question may be left blank — right only for a server that has joined
         msg "${R}The server is not in your tailnet yet, and no Tailscale auth key was given.${X}"
-        msg "  Run this step again and paste a NEW key at its question: ${C}https://login.tailscale.com/admin/settings/keys${X} ▸ ${B}Generate auth key${X} ▸ ${B}Generate key${X}"
+        msg "  Run this step again through dash: with your API access token it makes the server's one-time key itself (req 202)."
         exit 2
       fi
       while :; do
@@ -591,7 +591,7 @@ case "$METHOD" in
           msg "  ${GR}• See the real reason on the box: ${X}${GR}ssh root@$IP journalctl -u tailscaled-sp -n 20${X}"
         fi
         if [ "$INTERACTIVE" != 1 ]; then
-          msg "${Y}Put the above right and run this step again — with a NEW auth key if Tailscale rejected this one (the install is not repeated).${X}"; exit 1
+          msg "${Y}Put the above right and run this step again — dash makes a NEW auth key for it (the install is not repeated).${X}"; exit 1
         fi
         msg ""
         TAILSCALE_AUTHKEY=""   # wipe the key and re-prompt in place
@@ -628,7 +628,7 @@ case "$METHOD" in
       msg "  ${B}2.${X} Delete ${B}ALL${X} machines named ${B}selfprivacy${X} / ${B}selfprivacy-N${X} — ${B}including this ${C}$TSLABEL${X} (row menu → ${B}Delete${X})."
       msg "     ${GR}A brand-new Tailscale account has none of these; only repeated re-installs create them.${X}"
       if [ "$INTERACTIVE" != 1 ]; then
-        msg "${Y}Delete them all at the link above, then run this step again with a NEW auth key (the one just used is spent; the install is not repeated).${X}"
+        msg "${Y}Delete them all at the link above, then run this step again — dash makes a NEW auth key for it (the one just used is spent; the install is not repeated).${X}"
         exit 3
       fi
       ask "  ▸ press ENTER once you've deleted them — I'll re-join and VERIFY the clean name: " >/dev/null
@@ -650,6 +650,11 @@ case "$METHOD" in
     # cap fires and `funnel status` below confirms the live URL.
     FUNNEL="timeout 25 $TS --socket=$SOCK funnel --bg https+insecure://localhost:443"
     _fout=$(box "$FUNNEL" 2>&1)
+    # req 202: under dash your tailnet's policy was given Funnel's line just before (tools/ts_api.py) — a change the server may
+    # see a moment later: look again a few times before saying Funnel is off
+    if [ "$INTERACTIVE" != 1 ]; then
+      for _ in 1 2 3; do printf '%s' "$_fout" | grep -qiE 'not enabled|to enable' || break; sleep "${SP_TS_POLL:-5}"; _fout=$(box "$FUNNEL" 2>&1); done
+    fi
     while printf '%s' "$_fout" | grep -qiE 'not enabled|to enable'; do
       _enurl=$(printf '%s' "$_fout" | grep -oE 'https://login\.tailscale\.com/[^[:space:]]+' | head -1)
       msg ""
@@ -660,7 +665,7 @@ case "$METHOD" in
       msg "     ${GR}If the page has nothing to click, first open ${X}${C}https://login.tailscale.com/admin/dns${X}${GR}, turn on ${X}${B}HTTPS Certificates${X}${GR}, then reopen the link above.${X}"
       msg ""
       if [ "$INTERACTIVE" != 1 ]; then
-        msg "${Y}Click Enable Funnel at the link above, then run this step again. It needs no new key (the server is in your tailnet): leave the key's question blank.${X}"; exit 3
+        msg "${Y}Click Enable Funnel at the link above, then run this step again (the server is in your tailnet: the key dash makes for that run goes unused).${X}"; exit 3
       fi
       _ans=$(ask "  ▸ press ENTER once you've clicked Enable Funnel (or type s then ENTER to skip): ")
       [ "${_ans,,}" = s ] && { msg "${Y}skipped — once Funnel is enabled, finish by running this ${B}on THIS laptop${X}${Y}:${X} ${GR}ssh root@$IP $FUNNEL${X}"; fail_later "Funnel skipped"; break; }

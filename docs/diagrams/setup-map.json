@@ -2247,7 +2247,7 @@
       "h": 285,
       "icon": "warn",
       "id": "tswarn",
-      "label": "Free Tailscale Funnel = at a company\n• needs a Tailscale account (Google/GitHub/… login)\n• Personal plan: free for up to 6 users, devices\n  unlimited; Standard $8 · Premium $18 a user/month\n• address: selfprivacy.<tailnet>.ts.net\n  (no own domain)\n• switch Funnel on once, in your browser; still beta\n• ONE name only → the app's API, not the\n  cloud. / git. / matrix. / meet. services\n• public ports 443 · 8443 · 10000 only, HTTPS only\n• bandwidth limited (no number published): not\n  for big files or video\n• a new name can take ~10 min to work\n• the relay passes your traffic on but can't\n  read it (the encryption ends on your server)",
+      "label": "Free Tailscale Funnel = at a company\n• needs a Tailscale account (Google/GitHub/… login)\n• Personal plan: free for up to 6 users, devices\n  unlimited; Standard $8 · Premium $18 a user/month\n• address: selfprivacy.<tailnet>.ts.net\n  (no own domain)\n• Funnel: still beta; dash switches it on\n• ONE name only → the app's API, not the\n  cloud. / git. / matrix. / meet. services\n• public ports 443 · 8443 · 10000 only, HTTPS only\n• bandwidth limited (no number published): not\n  for big files or video\n• a new name can take ~10 min to work\n• the relay passes your traffic on but can't\n  read it (the encryption ends on your server)",
       "nodeType": "info",
       "showWhen": {
         "reach": [
@@ -3196,7 +3196,8 @@
   ],
   "steps": [
     {
-      "caption": "First you make a Tailscale account and get a one-time auth key from Tailscale.",
+      "caption": "First you make a Tailscale account and, on its Keys page, an API access token, which you keep in KeePass. With that token dash sets up everything else at Tailscale itself.",
+      "howto": "ts-account-key",
       "id": "ts0",
       "label": "account",
       "play": [
@@ -3236,7 +3237,7 @@
       "title": "Make a Tailscale account"
     },
     {
-      "caption": "dash looks at Tailscale first, then asks for the one-time auth key (hidden: paste it from KeePass), and builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
+      "caption": "dash looks at Tailscale first, then asks for your API access token (hidden: paste it from KeePass). With it dash switches on HTTPS and Funnel in your tailnet and makes a one-time auth key for the server. It builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -3736,9 +3737,10 @@
       "visitors": true
     },
     {
-      "caption": "You install again. The one-time auth key was used up by the first install, so you get a new one from Tailscale.",
+      "caption": "You install again. The first install used up the server's one-time key, but dash makes a new one itself: all it needs is an API access token that is still valid. If yours has run out, you make a new one at Tailscale.",
+      "howto": "ts-api-token",
       "id": "tsr0",
-      "label": "new key",
+      "label": "token",
       "play": [
         {
           "run": "e4"
@@ -3747,7 +3749,7 @@
           "get": "key"
         },
         {
-          "pop": "new key ✓"
+          "pop": "token ✓"
         },
         {
           "back": true,
@@ -3773,10 +3775,10 @@
           "reinstall"
         ]
       },
-      "title": "Get a new auth key"
+      "title": "A token that is still valid"
     },
     {
-      "caption": "Tailscale still has your old machine: its name and its IP address are still in the closet. They go out first (delete the old machine on the Machines page of Tailscale's admin console, before you run the command), else the new server would get the name selfprivacy-1 and the run would stop at its last step. Then it registers as before and gets the same name back.",
+      "caption": "Tailscale still has your old machine: its name and its IP address are still in the closet. They go out first: dash finds the old machine and, once you say yes, deletes it through Tailscale's API. Otherwise the new server would get the name selfprivacy-1 and the run would stop at its last step. Then it registers as before and gets the same name back.",
       "cmdWhen": {
         "method": {
           "cable": {

@@ -1499,3 +1499,64 @@
      `nightly-35`, Android 7 (SDK 24) and up; the address and the token are in the app's code (`kernel_blob.bin`), so it sets itself
      up; the app's checkout stayed clean; the values' file and the build's folder were gone. **NOT verified:** the .apk on a phone,
      and a whole USB install line ending with the two commands (no install was run for this requirement).
+202. **The Tailscale route with ONE thing from you — an API access token: dash sets your tailnet up through Tailscale's API and makes the server's key itself.**
+   - **Asked 2026-12-09**, after the how-to pictures of the Tailscale step (flow_requirements.md FR166) and the answer that
+     Tailscale has an API for all of it but the sign-up: "Yes just build the api so that it is configured automatically for
+     tailscale from CLI."
+   - **What stays by hand:** the account (Tailscale has no sign-up API: a browser, with Google / Microsoft / GitHub / Apple /
+     OIDC) and, once, an **API access token** for it — console.tailscale.com/admin/settings/keys ▸ *API access tokens* ▸
+     *Generate access token* (Description *selfprivacy*; 1 day is enough for an install; Tailscale allows 1–90). It starts with
+     `tskey-api-` and is kept in KeePass. The how-tos say so (`ts-account-key` v1 redrawn, `ts-api-token` new; `ts-auth-key` gone).
+   - **The line is the same:** `./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box [--wifi <SSID>] --reach
+     tailscale`. What dash asks is no longer the auth key but the token (the catalog's `asks`: `TAILSCALE_API_TOKEN`, check
+     `ts_apitoken`, KeePass title *Tailscale API access token*, `"stick": false`, never blank). An auth key pasted there is
+     refused with "dash makes the server's auth key itself"; other kinds and cut-off pastes as before.
+   - **Before the stick is written**, after the checkouts (req 195) and the look at Tailscale's control server (req 198; now
+     `ts_check.py --fresh --net-only`: the tailnet is seen through the API, not through the app on this computer), dash
+     (`tailscale_setup`) runs the entry's `api_setup` tool, `tools/ts_api.py setup --fresh`, with the token in its environment:
+     1. *the token:* accepted (else ✗: mistyped, run out, revoked), allowed to change the tailnet's settings (an Owner or Admin;
+        else ✗), valid for at least 2 more hours (else ✗: too soon to see an install through). Any ✗ here: nothing is changed.
+     2. *MagicDNS* on, *HTTPS certificates* on — switched on where they are off, and said (✓ set): the server's name goes into the
+        public certificate log, as every HTTPS certificate's does.
+     3. *Funnel* in the policy file: where its line is missing, the line the admin console's *Add Funnel to policy* adds
+        (`{"target": ["autogroup:member"], "attr": ["funnel"]}` in `nodeAttrs`) is put in as TEXT — your own lines and comments
+        are kept, the result is checked to be the file before plus that one line — and saved only if the file is still the one
+        read (`If-Match`; else ✗ "changed while it was being read", nothing changed). A policy that gives Funnel to some machines
+        only (a group, a tag, a user) is never widened: ✗ with the page.
+     4. *a machine left from an earlier install* (named `selfprivacy` or `selfprivacy-N`): listed, and deleted **only once you say
+        yes** (asked on the terminal; `SP_TS_DELETE_OLD=yes|no` where there is none; no terminal and no answer = no). Declined:
+        ✗ — the new server would be named `selfprivacy-1` — and the run stops. On the step run alone (not `--fresh`) such a
+        machine may be this very server: a note, never deleted. *This reverses reqs 156–157 on purpose:* deleting needed the
+        token new users did not have; with the token asked on every run (never stored), a new user's account still has no such
+        machine and sees no question.
+     5. *the server's one-time auth key* — `ts_api.py mint`: not reusable, not ephemeral, pre-approved, valid 6 hours,
+        description *selfprivacy server install*. It takes the token's place in the run's environment (`TAILSCALE_AUTHKEY`); the
+        step after the install hands it to the server over SSH exactly as in req 198 (stdin → a root-only file → `tailscale up
+        --auth-key=file:` → removed). **The token never leaves this computer** and is never on the stick. When the run ends —
+        however it ends — dash withdraws the key (`ts_drop_minted`, `ts_api.py drop <id>`): an unused key is no key at all.
+     Exit 1 from the setup stops the run with "(set up first: <stick> not written, no disk erased)" and the same line to run
+     again; exit 3 (the API not reached) stops it as well — the server would not get a key.
+   - **On the server, nothing new:** `tools/add-cloudflare.sh --method tailscale` keeps its stops as the last safety net (a key
+     refused, the name taken, Funnel not live), now worded for this route ("Run this step again through dash: with your API
+     access token it makes the server's one-time key itself"); because the policy line is set seconds before, it gives Funnel
+     three more tries (`SP_TS_POLL` seconds apart) before it calls Funnel not enabled.
+   - **The step on its own** (`./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>`) asks the token too, sets
+     the tailnet up the same way without deleting anything, and makes a key; if the server is in the tailnet already the key
+     goes unused and is withdrawn at the end.
+   - *Changed by this:* req 155 (the credential is the API access token, asked on every run, never stored; the key is made from
+     it per install), reqs 156–157 (the old machine is deleted by dash after your yes, not by hand), req 158 (HTTPS and Funnel
+     are switched on beforehand; the step's check stays), req 198 (the asked secret, the look's `--net-only`; its auth key
+     question and its "no API key in the flow" are gone). Not used: OAuth clients (their keys need tags — more setup for a new
+     user, and a tagged server is not yours in the app).
+   Code: `tools/ts_api.py` (new: `look` / `setup` / `mint` / `drop`, the HuJSON text edit), `dash` (`ts_apitoken`,
+   `tailscale_setup`, `ts_drop_minted`, `TAILSCALE_API_TOKEN` in `SECRET_ENV` and kept out of the recorded command, the wiring in
+   `cmd_run`), `catalog.json` (`reach.tailscale`: `asks`, `api_setup`), `tools/ts_check.py` (`--net-only`),
+   `tools/add-cloudflare.sh` (wording, Funnel's tries), `docs/howto/howto.json` + pictures, the fr124 / fr139 scripts (the
+   steps' captions, `tsr0` → *A token that is still valid*). Tests, without the internet, a tailnet or a server: `python3
+   tools/test_ts_api.py ./dash` (a stand-in Tailscale API: a fresh tailnet set up and the old machine deleted on yes, kept on no;
+   a token refused, not an admin, about to run out — nothing written; a policy with comments and other lines kept, a narrow
+   Funnel rule not widened, a policy saved in between (412), MagicDNS refused; all set already; not fresh = no delete; the key
+   minted with the right switches and withdrawn; the tool's command line; and dash's own `tailscale_setup` + `ts_drop_minted`
+   against it), `python3 tools/test_install_args.py ./dash`, `python3 tools/test_ts_check.py ./dash`, `bash
+   tools/test_ts_reach.sh`. **NOT verified:** anything against Tailscale's real API — no token was made or used for this
+   requirement; the API's answers in the test are written after Tailscale's API docs (read 2026-12-09), not recorded.

@@ -30,7 +30,7 @@ with sync_playwright() as p:
     check(opts == ["First install", "Reinstall", "Restore a backup"], f"its options {opts}")
     h = pg.evaluate("location.hash")
     check(h.endswith(";scenario=first;step=all") and not has("backupdev") and not has("tslife"), f"default: first install ({h}), no backup device, the hidden note stays hidden")
-    for label, scn, cap in (("Reinstall", "reinstall", "Get a new auth key"), ("Restore a backup", "restore", "Back up to your backup device")):
+    for label, scn, cap in (("Reinstall", "reinstall", "A token that is still valid"), ("Restore a backup", "restore", "Back up to your backup device")):
         grp.locator("button", has_text=label).click(); pg.wait_for_timeout(300)
         h = pg.evaluate("location.hash")
         check(f";scenario={scn}" in h and has("backupdev") == (scn == "restore") and not has("tslife"), f"{label}: hash {h}, backup device {'shown' if has('backupdev') else 'not shown'}, note hidden")

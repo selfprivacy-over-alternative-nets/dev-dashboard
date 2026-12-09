@@ -1,6 +1,7 @@
 """FR162 — the how-tos are sound (offline, no server): every story step's `howto` names one that exists; each id's versions count up from
 v1 with dates that never go back; each version's picture exists and its file name carries its version and date; every link is https; a
-dashboard link carries the :account placeholder, never an account ID; no 32-hex string (an account ID) or eyJ… token anywhere in the file.
+dashboard link carries the :account placeholder, never an account ID; no 32-hex string (an account ID) or eyJ… token anywhere in the file;
+FR166: no Tailscale key (tskey-…-…) or tailnet name (….ts.net), and every further docs page (`also`) is https with the text it rests on.
 
     python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json"""
 import argparse, datetime, json, os, re, sys
@@ -14,6 +15,8 @@ def check(ok, what):
     bad += not ok; print(("ok   " if ok else "FAIL ") + what)
 check(not re.search(r"\b[0-9a-f]{32}\b", raw), "no 32-hex string (an account ID) in the manifest")
 check(not re.search(r"eyJ[A-Za-z0-9_-]{12,}", raw), "no token-like eyJ… string in the manifest")
+check(not re.search(r"tskey-[a-z]+-[A-Za-z0-9]{4,}", raw), "no Tailscale key (tskey-…-…) in the manifest")
+check(not re.search(r"\b[a-z0-9-]+\.ts\.net\b", raw), "no tailnet name (….ts.net) in the manifest")
 for s in d.get("steps") or []:
     if s.get("howto"):
         check(isinstance(m.get(s["howto"]), list) and m[s["howto"]], f"step {s['id']}: how-to {s['howto']!r} exists")
@@ -37,6 +40,8 @@ for hid, L in m.items():
         check(f".v{h.get('v')}.{h.get('checked')}." in os.path.basename(img), f"{tag}: the picture's name carries its version and date")
         check(h.get("imageKind") in ("schematic", "recorded"), f"{tag}: imageKind is schematic or recorded ({h.get('imageKind')!r})")
         check(str(h.get("source", "")).startswith("https://") and h.get("expect"), f"{tag}: a https source and the text it rests on (expect)")
+        for x in h.get("also") or []:
+            check(str(x.get("source", "")).startswith("https://") and x.get("expect"), f"{tag}: also {x.get('source')}: https, with the text it rests on")
         check(all(r.get("say") for r in h.get("rows") or []) and h.get("rows"), f"{tag}: rows, each with its text")
         for r in h.get("rows") or []:
             for u in [r.get("href")] + [x.get("open") for x in r.get("act") or [] if "open" in x]:

@@ -542,11 +542,37 @@ def ts_authkey(v):
     return v, None
 
 
-ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token, "wpa_psk": wpa_psk, "ts_authkey": ts_authkey}
+def ts_apitoken(v):
+    """(token, None) or (None, why): what was pasted, reduced to a Tailscale API access token (tskey-api-<id>-<secret>; req 202:
+    with it dash sets your tailnet up and makes the server's one-time auth key itself — tools/ts_api.py). Its shape only here:
+    whether Tailscale takes it, the set-up that follows asks Tailscale. A refusal never repeats what was pasted."""
+    v = (v or "").strip()
+    if not v:
+        return None, "nothing was given: an API access token starts with tskey-api-"
+    words = re.findall(r"tskey-[^\s'\"=:]*", v)   # (":" too: curl -u "<token>:")
+    if not words:
+        return None, ("no tskey-… word in what you pasted — an API access token starts with tskey-api- "
+                      "(console.tailscale.com/admin/settings/keys ▸ API access tokens ▸ Generate access token)")
+    v = words[-1]
+    if not re.fullmatch(r"tskey(-[A-Za-z0-9]+)+", v):
+        return None, "an API access token holds only letters, digits and dashes after tskey- (cut off, or something stuck to it, while copying?)"
+    parts = v.split("-")
+    if parts[1] == "auth":
+        return None, ("that is an auth key (tskey-auth-…), not an API access token — dash makes the server's auth key itself now: "
+                      "the Keys page's section API access tokens ▸ Generate access token gives one that starts with tskey-api-")
+    if parts[1] != "api":
+        return None, (f"that is {_TSKEY_KINDS.get(parts[1], 'another kind of Tailscale key')} (tskey-{parts[1]}-…), not an API access token — "
+                      "the Keys page's section API access tokens ▸ Generate access token gives one that starts with tskey-api-")
+    if len(parts) != 4 or len(parts[-1]) < 16:
+        return None, "that is not one whole API access token (tskey-api-, a short word, a dash, a long word) — cut off, or more than the token, while copying?"
+    return v, None
+
+
+ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token, "wpa_psk": wpa_psk, "ts_authkey": ts_authkey, "ts_apitoken": ts_apitoken}
 # a disk's NAME as Linux gives it at a start (the same check as tools/prompt_lib.sh is_disk_name): never a way to say which of the
 # server's disks a stick erases — it can be another disk at the next start; a serial number cannot (req 193)
 DISK_NAME = re.compile(r"(/dev/)?(sd[a-z]+|hd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)")
-SECRET_ENV = ("API_TOKEN", "CF_TUNNEL_TOKEN", "WIFI_PSK", "TAILSCALE_AUTHKEY", "DUCKDNS_TOKEN", "SP_KEEPASS_PASSWORD")   # never printed, logged or recorded
+SECRET_ENV = ("API_TOKEN", "CF_TUNNEL_TOKEN", "WIFI_PSK", "TAILSCALE_AUTHKEY", "TAILSCALE_API_TOKEN", "DUCKDNS_TOKEN", "SP_KEEPASS_PASSWORD")   # never printed, logged or recorded
 
 
 class KeePass:
@@ -739,7 +765,7 @@ def reach_cmd_full(rid, on, ip, env):
         k, _, v = kv.partition("=")
         if k == "KEY":
             parts += ["--key", v]
-        elif k not in asked:
+        elif k not in asked and k not in SECRET_ENV:   # (req 202: nor a secret dash made itself — the server's auth key)
             parts += ["--env", kv]
     return redact_cmdline(" ".join(parts))
 
@@ -1568,8 +1594,8 @@ def tailscale_first(args, cat, run=None, out=None, argv=None):
         if run is None and not os.path.isfile(path):
             rc = 3
             out(f"{AMBER}  {tool} is not in this checkout{OFF}")
-        else:
-            rc = (run or subprocess.call)([sys.executable, path] + (["--fresh"] if usb else []))
+        else:   # req 202: on the API route only Tailscale from this network — the tailnet itself is tailscale_setup's, with your token
+            rc = (run or subprocess.call)([sys.executable, path] + (["--fresh"] if usb else []) + (["--net-only"] if e.get("api_setup") else []))
         if rc == 1:   # (the look has said what to do where, under each ✗: here only what was not done yet, and the line to run again)
             line = sys.argv[1:] if argv is None else argv
             out(f"{GREY}  (looked at first: nothing asked, " + (f"{usb} not written, no disk erased" if usb else "nothing sent to the server") + f"){OFF}")
@@ -1581,10 +1607,66 @@ def tailscale_first(args, cat, run=None, out=None, argv=None):
                     f"  and, once the ✗ above is done (the install shows the server's address and the key it made):\n"
                     f"    {reach_cmd_full(e['id'], on or '<SETUP>', '<BOX_LAN_IP>', ['KEY=<SSH_KEY>'])}")
             return False
-        if rc != 0:
+        if rc != 0 and e.get("api_setup"):
+            out(f"{GREY}  (the run goes on: your tailnet is looked at — and set right — through Tailscale's API once your API access token is given.){OFF}")
+        elif rc != 0:
             out(f"{GREY}  (the run goes on. What could not be seen from here is checked on the server at the run's last step — after the\n"
                 f"   install; a point that is not right stops that step with what to do, and only that step is run again.){OFF}")
     return True
+
+
+_TS_MINTED = []   # req 202: (token, key id) of each auth key this run made — withdrawn when the run ends (ts_drop_minted)
+
+
+def ts_drop_minted(run=None, out=None):
+    """req 202: the server's one-time auth keys this run made are withdrawn when it ends — used (Tailscale has revoked it
+    already) or not (a run that stopped before the server joined: a key left lying about is no key at all). Withdrawing a key
+    never takes a machine off the tailnet. Registered with atexit by tailscale_setup, so a stopped run withdraws them too."""
+    out = out or print
+    while _TS_MINTED:
+        token, kid = _TS_MINTED.pop()
+        rc = (run or (lambda argv, env: subprocess.run(argv, env=env, capture_output=True, text=True).returncode))(
+            [sys.executable, os.path.join(ROOT, "tools/ts_api.py"), "drop", kid], dict(os.environ, TAILSCALE_API_TOKEN=token))
+        out(f"{GREY}  the server's one-time Tailscale auth key: withdrawn ✓{OFF}" if rc == 0 else
+            f"{AMBER}  the server's one-time Tailscale auth key could not be withdrawn — it runs out by itself within 6 hours "
+            f"(or withdraw it: console.tailscale.com/admin/settings/keys){OFF}")
+
+
+def tailscale_setup(args, entry, env, fresh, run=None, mint=None, out=None, argv=None):
+    """req 202: the Tailscale route with your API access token (asked hidden, or from KeePass: TAILSCALE_API_TOKEN). Before
+    anything is written — the stick, the server — the entry's `api_setup` tool (tools/ts_api.py, see its head) sets your tailnet
+    up with it: MagicDNS and HTTPS certificates on, Funnel's line in the policy file, and (`fresh`: an install line) a machine
+    left from an earlier install deleted once you say yes. Then it makes the server's ONE-TIME auth key (pre-approved, valid
+    6 hours), which takes the token's place in the env: the step after the install hands the key to the server over SSH, as
+    ever; the token never leaves this computer, and the key is withdrawn when the run ends (ts_drop_minted). Returns that env,
+    or None after a printed reason (nothing written). `run(argv, env)` / `mint(argv, env)` stand in for the tool in the test."""
+    tool = entry.get("api_setup")
+    if not tool:
+        return env
+    out = out or print
+    token = _env_get(env, "TAILSCALE_API_TOKEN")
+    if not token:
+        out(f"{RED}tailscale{OFF}  {entry['id']} needs your Tailscale API access token, and none was given")
+        return None
+    path, child = os.path.join(ROOT, tool), dict(os.environ, TAILSCALE_API_TOKEN=token)
+    rc = (run or (lambda a, e: subprocess.call(a, env=e)))([sys.executable, path, "setup"] + (["--fresh"] if fresh else []), child)
+    if rc != 0:
+        line = sys.argv[1:] if argv is None else argv
+        usb = getattr(args, "to_usb", None)
+        out(f"{GREY}  (set up first: " + (f"{usb} not written, no disk erased" if usb else "nothing sent to the server") + f"){OFF}")
+        out(f"  Once the ✗ above is done, run this same line again:\n    ./dash {shlex.join(line)}")
+        return None
+    r = (mint or (lambda a, e: subprocess.run(a, env=e, capture_output=True, text=True)))([sys.executable, path, "mint"], child)
+    key, why = ts_authkey((r.stdout or "").strip()) if r.returncode == 0 else (None, (r.stderr or "").strip() or "no key")
+    if not key:
+        out(f"{RED}tailscale{OFF}  the server's one-time auth key could not be made through the API ({why}) — nothing written; run the same line again")
+        return None
+    if not _TS_MINTED:
+        import atexit
+        atexit.register(ts_drop_minted)
+    _TS_MINTED.append((token, key.split("-")[2]))
+    out(f"     the server's Tailscale auth key: made just now through the API — one-time, pre-approved, valid 6 hours, withdrawn when this run ends")
+    return [kv for kv in env if kv.split("=", 1)[0] not in ("TAILSCALE_API_TOKEN", "TAILSCALE_AUTHKEY")] + [f"TAILSCALE_AUTHKEY={key}"]
 
 
 def needs_box(entry):
@@ -2989,6 +3071,9 @@ def cmd_run(args):
         _then = install_reach_prep(args, _prep, load_catalog(), kp=_kp)
         if not _then:
             sys.exit(1)
+        _then["env"] = tailscale_setup(args, _then["entry"], _then["env"], fresh=True)   # req 202: your tailnet set up, the server's key made
+        if _then["env"] is None:
+            sys.exit(1)
         # req 193: nothing is typed on the server, so the STICK carries the route's secrets to it (the chain writes them into the
         # stick's block; the installer puts them on the server's disk and wipes them off the stick): the install's chain gets them.
         # req 198: … all but a secret its catalog item marks `"stick": false` (the Tailscale auth key: the server's system has no
@@ -2998,7 +3083,7 @@ def cmd_run(args):
         args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked] + [kv for kv in _then["env"] if kv.split("=", 1)[0] in _stick]
         if _stick:
             print(f"     the stick carries {', '.join(sorted(_stick))} to the server (the installer wipes it off the stick once the server has it)")
-        _kept = sorted(k for k in _asked - _stick if _env_get(_then["env"], k))
+        _kept = sorted(k for k in ((_asked | set(SECRET_ENV)) - _stick) if _env_get(_then["env"], k))   # (req 202: and a key dash made)
         if _kept:
             print(f"     {', '.join(_kept)} is not put on the stick: it stays in this run's memory, and once the server is installed dash hands it over SSH "
                   f"to the server (keep this window open till the run ends — a run that ends before that asks it again)")
@@ -3013,6 +3098,10 @@ def cmd_run(args):
             if _env2 is None:
                 sys.exit(1)
             args.env = _env2
+        if e.get("api_setup"):   # req 202: the make-reachable step on its own — your tailnet set up, the server's key made
+            args.env = tailscale_setup(args, e, list(args.env or []), fresh=False)
+            if args.env is None:
+                sys.exit(1)
     # Fold the dedicated box args into the env channel the gates/dispatch already read (KEY for the
     # box-identity gate + server logs; API_TOKEN for the L3 app). Keeps run_entry's signature stable.
     env = list(args.env or [])

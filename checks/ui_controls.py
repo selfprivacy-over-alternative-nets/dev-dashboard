@@ -1,7 +1,8 @@
-# ui_controls.py — FR154: the story's controls in the editor (localhost:8099). The caption's buttons ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ are its last row,
+# ui_controls.py — FR154: the story's controls in the editor (localhost:8099). The caption's buttons ⇤ ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ are its last row,
 # bottom-right, on the same pixels in every step and story whatever the text above them (short and long captions, dash commands,
 # a selected box's ☐ in step), so a button can be clicked over and over without moving the mouse; space pauses where everything is
-# and plays on; ← / → jump 2 s, held they go to the step before / after. Never saves (aborts **/save**). Run from dev-dashboard.
+# and plays on; ← / → jump 2 s, held they go to the step before / after; ⇤ (FR165) goes back to step 0 and moves none of the six
+# others. Never saves (aborts **/save**). Run from dev-dashboard.
 import glob, re
 from playwright.sync_api import sync_playwright
 c = sorted(glob.glob("/nix/store/*playwright-chromium/chrome-linux64/chrome"))
@@ -40,16 +41,16 @@ with sync_playwright() as p:
             if stepno() == first: break
     hs = sorted({s[0] for s in seen})
     check(not moved and len(seen) >= 20 and len(hs) >= 4 and any(s[2] for s in seen) and any(not s[2] for s in seen),
-          f"the six buttons on the same pixels in {len(seen)} steps of {len(VIEWS)} stories — caption heights {hs[0]}–{hs[-1]} px, "
+          f"the seven buttons on the same pixels in {len(seen)} steps of {len(VIEWS)} stories — caption heights {hs[0]}–{hs[-1]} px, "
           f"texts {min(s[1] for s in seen)}–{max(s[1] for s in seen)} chars, with and without dash commands ({moved[:2]})")
-    check([x[0] for x in ref] == ["⏮", "⏪", "▶", "⏩", "⏭", "✕"] and len({x[3] for x in ref}) == 1, f"⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕, all as wide ({ref})")
+    check([x[0] for x in ref] == ["⇤", "⏮", "⏪", "▶", "⏩", "⏭", "✕"] and len({x[3] for x in ref}) == 1, f"⇤ ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕, all as wide ({ref})")
     vw = pg.viewport_size
     check(ref[-1][1] + ref[-1][3] > vw["width"] - 40 and ref[-1][2] + ref[-1][4] > vw["height"] - 80, f"bottom-right of the canvas ({ref[-1]}, viewport {vw})")
     # ▶ ⏸ swap in place; a selected box's ☐ in step row goes above the buttons
     open_(TS + ";step=1;play=0"); b0 = boxes()
-    pg.locator("#stepcap .sc-ctl button").nth(2).click(); pg.wait_for_timeout(150)
-    check(boxes()[2][0] == "⏸" and [x[1:] for x in boxes()] == [x[1:] for x in b0], "▶ → ⏸ in place, nothing moves")
-    pg.locator("#stepcap .sc-ctl button").nth(2).click(); pg.wait_for_timeout(150)
+    pg.locator("#stepcap .sc-ctl button").nth(3).click(); pg.wait_for_timeout(150)
+    check(boxes()[3][0] == "⏸" and [x[1:] for x in boxes()] == [x[1:] for x in b0], "▶ → ⏸ in place, nothing moves")
+    pg.locator("#stepcap .sc-ctl button").nth(3).click(); pg.wait_for_timeout(150)
     pg.click("#fit"); pg.wait_for_timeout(250)
     cap = pg.locator("#stepcap").bounding_box()
     nb = pg.evaluate("""cap => [...document.querySelectorAll('#nodes > .node[data-id]')].map(n => n.getBoundingClientRect()).map(r => [r.x + r.width / 2, r.y + r.height / 2])
@@ -65,6 +66,18 @@ with sync_playwright() as p:
     for _ in range(3): pg.mouse.click(px[1] + px[3] / 2, px[2] + px[4] / 2); pg.wait_for_timeout(60)
     check(a4 == 4 and stepno() == 1, f"⏭ clicked 4× fast on one spot: step 4 ({a4}); ⏮ 3× fast: step 1 ({stepno()})")
 
+    # FR165: ⇤ = back to step 0 in one click, from anywhere in the story, paused or playing as it was; it adds a button on the left
+    # of ⏮ and moves none of the six others (taken out of the row, they stay on the same pixels)
+    open_(TS + ";step=4;play=0"); b4 = boxes(); fb = pg.locator("#stepcap .sc-ctl button", has_text="⇤")
+    tip = fb.get_attribute("title"); fb.click(); pg.wait_for_timeout(150)
+    check(stepno() == 0 and hsh().endswith(";play=0") and clock()[0] and tip.startswith("to the start (0 "), f"⇤ from step 4: step 0, still paused ({hsh()}, {tip!r})")
+    pg.locator("#stepcap .sc-ctl button", has_text="⇤").click(); pg.wait_for_timeout(150)
+    check(stepno() == 0 and boxes() == b4, f"⇤ in step 0 stays in step 0, the buttons where they were ({hsh()})")
+    pg.evaluate("() => [...document.querySelectorAll('#stepcap .sc-ctl button')].find(b => b.textContent === '⇤').remove()")
+    check(boxes() == b4[1:], f"without ⇤ the six others are on the very same pixels ({boxes()[0]} = {b4[1]})")
+    open_(TS + ";step=3"); pg.locator("#stepcap .sc-ctl button", has_text="⇤").click(); pg.wait_for_timeout(300)
+    check(stepno() == 0 and not clock()[0] and local() < 1.0, f"⇤ while playing: step 0, playing from its start ({hsh()}, {local():.2f} s)")
+
     # 2. space: pause where everything is, space again: play on
     open_(TS + ";step=1")
     pg.wait_for_timeout(1500)
@@ -72,11 +85,11 @@ with sync_playwright() as p:
     t1 = clock(); r1 = pg.evaluate("() => { const u = document.querySelector('.actor use'); const r = u.getBoundingClientRect(); return [r.x, r.y]; }")
     pg.wait_for_timeout(700)
     t2 = clock(); r2 = pg.evaluate("() => { const u = document.querySelector('.actor use'); const r = u.getBoundingClientRect(); return [r.x, r.y]; }")
-    check(t1[0] and t2[0] and abs(t2[1] - t1[1]) < 1e-6 and r1 == r2 and hsh().endswith(";play=0") and boxes()[2][0] == "▶",
+    check(t1[0] and t2[0] and abs(t2[1] - t1[1]) < 1e-6 and r1 == r2 and hsh().endswith(";play=0") and boxes()[3][0] == "▶",
           f"space pauses at once, {t1[1] - t1[2]:.2f} s into the step: the clock and the runner stand still ({r1} → {r2}), ▶ offered, ;play=0")
     pg.keyboard.press("Space"); pg.wait_for_timeout(600)
     t3 = clock()
-    check(not t3[0] and t3[1] - t2[1] > 0.4 and stepno() == 1 and boxes()[2][0] == "⏸" and ";play=" not in hsh(),
+    check(not t3[0] and t3[1] - t2[1] > 0.4 and stepno() == 1 and boxes()[3][0] == "⏸" and ";play=" not in hsh(),
           f"space again plays on from there ({t2[1] - t2[2]:.2f} → {t3[1] - t3[2]:.2f} s, step {stepno()})")
     pg.keyboard.press("Space"); pg.wait_for_timeout(100)
     # a focused button is not pressed by space as well

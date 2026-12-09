@@ -44,7 +44,7 @@ with sync_playwright() as p:
     check(pg.evaluate("() => !!document.querySelector('.actor use[href=\"#ic-jazz\"]')"), "step 4 (share): Jazz comes out of the phone and takes the address there")
     pg.goto("about:blank"); pg.goto("http://localhost:8099/flow.html#setup-map;method=cable;net=0a;reach=tailscale;step=all", wait_until="networkidle"); pg.wait_for_timeout(400)
     check(pg.locator("#stepcap").is_hidden() and pg.locator("#stepenter").is_visible() and hsh().endswith(";step=all"), f"…;step=all: the whole view, no caption, a '▶ step by step' button ({hsh()})")
-    playbtn = lambda: pg.locator("#stepcap .sc-ctl button").nth(2)   # ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ (FR154: the caption's last row)
+    playbtn = lambda: pg.locator("#stepcap .sc-ctl button").nth(3)   # ⇤ ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ (FR154: the caption's last row; ⇤ FR165)
     def go(i):   # to step i: into the steps from the whole view, then ⏭ / ⏮ (round and round)
         if pg.locator("#stepcap").is_hidden():
             pg.locator("#stepenter").click(); pg.wait_for_timeout(200)
@@ -64,7 +64,7 @@ with sync_playwright() as p:
     check(hsh().endswith(";step=1"), "hash gets ;step=1")
     check(cnt() == [6, 5], f"step 1 shows 6 boxes + 5 lines (got {cnt()})")   # (FR160: the warning box is in step 0's list)
     check(pg.locator("#stepcap b").text_content() == "Install, then register at Tailscale", "caption title")
-    check([t for t in pg.locator("#stepcap .sc-ctl button").all_text_contents()] == ["⏮", "⏪", "⏸", "⏩", "⏭", "✕"], f"caption controls {pg.locator('#stepcap .sc-ctl button').all_text_contents()}")
+    check([t for t in pg.locator("#stepcap .sc-ctl button").all_text_contents()] == ["⇤", "⏮", "⏪", "⏸", "⏩", "⏭", "✕"], f"caption controls {pg.locator('#stepcap .sc-ctl button').all_text_contents()}")
     check(playbtn().text_content() == "⏸" and not clock()[0], "playing by default (⏸ offered, the clock runs)")
     # FR128: ⏸ stops everything at once — not at the end of the step
     pg.wait_for_timeout(1200)

@@ -1,9 +1,9 @@
 """FR164 — the Tailscale story's dash commands (FR152: each story step shows the command that does it), built from catalog.json the
 way the matrix builds its cells (app.js cellCmd0), with the view's values filled in and never an address or a key:
   - the install step (the first install and the install again): on a USB stick ONE line that also makes the server reachable —
-    `./dash run install --to-usb … --domain selfprivacy.box --reach tailscale`: dash looks at Tailscale first, asks for the one-time
-    auth key (hidden, or reads it from your KeePass database) before the stick is written, and hands it to the server it found once
-    that is installed (req 198; usb-0c's line names its setup); a cable / wifi install ends before the server is on its own network,
+    `./dash run install --to-usb … --domain selfprivacy.box --reach tailscale`: dash looks at Tailscale first, asks for your
+    API access token (req 202; hidden, or read from your KeePass database) before the stick is written, sets the tailnet up
+    with it and makes the server's one-time auth key, which it hands to the server it found once that is installed (req 198; usb-0c's line names its setup); a cable / wifi install ends before the server is on its own network,
     so there the matrix's install cell is followed by its make-reachable cell; the VM: its install cell and the matrix's "not wired
     for the VM" words;
   - the friend step: the matrix's L3 cells (Tailscale is not wired for an automated L3: its words, line by line).

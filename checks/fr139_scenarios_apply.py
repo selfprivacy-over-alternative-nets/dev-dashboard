@@ -45,14 +45,17 @@ r1[k] = {"scene": {**r1[k]["scene"], "S.top": "olddomain", "S.bottom": "oldip"}}
 r1[k + 1:k + 1] = [{"walk": "S"}, {"fire": True}, {"take": "olddomain", "from": "S.top"}, {"throw": "olddomain", "in": "F"},
                    {"take": "oldip", "from": "S.bottom"}, {"throw": "oldip", "in": "F"}]
 d["steps"] += [
-    {"id": "tsr0", "showWhen": when("reinstall"), "label": "new key", "title": "Get a new auth key", "show": copy.deepcopy(S["ts0"]["show"]),
-     "caption": "You install again. The one-time auth key was used up by the first install, so you get a new one from Tailscale.",
-     "play": [{"run": "e4"}, {"get": "key"}, {"pop": "new key ✓"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
+    {"id": "tsr0", "showWhen": when("reinstall"), "label": "token", "title": "A token that is still valid", "show": copy.deepcopy(S["ts0"]["show"]),
+     "howto": "ts-api-token",   # FR166 / req 202: the token part of ts0's how-to
+     "caption": "You install again. The first install used up the server's one-time key, but dash makes a new one itself: all it needs is "
+                "an API access token that is still valid. If yours has run out, you make a new one at Tailscale.",
+     "play": [{"run": "e4"}, {"get": "key"}, {"pop": "token ✓"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "tsr1", "showWhen": when("reinstall"), "label": "install again", "title": "Clean out the old machine, then register again",
      "show": copy.deepcopy(S["ts1"]["show"]), "cmdWhen": step_cmds()["tsr1"],
-     "caption": "Tailscale still has your old machine: its name and its IP address are still in the closet. They go out first "
-                "(delete the old machine on the Machines page of Tailscale's admin console, before you run the command), else the new server "
-                "would get the name selfprivacy-1 and the run would stop at its last step. Then it registers as before and gets the same name back.",
+     # req 202: dash finds the old machine through the API and deletes it once you say yes
+     "caption": "Tailscale still has your old machine: its name and its IP address are still in the closet. They go out first: dash finds the "
+                "old machine and, once you say yes, deletes it through Tailscale's API. Otherwise the new server would get the name selfprivacy-1 "
+                "and the run would stop at its last step. Then it registers as before and gets the same name back.",
      "play": r1},
     {"id": "tsr2", "showWhen": when("reinstall"), "label": "phonebook", "title": "Tailscale writes the name again", "show": copy.deepcopy(S["ts2"]["show"]),
      "caption": "Tailscale's helper writes your name in its phonebook again. It points to Tailscale's relay, which now passes "

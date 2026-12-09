@@ -1685,14 +1685,15 @@
       const n = st.length, ip = (S.step - 1 + n) % n, inx = (S.step + 1) % n, name = (i) => `${i} ${st[i].label || st[i].title || st[i].id}`;
       const prev = btn("⏮", `previous step (${name(ip)}) — or hold ←`), next = btn("⏭", `next step (${name(inx)}) — or hold →`);   // FR137: round and round, like playing
       prev.onclick = () => setStep(ip); next.onclick = () => setStep(inx);
+      const first = btn("⇤", `to the start (${name(0)})`); first.classList.add("sc-first"); first.onclick = () => setStep(0);   // FR165: back to step 0 in one click, left of ⏮ (the six others keep their pixels)
       const rw = btn("⏪", "back 2 s (← key) — hold: play backwards (4×)"), ff = btn("⏩", "ahead 2 s (→ key) — hold: fast forward (4×)");   // FR128
       rw.onpointerdown = (ev) => { ev.preventDefault(); seekStart(-1); }; ff.onpointerdown = (ev) => { ev.preventDefault(); seekStart(1); };
       const pl = btn(S.play ? "⏸" : "▶", (S.play ? "pause — everything stops where it is" : "play on, the steps one after another") + " (space)"); pl.onclick = togglePlay;   // FR125 / FR128
       const all = btn("✕", "the whole view (no steps)"); all.onclick = () => setStep(null);
       head.append(no, title); cap.appendChild(head);
       const ctl = document.createElement("div"); ctl.className = "sc-ctl";   // FR154: the controls — the caption's last row (appended below, after the text)
-      const keys = document.createElement("span"); keys.className = "sc-keys"; keys.textContent = "space ⏯ · ← → 2 s · hold ← → step";
-      ctl.append(keys, prev, rw, pl, ff, next, all);
+      const keys = document.createElement("span"); keys.className = "sc-keys"; keys.textContent = "space ⏯ · ← → 2 s\nhold ← → step";   // FR165: two lines
+      ctl.append(keys, first, prev, rw, pl, ff, next, all);
       const body = document.createElement("div"); body.className = "sc-body"; body.textContent = s.caption || ""; cap.appendChild(body);
       if (S.backend) { body.classList.add("editable"); body.title = "double-click to edit · Enter keeps it, Esc drops it";   // FR137: the caption is edited in place
         body.ondblclick = (ev) => { ev.stopPropagation(); editCaption(body, s); }; }

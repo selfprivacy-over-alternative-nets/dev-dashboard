@@ -1049,22 +1049,22 @@
       "diagram": "flow.html#setup-map;reach=tailscale",
       "desc": "Joins the server to your tailnet with a one-time auth key and turns on Tailscale Funnel (https://selfprivacy.<tailnet>.ts.net); waits until it is live from the internet. The key is asked hidden by dash, or read from your KeePass database — never on a command line; Tailscale and your tailnet's settings are looked at before anything is asked (req 198: tools/ts_check.py). On a USB-stick install the key is asked before the stick is written and handed to the server over SSH once it is installed (it does not ride on the stick). Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
       "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method tailscale",
-      "run": "# After installing the box (any box setup), make it reachable this way — dash asks for a Tailscale auth key (hidden; never on a command line;\n# left blank when the server is in your tailnet already):\n./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it in the same run (req 198): the key is asked before the stick is written, and dash hands it to the server over SSH\n# once it is installed (selfprivacy.box: the placeholder the server is built with — its public name comes from Tailscale):\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale\n# The key from your KeePass database (entry \"Tailscale auth key\") instead of pasting it: add --keepass <FILE.kdbx>",
+      "run": "# After installing the box (any box setup), make it reachable this way — dash asks for your Tailscale API access token (hidden;\n# never on a command line), sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time\n# auth key itself (req 202):\n./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it in the same run (req 198): the token is asked, and your tailnet set up, before the stick is written;\n# a machine left from an earlier install is deleted once you say yes; dash hands the key to the server over SSH once it is\n# installed (selfprivacy.box: the placeholder the server is built with — its public name comes from Tailscale):\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale\n# The token from your KeePass database (entry \"Tailscale API access token\") instead of pasting it: add --keepass <FILE.kdbx>",
       "cmd_template": "./dash run reach.tailscale --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
       "look_first": "tools/ts_check.py",
       "asks": [
         {
-          "env": "TAILSCALE_AUTHKEY",
-          "what": "the Tailscale auth key",
-          "check": "ts_authkey",
+          "env": "TAILSCALE_API_TOKEN",
+          "what": "your Tailscale API access token",
+          "check": "ts_apitoken",
           "stick": false,
-          "why": "A NEW Tailscale auth key, made for this install: a key works once, so one that an earlier install used is spent (login.tailscale.com/admin/settings/keys ▸ Generate auth key ▸ Generate key; it starts with tskey-auth-).",
-          "blank": "Leave it blank when this server is in your tailnet already (this step, run again): then no key is needed.",
-          "once": "A key works once: if that entry still holds the key of an earlier install, it is spent — the step after the install would refuse it. Put a new one in the entry first.",
-          "prompt": "Tailscale auth key (tskey-auth-…, hidden): ",
-          "keepass": "Tailscale auth key"
+          "why": "Your Tailscale API access token: with it dash switches on what the server needs in your tailnet (MagicDNS, HTTPS certificates, Funnel), offers to delete a machine left from an earlier install, and makes the server's one-time auth key itself. It can do what your account can, so it stays on this computer, in this run's memory (console.tailscale.com/admin/settings/keys ▸ API access tokens ▸ Generate access token — 1 day is enough; it starts with tskey-api-).",
+          "once": "If the token in that entry has run out, Tailscale refuses it and the run stops before anything is written — put a new one in the entry.",
+          "prompt": "Tailscale API access token (tskey-api-…, hidden): ",
+          "keepass": "Tailscale API access token"
         }
-      ]
+      ],
+      "api_setup": "tools/ts_api.py"
     },
     {
       "id": "reach.cloudflare-buy",

@@ -34,6 +34,9 @@ A step done by hand at a company's website names a how-to (`"howto": "<id>"`, FR
 site = a NEW version (v + 1, its date, its picture `docs/howto/<id>/<id>.v<N>.<date>.gif`), never an edit of an old one. Pictures:
 `tools/howto_schematic.py` (a schematic from the rows) or `tools/record_howto.py` (your own logged-in browser, secrets masked — look at
 every frame before committing). `checks/howto_check.py` and `tools/howto_docs_check.py` run weekly in `.github/workflows/howto-check.yml`.
+The Tailscale stories' first steps have theirs too (FR166: `ts0` → `ts-account-key`, `tsr0` → `ts-api-token`, set by the fr124 / fr139 scripts);
+what a version may say for its picture beyond Cloudflare's (`tabs`, `also`, a row's `menu` / `where`, the acts `choose` / `say`) is at the top of
+`tools/howto_schematic.py`.
 A step's dash commands (`cmd` / `cmdWhen`, FR152) are literal strings the fr152 script (port-forward), the fr145 script (Cloudflare,
 FR163, via `checks/cf_step_cmds.py`) and the fr124 + fr139 scripts (Tailscale, FR164, via `checks/ts_step_cmds.py`) build from
 `catalog.json` the way the matrix does — never edit them by hand: change the catalog,
@@ -68,14 +71,19 @@ see it — the registry's database (RDAP, where the ending's registry has one) A
 nameservers (Cloudflare's, and the two of THIS domain), DNSSEC, the public resolvers. A registrar's own pages are never read (login).
 `cf_check.py` takes its registrar part from it (a finding's `part`: registered · nameservers · dnssec · world, then cloudflare) and
 shows two headings, *Your registrar* then *Cloudflare*, each with its own count; `tools/dns_wire.py` is the DNS code both use.
-**The Tailscale route is looked at first too (req 198):** `tailscale_first` runs its `look_first` tool (`tools/ts_check.py`, `--fresh`
-on an install line: Tailscale's control server from this network and, where the Tailscale app runs on this computer logged in, your
-tailnet's MagicDNS / HTTPS certificates / Funnel and a machine named `selfprivacy` left from an earlier install — it never keeps the
-tailnet's name, an address or who is logged in); exit 1 stops the run, 3 (the tailnet could not be seen from here: it says which pages
-to look at) lets it go on. The auth key is in the entry's `asks` (`ts_authkey`: shape only — a key works once, so it cannot be tried),
-asked before the stick is written but `"stick": false`: it stays in the run's memory and goes to the installed server over SSH (stdin →
-a root-only file → `tailscale up --auth-key=file:` → removed). An ask's `blank` text = the question may be left unanswered (never on an
-install), its `once` text is said when the value comes from KeePass. The USB line is `… --domain selfprivacy.box --reach tailscale`
+**The Tailscale route is looked at first too (req 198):** `tailscale_first` runs its `look_first` tool (`tools/ts_check.py --fresh
+--net-only` on an install line: Tailscale's control server from this network; without `--net-only`, where the Tailscale app runs on this
+computer logged in, also your tailnet's MagicDNS / HTTPS certificates / Funnel and a machine named `selfprivacy` left from an earlier install
+— it never keeps the tailnet's name, an address or who is logged in); exit 1 stops the run, 3 lets it go on.
+**Then dash sets the tailnet up through Tailscale's API (req 202):** the entry's `asks` is your **API access token**
+(`TAILSCALE_API_TOKEN`, `ts_apitoken`: an auth key pasted there is refused — dash makes that itself), asked hidden or from KeePass,
+`"stick": false`. `tailscale_setup` runs the entry's `api_setup` tool, `tools/ts_api.py setup [--fresh]` (the token only in its
+environment): the token accepted, an admin's, valid 2 h more · MagicDNS and HTTPS certificates on · Funnel's line put into the policy
+file as text (comments kept, saved only with `If-Match`; a narrower Funnel rule is never widened) · on an install a machine left from
+an earlier one deleted ONLY after your yes (`SP_TS_DELETE_OLD=yes|no` without a terminal). Then `ts_api.py mint` makes the server's
+one-time pre-approved key (6 h), which replaces the token in the run's env; the step after the install hands it to the server over SSH
+(stdin → a root-only file → `tailscale up --auth-key=file:` → removed), and `ts_drop_minted` withdraws it when the run ends. The token
+never leaves this computer. Any ✗ = nothing written. The USB line is `… --domain selfprivacy.box --reach tailscale`
 (`PLACEHOLDER_DOMAIN`: the route names the server).
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
@@ -117,7 +125,8 @@ for real it only reads: `python3 tools/registrar_check.py --domain <YOUR_DOMAIN>
 `rdap` (the registry's database): without one it asks the real registry.
 The look at Tailscale and the Tailscale route (req 198), without the internet, a tailnet, the Tailscale app or a server: `python3
 tools/test_ts_check.py ./dash` and `bash tools/test_ts_reach.sh` (the real `add-cloudflare.sh --method tailscale` against a stand-in
-server); for real it only looks: `python3 tools/ts_check.py --fresh`. Every key in a test is made up, and put together from two halves so that the scan below stays quiet.
+server); for real it only looks: `python3 tools/ts_check.py --fresh`. Tailscale's API (req 202), without the internet or a tailnet:
+`python3 tools/test_ts_api.py ./dash` (a stand-in API; also dash's own `tailscale_setup`). Every key and token in a test is made up, and put together from two halves so that the scan below stays quiet.
 The app's Linux build dir, shared by `./dash app` (the system Flutter) and the L3 run (the app flake's `.#linux` shell), is started clean when the other one configured it (req 199, req 180): `python3 tools/test_linux_build_dir.py ./dash`.
 The app's two commands at the end of a run that made a server reachable (`./dash app`, then `./dash apk` — the phone's .apk; req 201), without a server, Flutter, Nix or a phone: `python3 tools/test_app_at_end.py ./dash` (the step's side: `bash tools/test_ts_reach.sh`, section 4).
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's

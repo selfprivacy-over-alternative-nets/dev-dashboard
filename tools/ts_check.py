@@ -19,6 +19,8 @@ that uses a one-time key up; dash checks the key's shape when you paste it (dash
 It never prints, keeps or returns the tailnet's name, a machine's address or a key.
 
   python3 tools/ts_check.py --fresh      before an install: the server is not in the tailnet yet
+  python3 tools/ts_check.py --net-only   only part 1 (req 202: on the run's route, the tailnet itself is looked at — and set
+                                         right — through Tailscale's API with your API access token: tools/ts_api.py)
   python3 tools/ts_check.py              the make-reachable step on an installed server (it may be in the tailnet already)
         [--machine selfprivacy] [--json]
 
@@ -125,8 +127,8 @@ def app_look(run=None, which=None, machine=MACHINE):
             "machines": sorted(machines, key=lambda m: m["name"]), "count": len(peers)}
 
 
-def gather(fetch=None, run=None, which=None, machine=MACHINE):
-    return {"tailscale": net_look(fetch), "app": app_look(run, which, machine)}
+def gather(fetch=None, run=None, which=None, machine=MACHINE, net_only=False):
+    return {"tailscale": net_look(fetch), "app": {"have": None} if net_only else app_look(run, which, machine)}
 
 
 def by_hand(machine, fresh):
@@ -161,6 +163,8 @@ def judge(facts, fresh=False, machine=MACHINE):
             "needs it from the same network: let it through, then run the same line again.")
     else:
         add("unseen", f"Tailscale could not be asked: this computer has no way out to the internet at the moment ({ts.get('why')})")
+    if app.get("have") is None:   # --net-only (req 202): the tailnet is the API's part
+        return out
     if not app.get("have"):
         add("unseen", "your tailnet's settings cannot be seen from here: the Tailscale app is not on this computer.",
             "(Where the app runs, logged in to your tailnet, this look reads them itself.) You see them signed in at Tailscale:",
@@ -236,11 +240,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Is Tailscale ready for the server? It only looks.")
     ap.add_argument("--fresh", action="store_true", help="before an install: the server is not in the tailnet yet")
     ap.add_argument("--machine", default=MACHINE, help="the name the server asks Tailscale for")
+    ap.add_argument("--net-only", action="store_true", help="only Tailscale's control server from this network (the tailnet: tools/ts_api.py)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     color = os.environ.get("SP_COLOR") == "1" or (os.environ.get("SP_COLOR") != "0" and not os.environ.get("NO_COLOR") and sys.stdout.isatty())
     try:
-        facts = gather(machine=a.machine)
+        facts = gather(machine=a.machine, net_only=a.net_only)
         findings = judge(facts, fresh=a.fresh, machine=a.machine)
     except Exception as e:      # a fault of this look itself says nothing about the settings
         why = f"the look itself broke off ({type(e).__name__}: {e})"

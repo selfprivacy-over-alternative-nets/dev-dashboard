@@ -2100,6 +2100,43 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   with its matrix twin's cells, and that a USB line ends in `--reach tailscale` with no key on it; `python3 checks/ts_step_cmds.py --check
   docs/diagrams/setup-map.json` exits 1 when a Tailscale step's commands are not what the catalog gives — `./dash setups --check` runs it
   too. Still without commands: the Direct IPv6 stories.
+- **FR165. A story jumps back to its start in one click.** (User, 2026-12-09, on step 5 of
+  `setup-map;method=cable;net=0a;reach=tailscale;scenario=first`: *Add a (jump to start button at the start of the buttons in the
+  bottom), don't change the existing navigation buttons in the bottom right.*) The caption's last row (FR154) gets a seventh button,
+  **⇤** *to the start (0 ‹step 0's name›)*, the first of the buttons — left of ⏮. It goes to step 0 from any step, paused or playing as
+  the story was (like ⏮ / ⏭: `setStep(0)`); in step 0 it starts step 0 again. The row is right-aligned, so **⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ stay on
+  the very same pixels** — nothing about them changed. ⇤ is as wide as they are, its arrow drawn at 17 px to weigh as much as the media
+  symbols. The keys' hint on the row's left lost the room it needed for one line, so it takes two: *space ⏯ · ← → 2 s* / *hold ← → step*.
+  No key does it (Home is not taken; not asked for). Only the editor has these controls — `docs/gen_flow_svg.py` draws no caption, so
+  nothing to mirror. **Checks:** `checks/ui_controls.py` — the seven buttons on the same pixels in every step of four stories; ⇤ from
+  step 4 → step 0 still paused, in step 0 → step 0 with nothing moved, while playing → step 0 playing from its start; with ⇤ taken out
+  of the row the six others are on the same pixels as with it. `checks/ui_steps.py` finds ▶/⏸ as the row's fourth button.
+- **FR166. The Tailscale story's by-hand step shows where to click.** (User, 2026-12-09, on
+  `setup-map;method=usb;net=0a;reach=tailscale;scenario=first;step=0`: *Can you add a small gif/video that shows where to click to make
+  the account where to configure the tailscale settings etc.?*) Step 0 of the first install (`ts0`) names the how-to **`ts-account-key`**
+  (FR162): sign up at login.tailscale.com with a login you already have (Google, Microsoft, GitHub, Apple, OIDC — Tailscale has no
+  password of its own) · Welcome › Personal use · DNS › Enable HTTPS, and confirm (MagicDNS is on already) · Access controls › the Funnel
+  section › Add Funnel to policy · Settings › Keys › Generate auth key (Description: selfprivacy, the switches off) › Generate key · copy
+  the tskey-auth-… key into KeePass. Doing HTTPS and Funnel here spares the stop at the run's last step (req 158). The reinstall's step 0
+  (`tsr0`) names **`ts-auth-key`**: log in, then the same two key rows. `ts0`'s caption now names HTTPS and Funnel too. Both pictures are
+  SCHEMATICS after Tailscale's docs, checked 2026-12-09 (no Tailscale login was made or used); a recorded one is `tools/record_howto.py`
+  in your own logged-in browser (its `--drive auto` really switches HTTPS and Funnel on and makes a key: best a spare tailnet). For them
+  the schematic takes a version's `tabs` (the site's top menu), a row's `menu` and `where`, the act `choose` (several buttons, one of
+  them yours), a `type`'s `field`, a `point`'s `before` / `tail` / `label` and any act's `say` (the bottom line) — the Cloudflare picture
+  is byte for byte what it was. The recorder makes a `choose` row a card (it never signs up), takes a row's `menu`, and masks `tskey-…`
+  keys and every name under `.ts.net`. A version's `also` lists further docs pages with the text the rows rest on
+  (`tools/howto_docs_check.py` reads Tailscale's `<page>.md`); `checks/howto_check.py` refuses a Tailscale key or a tailnet's name in
+  the manifest. **Checks:** `checks/ui_howto.py` — the two Tailscale blocks are the manifest's, in the editor and in the static SVG, for
+  USB stick, LAN cable and wifi; the picture on hover is served and loaded; steps 1 and 2 have no block. `tools/test_record_howto.py` —
+  both masks black in a real browser, a sign-up row a card made without the browser, the manifest check refusing a key and a tailnet name.
+  `tools/howto_docs_check.py` — every text the rows rest on is on Tailscale's live pages. Not done (not asked): the reinstall's *delete
+  the old machine* (`tsr1`) has no how-to yet.
+  *Changed since* (requirements.md req 202, the same day: dash sets the tailnet up through Tailscale's API): `ts-account-key` v1 is now
+  sign up · Welcome › Personal use · Settings › Keys › API access tokens › Generate access token (Description: selfprivacy; 1 day is
+  enough) · copy the tskey-api-… token into KeePass — no DNS, Funnel or auth key rows (dash does those). `tsr0` names **`ts-api-token`**
+  (log in, the same two token rows; only when the token in KeePass has run out) — `ts-auth-key` and its picture are gone. `tsr1` needs no
+  how-to: dash deletes the old machine once you say yes. The `tswarn` line *switch Funnel on once, in your browser* is now *Funnel: still
+  beta; dash switches it on*. Both pictures redrawn (v1, 2026-12-09: never published before this change).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

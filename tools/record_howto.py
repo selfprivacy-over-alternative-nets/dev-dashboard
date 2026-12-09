@@ -12,6 +12,11 @@ refuses remote control of your everyday profile):
         --type-as selfprivacy --hide "Your account's name"
 
 Then LOOK at every frame of the GIF it names, run checks/howto_check.py, and delete the tunnel it made if it was only for the recording.
+
+Tailscale (FR166, req 202): the same, logged in at https://login.tailscale.com/login — `--id ts-api-token` (or ts-account-key: its sign-up
+and welcome rows become cards, the recorder never signs up). --drive auto goes as far as the token's dialog and its description; a
+token you make for the recording: best in a spare tailnet, and revoke it afterwards (Settings ▸ Keys). Masked as well: tskey-… keys and tokens and every name under .ts.net (your tailnet's
+DNS name, your machines'); your tailnet's own name (e.g. a GitHub login) only with --hide.
 --type-as: the value typed where a step types (the rows say what to type; a name already taken in that account needs another value).
 --hide: more text to black out (your account's name, …); give it once per text, or --hide none."""
 import argparse, datetime, json, os, re, sys
@@ -19,7 +24,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 FONTS = "/usr/share/fonts/truetype/dejavu/"
 HI, FG, DIM, BAND = "#f2cc60", "#e6edf3", "#8b949e", "#161b22"
-SECRET_RE = [r"eyJ[A-Za-z0-9_\-.=]{8,}", r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", r"\b[0-9a-f]{32}\b"]
+SECRET_RE = [r"eyJ[A-Za-z0-9_\-.=]{8,}", r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", r"\b[0-9a-f]{32}\b",
+             r"tskey-[a-z]+-[A-Za-z0-9\-]{4,}", r"\b[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.ts\.net\b"]   # (FR166: a Tailscale key, a tailnet's names)
 FIND_JS = r"""([pats, hide]) => {   // the rects of every secret on the page: a text's own part (a Range), or a whole field whose value is one
   const res = pats.map((p) => new RegExp(p, "g")), out = [], vw = innerWidth, vh = innerHeight;
   const add = (r, why) => { if (r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < vw && r.top < vh) out.push({ x: r.left, y: r.top, w: r.width, h: r.height, why }); };
@@ -27,7 +33,7 @@ FIND_JS = r"""([pats, hide]) => {   // the rects of every secret on the page: a 
   for (let n = tw.nextNode(); n; n = tw.nextNode()) {
     const t = n.nodeValue; if (!t || !t.trim()) continue;
     const hits = [];
-    res.forEach((re, k) => { re.lastIndex = 0; for (let m = re.exec(t); m; m = re.exec(t)) hits.push([m.index, m.index + m[0].length, ["token", "e-mail", "account ID"][k]]); });
+    res.forEach((re, k) => { re.lastIndex = 0; for (let m = re.exec(t); m; m = re.exec(t)) hits.push([m.index, m.index + m[0].length, ["token", "e-mail", "account ID", "key", "tailnet name"][k]]); });
     for (const h of hide) { let i = t.indexOf(h); while (h && i >= 0) { hits.push([i, i + h.length, "name"]); i = t.indexOf(h, i + h.length); } }
     for (const [a, b, why] of hits) { const r = document.createRange(); r.setStart(n, a); r.setEnd(n, b); for (const q of r.getClientRects()) add(q, why); }
   }
@@ -103,19 +109,21 @@ def ask(msg, drive):
 
 def record(page, h, drive, type_as, hide, head):   # → frames (PIL images) and what was masked per frame
     frames, meta, size = [], [], (page.viewport_size["width"], page.viewport_size["height"])
-    menu = [x.strip() for x in h["rows"][[i for i, r in enumerate(h["rows"]) if any("open" in a for a in r.get("act") or [])][0]]["say"].split(" ", 2)[-1].split("›")] \
-        if any("open" in a for r in h["rows"] for a in r.get("act") or []) else []
+    from howto_schematic import menu_of, row_menu   # (the menu a row's link opens: its "menu", else "Go to A › B")
+    menu = menu_of(h)
     for i, r in enumerate(h["rows"], 1):
         acts = r.get("act") or []
-        if not acts:
+        if not acts or any("choose" in a for a in acts):   # (a row outside the dashboard — log in, sign up — is a card: never done here)
             frames.append(card(size, str(i), r["say"], head)); meta.append({"row": i, "masks": []}); continue
+        if any("open" in a for a in acts):
+            menu = row_menu(r)
         for j, a in enumerate(acts):
             n = f"{i}{'abcdefgh'[j]}" if len(acts) > 1 else str(i)
             if "open" in a:
                 page.goto(a["open"], wait_until="domcontentloaded"); page.wait_for_timeout(2500)
                 el = find(page, dict(a, _menu=menu[-1] if menu else None)); sub = r["say"]
             elif "click" in a:
-                el = find(page, a); sub = f"select  {a['click']}"
+                el = find(page, a); sub = a.get("say") or f"select  {a['click']}"
             elif "type" in a:
                 el = find(page, a); sub = f"type  {type_as}"
                 if el is not None and drive == "auto":
@@ -123,7 +131,7 @@ def record(page, h, drive, type_as, hide, head):   # → frames (PIL images) and
                 elif el is None or drive == "hand":
                     ask(f"!type {type_as!r} in the browser", drive); el = find(page, a)
             elif "point" in a:
-                q = page.evaluate(POINT_JS, a["point"]); el = None; sub = f"copy the part that starts with  {a['point']}…"
+                q = page.evaluate(POINT_JS, a["point"]); el = None; sub = a.get("say") or f"copy the part that starts with  {a['point']}…"
                 if q is None:
                     ask(f"!bring the text that starts with {a['point']!r} into view in the browser", drive); q = page.evaluate(POINT_JS, a["point"])
             mark = el.bounding_box() if el is not None else (q if "point" in a else None)

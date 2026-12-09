@@ -29,14 +29,19 @@ if "e4" in E:
 d["steps"] = [
     {"id": "ts0", "showWhen": TS, "label": "account", "title": "Make a Tailscale account",
      "show": ["you", "inet", "relayTS", "e_ts_run", "e4", "tswarn"],   # FR160: the plan's limits are in the picture from the first step on
-     "caption": "First you make a Tailscale account and get a one-time auth key from Tailscale.",
+     "howto": "ts-account-key",   # FR166: where to click at Tailscale, by hand — docs/howto/howto.json (dated, versioned; the newest shows)
+     # req 202: the only things done by hand at Tailscale — the account, and an API access token; dash sets up the rest with it
+     "caption": "First you make a Tailscale account and, on its Keys page, an API access token, which you keep in KeePass. "
+                "With that token dash sets up everything else at Tailscale itself.",
      "play": [{"run": "e4"}, {"pop": "account ✓"}, {"get": "key"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "ts1", "showWhen": TS, "label": "install", "title": "Install, then register at Tailscale",
      "show": ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up"], "cmdWhen": CMDS["ts1"],
-     # FR164 / req 198: what the command does before anything is written — it looks at Tailscale, then asks for the key
-     "caption": "dash looks at Tailscale first, then asks for the one-time auth key (hidden: paste it from KeePass), and builds SelfPrivacy "
-                "with a placeholder name (selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. "
-                "That machine registers itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
+     # FR164 / req 198: what the command does before anything is written — it looks at Tailscale, then asks for the token;
+     # req 202: with the token it sets the tailnet up and makes the server's one-time auth key itself
+     "caption": "dash looks at Tailscale first, then asks for your API access token (hidden: paste it from KeePass). With it dash switches on "
+                "HTTPS and Funnel in your tailnet and makes a one-time auth key for the server. It builds SelfPrivacy with a placeholder name "
+                "(selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers "
+                "itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
      "play": [{"get": ["key", "light"]}, {"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"get": "ip"}, {"run": "e_ts_up"},
               # FR128 / FR129 / FR132: at Tailscale — a ledge with the fire bowl, two safes and a shelf with two boards; first a
               # copy of the IP goes on the shelf's bottom board (Mario keeps the IP); the auth key opens safe A and is thrown into

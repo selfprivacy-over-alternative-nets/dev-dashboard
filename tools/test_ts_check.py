@@ -147,12 +147,21 @@ check("this computer offline → 3, not a fault of Tailscale", v == 3 and "no wa
 f, v, txt = said({"tailscale": UP, "app": app(status([peer("selfprivacy")]))[0]})
 check("nothing printed names the tailnet, an address or who is logged in", all(x not in txt for x in (SUFFIX, "100.64", "someone@")), txt)
 
+# req 202: --net-only — only Tailscale from this network (the tailnet is looked at, and set right, through the API: tools/ts_api.py)
+ran = []
+f = t.gather(fetch=lambda url, timeout=8: (200, '{"publicKey": "mkey:x"}'), run=lambda argv, timeout=8: ran.append(argv) or (0, "{}", ""), which=lambda x: "/usr/bin/tailscale", net_only=True)
+check("--net-only: the Tailscale app on this computer is not asked at all", ran == [] and f["app"] == {"have": None}, str(ran))
+fs = t.judge(f, fresh=True)
+check("--net-only: one finding — Tailscale answers — and exit 0, whatever the app would say", [x["level"] for x in fs] == ["ok"] and t.verdict(fs) == 0, str(fs))
+fs = t.judge({"tailscale": {"ok": False, "why": "x", "elsewhere": True}, "app": {"have": None}}, fresh=True)
+check("--net-only: Tailscale blocked from this network still stops the run (exit 1)", t.verdict(fs) == 1, str(fs))
+
 # main(): the exit code, and --json
 saved = t.gather
 try:
     for facts, argv, want in (({"tailscale": UP, "app": app(status())[0]}, ["--fresh"], 0), ({"tailscale": UP, "app": app(status([peer("selfprivacy")]))[0]}, ["--fresh"], 1),
                               ({"tailscale": UP, "app": app(status([peer("selfprivacy")]))[0]}, [], 0), ({"tailscale": UP, "app": {"have": False}}, ["--fresh"], 3)):
-        t.gather = lambda machine=t.MACHINE, _f=facts: _f
+        t.gather = lambda machine=t.MACHINE, _f=facts, **kw: _f
         with contextlib.redirect_stdout(io.StringIO()) as o:
             rc = t.main(argv)
         check(f"exit {want} for {argv or ['(an installed server)']} · {'app' if facts['app'].get('have') else 'no app'} · {len(facts['app'].get('machines') or [])} machine(s) named like the server", rc == want, f"{rc}")
@@ -161,7 +170,7 @@ try:
     j = json.loads(o.getvalue())
     check("--json: the facts, the findings and the verdict", rc == 3 and j["verdict"] == 3 and j["facts"]["app"] == {"have": False} and j["findings"])
 
-    def boom(machine=t.MACHINE):
+    def boom(machine=t.MACHINE, **kw):
         raise RuntimeError("x")
     t.gather = boom
     with contextlib.redirect_stdout(io.StringIO()) as o:
@@ -195,8 +204,10 @@ else:
     os.environ.pop("SP_TS_CHECK", None)
     LINE = ["run", "install", "--to-usb", "/dev/sdz", "--domain", "selfprivacy.box", "--wifi", "Home Wifi", "--reach", "tailscale"]
     seen, o = [], []
-    check("a USB install line with --reach tailscale: the look runs, told that the server is not installed yet (--fresh), and the run goes on when all is right",
-          d.tailscale_first(args(), cat, run=run(0, seen), out=o.append) is True and len(seen) == 1 and seen[0][1].endswith("tools/ts_check.py") and seen[0][2:] == ["--fresh"] and o == [], str((seen, o)))
+    check("a USB install line with --reach tailscale: the look runs — told that the server is not installed yet (--fresh), and (req 202) only at Tailscale from "
+          "this network (--net-only: the tailnet is set up through the API) — and the run goes on when all is right",
+          d.tailscale_first(args(), cat, run=run(0, seen), out=o.append) is True and len(seen) == 1 and seen[0][1].endswith("tools/ts_check.py")
+          and seen[0][2:] == ["--fresh", "--net-only"] and o == [], str((seen, o)))
     seen, o = [], []
     r = d.tailscale_first(args(), cat, run=run(1, seen), out=o.append, argv=LINE)
     txt = d.strip_ansi("\n".join(o))
@@ -205,12 +216,12 @@ else:
     check("…and the way to install now and make it reachable later: the line without --reach, then the make-reachable line",
           "./dash run install --to-usb /dev/sdz --domain selfprivacy.box --wifi 'Home Wifi'\n" in txt and "./dash run reach.tailscale --on usb-0d --ip <BOX_LAN_IP> --key <SSH_KEY>" in txt, txt)
     seen, o = [], []
-    check("this computer could not see the tailnet (3): said, and the run goes on",
-          d.tailscale_first(args(), cat, run=run(3, seen), out=o.append) is True and "the run goes on" in "\n".join(o) and "only that step is run again" in "\n".join(o), "\n".join(o))
+    check("Tailscale could not be asked from here (3): said — the tailnet is looked at through the API once the token is given — and the run goes on",
+          d.tailscale_first(args(), cat, run=run(3, seen), out=o.append) is True and "the run goes on" in "\n".join(o) and "through Tailscale's API" in "\n".join(o), "\n".join(o))
     seen, o = [], []
     one = args(to_usb=None, domain=None, wifi=None, reach=None, ids=["reach.tailscale"])
     check("the make-reachable step on its own: looked at too — without --fresh (the server may be in the tailnet already)",
-          d.tailscale_first(one, cat, run=run(0, seen), out=o.append) is True and len(seen) == 1 and seen[0][2:] == [], str(seen))
+          d.tailscale_first(one, cat, run=run(0, seen), out=o.append) is True and len(seen) == 1 and seen[0][2:] == ["--net-only"], str(seen))
     seen, o = [], []
     r = d.tailscale_first(one, cat, run=run(1, seen), out=o.append, argv=["run", "reach.tailscale", "--on", "usb-0d", "--ip", "192.0.2.10", "--key", "/k"])
     check("…stopped there: nothing was sent to the server, and its line to run again", r is False and "nothing sent to the server" in "\n".join(o)
@@ -233,6 +244,9 @@ else:
     body = inspect.getsource(d.cmd_run)
     check("in a run the look comes after the checkouts' check and before every question (the KeePass password, the drive, the secrets)",
           0 < body.index("checks_first(") < body.index("tailscale_first(") < body.index("KeePass(") < body.index("install_run_prep(") < body.index("ask_secrets("))
+    check("req 202: the tailnet is set up after the token's question (install_reach_prep / ask_secrets) and before anything runs (run_entry)",
+          body.index("install_reach_prep(") < body.index("tailscale_setup(") < body.index("run_entry(")
+          and body.index("ask_secrets(") < body.rindex("tailscale_setup(") < body.index("run_entry("))
 
 print("\nall good" if ok else "\nPROBLEMS")
 sys.exit(0 if ok else 1)

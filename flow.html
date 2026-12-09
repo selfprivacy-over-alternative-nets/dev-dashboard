@@ -140,8 +140,11 @@
     /* FR154: the controls are the caption's last row, right-aligned, each button the same width — the caption is anchored
        bottom-right and as wide in every step, so they never move, whatever the text above them: they can be smashed */
     #stepcap .sc-ctl { display: flex; align-items: center; gap: 4px; margin-top: 8px; height: 22px; }
-    #stepcap .sc-ctl .sc-keys { flex: 1; min-width: 0; color: var(--dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #stepcap .sc-ctl .sc-keys { flex: 1; min-width: 0; color: var(--dim); font-size: 10px; line-height: 11px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
     #stepcap .sc-ctl button { flex: none; width: 30px; height: 22px; padding: 0; text-align: center; font: 12px/20px ui-sans-serif, system-ui, sans-serif; }
+    /* FR165: ⇤ back to step 0, left of ⏮ (the six others keep their pixels); the arrow is drawn larger to weigh as much as the media symbols,
+       and the keys' hint (.sc-keys) takes two short lines in the room left — it no longer fits on one */
+    #stepcap .sc-ctl button.sc-first { font-size: 17px; }
     #stepcap .sc-body { color: var(--fg); }
     /* FR137: the steps are run from here only — ⏮ ⏭ previous / next step, ✕ the whole view; double-click the text to edit it */
     #stepcap .sc-body.editable { cursor: text; }
