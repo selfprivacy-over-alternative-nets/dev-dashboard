@@ -26,7 +26,7 @@
     "hyphanet"
   ],
   "levels": {
-    "L1": "Unit — pure Python logic in the API (e.g. onion/URL routing). No VM, no network, no app. Runs in milliseconds.",
+    "L1": "Unit — the API alone: its Python logic (e.g. onion/URL routing) and upstream's whole test suite, in a throwaway VM of its own. No network, no box, no app. Seconds (one file) to minutes (the whole suite).",
     "L2": "Integration — a real NixOS backend boots in a VM and its routing is checked over a transport. No app involved.",
     "L3": "App usage — the SelfPrivacy app is driven like a user (open, navigate tabs, add a service, ...) against a running backend, and screen-recorded.",
     "install": "Install — provision a backend onto a device/VM via one setup (diagram Install + Network), then verify it landed. Network-independent.",
@@ -567,6 +567,18 @@
       "desc": "Unit-tests the API logic that rewrites service URLs for .onion path-routing (T1.1–T1.17).",
       "cmd": "nix run .#pytest-vm -- tests/test_onion_routing.py -q",
       "run": "# Pure unit test — no setup, no reach, no network, no box.\n./dash run L1.onion-routing\n# raw: cd selfprivacy-api && nix run .#pytest-vm -- tests/test_onion_routing.py -q"
+    },
+    {
+      "id": "L1.api-suite",
+      "name": "the API's whole test suite (upstream's CI)",
+      "level": "L1",
+      "client": "-",
+      "networks": [],
+      "repo": "../selfprivacy-api",
+      "budget_s": 1200,
+      "desc": "Every check upstream SelfPrivacy's CI runs on the API (req 204): all its Python tests with coverage, in a throwaway NixOS VM (checks.default), black (fmt-check), the translation files (i18n-integrity), the PAM e-mail module in a VM, and Bandit. Our fork's own tests (tests/test_onion_routing.py) are part of it. Nix keeps a passed check: the same commit again is not run again.",
+      "cmd": "nix build --no-link -L .#checks.x86_64-linux.default .#checks.x86_64-linux.fmt-check .#checks.x86_64-linux.i18n-integrity .#checks.x86_64-linux.pam-email-selfprivacy-vm-integration && nix develop -L .#ci-bandit --command bandit -ll -r selfprivacy_api",
+      "run": "# The API alone, its own throwaway VM (KVM) — no setup, no reach, no network, no box. Minutes; VirtualBox must be stopped meanwhile.\n./dash run L1.api-suite\n# raw: cd selfprivacy-api && nix build --no-link -L .#checks.x86_64-linux.default .#checks.x86_64-linux.fmt-check .#checks.x86_64-linux.i18n-integrity .#checks.x86_64-linux.pam-email-selfprivacy-vm-integration && nix develop -L .#ci-bandit --command bandit -ll -r selfprivacy_api"
     },
     {
       "id": "L2.backend",

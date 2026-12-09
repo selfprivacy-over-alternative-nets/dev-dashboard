@@ -1601,3 +1601,23 @@
    file — passed 2026-12-10); the whole `selfprivacy-https` system evaluates with it. **NOT verified:** a real install with
    it (it needs the backend on the public `main` first) — the test that counts is a fresh install, the app, a restart, the
    app again (req 159).
+
+204. **Upstream's whole API test suite is an L1 entry: `./dash run L1.api-suite` runs what SelfPrivacy's own CI runs on the API.**
+   - **Asked 2026-12-10**, after "Why is that not included in our setup?" about upstream's test suite: "Oke, add the full suite as
+     an L1 entry in dash." Until then L1 was only our own file, `tests/test_onion_routing.py` (`L1.onion-routing`), and the API
+     fork had no CI: nothing ran upstream's 1000+ tests or its other checks on our code. The first run of those checks found
+     two things at once: upstream's black check failed on the fork's own `utils/huey.py` (fixed, API `c22126cb`), and one
+     upstream test failed every time on this machine (`test_uvicorn_ws_works_in_prod`: a fixed 2 s wait for a server that
+     needs 2.24 s to start in the test VM here — fixed in the fork, test-only, API `66293b16`).
+   - **Built.** `catalog.json` `L1.api-suite` (level L1, repo `../selfprivacy-api`), the steps of upstream's
+     `.forgejo/workflows/ci.yml` that check the Python API, in one command: `nix build` of `checks.x86_64-linux.default` (every
+     Python test with coverage, in a throwaway NixOS VM with Redis and two test disks), `fmt-check` (black), `i18n-integrity`
+     (the translation files), `pam-email-selfprivacy-vm-integration` (the PAM e-mail module in a VM), then Bandit
+     (`nix develop .#ci-bandit`). Its first `#` attribute is the suite itself, so the recorded identity (req 112) is the
+     suite's derivation. Left out: upstream's Rust coverage and Clippy report for its PAM module (a report for their Sonar,
+     not a pass/fail check of ours). The L1 level's description says minutes for the suite; README and test_matrix list it.
+   - **Verified 2026-12-10** on the merged API (`66293b16`, nixos-26.05): the command passed in 617 s (1015 Python tests, black,
+     i18n, PAM VM, Bandit) — `budget_s` 1200. Before the two fixes: black failed, and 1014 passed / 1 failed.
+   - Nix keeps a passed check: the same commit run again finishes at once (the same code gives the same result). It needs
+     KVM (VirtualBox must be stopped meanwhile, as for every L1/L2 entry). `./dash here` keeps running only `L1.onion-routing`
+     (seconds); the suite is run by name.

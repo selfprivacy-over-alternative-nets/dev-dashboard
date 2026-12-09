@@ -79,6 +79,7 @@ with its Python deps (`pip install tomli_w tomli paramiko rpyc`) for the chutney
 ### L1 + L2 — self-contained (they start their own throwaway VM; VirtualBox must be stopped meanwhile)
 ```sh
 ./dash run L1.onion-routing
+./dash run L1.api-suite                # upstream's whole API suite, as its CI runs it (req 204)
 ./dash run L2.backend --net tor        # matrix row .onion · app over Tor   (harness setup test-vm)
 ./dash run L2.backend --net https      # matrix row local https            (harness setup test-vm)
 ```
@@ -223,6 +224,7 @@ app and log each flow by hand:
 | id | scope | group |
 |----|-------|-------|
 | L1.onion-routing | 🟢 | D1 |
+| L1.api-suite | 🟢 | D1 |
 | L2.backend | 🟢 | D1 |
 | L3.connect/login/services/providers/nextcloud/users/menus .desktop | 🟢 | D1 |
 | L3.addremove.desktop | 🟡⟳ | **D3** |

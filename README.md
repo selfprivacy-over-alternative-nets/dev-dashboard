@@ -6,7 +6,7 @@
 
 ### Test Levels (also explained in-page)
 
-- **L1 — unit:** pure Python logic in the API (onion/URL routing). No VM, no network. Milliseconds.
+- **L1 — unit:** the API alone — its onion/URL routing (seconds) and upstream's whole test suite (`L1.api-suite`, minutes, in a throwaway VM of its own). No network, no box.
 - **L2 — integration:** a real NixOS backend boots in the automated test-VM; routing checked per
   network. No app.
 - **L3 — app usage:** the SelfPrivacy app is driven like a user (open → Providers→Services→back →
@@ -68,6 +68,7 @@ pin + `disko.nix` from the target's own hardware) — see `../selfprivacy-altnet
 
 ```bash
 ./dash run L1.onion-routing                              # unit VM, no network, no box
+./dash run L1.api-suite                                  # upstream's whole API suite (its CI): VM tests, black, i18n, PAM, Bandit
 ./dash run L2.backend --net tor                          # self-contained backend test-VM (tor | https)
 ./dash run L3.connect.desktop --on vm --reach onion --net tor     # app vs the local VM backend
 # app vs a deployed box (box setups need --ip/--key/--token; the token is the box's secret API token —
