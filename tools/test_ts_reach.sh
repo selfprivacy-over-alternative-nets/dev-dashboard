@@ -65,7 +65,7 @@ server(){   # a freshly installed server; then the case's own settings: name=val
   echo selfprivacy > "$SRV/ts/name-given"; echo off > "$SRV/ts/funnel"; echo yes > "$SRV/ts/funnel-allowed"; echo 0 > "$SRV/curl-rc"
   local kv; for kv in "$@"; do echo "${kv#*=}" > "$SRV/ts/${kv%%=*}"; done; }
 step(){   # the make-reachable step as dash runs it: nobody to ask; $1 = the auth key in its environment ('' = none given)
-  OUT=$(TAILSCALE_AUTHKEY="$1" SP_NONINTERACTIVE=1 SP_TS_POLL=0 SP_REACH_TIMEOUT=1 SP_SETUP=usb-0d PATH="$T/local:$PATH" \
+  OUT=$(TAILSCALE_AUTHKEY="$1" SP_APP_AT_END="${APP_END:-}" SP_NONINTERACTIVE=1 SP_TS_POLL=0 SP_REACH_TIMEOUT=1 SP_SETUP=usb-0d PATH="$T/local:$PATH" \
         bash "$HERE/add-cloudflare.sh" --key "$T/no-such-key" --ip 192.0.2.10 --setup usb-0d --method tailscale 2>&1); RC=$?; }
 nowhere(){ ! grep -qF -- "$1" "$SRV/ssh-argv" "$SRV/ts-argv" 2>/dev/null && ! grep -qF -- "$1" <<< "$OUT"; }
 
@@ -111,6 +111,21 @@ echo Running > "$SRV/ts/state"; step ""
 [ "$RC" = 0 ] && grep -q 'done (tailscale)' <<< "$OUT"; check "… and once approved it finishes" $? "rc=$RC"
 server; echo 7 > "$SRV/curl-rc"; step "$KEY_GOOD"
 [ "$RC" = 1 ] && grep -q 'not reachable from the internet yet' <<< "$OUT"; check "everything set, but the address does not answer from the internet yet: the step does not pass" $? "rc=$RC"
+
+echo "== 4. the app's commands (req 201): this computer's, then the phone's .apk — at the end of the run when dash runs the step"
+H=selfprivacy.tail0000.ts.net
+server; step "$KEY_GOOD"
+A=$(grep -n -- "./dash app --domain $H --apex --token \"\$(ssh -i $T/no-such-key " <<< "$OUT" | cut -d: -f1)
+P=$(grep -n -- "./dash apk --domain $H --apex --token \"\$(ssh -i $T/no-such-key " <<< "$OUT" | cut -d: -f1)
+[ "$RC" = 0 ] && [ -n "$A" ] && [ -n "$P" ] && [ "$A" -lt "$P" ]; check "run by hand: the step prints the app's command for this computer, then the .apk's — the token read over SSH" $? "app=$A apk=$P"
+! grep -q 'not-a-real-token' <<< "$OUT"; check "… and never the token itself" $?
+! grep -q '^\[dash-app\]' <<< "$OUT"; check "… and no line meant for dash" $?
+APP_END=1; server; step "$KEY_GOOD"; APP_END=
+[ "$RC" = 0 ] && grep -qx "\[dash-app\] host=$H apex=1 ip=192.0.2.10 key=$T/no-such-key" <<< "$OUT"
+check "run by dash: one line for dash with the address, the server's IP and the key — dash says the commands at the very end" $? "$(grep 'dash-app' <<< "$OUT")"
+! grep -q -- './dash app --domain\|./dash apk --domain' <<< "$OUT" && grep -q 'the ./dash app command at the end of this run' <<< "$OUT"
+check "… and the step itself prints neither command, but says where they are" $?
+grep -q 'Integration test' <<< "$OUT"; check "… the integration test's line stays with the step" $?
 
 echo
 if [ "$FAILS" = 0 ]; then echo "all good"; else echo "PROBLEMS: $FAILS"; fi

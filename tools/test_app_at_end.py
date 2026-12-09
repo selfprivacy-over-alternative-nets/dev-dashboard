@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Tests req 201 without a server, a stick, Flutter, Nix or a phone: a run that makes a server reachable ENDS with the app's two
+commands — `./dash app …` (this computer) and then `./dash apk …` (an Android phone) — for the address the make-reachable step
+named; that address is shown nowhere else and recorded nowhere; and `./dash apk` builds the phone's app the way it should
+(the app flake's `.#android` shell, a debug build of the `nightly` flavor, the values in a file only you can read, removed
+afterwards, the token never printed). The step's own side (tools/add-cloudflare.sh printing the line for dash) is tested in
+tools/test_ts_reach.sh. Writes only in temporary folders of its own.
+  python3 tools/test_app_at_end.py ./dash"""
+import contextlib, importlib.machinery, importlib.util, io, json, os, re, stat, subprocess, sys, tempfile, types
+
+sys.dont_write_bytecode = True   # no __pycache__ next to dash
+path = sys.argv[1] if len(sys.argv) > 1 else "./dash"
+loader = importlib.machinery.SourceFileLoader("dash", path)
+spec = importlib.util.spec_from_loader("dash", loader)
+d = importlib.util.module_from_spec(spec)
+loader.exec_module(d)
+
+ok = True
+HOST = "selfprivacy.tail0000.ts.net"   # made up
+TOKEN = "0123456789abcdef" * 4         # made up: the shape of a token
+KEY = "~/.ssh/selfprivacy-example.org-20260101-0000_ed25519"
+MARK = f"[dash-app] host={HOST} apex=1 ip=192.0.2.10 key={KEY}"
+
+
+def check(name, cond, extra=""):
+    global ok
+    ok &= bool(cond)
+    print(("PASS " if cond else "FAIL ") + name + ("" if cond or not extra else f"  [{extra}]"))
+
+
+def plain(s):
+    return d.strip_ansi(s)
+
+
+print("== 1. the line a make-reachable step writes for dash")
+check("read: the address, apex, the server's IP and the key", d.app_marks(MARK + "\n") == {"host": HOST, "apex": "1", "ip": "192.0.2.10", "key": KEY})
+check("any other line is not one", d.app_marks("[dash-found] IP=192.0.2.10") is None and d.app_marks("host=x") is None)
+here = os.path.dirname(os.path.abspath(path))
+sh = subprocess.run(["bash", "-c", f'. "{here}/tools/net_lib.sh" >/dev/null 2>&1; token_cmd "{KEY}" 192.0.2.10'], capture_output=True, text=True).stdout
+check("the token's read over SSH is word for word the one the step prints (tools/net_lib.sh token_cmd)", sh and d.token_read_cmd(KEY, "192.0.2.10") == sh, sh)
+check("…and as a shell word it runs ssh on the server for /etc/selfprivacy/secrets.json",
+      re.fullmatch(r'"\$\(ssh -i \S+ .* root@192\.0\.2\.10 "python3 -c .*secrets\.json.*"\)"', d.token_read_cmd(KEY, "192.0.2.10")))
+
+print("== 2. the app's commands: this computer, then the phone")
+L = [plain(x) for x in d.app_lines(d.app_marks(MARK))]
+tok = d.token_read_cmd(KEY, "192.0.2.10")
+ia = next((i for i, x in enumerate(L) if x.strip() == f"./dash app --domain {HOST} --apex --token {tok}"), None)
+ip_ = next((i for i, x in enumerate(L) if x.strip() == f"./dash apk --domain {HOST} --apex --token {tok}"), None)
+check("the command that opens the app on this computer, whole", ia is not None, "\n".join(L))
+check("…followed by the one that builds the .apk for a phone, whole", ip_ is not None and ia is not None and ip_ > ia)
+check("…said to run from this folder, on the server's network, and the .apk for your own phone only",
+      "run these from this folder" in " ".join(L) and "on the network the server is on" in " ".join(L) and "your own phone only" in " ".join(L))
+check("apex=0 → --no-apex in both", sum("--no-apex" in x for x in d.app_lines(dict(d.app_marks(MARK), apex="0"))) == 2)
+check("a line without the address, the IP or the key gives no commands", all(d.app_lines({k: v for k, v in d.app_marks(MARK).items() if k != drop}) == []
+                                                                                for drop in ("host", "ip", "key")))
+
+print("== 3. the real step relay: the line is taken, shown nowhere, written in no log or record")
+tmp = tempfile.mkdtemp(prefix="sp-app-end.")
+saved = {n: getattr(d, n) for n in ("DATA", "LOGS", "MEDIA", "alignment_gate", "repos_behind_upstream")}
+d.DATA, d.LOGS, d.MEDIA = os.path.join(tmp, "results.jsonl"), os.path.join(tmp, "logs"), os.path.join(tmp, "media")
+os.makedirs(d.LOGS)
+d.alignment_gate, d.repos_behind_upstream = (lambda: None), (lambda *a, **k: [])
+said = os.path.join(tmp, "step-says")   # the step's lines come from a file: its command line (shown, logged) holds no address, as a real step's
+open(said, "w").write(f"== 4/4  done (tailscale)\n{MARK}\nthe step goes on\n")
+step = f"cat '{said}'; echo \"SP_APP_AT_END=$SP_APP_AT_END\""
+entry = {"id": "reach.test-app-end", "name": "stand-in step", "category": "reach", "needs_box": False, "cmd": step, "cwd": "."}
+out = io.StringIO()
+try:
+    with contextlib.redirect_stdout(out):
+        rec = d.run_entry(entry)
+finally:
+    for n, v in saved.items():
+        setattr(d, n, v)
+o = out.getvalue()
+check("the step ran and passed", rec and rec.get("status") == "pass", o[-300:])
+check("dash told the step it says the app's commands at the end (SP_APP_AT_END=1)", "SP_APP_AT_END=1" in o)
+check("the line is not shown", "[dash-app]" not in o and HOST not in o, o)
+check("…the lines around it are", "done (tailscale)" in o and "the step goes on" in o)
+logs = "".join(open(os.path.join(tmp, "logs", f)).read() for f in os.listdir(os.path.join(tmp, "logs")))
+check("not in the run's log", HOST not in logs and "dash-app" not in logs and "the step goes on" in logs)
+recorded = open(os.path.join(tmp, "results.jsonl")).read()
+check("not in the record", HOST not in recorded and "_app" not in recorded and '"reach.test-app-end"' in recorded)
+check("…but handed on, for the end of this run", (rec or {}).get("_app") == d.app_marks(MARK))
+
+print("== 4. the end of the run: after Done, the app's commands — only when the route passed")
+
+
+class R:
+    pass
+
+
+class TTY(io.StringIO):
+    def isatty(self):
+        return True
+
+
+def run_ids(results):
+    a = R()
+    a.__dict__.update(dict(ids=["reach.cloudflare-buy"], on="usb-0d", env=["DOMAIN=example.org"], key=KEY, token=None, to_usb=None,
+                           domain=None, wifi=None, reach=None, name=None, config=None, net=None, record=False, server_log=None,
+                           ip="192.0.2.10", allow_dirty=False, vpn=None, all=False, level=None, category=None, tag=None, keepass=None))
+    it = iter(results)
+    keep = {n: getattr(d, n) for n in ("run_entry", "alignment_gate", "checks_first", "cloudflare_first", "tailscale_first", "ask_secrets")
+            if hasattr(d, n)}
+    d.run_entry = lambda *x, **k: next(it)
+    d.alignment_gate = lambda: None
+    for n in ("checks_first", "cloudflare_first", "tailscale_first"):
+        if n in keep:
+            setattr(d, n, lambda *x, **k: True)
+    o, stdin = io.StringIO(), sys.stdin
+    sys.stdin = TTY()   # the route's secret is asked (hidden, stood in for) only on a terminal
+    try:
+        with contextlib.redirect_stdout(o), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                d.cmd_run(a)
+            except SystemExit:
+                pass
+    finally:
+        sys.stdin = stdin
+        for n, v in keep.items():
+            setattr(d, n, v)
+    return plain(o.getvalue())
+
+
+import base64, getpass
+CF_FAKE = base64.b64encode(json.dumps({"a": "0" * 32, "t": "00000000-0000-4000-8000-000000000000",   # made up: a tunnel token's shape
+                                       "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()
+_gp = getpass.getpass
+getpass.getpass = lambda p="": CF_FAKE
+try:
+    o = run_ids([{"status": "pass", "_app": d.app_marks(MARK)}])
+    lines = o.splitlines()
+    i_done = next((i for i, x in enumerate(lines) if x.startswith("Done.")), None)
+    i_app = next((i for i, x in enumerate(lines) if x.strip().startswith(f"./dash app --domain {HOST}")), None)
+    i_apk = next((i for i, x in enumerate(lines) if x.strip().startswith(f"./dash apk --domain {HOST}")), None)
+    check("a route that passed: the run ends with the app's commands, after Done and the View line",
+          None not in (i_done, i_app, i_apk) and i_done < i_app < i_apk and all("./dash" not in x or "dash apk" in x or "dash app" in x
+                                                                                   for x in lines[i_app:]), o[-900:])
+    check("…the last command is the .apk's (then only the note)", i_apk is not None and all(not x.strip().startswith("./") for x in lines[i_apk + 1:]))
+    check("…and no token in it", TOKEN not in o and CF_FAKE not in o and CF_FAKE[:20] not in o)
+    o = run_ids([{"status": "fail", "_app": d.app_marks(MARK)}])
+    check("a route that failed: no app commands", "./dash app --domain" not in o and "Done." in o, o[-300:])
+    o = run_ids([{"status": "pass"}])
+    check("a run that named no address (an install alone, a test): no app commands", "./dash app --domain" not in o and "Done." in o, o[-300:])
+finally:
+    getpass.getpass = _gp
+
+print("== 5. ./dash apk — the phone's app")
+app = tempfile.mkdtemp(prefix="sp-app.")
+open(os.path.join(app, "pubspec.yaml"), "w").write("name: selfprivacy\n")
+seen = {}
+
+
+def fake_run(argv, cwd=None, env=None, **kw):
+    dfile = next((a.split("=", 1)[1] for a in argv if a.startswith("--dart-define-from-file=")), "")
+    seen.update(argv=argv, cwd=cwd, env=env or {}, dfile=dfile,
+                defines=json.load(open(dfile)) if dfile and os.path.exists(dfile) else None,
+                mode=stat.S_IMODE(os.stat(dfile).st_mode) if dfile and os.path.exists(dfile) else None)
+    if seen.get("make_apk", True):
+        os.makedirs(os.path.dirname(d.apk_path(app)), exist_ok=True)
+        open(d.apk_path(app), "wb").write(b"PK" + b"\0" * 2_000_000)
+    return types.SimpleNamespace(returncode=seen.get("rc", 0))
+
+
+def apk(apex=True, token=TOKEN, rc=0, make_apk=True):
+    seen.clear()
+    seen.update(rc=rc, make_apk=make_apk)
+    if os.path.exists(d.apk_path(app)):
+        os.remove(d.apk_path(app))
+    keep = (d._flutter_app_dir, d.subprocess.run)
+    d._flutter_app_dir, d.subprocess.run = (lambda: app), fake_run
+    o, code = io.StringIO(), 0
+    try:
+        with contextlib.redirect_stdout(o):
+            try:
+                d.cmd_apk(types.SimpleNamespace(domain=HOST, token=token, apex=apex))
+            except SystemExit as e:
+                code = e.code
+    finally:
+        d._flutter_app_dir, d.subprocess.run = keep
+    return plain(o.getvalue()), code
+
+
+o, code = apk()
+check("built in the app's folder, in the app flake's .#android shell: a debug build of the nightly flavor",
+      seen.get("cwd") == app and seen.get("argv", [])[:10] == ["nix", "develop", ".#android", "-c", "flutter", "build", "apk", "--debug", "--flavor", "nightly"],
+      seen.get("argv"))
+check("the values reach Flutter in a file: the address, apex, the token", seen.get("defines") == {"HTTPS_DOMAIN": HOST, "API_TOKEN": TOKEN, "HTTPS_APEX": "1"},
+      seen.get("defines"))
+check("…a file only you can read", seen.get("mode") == 0o600, oct(seen.get("mode") or 0))
+check("…that is gone afterwards, with the build's own temporary folder", seen.get("dfile") and not os.path.exists(seen["dfile"])
+      and not os.path.exists(os.path.dirname(seen["dfile"])) and seen["env"].get("TMPDIR") == os.path.dirname(seen["dfile"]))
+check("the token is on no command line and not printed", all(TOKEN not in a for a in seen.get("argv", [])) and TOKEN not in o)
+check("it says where the .apk is and how to put it on the phone (adb install, or copy and open)",
+      code == 0 and d.apk_path(app) in o and f"adb install -r {d.apk_path(app)}" in o and "copy the file to the phone" in o, o[-500:])
+check("…that it installs next to a SelfPrivacy app from a store, and that it carries the token", "next to a SelfPrivacy app from a store" in o and "your own phone only" in o)
+o, code = apk(apex=False)
+check("--no-apex: no HTTPS_APEX in the values", seen.get("defines") == {"HTTPS_DOMAIN": HOST, "API_TOKEN": TOKEN}, seen.get("defines"))
+o, code = apk(rc=1, make_apk=False)
+check("a build that fails: exit not 0, said so, the values' file gone anyway", code not in (0, None) and "no .apk was built" in str(code)
+      and not os.path.exists(seen.get("dfile") or "/nonexistent"), str(code))
+o, code = apk(make_apk=False)
+check("a build that says ok but left no new .apk: not taken for one", code not in (0, None) and "no .apk was built" in str(code), str(code))
+o, code = apk(token="  ")
+check("an empty --token (the SSH read failed): refused before anything is built", "--token is empty" in str(code) and not seen.get("argv"), str(code))
+check("the flavor's app id is its own: org.selfprivacy.app.nightly, not the store's (the app's android/app/build.gradle)",
+      d.APK_FLAVOR == "nightly")
+
+import shutil
+shutil.rmtree(tmp, ignore_errors=True)
+shutil.rmtree(app, ignore_errors=True)
+print("\nALL PASS" if ok else "\nSOME CHECKS FAILED")
+sys.exit(0 if ok else 1)

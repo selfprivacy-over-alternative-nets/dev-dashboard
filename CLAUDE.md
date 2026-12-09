@@ -119,6 +119,7 @@ The look at Tailscale and the Tailscale route (req 198), without the internet, a
 tools/test_ts_check.py ./dash` and `bash tools/test_ts_reach.sh` (the real `add-cloudflare.sh --method tailscale` against a stand-in
 server); for real it only looks: `python3 tools/ts_check.py --fresh`. Every key in a test is made up, and put together from two halves so that the scan below stays quiet.
 The app's Linux build dir, shared by `./dash app` (the system Flutter) and the L3 run (the app flake's `.#linux` shell), is started clean when the other one configured it (req 199, req 180): `python3 tools/test_linux_build_dir.py ./dash`.
+The app's two commands at the end of a run that made a server reachable (`./dash app`, then `./dash apk` — the phone's .apk; req 201), without a server, Flutter, Nix or a phone: `python3 tools/test_app_at_end.py ./dash` (the step's side: `bash tools/test_ts_reach.sh`, section 4).
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
 answers, the IPv6 way out, the box's tunnel, every decision of the level check, no address in the record).
 

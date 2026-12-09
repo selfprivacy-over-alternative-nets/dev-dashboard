@@ -356,22 +356,30 @@ print_app_cmd(){ local host="$1" app tok k="${KEY/#$HOME/\~}"; app=$(_appdir)
   # The token is printed as a command that READS it over SSH, never as its value (it would land in the
   # terminal transcript and in a dash run log, which ./dash publish commits).
   tok=$(token_cmd "$k" "$IP")
-  # Lead with the `./dash app` command (works from anywhere; all args explicit) — that's the launcher.
-  msg ""; msg "${GR}Open the app from anywhere (run from your dev-dashboard checkout; the token is read from the box over SSH on its LAN — elsewhere paste it from your password manager):${X}"
-  msg "   ${B}./dash app --domain $host --token $tok --apex${X}"
-  if [ -n "$app" ]; then
-    msg "${GR}   …or directly, without ./dash (from the Flutter app dir):${X}"
-    msg "   ${B}cd $app && flutter run -d linux --dart-define=HTTPS_DOMAIN=$host --dart-define=HTTPS_APEX=1 --dart-define=API_TOKEN=$tok${X}"
+  if [ "${SP_APP_AT_END:-}" = 1 ]; then
+    # Run by dash: the app's commands (this computer, then the phone's .apk) are the last lines of the whole run, after the
+    # install's and this step's results (req 201) — dash takes this line, shows it nowhere and records it nowhere.
+    printf '[dash-app] host=%s apex=1 ip=%s key=%s\n' "$host" "$IP" "$k"
+  else
+    # Lead with the `./dash app` command (works from anywhere; all args explicit) — that's the launcher.
+    msg ""; msg "${GR}Open the app from anywhere (run from your dev-dashboard checkout; the token is read from the box over SSH on its LAN — elsewhere paste it from your password manager):${X}"
+    msg "   ${B}./dash app --domain $host --apex --token $tok${X}"
+    if [ -n "$app" ]; then
+      msg "${GR}   …or directly, without ./dash (from the Flutter app dir):${X}"
+      msg "   ${B}cd $app && flutter run -d linux --dart-define=HTTPS_DOMAIN=$host --dart-define=HTTPS_APEX=1 --dart-define=API_TOKEN=$tok${X}"
+    fi
+    msg "${GR}Build the app for an Android phone (an .apk that talks to the same server; it says how to put it on the phone):${X}"
+    msg "   ${B}./dash apk --domain $host --apex --token $tok${X}"
   fi
   # The matching matrix row = the setup diagram's Reach (+ Name) for this method (tools/net_lib.sh reach_args).
-  local cfn=0; [ "$CF_MODE" = named ] && cfn=1
+  local cfn=0 where=above; [ "$CF_MODE" = named ] && cfn=1; [ "${SP_APP_AT_END:-}" = 1 ] && where="at the end of this run"
   if ! reach_in_diagram "$METHOD"; then
-    msg "${GR}($METHOD has no view in the setup diagram, so no test-matrix row — use the ./dash app command above.)${X}"
+    msg "${GR}($METHOD has no view in the setup diagram, so no test-matrix row — use the ./dash app command $where.)${X}"
   elif reach_l3_wired "$METHOD" "$cfn"; then
     msg "${GR}Integration test:${X}"
     msg "   ${B}./dash run L3.connect.desktop --on $SETUP $(reach_args "$METHOD" "$cfn" "$DOMAIN") --ip $IP --key $k --token $tok${X}"
   else
-    msg "${GR}Integration test: dash has no automated L3 over a one-hostname tunnel yet — drive the app with the ./dash app command above, then log it:${X}"
+    msg "${GR}Integration test: dash has no automated L3 over a one-hostname tunnel yet — drive the app with the ./dash app command $where, then log it:${X}"
     msg "   ${B}./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on $SETUP $(reach_args "$METHOD" "$cfn" "$DOMAIN") --ip $IP --key $k${X}"
   fi; }
 # WAIT until the box actually answers over the PUBLIC internet — "serving on the box" is not the same as

@@ -824,6 +824,39 @@ def found_marks(line):
     return dict(kv.split("=", 1) for kv in m.group(1).split() if "=" in kv) if m else None
 
 
+def app_marks(line):
+    """A make-reachable step names the address the app talks to as '[dash-app] host=… apex=1|0 ip=… key=…' (req 201); {key: value}
+    for such a line, else None. dash shows it nowhere and records it nowhere (a Tailscale name is your tailnet's): it is said once,
+    in the app's commands at the very end of the run (app_lines)."""
+    m = re.match(r"^\[dash-app\]\s+(.*)$", line.strip())
+    return dict(kv.split("=", 1) for kv in m.group(1).split() if "=" in kv) if m else None
+
+
+def token_read_cmd(key, ip):
+    """The command that reads the server's API token over SSH, as a $(…) to put after --token — the token itself is never printed
+    (it would land in the terminal's scrollback and in a run's log). The same text as token_cmd in tools/net_lib.sh."""
+    return (f'"$(ssh -i {key} -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null '
+            f'root@{ip} "python3 -c \'import json;print(json.load(open(\\"/etc/selfprivacy/secrets.json\\"))[\\"api\\"][\\"token\\"])\'")"')
+
+
+def app_lines(mark):
+    """The last lines of a run that made a server reachable (req 201): the command that opens the app on THIS computer, then the
+    one that builds the app for an Android phone (.apk) — both for the address the step named, with the token read over SSH."""
+    host, ip, key = mark.get("host"), mark.get("ip"), mark.get("key")
+    if not (host and ip and key):
+        return []
+    apex = "--apex" if mark.get("apex", "1") == "1" else "--no-apex"
+    tok = token_read_cmd(key, ip)
+    return ["",
+            f"{BOLD}The SelfPrivacy app, for the server you just installed{OFF} (https://{host}) — run these from this folder:",
+            f"  {BOLD}1.{OFF} open it on this computer:",
+            f"     ./dash app --domain {host} {apex} --token {tok}",
+            f"  {BOLD}2.{OFF} build it for an Android phone (an .apk; the command says how to put it on the phone):",
+            f"     ./dash apk --domain {host} {apex} --token {tok}",
+            f"{GREY}  Both read the server's API token over SSH, so run them on the network the server is on; elsewhere put the token from"
+            f" your password manager after --token. The .apk carries that token: put it on your own phone only.{OFF}"]
+
+
 def full_install_cmd(ids, on, args, env):
     """The command with every value written out — printed before the run and stored with it (cmd_full), so the run can be
     repeated on any device from the record alone. Secrets are redacted."""
@@ -2743,6 +2776,8 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     out_lines = 0
     subst = False
     found = {}   # what the chain discovered for this run ('[dash-found] IP=… MAC=…' lines; req 190)
+    app_to = {}  # the address a make-reachable step named for the app ('[dash-app] host=…' lines; req 201) — never shown, never recorded
+    run_env["SP_APP_AT_END"] = "1"   # …and so the step leaves the app's commands to the end of the run (app_lines)
     with open(log_path, "w") as log:
         log.write(f"# {entry['id']}  net={net_tag} on={method_tag}\n# {_redact(cmd)}\n# ran as: {base['cmd_full']}\n# cwd {run_dir}\n# started {now_iso()}\n\n")
         log.flush()
@@ -2758,6 +2793,10 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                     _pl = _bar.log_line(_pm)
                     if _pl:
                         log.write(_pl)
+                    continue
+                _am = app_marks(line)
+                if _am:   # said at the end of the whole run, with the app's commands (req 201)
+                    app_to.update(_am)
                     continue
                 _bar.clear()
                 _bar.reset_log()
@@ -2808,6 +2847,8 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                          "screenshots": screenshots},
            **({"found": found} if found else {})}
     append_record(rec)
+    if app_to:
+        rec["_app"] = app_to   # after the record is written: for the end of this run only (req 201)
     col = {"pass": GREEN, "slow": AMBER, "fail": RED}.get(status, GREY)
     print(f"{col}{status}{OFF}  {entry['id']}  {fmt_dur(duration)}" + (f"  {RED}{err}{OFF}" if err else ""))
     if found:
@@ -3008,6 +3049,10 @@ def cmd_run(args):
     print(f"\n{BOLD}Done.{OFF} {ok}/{len(results)} pass" + (f", {refused} not run" if refused else "") +
           f". Data → {os.path.relpath(DATA, ROOT)}")
     print("View:  ./dash serve   Publish:  ./dash publish")
+    # req 201: a run that made a server reachable ends with the app's commands — this computer first, then the phone's .apk
+    _app = next((r["_app"] for r in reversed(results) if r.get("_app") and r["status"] in ("pass", "slow")), None)
+    for _l in app_lines(_app or {}):
+        print(_l)
     # non-zero when anything was refused or did not complete, so `./dash run a && ./dash run b` stops there
     if refused or any(r["status"] not in ("pass", "slow") for r in results):
         sys.exit(1)
@@ -3320,6 +3365,58 @@ def cmd_app(args):
     print(f"{GREEN}launching the app → {BOLD}https://{args.domain}{OFF}{GREEN} (apex={args.apex}) — reachable from anywhere{OFF}")
     print(f"{GREY}  cd {appdir} && {' '.join(cmd[:5])} … (token hidden){OFF}")
     subprocess.run(cmd, cwd=appdir)
+
+
+# req 201: the phone's app. Flavor `nightly` = app id org.selfprivacy.app.nightly, so it installs next to SelfPrivacy's own app from a
+# store (Google Play: org.selfprivacy.app = the `production` flavor; F-Droid: pro.kherel.selfprivacy = `fdroid`) — a phone refuses a
+# second app with a store app's id but another signature.
+APK_FLAVOR = "nightly"
+
+
+def apk_path(appdir):
+    return os.path.join(appdir, "build", "app", "outputs", "flutter-apk", f"app-{APK_FLAVOR}-debug.apk")
+
+
+def cmd_apk(args):
+    """Build the SelfPrivacy app for an Android phone — an .apk that talks to the box's PUBLIC url, as `./dash app` does on this
+    computer (req 201). Every argument is EXPLICIT and REQUIRED, as for `./dash app`. Built in the app flake's `.#android` shell (its
+    pinned Flutter, JDK 21 and Android SDK) as a DEBUG build: the app sets itself up from the values it was built with only in a debug
+    build (lib/main.dart, kDebugMode). The values reach Flutter in a file only you can read — never on a command line — which is
+    removed afterwards; the .apk itself carries them, the token too."""
+    if not (args.token or "").strip():
+        sys.exit(f"{RED}--token is empty{OFF} — e.g. the $(ssh … secrets.json …) read failed (off the box's LAN?). "
+                 f"Pass the box's API token from your password manager.")
+    appdir = _flutter_app_dir()
+    if not appdir:
+        sys.exit(f"{RED}SelfPrivacy Flutter app not found locally (no selfprivacy.org.app/pubspec.yaml). Clone it first.{OFF}")
+    # its own folder on disk for this build's temporary files (/tmp is in memory here, and nix develop leaves a lot there)
+    work = os.path.join(os.path.expanduser("~/.cache/sp-apk"), str(os.getpid()))
+    os.makedirs(work, exist_ok=True)
+    defines = os.path.join(work, "app-defines.json")
+    with os.fdopen(os.open(defines, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump({"HTTPS_DOMAIN": args.domain, "API_TOKEN": args.token.strip(), **({"HTTPS_APEX": "1"} if args.apex else {})}, f)
+    apk = apk_path(appdir)
+    cmd = ["nix", "develop", ".#android", "-c", "flutter", "build", "apk", "--debug", "--flavor", APK_FLAVOR,
+           f"--dart-define-from-file={defines}"]
+    print(f"{GREEN}building the app for an Android phone → {BOLD}https://{args.domain}{OFF}{GREEN} (apex={args.apex}){OFF}")
+    print(f"{GREY}  cd {appdir} && {' '.join(cmd[:10])} --dart-define-from-file=<a file only you can read, removed afterwards>")
+    print(f"  (the first build fetches Gradle's parts: ten minutes or more; later ones take a minute or two){OFF}")
+    start = time.time()
+    sys.stdout.flush()   # these lines before Flutter's, also when the output goes to a file or a pipe
+    try:
+        code = subprocess.run(cmd, cwd=appdir, env={**os.environ, "TMPDIR": work, "FLUTTER_SUPPRESS_ANALYTICS": "true"}).returncode
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if code != 0 or not os.path.isfile(apk) or os.path.getmtime(apk) < start:
+        sys.exit(f"{RED}no .apk was built{OFF} (flutter build apk: exit {code}) — the lines above say why.")
+    print(f"\n{GREEN}✓ the .apk:{OFF} {BOLD}{apk}{OFF} ({os.path.getsize(apk) // 1_000_000} MB)")
+    print("Put it on the phone, either way:")
+    print(f"  a. with a USB cable, USB debugging on (the phone's Settings → About phone → tap Build number seven times → Developer"
+          f" options → USB debugging):\n       adb install -r {apk}" +
+          ("" if shutil.which("adb") else f"\n     {GREY}(no adb on this computer yet: sudo apt install adb){OFF}"))
+    print("  b. or copy the file to the phone and open it there; Android asks once to allow installing apps from where you opened it.")
+    print(f"{GREY}It shows as SelfPrivacy with the nightly icon, next to a SelfPrivacy app from a store, and connects to https://{args.domain}"
+          f" when it first starts. The .apk carries the server's API token: put it on your own phone only.{OFF}")
 
 
 def cmd_serve(args):
@@ -4817,6 +4914,13 @@ def main():
     apx.add_argument("--apex", dest="apex", action="store_true", help="app talks to the apex host (single-hostname tunnel: tailscale/cloudflare-quick/ngrok/pinggy/localtunnel)")
     apx.add_argument("--no-apex", dest="apex", action="store_false", help="app talks to api.<domain> (full real-domain stack)")
     ap.set_defaults(fn=cmd_app)
+    apkp = sub.add_parser("apk", help="build the app for an Android phone (.apk) that talks to the box's PUBLIC url (req 201); ALL args explicit+required")
+    apkp.add_argument("--domain", required=True, help="the box's public host, as for ./dash app")
+    apkp.add_argument("--token", required=True, help="the box API token (full value — the .apk carries it: your own phone only)")
+    apkpx = apkp.add_mutually_exclusive_group(required=True)
+    apkpx.add_argument("--apex", dest="apex", action="store_true", help="app talks to the host as given (as for ./dash app)")
+    apkpx.add_argument("--no-apex", dest="apex", action="store_false", help="app talks to api.<domain>")
+    apkp.set_defaults(fn=cmd_apk)
 
     s = sub.add_parser("serve")
     s.add_argument("port", nargs="?", type=int, default=8099)

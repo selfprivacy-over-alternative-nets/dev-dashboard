@@ -1463,3 +1463,39 @@
      of the deny list. **NOT verified:** an `L3 https` run with the variable set, a cable install with `PIN_IP` given.
      *What stays outside git:* GitHub keeps the old commits reachable by ID (and in its pull-request refs) until its
      support purges them; old Actions logs; forks and clones made before.
+201. **A USB install that makes the server reachable ENDS with the app's two commands: open it on this computer, then build it for an Android phone (.apk) — both for the server just installed.**
+   - **Asked 2026-12-09**: "Ensure the command to run the flutter app (on this ubuntu device) such that it connects to the usb
+     (cloudflare or tailscale) setup that was just installed is given at the end of the installation. Follow it with the command to
+     build the .apk file that can be installed on a phone to also make that selfprivacy app connect to the same server that was
+     just installed."
+   - **What was wrong.** The `./dash app …` line came from the make-reachable step (`tools/add-cloudflare.sh` `print_app_cmd`), in the
+     middle of the run's output: the step's integration-test line, its result, `Done.` and the View line followed it. There was no
+     command for a phone at all.
+   - **Built.** Run by dash (`SP_APP_AT_END=1`), the step names the app's address in one line for dash — `[dash-app] host=… apex=1
+     ip=… key=…` — instead of printing the commands; dash takes that line (`app_marks`), shows it nowhere and writes it in no log
+     or record (a Tailscale name is your tailnet's), and when that step passed, the run's LAST lines are (`app_lines`): **1.**
+     `./dash app --domain <host> --apex --token "$(ssh … secrets.json …)"` — this computer; **2.** `./dash apk --domain <host> --apex
+     --token "$(ssh …)"` — a phone. The token is read over SSH as before (`token_read_cmd` = `token_cmd` in `tools/net_lib.sh`, word
+     for word), never printed. The same for the Cloudflare route with your own domain (`api.<domain>`) and the Tailscale route (the
+     Funnel name), on an install line and on the make-reachable step run alone. Run by hand, the step prints both commands itself.
+   - **`./dash apk --domain … --token … --apex|--no-apex`** (every argument required, as for `./dash app`): builds the app in the app
+     flake's `.#android` shell (its pinned Flutter, JDK 21, Android SDK) — `flutter build apk --debug --flavor nightly`. A **debug**
+     build because the app sets itself up from the values it was built with only in a debug build (`lib/main.dart`, `kDebugMode`).
+     Flavor **nightly** because its app id (`org.selfprivacy.app.nightly`) is its own: `production` is Google Play's
+     `org.selfprivacy.app` and `fdroid` F-Droid's `pro.kherel.selfprivacy` — a phone with the store's app refuses an app with the
+     same id and another signature. The values reach Flutter in a file only you can read (`--dart-define-from-file`, mode 600,
+     never on a command line), in a temporary folder of the build on disk (`~/.cache/sp-apk/<pid>`, not the in-memory /tmp), both
+     removed afterwards. It then says where the .apk is and how to put it on the phone: `adb install -r <apk>` over a USB cable
+     with USB debugging on, or copy the file to the phone and open it. **The .apk carries the server's API token**: your own
+     phone only — said by the run's end and by `./dash apk`.
+   - **Tests.** `python3 tools/test_app_at_end.py ./dash` (no server, Flutter, Nix or phone: the line for dash read; the commands,
+     this computer's then the phone's, the token read word for word as the step's; the REAL step relay with a stand-in step — the
+     line shown nowhere, in no log, in no record, handed on; the run's end — after `Done.` and the View line, only when the route
+     passed; `./dash apk` with Flutter stood in for — the `.#android` shell, debug, nightly, the values' file 600 and gone, a failed
+     build or no new .apk is no .apk, an empty token refused) and `bash tools/test_ts_reach.sh` section 4 (the real
+     `add-cloudflare.sh` against a stand-in server: by hand it prints both commands, run by dash only the line for dash and where
+     the commands are). **Tried 2026-12-09, for real:** `./dash apk`'s own code with made-up values (`api.example.org`, a made-up
+     token): `assembleNightlyDebug` in 55 s (Gradle's parts already fetched), a 174 MB .apk, `org.selfprivacy.app.nightly`
+     `nightly-35`, Android 7 (SDK 24) and up; the address and the token are in the app's code (`kernel_blob.bin`), so it sets itself
+     up; the app's checkout stayed clean; the values' file and the build's folder were gone. **NOT verified:** the .apk on a phone,
+     and a whole USB install line ending with the two commands (no install was run for this requirement).
