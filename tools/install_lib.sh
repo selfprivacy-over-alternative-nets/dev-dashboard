@@ -34,6 +34,9 @@
 sp_xorriso(){ if command -v xorriso >/dev/null 2>&1; then xorriso "$@"; else nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#xorriso -c xorriso "$@"; fi; }
 
 sp_iso_has(){ sp_xorriso -indev "$1" -find "$2" 2>/dev/null | grep -qF "$2"; }   # <iso> <path in it>
+sp_image_lacks(){   # <iso> <path>…: of these files of the image's flake (/selfprivacy-config/<path>), the ones it does NOT carry, one a line
+  local iso="$1" p; shift
+  for p in "$@"; do sp_iso_has "$iso" "/selfprivacy-config/$p" || echo "$p"; done; }
 
 sp_remaster_iso(){   # the image from the public repo + this install's public key = the stick's image: the live installer and the
   local in="$1" pub="$2" out="$3" kv maps=()   # installed server trust only that key (backend/nixos/sp-install-key.nix reads

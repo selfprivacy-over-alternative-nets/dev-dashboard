@@ -1412,7 +1412,8 @@
    anything against a real tailnet or a real server — no install was run with this line, no key was used, and the app's answer
    when logged in (MagicDNS, HTTPS, Funnel, the machines) was read from made-up answers only. *Limits that stay:* the tailnet's
    settings are seen beforehand only where the Tailscale app runs on this computer; `tailscaled-sp` on the server is started
-   from `/run` and is gone after a restart of the server (as before this requirement).
+   from `/run` and is gone after a restart of the server (as before this requirement; *changed by req 203*: a service of the installed
+   system, which starts with the server).
 199. **`./dash app` starts the app from a Linux build dir configured with this computer's compiler — like the L3 run does with its shell's (req 180).**
    - **Hit 2026-12-08**, right after a USB install with `--reach cloudflare --name buy` passed: the `./dash app …` line that
      install printed stopped before the app built — `CMake Error in …/flutter_secure_storage_linux/linux/CMakeLists.txt:
@@ -1560,3 +1561,43 @@
    against it), `python3 tools/test_install_args.py ./dash`, `python3 tools/test_ts_check.py ./dash`, `bash
    tools/test_ts_reach.sh`. **NOT verified:** anything against Tailscale's real API — no token was made or used for this
    requirement; the API's answers in the test are written after Tailscale's API docs (read 2026-12-09), not recorded.
+203. **The Tailscale route survives a restart of the server: Tailscale is a service of the installed system, like the Cloudflare tunnel.**
+   - **Asked 2026-12-09**, after the user held the server's power button, started it again and the app no longer connected
+     (`HandshakeException: Connection terminated during handshake`, every 10 s): "I think that is indeed true and causing
+     problems. Fix it." — about `selfprivacy-private/feedback/answers1.md`'s *reboot* row ("Tailscale ❌ its service is in
+     `/run`, emptied at boot"). Then, on a first fix that kept the unit in another writable folder so that existing servers
+     would keep it: "the backend is thrown away continuously … just use it to fix the installation methods" — every server
+     is a fresh install (req 159), so the fix belongs in what an install puts on the server, not in a server that exists.
+   - **What was wrong** (seen on the server after that start): `tools/add-cloudflare.sh` installed `nixpkgs#tailscale` into
+     root's nix profile (unpinned) and wrote a unit `tailscaled-sp` of its own into `/run/systemd/system` (NixOS's
+     `/etc/systemd/system` is read-only). `/run` is emptied at every start: the unit was gone, while the server's identity
+     and its Funnel setting were still in `/var/lib/tailscale/tailscaled.state`.
+   - **Built.**
+     - **The installed system has the service** — the backend's `nixos/sp-tailscale.nix`, in `nixosConfigurations.selfprivacy-https`
+       next to `sp-box.nix`: `selfprivacy-tailscaled` (tailscaled in userspace networking, state in `/var/lib/tailscale`,
+       socket `/run/tailscale/tailscaled.sock`, `Restart=always`), wanted by `multi-user.target`, started only where
+       `/etc/selfprivacy/tailscale` exists — like `selfprivacy-cloudflared` and its token file. The `tailscale` command is
+       the system's: the version the image's flake pins (1.90.9 on nixos-25.11), no install on the server.
+     - **The step switches it on**: it writes `/etc/selfprivacy/tailscale` (no key in it), starts the service, joins as
+       before (the one-time key over SSH, req 198/202) and says "a service of its system, which starts whenever the server
+       starts". A server without the service (installed from an image before this): stopped at once — install again from
+       a stick made now.
+     - **The image is looked at before the stick is written**: the catalog's `reach.tailscale` lists `"image_needs":
+       ["nixos/sp-tailscale.nix"]`; on an install line dash hands it to the chain (`SP_IMAGE_NEEDS`, `SP_IMAGE_NEEDS_FOR`),
+       which refuses an image that lacks it (`sp_image_lacks` in `tools/install_lib.sh`), next to its self-installer check
+       — not a 30-minute install that fails at its last step.
+   - **A change in the backend reaches a stick only once it is on the public repo's `main`** (the image is built from
+     `github:…?dir=backend`): until then a Tailscale install line is refused before the stick is written.
+   - *Changed by this:* req 198's reason for keeping the auth key off the stick ("the server's system has no Tailscale service
+     of its own") no longer holds; the key still goes over SSH, where the step sees the name the server got and Funnel come up.
+   Code: backend `nixos/sp-tailscale.nix` (new), `flake.nix`; dev-dashboard `tools/add-cloudflare.sh` (the Tailscale route),
+   `catalog.json`, `dash` (`SP_IMAGE_NEEDS`), `tools/e2e_install_usb.sh`, `tools/install_lib.sh`. Tests: `bash
+   tools/test_ts_reach.sh` (the system's service switched on, nothing installed, no unit in `/run`, the system's `tailscale`,
+   no key in the file; a server from an older image stopped; the stand-in server refuses `nix`, which would install on this
+   computer), `python3 tools/test_install_args.py ./dash` (the chain told what the image must carry on a Tailscale line,
+   not on a Cloudflare one), `bash tools/test_sp_install.sh` (`sp_image_lacks`), `bash tools/test_ts_reboot_vm.sh --flake
+   <backend dir>` (a NixOS VM with the backend's module on the server's nixpkgs: off without the route's file; switched on;
+   on through `switch-to-configuration`; back by itself after a restart and after a hard power-off; off again without the
+   file — passed 2026-12-10); the whole `selfprivacy-https` system evaluates with it. **NOT verified:** a real install with
+   it (it needs the backend on the public `main` first) — the test that counts is a fresh install, the app, a restart, the
+   app again (req 159).

@@ -289,6 +289,8 @@ try:
     check("one command runs the install, then reach.cloudflare-buy", (i_id, r_id) == ("install.usb-0a", "reach.cloudflare-buy"), str([c[0] for c in calls_run]))
     check("…the install without --reach (it is the next run's) and without the guided finish (the route does its part)", i_k.get("reach") is None and i_k.get("finish") is False, str(i_k))
     check("…the install's chain gets the tunnel token: the stick carries it to the server (req 193)", f"CF_TUNNEL_TOKEN={FAKE}" in (i_k.get("extra_env") or []), str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
+    check("…and no list of what the image must carry: this route needs nothing of the installed system (req 203)",
+          not any(kv.startswith("SP_IMAGE_NEEDS") for kv in i_k.get("extra_env") or []), str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
     check("…and dash says so, without the token", "the stick carries CF_TUNNEL_TOKEN to the server" in o, o[:400])
     check("…the route runs on the server the chain found, with the install's key, the domain and the token",
           r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and f"CF_TUNNEL_TOKEN={FAKE}" in r_k.get("extra_env", []), str(r_k))
@@ -712,6 +714,9 @@ try:
           TS_SETUPS == [("reach.tailscale", True, True, [], 1)], str(TS_SETUPS))
     check("…the install's chain gets neither the token nor the key: neither is put on the stick", not any("TAILSCALE" in kv or TSK in kv or TOK in kv for kv in i_k.get("extra_env") or []),
           str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
+    check("…the chain is told what the image must carry for this route — the Tailscale service that starts with the server — and looks before it writes the stick (req 203)",
+          "SP_IMAGE_NEEDS=nixos/sp-tailscale.nix" in (i_k.get("extra_env") or []) and "SP_IMAGE_NEEDS_FOR=reach.tailscale" in (i_k.get("extra_env") or []),
+          str([kv for kv in i_k.get("extra_env") or [] if kv.startswith("SP_IMAGE")]))
     check("…and dash says so: the key stays in this run's memory, the window is to be kept open — and never that the stick carries it",
           "TAILSCALE_AUTHKEY is not put on the stick" in o and "keep this window open" in o and "the stick carries" not in o, o[:900])
     check("…the install without --reach (it is the next run's) and without the guided finish", i_k.get("reach") is None and i_k.get("finish") is False, str(i_k.get("reach")))

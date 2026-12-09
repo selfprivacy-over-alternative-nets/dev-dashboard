@@ -41,6 +41,12 @@ if mkstick "$T/a" "$T/small.iso" && sp_xorriso -indev "$T/a/keyed.iso" -osirrox 
   ok "re-mastering puts the key, the domain, the disk rule, the never-erase list and the credentials' names into /sp"
 else fail "re-master with name=file"; fi
 if sp_iso_has "$T/a/keyed.iso" /sp/domain && ! sp_iso_has "$T/a/keyed.iso" /sp/nope; then ok "sp_iso_has: a file that is there, and one that is not"; else fail "sp_iso_has"; fi
+# req 203: what the route after the install needs of the installed system — an image from an older backend lacks it (refused before the stick is written)
+sp_xorriso -outdev "$T/img-old.iso" -map "$T/f" /selfprivacy-config/nixos/sp-box.nix >/dev/null 2>&1
+sp_xorriso -outdev "$T/img-new.iso" -map "$T/f" /selfprivacy-config/nixos/sp-box.nix -map "$T/f" /selfprivacy-config/nixos/sp-tailscale.nix >/dev/null 2>&1
+if [ "$(sp_image_lacks "$T/img-old.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)" = nixos/sp-tailscale.nix ] && [ -z "$(sp_image_lacks "$T/img-new.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)" ]; then
+  ok "sp_image_lacks: an image without the Tailscale service's module is named as lacking it; one with it lacks nothing (req 203)"
+else fail "sp_image_lacks: old=[$(sp_image_lacks "$T/img-old.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)] new=[$(sp_image_lacks "$T/img-new.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)]"; fi
 if sp_remaster_iso "$T/small.iso" "$T/a/key.pub" "$T/x.iso" "domain=$T/missing" >/dev/null 2>&1; then fail "a missing file should fail the re-master"; else ok "re-mastering refuses a file that is not there"; fi
 
 # ── 2. the block after the image: written here, read by the stick's installer ────────────────────────────────────────────────

@@ -509,17 +509,26 @@ case "$METHOD" in
   tailscale)
     # Tailscale Funnel: FREE, STABLE https://<host>.<tailnet>.ts.net with a valid cert, outbound (no
     # port-forward, CGNAT-proof). tailscaled runs in USERSPACE networking (no kernel TUN needed).
-    TS=$(ensure_on_box tailscale tailscale 0) || exit 1
-    TSD="$(dirname "$TS")/tailscaled"; SOCK=/run/tailscale/tailscaled.sock
-    box "mkdir -p /var/lib/tailscale /run/tailscale"
-    install_service tailscaled-sp "$TSD --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=$SOCK"
+    # req 203: tailscaled is a service of the installed system — the backend's nixos/sp-tailscale.nix, like the Cloudflare
+    # tunnel's — so it starts whenever the server starts (a unit of this step's own lived in /run, which every start empties).
+    # This step switches it on (/etc/selfprivacy/tailscale) and joins the tailnet; `tailscale` is the system's, pinned.
+    TS=/run/current-system/sw/bin/tailscale; SOCK=/run/tailscale/tailscaled.sock
+    if ! box "systemctl cat selfprivacy-tailscaled.service >/dev/null 2>&1"; then
+      msg "${R}This server's system has no Tailscale service (selfprivacy-tailscaled): it was installed from an image made before req 203.${X}"
+      msg "  Install it again from a stick made now — the same line: that image has the service, and it starts with the server."
+      exit 1
+    fi
+    box "mkdir -p /etc/selfprivacy && echo 'the Tailscale route: selfprivacy-tailscaled starts with the server (dev-dashboard req 203)' > /etc/selfprivacy/tailscale && systemctl start selfprivacy-tailscaled.service"
+    if box "systemctl is-active --quiet selfprivacy-tailscaled.service"; then
+      msg "${G}✓ Tailscale runs on the server: a service of its system, which starts whenever the server starts.${X}"
+    else msg "${R}Tailscale's service did not start on the server — ssh root@$IP journalctl -u selfprivacy-tailscaled${X}"; fail_later "selfprivacy-tailscaled not active"; fi
     for _ in $(seq 1 12); do box "test -S $SOCK" && break; sleep 1; done
     # NB: `tailscale status --json` is PRETTY-printed — `"BackendState": "Running"` has a space after the
     # colon, so the matcher must allow optional whitespace (a naive `":"` regex silently never matches).
     ts_state(){ box "$TS --socket=$SOCK status --json 2>/dev/null" | sed -nE 's/.*"BackendState"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1; }
     # Authenticate ONLY if the box isn't already on the tailnet. Re-running the apply (e.g. to finish
-    # Funnel) must NOT log the box out or spawn a DUPLICATE node (selfprivacy-1, -2, …). install_service
-    # just (re)started tailscaled, so POLL a few seconds for it to reconnect and report its persisted
+    # Funnel) must NOT log the box out or spawn a DUPLICATE node (selfprivacy-1, -2, …). The service
+    # just started tailscaled, so POLL a few seconds for it to reconnect and report its persisted
     # session before deciding — a mid-reconnect 'Starting' would otherwise read as 'not joined' and we'd
     # ask for a key and register a new node. Break early on NeedsLogin (a genuinely logged-out box) so a
     # first-time install doesn't wait needlessly.
@@ -588,7 +597,7 @@ case "$METHOD" in
           msg "${R}✗ The box didn't come online on your tailnet${X} ${GR}(the key was not rejected, so it's not the key).${X}"
           msg "  ${GR}• Make sure the box has internet — it needs outbound HTTPS to controlplane.tailscale.com.${X}"
           msg "  ${GR}• Check you pasted the whole ${X}${B}tskey-auth-…${X}${GR} string (no cut-off).${X}"
-          msg "  ${GR}• See the real reason on the box: ${X}${GR}ssh root@$IP journalctl -u tailscaled-sp -n 20${X}"
+          msg "  ${GR}• See the real reason on the box: ${X}${GR}ssh root@$IP journalctl -u selfprivacy-tailscaled -n 20${X}"
         fi
         if [ "$INTERACTIVE" != 1 ]; then
           msg "${Y}Put the above right and run this step again — dash makes a NEW auth key for it (the install is not repeated).${X}"; exit 1

@@ -147,6 +147,17 @@ if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_h
   echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry them (the public repo's main)."
   exit 1
 fi
+# … and what the route after the install needs from the installed system (req 203: dash hands the catalog entry's `image_needs`
+# over as SP_IMAGE_NEEDS — for the Tailscale route the service that starts with the server)
+if [ -n "${SP_IMAGE_NEEDS:-}" ]; then
+  LACKS=$(sp_image_lacks "$ISO" ${SP_IMAGE_NEEDS//,/ })
+  if [ -n "$LACKS" ]; then
+    echo "   this installer image lacks what ${SP_IMAGE_NEEDS_FOR:-the route after the install} needs on the installed server: $(echo $LACKS)"
+    echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
+    exit 1
+  fi
+  echo "   the image carries what ${SP_IMAGE_NEEDS_FOR:-the route after the install} needs: ${SP_IMAGE_NEEDS//,/, }"
+fi
 SPD=$(mktemp -d "${TMPDIR:-/tmp}/sp-stick.XXXXXX"); trap 'rm -rf "$SPD"' EXIT   # what goes into /sp on the stick — no secret among it
 printf '%s\n' "$DOMAIN" > "$SPD/domain"
 printf '%s\n' "$TARGET_DISK" > "$SPD/disk"          # only | ask | a serial number: the stick decides by itself, nobody has to answer it

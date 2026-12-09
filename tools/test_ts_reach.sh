@@ -4,7 +4,8 @@
 # script sends "to the server" in a folder that plays the server's disk, with a stand-in `tailscale` whose answers each
 # case sets (a key it takes or rejects, a name that is taken, Funnel off, a tailnet that wants every machine approved).
 # Shown: the key never is on a command line (here or on the server) and its file is gone afterwards; every stop says
-# whether the next run needs a NEW key or none (req 202: dash makes that key itself, with your API access token).
+# whether the next run needs a NEW key or none (req 202: dash makes that key itself, with your API access token); Tailscale
+# runs as the installed system's own service, which starts with the server (req 203).
 #   bash tools/test_ts_reach.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +32,15 @@ EOF
 # ── the server: systemctl says yes; tailscale answers from the files a case wrote ─────────────────────────────────────────
 cat > "$T/srv/bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >> "$SRV/systemctl-argv"
+# `cat <unit>`: the system's own units are there — but a server installed from an image older than req 203 has no Tailscale service
+if [ "$1" = cat ] && [ "$(cat "$SRV/ts/image" 2>/dev/null)" = old ]; then exit 1; fi
 exit 0
+EOF
+cat > "$T/srv/bin/nix" <<'EOF'
+#!/usr/bin/env bash
+# the stand-in server runs its commands on THIS computer: an install there would land in your own nix profile
+echo "nix on the stand-in server: refused (it would install on this computer)" >&2; exit 1
 EOF
 cat > "$T/srv/tailscale" <<'EOF'
 #!/usr/bin/env bash
@@ -55,12 +64,13 @@ case " $* " in
   *" logout "*) echo NeedsLogin > "$S/state";;
 esac
 EOF
-chmod +x "$T/local/ssh" "$T/local/curl" "$T/srv/bin/systemctl" "$T/srv/tailscale"
+chmod +x "$T/local/ssh" "$T/local/curl" "$T/srv/bin/systemctl" "$T/srv/bin/nix" "$T/srv/tailscale"
 export SRV="$T/srv"
 
 server(){   # a freshly installed server; then the case's own settings: name=value …
-  rm -rf "$SRV/fs" "$SRV/ts" "$SRV/ssh-argv" "$SRV/ts-argv"; mkdir -p "$SRV/fs/root/.nix-profile/bin" "$SRV/fs/etc/selfprivacy" "$SRV/fs/etc/nixos" "$SRV/fs/run/systemd/system" "$SRV/fs/var/lib" "$SRV/ts"
-  cp "$SRV/tailscale" "$SRV/fs/root/.nix-profile/bin/tailscale"
+  rm -rf "$SRV/fs" "$SRV/ts" "$SRV/ssh-argv" "$SRV/ts-argv" "$SRV/systemctl-argv"
+  mkdir -p "$SRV/fs/run/current-system/sw/bin" "$SRV/fs/etc/selfprivacy" "$SRV/fs/etc/nixos" "$SRV/fs/run/systemd/system" "$SRV/fs/var/lib" "$SRV/ts"
+  cp "$SRV/tailscale" "$SRV/fs/run/current-system/sw/bin/tailscale"   # the system's (req 203: the image has Tailscale)
   echo '{"api": {"token": "not-a-real-token"}}' > "$SRV/fs/etc/selfprivacy/secrets.json"; echo '{"domain": "selfprivacy.box"}' > "$SRV/fs/etc/nixos/userdata.json"
   mkdir -p "$SRV/fs/run/tailscale"; python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$SRV/fs/run/tailscale/tailscaled.sock"
   echo NeedsLogin > "$SRV/ts/state"; echo selfprivacy > "$SRV/ts/name"; echo "$KEY_GOOD" > "$SRV/ts/good-key"; echo Running > "$SRV/ts/after-up"
@@ -78,6 +88,16 @@ nowhere "$KEY_GOOD"; check "the key is on no command line — not ssh's on this 
 grep -q -- '--auth-key=file:' "$SRV/ts-argv" && [ "$(cat "$SRV/ts/keyfile-mode")" = 600 ]; check "… it reached tailscale as a file only root reads" $? "$(cat "$SRV/ts/keyfile-mode" 2>/dev/null)"
 [ ! -e "$SRV/fs/run/tailscale/sp-authkey" ]; check "… and that file is gone again" $?
 grep -q 'https://selfprivacy.tail0000.ts.net' <<< "$OUT"; check "the address Tailscale gave is shown" $?
+[ -f "$SRV/fs/etc/selfprivacy/tailscale" ] && grep -qx 'start selfprivacy-tailscaled.service' "$SRV/systemctl-argv" && grep -q 'starts whenever the server starts' <<< "$OUT"
+check "req 203: the step switches on the system's own Tailscale service (/etc/selfprivacy/tailscale): it starts whenever the server starts" $?
+! grep -qE 'nix profile install|/run/systemd/system' "$SRV/ssh-argv" && [ -z "$(ls -A "$SRV/fs/run/systemd/system")" ]
+check "… nothing is installed on the server, and the step writes no unit of its own into /run (which every start empties)" $?
+grep -q '/run/current-system/sw/bin/tailscale' "$SRV/ssh-argv" && ! grep -q 'nix-profile' "$SRV/ssh-argv"; check "… the tailscale it uses is the system's, the version the image pins" $?
+! grep -q tskey "$SRV/fs/etc/selfprivacy/tailscale"; check "… and the file that switches it on holds no key" $?
+server image=old; step "$KEY_GOOD"
+[ "$RC" != 0 ] && grep -q 'installed from an image made before req 203' <<< "$OUT" && grep -q 'Install it again from a stick made now' <<< "$OUT" \
+  && [ ! -e "$SRV/fs/etc/selfprivacy/tailscale" ] && ! grep -q ' up ' "$SRV/ts-argv" 2>/dev/null
+check "a server from an image without that service: stopped at once — install again from a stick made now; nothing tried" $? "rc=$RC"
 
 echo "== 2. the key's question left blank"
 server; step ""

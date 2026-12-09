@@ -1064,7 +1064,10 @@
           "keepass": "Tailscale API access token"
         }
       ],
-      "api_setup": "tools/ts_api.py"
+      "api_setup": "tools/ts_api.py",
+      "image_needs": [
+        "nixos/sp-tailscale.nix"
+      ]
     },
     {
       "id": "reach.cloudflare-buy",

@@ -125,7 +125,9 @@ for real it only reads: `python3 tools/registrar_check.py --domain <YOUR_DOMAIN>
 `rdap` (the registry's database): without one it asks the real registry.
 The look at Tailscale and the Tailscale route (req 198), without the internet, a tailnet, the Tailscale app or a server: `python3
 tools/test_ts_check.py ./dash` and `bash tools/test_ts_reach.sh` (the real `add-cloudflare.sh --method tailscale` against a stand-in
-server); for real it only looks: `python3 tools/ts_check.py --fresh`. Tailscale's API (req 202), without the internet or a tailnet:
+server); for real it only looks: `python3 tools/ts_check.py --fresh`. Tailscale is a service of the installed system (req 203: the backend's
+`nixos/sp-tailscale.nix`, `selfprivacy-tailscaled`, switched on by `/etc/selfprivacy/tailscale` — never a unit in `/run`, which every start
+empties); that it starts with the server, in a NixOS VM: `bash tools/test_ts_reboot_vm.sh --flake <backend dir>` (KVM, a few minutes). Tailscale's API (req 202), without the internet or a tailnet:
 `python3 tools/test_ts_api.py ./dash` (a stand-in API; also dash's own `tailscale_setup`). Every key and token in a test is made up, and put together from two halves so that the scan below stays quiet.
 The app's Linux build dir, shared by `./dash app` (the system Flutter) and the L3 run (the app flake's `.#linux` shell), is started clean when the other one configured it (req 199, req 180): `python3 tools/test_linux_build_dir.py ./dash`.
 The app's two commands at the end of a run that made a server reachable (`./dash app`, then `./dash apk` — the phone's .apk; req 201), without a server, Flutter, Nix or a phone: `python3 tools/test_app_at_end.py ./dash` (the step's side: `bash tools/test_ts_reach.sh`, section 4).

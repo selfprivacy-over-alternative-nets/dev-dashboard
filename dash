@@ -3076,11 +3076,15 @@ def cmd_run(args):
             sys.exit(1)
         # req 193: nothing is typed on the server, so the STICK carries the route's secrets to it (the chain writes them into the
         # stick's block; the installer puts them on the server's disk and wipes them off the stick): the install's chain gets them.
-        # req 198: … all but a secret its catalog item marks `"stick": false` (the Tailscale auth key: the server's system has no
-        # Tailscale service of its own to give it to) — that one stays in this run's memory, for the step after the install.
+        # req 198: … all but a secret its catalog item marks `"stick": false` (the Tailscale auth key: the server joins once, after
+        # the install, over SSH, where the step sees the name it got and Funnel come up) — that one stays in this run's memory.
         _asked = {a["env"] for a in _then["entry"].get("asks") or []}
         _stick = {a["env"] for a in _then["entry"].get("asks") or [] if a.get("stick", True)}
         args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked] + [kv for kv in _then["env"] if kv.split("=", 1)[0] in _stick]
+        # req 203: what the route needs from the installed system (the Tailscale route: its service, which starts with the server)
+        # — the chain looks for it in the image before it writes the stick, instead of the route failing after the install
+        if _then["entry"].get("image_needs"):
+            args.env += [f"SP_IMAGE_NEEDS={','.join(_then['entry']['image_needs'])}", f"SP_IMAGE_NEEDS_FOR={_then['entry']['id']}"]
         if _stick:
             print(f"     the stick carries {', '.join(sorted(_stick))} to the server (the installer wipes it off the stick once the server has it)")
         _kept = sorted(k for k in ((_asked | set(SECRET_ENV)) - _stick) if _env_get(_then["env"], k))   # (req 202: and a key dash made)
