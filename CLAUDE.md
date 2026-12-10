@@ -69,6 +69,8 @@ checkout with the very same files correspond (`same_tree`); a server's stamp alw
 written at its install — changed since = the only refusal, `server-changed`), GitHub (what a new install would put on it now: Manager's
 `origin/main` lock — newer = a note) and this computer (Manager's / the API's checkout against GitHub — a note). For such a step those two
 checkouts are never a gate (`server_side`); the app's checkout of an L3 run is.
+**A new house (req 213):** the installed server asks for a wifi on its own screen when it has had no internet for 2 minutes — the one
+thing ever typed on it (Manager's `backend/nixos/sp-wifi-prompt.nix`; VM test `tools/test_wifi_prompt_vm.sh --flake <backend dir>`).
 **A route over Cloudflare with your own domain is looked at first (req 196):** `cloudflare_first` runs the catalog entry's `look_first`
 tool (`tools/cf_check.py --domain …`: it only reads what anyone can see — the registrar's nameservers, DNSSEC, each name's record at
 Cloudflare, public resolvers, Cloudflare's edge) before any question; exit 1 (something to put right) stops the run, 2 (resolvers not

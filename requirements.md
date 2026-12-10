@@ -2044,3 +2044,54 @@
    system / not readable, the same as GitHub, same files, behind / ahead / uncommitted, GitHub as last fetched, no GitHub, the
    printed lines, `server_side`, `entry_state` / `checks_first` of a step against a server, `github_side` on a real checkout with a
    local "origin").
+
+213. **A new house: when the server cannot get online by itself, its screen asks for a wifi — the one thing ever typed on the server.**
+   - **Asked 2026-12-10**, after the user restarted their server in another place, without its wifi and without a cable: *"it
+     rebooted but does not ask what the wifi is … Can you ensure it does prompt that if it cannot find the network"* — the design of
+     answers1.md ("Wifi in a new house"; next_steps1.md B.1). The exception to req 193's rule (nothing typed on the target) is the
+     user's own, of 2026-12-09: the wifi, *"ONLY IF IT CANNOT FIND IT AUTOMATICALLY"*. It closes the table's `move-wifi` row.
+   - **Where:** the server's own configuration — Manager's `backend/nixos/sp-wifi-prompt.nix` and its script `sp-wifi-prompt.sh`,
+     imported by `sp-server.nix`, copied by the installer into `/etc/nixos/altnet/` (its `SERVER_MODULES`). Nothing of upstream's
+     changes, nothing on the stick, no dash step: a server installed from a stick built after this has it.
+   - **When:** `selfprivacy-online-watch` runs all the time. Online = a default route AND cache.nixos.org's port 443 answers a
+     connection (the place the server takes its software from: no request, no third party it does not use already; online, the
+     routes are looked at every 30 s, and the connection made again when they changed — a wifi gone — or after 10 minutes).
+     Without internet it asks NetworkManager to look for wifis every minute (a saved one is joined by itself as soon as it shows
+     up) and after **2 minutes** starts `selfprivacy-wifi-prompt` on tty1 in place of the login text (`chvt 1`; getty@tty1 comes
+     back when it ends).
+   - **The screen:** *SelfPrivacy has no internet.* — the cable in words (none / plugged in, getting an address / plugged in, but
+     no internet through it) and every saved wifi (not found / in range, but not joined / joined, but no internet through it); the
+     wifis in range by number, strongest first, with bars (`█`: the console's own font has it; no ✓ or ✗ there, so the words carry
+     the meaning, in colour) and *(no password)* for an open one; `0` a wifi not in the list (by its name: a hidden one); Enter
+     alone looks again. A number's password is asked *(the one on your router; nothing shows while you type)*, so it does not
+     contradict the console's *No password works here*, which now also says that the screen asks for a wifi after 2 minutes.
+   - **Joining:** nmcli makes the connection (it writes the wifi's name the way NetworkManager reads it), autoconnect off; the
+     password is then written into that connection's own file under `/etc/NetworkManager/system-connections/` (root only; spaces,
+     tabs and backslashes escaped as a key file wants them), as the installer writes the stick's wifi, and `nmcli connection load`
+     reads it — never on a command line, and **no secret agent**: after a wrong password NetworkManager asks an agent again for a
+     new one (`wifi_secrets_get_secrets` with *request new*, which `auth-retries` does not count), so an agent that knows the
+     password (`nmcli … passwd-file`) hands back the same wrong one until nmcli's wait runs out — the first VM runs showed *Timeout
+     expired (90 seconds)*, also with `auth-retries 1`; without an agent it gives up at once: *Secrets were required*. Joined:
+     autoconnect on, joined by itself after every start; an older saved connection of that wifi (an old password) is removed.
+     WPA2/WPA1 = wpa-psk, WPA3 only = sae, OWE, open; a company's wifi (802.1X) and WEP are refused in words. A wrong password:
+     *That password did not work for "X". Try again, or pick another number. (This screen reads the keyboard as a US one.)*, its
+     connection removed; no answer within a minute: *"X" did not let this server in within a minute (a wrong password, or too far
+     away?)*. Joined: *Connected to "X". It is saved …*, then *Online by wifi "X".* and the screen goes back to its normal text
+     after 10 seconds.
+   - **By itself:** the prompt looks at the network every 5 seconds while it waits for a number (a number half typed is kept): a
+     cable or a known wifi that works closes it — *Online by cable.* Ctrl-C does not end it. No wifi device: it says so and asks for
+     a cable. A prompt that ended for any other reason is started again by the watch within seconds. What it does goes to the
+     journal (`journalctl -u selfprivacy-wifi-prompt`), never a password and never onto the screen.
+   - **Not done:** the keyboard is read as a US one (the console's keymap: a password with characters that sit elsewhere on another
+     layout must be typed as on a US keyboard); a cable into a router without internet keeps the default route on the cable while a
+     wifi with internet is joined (NetworkManager prefers the cable) — the server then still counts as offline; the stick's install
+     itself asks nothing on the target (req 193).
+   Code: Manager `backend/nixos/sp-wifi-prompt.nix`, `backend/nixos/sp-wifi-prompt.sh`, `backend/nixos/sp-server.nix` (import, the
+   console's text), `backend/installer/sp-install.sh` (`SERVER_MODULES`). Tests: `bash tools/test_wifi_prompt_vm.sh --flake <backend
+   dir>` (a NixOS VM on the server's nixpkgs with simulated wifi — mac80211_hwsim, an access point in a network namespace of its own
+   with two wifis and a hidden one, DHCP, a stand-in "internet"; QEMU's own network card as a cable without internet; the stick's
+   wifi of the old house saved: the prompt after the set time and not before, the screen's words, a wrong password said and
+   nothing saved, refused within 75 s, a number typed slowly, the right password with spaces — saved 600 root, read back through
+   NetworkManager —, the password on no screen and in no journal, the prompt's own lines in the journal and not on the screen, the wifi gone and back — closed by itself —, a restart — joined by itself, no prompt —, `0` and a hidden wifi by its
+   name, an older connection removed, no wifi device); Manager's `bash backend/tests/server_layout.sh` (the installed layout carries
+   it: the watch on, 120 s, tty1).
