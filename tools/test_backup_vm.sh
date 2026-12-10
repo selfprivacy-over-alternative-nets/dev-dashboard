@@ -99,8 +99,8 @@ in pkgs.testers.runNixOSTest {
     master = f"SP_B2_API=http://b2:8787 B2_KEY_ID={m['keyId']} B2_APP_KEY={m['key']}"
     tool = "python3 -I /etc/sp-tools/b2_api.py"
 
-    def setup(fresh):
-        out = b2.succeed(f"{master} {tool} setup --domain example.org" + (" --fresh" if fresh else ""))
+    def setup():
+        out = b2.succeed(f"{master} {tool} setup --domain example.org")
         return json.loads(out.strip().splitlines()[-1])
 
     def mint(bucket):
@@ -118,7 +118,7 @@ in pkgs.testers.runNixOSTest {
                                     f"-d {body} http://127.0.0.1:5050/graphql"))["data"]
 
     # 1. this computer: the bucket made, server1's key
-    bucket = setup(True)
+    bucket = setup()
     assert bucket["made"] and not bucket["repo"], bucket
     key1 = mint(bucket)
 
@@ -138,7 +138,7 @@ in pkgs.testers.runNixOSTest {
     assert rc != 0 and "already backs up to" in out, "a second 'new' on the same bucket was not refused"
 
     # 3. server2, a new server for the same domain: the bucket found again, server1's backups joined
-    bucket2 = setup(True)
+    bucket2 = setup()
     assert bucket2["bucketId"] == bucket["bucketId"] and not bucket2["made"] and bucket2["repo"] and bucket2["snapshots"] == 1, bucket2
     key2 = mint(bucket2)
     rc, out = step("server2", bucket2, key2, "attach", "SP_BACKUP_SECRET=not-the-right-key-not-the-right-key")
