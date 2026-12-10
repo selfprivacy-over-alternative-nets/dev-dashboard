@@ -194,6 +194,8 @@ def check_https_lan(domain, ip, token, api_sub, port=443):
     else: warn("no --token given; skipping auth check")
 
 def check_onion(onion, token):
+    socks=os.environ.get("SP_TOR_SOCKS") or "127.0.0.1:9050"   # (the app's; another only for a test)
+    shost,sport=socks.rsplit(":",1)
     sec("1. required data present");
     if not onion: bad("missing --onion"); return
     ok(f"onion={onion}")
@@ -201,17 +203,20 @@ def check_onion(onion, token):
     (ok if re.fullmatch(r"[a-z2-7]{56}\.onion",onion) else bad)("onion is a valid v3 address")
     sec("3. Tor SOCKS available")
     try:
-        with socket.create_connection(("127.0.0.1",9050),timeout=4): ok("SOCKS 127.0.0.1:9050 up")
-    except OSError: bad("no Tor SOCKS on 9050 — start tor first"); return
+        with socket.create_connection((shost,int(sport)),timeout=4): ok(f"SOCKS {socks} up")
+    except OSError: bad(f"no Tor SOCKS on {socks} — start tor first"); return
     sec("4. reachable over Tor from anywhere")
-    code,body=curl(f"https://{onion}/api/version",socks="127.0.0.1:9050",insecure=True,timeout=60)
+    code,body=curl(f"https://{onion}/api/version",socks=socks,insecure=True,timeout=60)
     if code=="200" and '"version"' in body: ok(f"onion /api/version -> {body.strip()}")
     else: bad(f"onion not reachable (HTTP '{code}') — box offline or HS not published")
     sec("5. API token accepted over Tor")
     if token:
-        yes=graphql(f"https://{onion}","{api{devices{creationDate}}}",token=token,socks="127.0.0.1:9050",insecure=True)
-        try: (ok if (json.loads(yes).get("data",{}).get("api",{}) or {}).get("devices") is not None else bad)("token accepted over Tor")
-        except Exception as e: bad(f"token check: {e}")
+        no=graphql(f"https://{onion}","{api{devices{creationDate}}}",socks=socks,insecure=True)
+        yes=graphql(f"https://{onion}","{api{devices{creationDate}}}",token=token,socks=socks,insecure=True)
+        try:
+            (ok if "auth" in no.lower() else bad)("unauthenticated request rejected over Tor")
+            (ok if (json.loads(yes).get("data",{}).get("api",{}) or {}).get("devices") is not None else bad)("token accepted over Tor")
+        except Exception as e: bad(f"token check: {e} ({yes[:100]})")
     else: warn("no --token; skipping auth check")
 
 def main():

@@ -97,6 +97,8 @@ if [ -n "$ISO" ] && [ -f "$ISO" ]; then
     sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/installer/sp-install.sh && sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/nixos/sp-server.nix \
       && sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/server/flake.nix \
       && ok "real image: it carries the self-installer and the configuration for a real computer" || fail "real image: no installer/sp-install.sh, nixos/sp-server.nix or server/flake.nix in it (an older backend?)"
+    sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/nixos/sp-onion.nix \
+      && ok "real image: it carries the second way in, nixos/sp-onion.nix (req 209)" || fail "real image: no nixos/sp-onion.nix in it — its server would have no second way in (an older backend?)"
     if sp_xorriso -indev "$BIG/r/keyed.iso" -osirrox on -extract /selfprivacy-config/installer/sp-install.sh "$BIG/in-image.sh" >/dev/null 2>&1 && cmp -s "$BIG/in-image.sh" "$SPI"; then
       ok "real image: its sp-install.sh is the one tested here"; else echo "note  the image's sp-install.sh differs from $SPI (the image is older or newer than this checkout)"; fi
     blocktest "$BIG/r" "real image"

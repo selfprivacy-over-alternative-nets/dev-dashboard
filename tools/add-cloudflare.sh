@@ -29,6 +29,7 @@ set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/prompt_lib.sh"   # shared input validators (is_domain, …)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/net_lib.sh"      # box_global_ipv6 (routable-IPv6 autodetect)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cf_lib.sh"       # cf_settings: the look at Cloudflare and the registrar (req 196)
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/onion_lib.sh"    # sp_onion_way: the onion route — Tor, the second way in (req 209)
 
 PLAN=0; KEY=""; IP=""; METHOD=""; DOMAIN_KIND=""; DOMAIN=""; CF_MODE=""; NGROK_TOKEN=""
 CF_TUNNEL_TOKEN="${CF_TUNNEL_TOKEN:-}"   # req 192: the tunnel token comes in the environment (dash asks it hidden), never on a command line
@@ -754,10 +755,14 @@ EOF
     prove_public "api.${DOMAIN:-$BOX_DOMAIN}" "is TCP 443 forwarded to $LAN on the router, and does the A record point at ${PUB:-your public IP}?"
     print_app_cmd "api.${DOMAIN:-$BOX_DOMAIN}" ;;
   none)
-    msg "${GR}No public tunnel chosen — the box is reachable on the LAN and over its .onion only.${X}"
-    [ "$INTERACTIVE" = 1 ] || box "systemctl is-active --quiet tor && test -s /var/lib/tor/hidden_service/hostname" \
-      || fail_later "the box's Tor onion service is not up (tor inactive or no hostname)"
-    print_app_cmd "api.${DOMAIN:-$BOX_DOMAIN}" ;;
+    # req 209: every installed server is also an onion service (the backend's nixos/sp-onion.nix) — without a public tunnel that is
+    # its way in from anywhere: looked at on the server, then through Tor from this computer; the app's commands name the onion
+    msg "${GR}No public tunnel — the server is reachable on your home network, and from anywhere over Tor (its onion address).${X}"
+    sp_onion_way >&2; _orc=$?
+    case "$_orc" in
+      1) fail_later "the server's onion address does not answer (Tor)" ;;
+      3) msg "${Y}The onion could not be tried from this computer (no Tor here, or this network keeps Tor out) — try the app's onion command where Tor works.${X}" ;;
+    esac ;;
   *) msg "${R}--method must be cloudflare | tailscale | ipv6 | ngrok | pinggy | localtunnel | router | none${X}"; exit 2;;
 esac
 if [ -n "$APPLY_FAILED" ]; then say "4/4  NOT done ($METHOD): $APPLY_FAILED"; exit 1; fi

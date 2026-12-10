@@ -1022,20 +1022,34 @@ def token_read_cmd(key, ip):
 
 def app_lines(mark):
     """The last lines of a run that made a server reachable (req 201): the command that opens the app on THIS computer, then the
-    one that builds the app for an Android phone (.apk) — both for the address the step named, with the token read over SSH."""
-    host, ip, key = mark.get("host"), mark.get("ip"), mark.get("key")
-    if not (host and ip and key):
+    one that builds the app for an Android phone (.apk) — both for the address the step named, with the token read over SSH.
+    req 209: and the same two for the server's onion address (`onion=` — the second way in, Tor, which every install has), named
+    here and nowhere else in the run; for a server without a public route (`--reach onion`) they are the only ones."""
+    host, onion, ip, key = mark.get("host"), mark.get("onion"), mark.get("ip"), mark.get("key")
+    if not ((host or onion) and ip and key):
         return []
-    apex = "--apex" if mark.get("apex", "1") == "1" else "--no-apex"
     tok = token_read_cmd(key, ip)
-    return ["",
-            f"{BOLD}The SelfPrivacy app, for the server you just installed{OFF} (https://{host}) — run these from this folder:",
-            f"  {BOLD}1.{OFF} open it on this computer:",
-            f"     ./dash app --domain {host} {apex} --token {tok}",
-            f"  {BOLD}2.{OFF} build it for an Android phone (an .apk; the command says how to put it on the phone):",
-            f"     ./dash apk --domain {host} {apex} --token {tok}",
-            f"{GREY}  Both read the server's API token over SSH, so run them on the network the server is on; elsewhere put the token from"
-            f" your password manager after --token. The .apk carries that token: put it on your own phone only.{OFF}"]
+    out, n = [""], 0
+    if host:
+        apex = "--apex" if mark.get("apex", "1") == "1" else "--no-apex"
+        out += [f"{BOLD}The SelfPrivacy app, for the server you just installed{OFF} (https://{host}) — run these from this folder:",
+                f"  {BOLD}1.{OFF} open it on this computer:",
+                f"     ./dash app --domain {host} {apex} --token {tok}",
+                f"  {BOLD}2.{OFF} build it for an Android phone (an .apk; the command says how to put it on the phone):",
+                f"     ./dash apk --domain {host} {apex} --token {tok}"]
+        n = 2
+    if onion:
+        out += [(f"{BOLD}The second way in, over Tor{OFF} — this server's onion address is {BOLD}{onion}{OFF}" if host else
+                 f"{BOLD}The SelfPrivacy app, for the server you just installed — over Tor{OFF}: its onion address is {BOLD}{onion}{OFF}"),
+                f"  Keep that address with the server's other details (your password manager): it reaches the server from anywhere"
+                + (", also when the first way in does not." if host else "."),
+                f"  {BOLD}{n + 1}.{OFF} open the app with it on this computer (dash starts Tor here when it does not run):",
+                f"     ./dash app --domain {onion} --token {tok}",
+                f"  {BOLD}{n + 2}.{OFF} build it for an Android phone (the phone needs Orbot — Tor for Android — running):",
+                f"     ./dash apk --domain {onion} --token {tok}"]
+    out += [f"{GREY}  {'All' if host and onion else 'Both'} read the server's API token over SSH, so run them on the network the server is on;"
+            f" elsewhere put the token from your password manager after --token. The .apk carries that token: put it on your own phone only.{OFF}"]
+    return out
 
 
 def full_install_cmd(ids, on, args, env):
@@ -3660,7 +3674,9 @@ def cmd_run(args):
     if _then:   # req 192: the route, on the server the chain found by this install's key (its final address)
         _r0 = results[0] if results else None
         _rid, _ip = _then["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
-        if not (_r0 and _r0["status"] in ("pass", "slow")):
+        # (req 209: exit 5 = the chain installed and verified the server, and only the second way in, Tor, does not answer — the
+        # install is recorded as failed, and the route still runs: the second way in never stands in the way of the first)
+        if not (_r0 and (_r0["status"] in ("pass", "slow") or _r0.get("exit_code") == 5)):
             print(f"\n{AMBER}the install did not pass — {_rid} was not run.{OFF} Once the server is installed, make it reachable with "
                   f"(the secret is asked again):\n  {reach_cmd_full(_rid, args.on, '<BOX_LAN_IP>', _then['env'])}")
         elif not _ip:
@@ -3675,10 +3691,11 @@ def cmd_run(args):
     if _backup:   # req 205: the backups, on the server the chain found — whether or not the route after it passed
         _r0 = results[0] if results else None
         _bid, _ip = _backup["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
-        if not (_r0 and _r0["status"] in ("pass", "slow") and _ip):
+        # (req 209: also after exit 5 — the server is installed and verified, only its second way in, Tor, did not answer)
+        if not (_r0 and (_r0["status"] in ("pass", "slow") or _r0.get("exit_code") == 5) and _ip):
             print(f"\n{AMBER}the install did not pass — {_bid} was not run.{OFF} Once the server is installed, switch its backups on with "
                   f"(the Backblaze key is in your KeePass database now):\n  {backup_cmd_full(_bid, args.on, '<BOX_LAN_IP>', _backup['env'], args.keepass)}")
-            if _r0 and _r0["status"] in ("pass", "slow"):
+            if _r0 and (_r0["status"] in ("pass", "slow") or _r0.get("exit_code") == 5):
                 results.append(None)
             backblaze_after(_bid, None, kp=_kp)
         else:
@@ -3698,8 +3715,12 @@ def cmd_run(args):
           f". Data → {os.path.relpath(DATA, ROOT)}")
     print("View:  ./dash serve   Publish:  ./dash publish")
     # req 201: a run that made a server reachable ends with the app's commands — this computer first, then the phone's .apk
-    _app = next((r["_app"] for r in reversed(results) if r.get("_app") and r["status"] in ("pass", "slow")), None)
-    for _l in app_lines(_app or {}):
+    # (req 209: the install names the onion — its last step —, the route after it the public address: one set of commands for both)
+    _app = {}
+    for _r in results:
+        if _r.get("_app") and _r["status"] in ("pass", "slow"):
+            _app.update(_r["_app"])
+    for _l in app_lines(_app):
         print(_l)
     # non-zero when anything was refused or did not complete, so `./dash run a && ./dash run b` stops there
     if refused or any(r["status"] not in ("pass", "slow") for r in results):
@@ -3992,6 +4013,27 @@ def clear_stale_linux_build(app, cxx, whose):
     return None
 
 
+ONION_ADDR_RE = re.compile(r"^[a-z2-7]{56}\.onion$")
+
+
+def app_args(args):
+    """req 209: what `./dash app` / `./dash apk` build the app with — {name: value} of its --dart-define values. An onion address
+    (the second way in) goes in as ONION_DOMAIN: the app then talks to https://<address>/graphql through a Tor client's SOCKS port
+    127.0.0.1:9050 (on a phone: Orbot's); it takes no --apex/--no-apex. Any other address goes in as HTTPS_DOMAIN, with the choice of
+    --apex (the host as given) or --no-apex (api.<domain>), which is then required. Exits with the reason when the arguments do not fit."""
+    dom = (args.domain or "").strip().lower()
+    if dom.endswith(".onion"):
+        if not ONION_ADDR_RE.match(dom):
+            sys.exit(f"{RED}--domain {args.domain}{OFF} is not an onion address (56 letters a-z and digits 2-7, then .onion)")
+        if args.apex is not None:
+            sys.exit(f"{RED}--apex / --no-apex{OFF} are for an https address: the app talks to an onion address as it is, through Tor")
+        return {"ONION_DOMAIN": dom, "API_TOKEN": args.token.strip()}
+    if args.apex is None:
+        sys.exit(f"{RED}one of --apex / --no-apex is required{OFF} for an https address: --apex = the app talks to {args.domain} itself "
+                 f"(one-name routes: Tailscale, the quick tunnel), --no-apex = to api.{args.domain} (your own domain)")
+    return {"HTTPS_DOMAIN": args.domain, "API_TOKEN": args.token.strip(), **({"HTTPS_APEX": "1"} if args.apex else {})}
+
+
 def cmd_app(args):
     """Launch the SelfPrivacy Flutter app against the box's PUBLIC url — works FROM ANYWHERE (the app
     reaches the box over the public tunnel, not the LAN). Every argument is EXPLICIT and REQUIRED
@@ -4006,11 +4048,17 @@ def cmd_app(args):
         print(f"{RED}SelfPrivacy Flutter app not found locally (no selfprivacy.org.app/pubspec.yaml). Clone it first.{OFF}"); return
     # The system Flutter's CMake takes the `clang++` on PATH (req 199). An L3 run left the build dir configured in the
     # app flake's `.#linux` shell: Nix's compiler and libraries, whose store paths Nix may have collected since.
+    defines = app_args(args)
+    onion = "ONION_DOMAIN" in defines
+    if onion and not _ensure_tor():   # the app reaches an onion through Tor on this computer, at 127.0.0.1:9050
+        sys.exit(f"{RED}no Tor on this computer that gets into the Tor network{OFF} — the app talks to an onion address through it "
+                 f"(127.0.0.1:9050). Install it (sudo apt install tor) and run this again; on a network that keeps Tor out, use the https address.")
     clear_stale_linux_build(appdir, shutil.which("clang++") or "", "this computer's")
-    cmd = ["flutter", "run", "-d", "linux",
-           f"--dart-define=HTTPS_DOMAIN={args.domain}"] + (["--dart-define=HTTPS_APEX=1"] if args.apex else []) + \
-          [f"--dart-define=API_TOKEN={args.token}"]
-    print(f"{GREEN}launching the app → {BOLD}https://{args.domain}{OFF}{GREEN} (apex={args.apex}) — reachable from anywhere{OFF}")
+    cmd = ["flutter", "run", "-d", "linux"] + [f"--dart-define={k}={v}" for k, v in defines.items()]
+    if onion:
+        print(f"{GREEN}launching the app → {BOLD}https://{defines['ONION_DOMAIN']}{OFF}{GREEN} over Tor (127.0.0.1:9050) — reachable from anywhere{OFF}")
+    else:
+        print(f"{GREEN}launching the app → {BOLD}https://{args.domain}{OFF}{GREEN} (apex={args.apex}) — reachable from anywhere{OFF}")
     print(f"{GREY}  cd {appdir} && {' '.join(cmd[:5])} … (token hidden){OFF}")
     subprocess.run(cmd, cwd=appdir)
 
@@ -4040,13 +4088,16 @@ def cmd_apk(args):
     # its own folder on disk for this build's temporary files (/tmp is in memory here, and nix develop leaves a lot there)
     work = os.path.join(os.path.expanduser("~/.cache/sp-apk"), str(os.getpid()))
     os.makedirs(work, exist_ok=True)
+    values = app_args(args)
+    onion = values.get("ONION_DOMAIN")
     defines = os.path.join(work, "app-defines.json")
     with os.fdopen(os.open(defines, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-        json.dump({"HTTPS_DOMAIN": args.domain, "API_TOKEN": args.token.strip(), **({"HTTPS_APEX": "1"} if args.apex else {})}, f)
+        json.dump(values, f)
     apk = apk_path(appdir)
     cmd = ["nix", "develop", ".#android", "-c", "flutter", "build", "apk", "--debug", "--flavor", APK_FLAVOR,
            f"--dart-define-from-file={defines}"]
-    print(f"{GREEN}building the app for an Android phone → {BOLD}https://{args.domain}{OFF}{GREEN} (apex={args.apex}){OFF}")
+    print(f"{GREEN}building the app for an Android phone → {BOLD}https://{onion or args.domain}{OFF}{GREEN} "
+          + ("over Tor (the phone's Orbot)" if onion else f"(apex={args.apex})") + OFF)
     print(f"{GREY}  cd {appdir} && {' '.join(cmd[:10])} --dart-define-from-file=<a file only you can read, removed afterwards>")
     print(f"  (the first build fetches Gradle's parts: ten minutes or more; later ones take a minute or two){OFF}")
     start = time.time()
@@ -4063,8 +4114,11 @@ def cmd_apk(args):
           f" options → USB debugging):\n       adb install -r {apk}" +
           ("" if shutil.which("adb") else f"\n     {GREY}(no adb on this computer yet: sudo apt install adb){OFF}"))
     print("  b. or copy the file to the phone and open it there; Android asks once to allow installing apps from where you opened it.")
-    print(f"{GREY}It shows as SelfPrivacy with the nightly icon, next to a SelfPrivacy app from a store, and connects to https://{args.domain}"
+    print(f"{GREY}It shows as SelfPrivacy with the nightly icon, next to a SelfPrivacy app from a store, and connects to https://{onion or args.domain}"
           f" when it first starts. The .apk carries the server's API token: put it on your own phone only.{OFF}")
+    if onion:
+        print(f"{AMBER}Over Tor: the phone needs Orbot (Tor for Android: Google Play, F-Droid or orbot.app) running before the app starts —"
+              f" the app reaches the onion through Orbot's port 9050 on the phone.{OFF}")
 
 
 def cmd_serve(args):
@@ -5566,19 +5620,20 @@ def main():
     lb.set_defaults(fn=cmd_l3_baseline)
 
     ap = sub.add_parser("app", help="launch the Flutter app against the box's PUBLIC url (works from anywhere); ALL args explicit+required")
-    ap.add_argument("--domain", required=True, help="the box's public host, e.g. selfprivacy.<tailnet>.ts.net (single-hostname tunnel) or api.<domain>")
+    ap.add_argument("--domain", required=True, help="the box's public host, e.g. selfprivacy.<tailnet>.ts.net (single-hostname tunnel) or api.<domain>; "
+                    "or its onion address (<56 letters>.onion: the app talks to it through Tor on this computer — no --apex/--no-apex)")
     ap.add_argument("--token", required=True, help="the box API token (full value — from your setup's KeePass/notes)")
-    apx = ap.add_mutually_exclusive_group(required=True)
+    apx = ap.add_mutually_exclusive_group(required=False)
     apx.add_argument("--apex", dest="apex", action="store_true", help="app talks to the apex host (single-hostname tunnel: tailscale/cloudflare-quick/ngrok/pinggy/localtunnel)")
     apx.add_argument("--no-apex", dest="apex", action="store_false", help="app talks to api.<domain> (full real-domain stack)")
-    ap.set_defaults(fn=cmd_app)
+    ap.set_defaults(fn=cmd_app, apex=None)   # (--apex / --no-apex: required for an https address, none for an onion one — app_args)
     apkp = sub.add_parser("apk", help="build the app for an Android phone (.apk) that talks to the box's PUBLIC url (req 201); ALL args explicit+required")
     apkp.add_argument("--domain", required=True, help="the box's public host, as for ./dash app")
     apkp.add_argument("--token", required=True, help="the box API token (full value — the .apk carries it: your own phone only)")
-    apkpx = apkp.add_mutually_exclusive_group(required=True)
+    apkpx = apkp.add_mutually_exclusive_group(required=False)
     apkpx.add_argument("--apex", dest="apex", action="store_true", help="app talks to the host as given (as for ./dash app)")
     apkpx.add_argument("--no-apex", dest="apex", action="store_false", help="app talks to api.<domain>")
-    apkp.set_defaults(fn=cmd_apk)
+    apkp.set_defaults(fn=cmd_apk, apex=None)
 
     s = sub.add_parser("serve")
     s.add_argument("port", nargs="?", type=int, default=8099)

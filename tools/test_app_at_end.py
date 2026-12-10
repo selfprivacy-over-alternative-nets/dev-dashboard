@@ -5,6 +5,7 @@ named; that address is shown nowhere else and recorded nowhere; and `./dash apk`
 (the app flake's `.#android` shell, a debug build of the `nightly` flavor, the values in a file only you can read, removed
 afterwards, the token never printed). The step's own side (tools/add-cloudflare.sh printing the line for dash) is tested in
 tools/test_ts_reach.sh. Writes only in temporary folders of its own.
+req 209: the server's onion address (the second way in, Tor) in the same commands, and ./dash app / ./dash apk over Tor (section 6).
   python3 tools/test_app_at_end.py ./dash"""
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, stat, subprocess, sys, tempfile, types
 
@@ -94,9 +95,9 @@ class TTY(io.StringIO):
         return True
 
 
-def run_ids(results):
+def run_ids(results, ids=("reach.cloudflare-buy",)):
     a = R()
-    a.__dict__.update(dict(ids=["reach.cloudflare-buy"], on="usb-0d", env=["DOMAIN=example.org"], key=KEY, token=None, to_usb=None,
+    a.__dict__.update(dict(ids=list(ids), on="usb-0d", env=["DOMAIN=example.org"], key=KEY, token=None, to_usb=None,
                            domain=None, wifi=None, reach=None, name=None, config=None, net=None, record=False, server_log=None,
                            ip="192.0.2.10", allow_dirty=False, vpn=None, all=False, level=None, category=None, tag=None, keepass=None))
     it = iter(results)
@@ -129,7 +130,26 @@ CF_FAKE = base64.b64encode(json.dumps({"a": "0" * 32, "t": "00000000-0000-4000-8
                                        "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()
 CF_API = "cfut_" + "TESTtokenAbCdEfGhIjKlMnOpQrStUvWxYz012345" + "a1B2c3"   # made up: an API token's shape (req 206), in halves
 _gp = getpass.getpass
-getpass.getpass = lambda p="": CF_API
+
+
+class AskedTooOften(BaseException):   # (not an Exception: no `except Exception` in dash may swallow it and ask again)
+    pass
+
+
+def asks(value, most=20):
+    """getpass, stood in for: the same answer, at most `most` times. dash asks again whenever an answer is refused, for ever
+    (a person can press Ctrl-C) — in a test with its output captured, that loop grew to 26 GB and the kernel killed VS Code
+    (2026-12-10, an eyJ tunnel token where req 206's API token is asked): a test that asks too often now fails at once."""
+    n = [0]
+    def ask(p=""):
+        n[0] += 1
+        if n[0] > most:
+            raise AskedTooOften(f"asked {n[0]} times — dash refuses the stand-in's answer and asks again: {p!r}")
+        return value
+    return ask
+
+
+getpass.getpass = asks(CF_API)
 try:
     o = run_ids([{"status": "pass", "_app": d.app_marks(MARK)}])
     lines = o.splitlines()
@@ -165,7 +185,7 @@ def fake_run(argv, cwd=None, env=None, **kw):
     return types.SimpleNamespace(returncode=seen.get("rc", 0))
 
 
-def apk(apex=True, token=TOKEN, rc=0, make_apk=True):
+def apk(apex=True, token=TOKEN, rc=0, make_apk=True, domain=HOST):
     seen.clear()
     seen.update(rc=rc, make_apk=make_apk)
     if os.path.exists(d.apk_path(app)):
@@ -176,7 +196,7 @@ def apk(apex=True, token=TOKEN, rc=0, make_apk=True):
     try:
         with contextlib.redirect_stdout(o):
             try:
-                d.cmd_apk(types.SimpleNamespace(domain=HOST, token=token, apex=apex))
+                d.cmd_apk(types.SimpleNamespace(domain=domain, token=token, apex=apex))
             except SystemExit as e:
                 code = e.code
     finally:
@@ -208,6 +228,76 @@ o, code = apk(token="  ")
 check("an empty --token (the SSH read failed): refused before anything is built", "--token is empty" in str(code) and not seen.get("argv"), str(code))
 check("the flavor's app id is its own: org.selfprivacy.app.nightly, not the store's (the app's android/app/build.gradle)",
       d.APK_FLAVOR == "nightly")
+
+print("== 6. the second way in, Tor (req 209): the onion address in the app's commands, ./dash app and ./dash apk over Tor")
+ONION = "abcdefgh" * 7 + "." + "onion"   # made up: an onion address's shape (put together, so that the scan for real ones stays quiet)
+OMARK = f"[dash-app] onion={ONION} ip=192.0.2.10 key={KEY}"
+check("read: the onion, the server's IP and the key", d.app_marks(OMARK) == {"onion": ONION, "ip": "192.0.2.10", "key": KEY})
+L = [plain(x) for x in d.app_lines(d.app_marks(OMARK))]
+check("a server with the onion only (--reach onion): its app and .apk commands, without --apex",
+      f"./dash app --domain {ONION} --token {tok}" in [x.strip() for x in L] and f"./dash apk --domain {ONION} --token {tok}" in [x.strip() for x in L]
+      and "over Tor" in " ".join(L) and "--apex" not in " ".join(L) and "Orbot" in " ".join(L), "\n".join(L))
+both = dict(d.app_marks(MARK)); both.update(d.app_marks(OMARK))
+L = [x.strip() for x in map(plain, d.app_lines(both))]
+want = [f"./dash app --domain {HOST} --apex --token {tok}", f"./dash apk --domain {HOST} --apex --token {tok}",
+        f"./dash app --domain {ONION} --token {tok}", f"./dash apk --domain {ONION} --token {tok}"]
+check("the public address AND the onion: four commands — the public address's first, then the onion's",
+      [x for x in L if x.startswith("./dash")] == want, "\n".join(L))
+check("…the onion named as the second way in, to keep with the server's details", any("second way in" in x and ONION in x for x in L)
+      and any("password manager" in x and "also when the first way in does not" in x for x in L), "\n".join(L))
+_gp = getpass.getpass
+getpass.getpass = asks(CF_API)   # (req 206: the Cloudflare route asks its API token — never a tunnel token here: see asks())
+try:
+    o = run_ids([{"status": "pass", "_app": d.app_marks(OMARK)}, {"status": "pass", "_app": d.app_marks(MARK)}],
+                ids=("L1.onion-routing", "reach.cloudflare-buy"))
+    check("the end of a run: the install's onion and the route's address make ONE set of commands",
+          f"./dash app --domain {HOST} --apex" in o and f"./dash app --domain {ONION} --token" in o, o[-900:])
+    o = run_ids([{"status": "fail", "exit_code": 5, "_app": d.app_marks(OMARK)}, {"status": "pass", "_app": d.app_marks(MARK)}],
+                ids=("L1.onion-routing", "reach.cloudflare-buy"))
+    check("…an onion that did not answer (the install failed with it): not offered; the route's commands are",
+          f"./dash app --domain {HOST} --apex" in o and ONION not in o, o[-900:])
+finally:
+    getpass.getpass = _gp
+src = open(path).read()
+check("dash runs the route after an install that failed only at the second way in (exit 5) — never stands in the way of the first",
+      'or _r0.get("exit_code") == 5' in src)
+o, code = apk(apex=None, domain=ONION)
+check("./dash apk for the onion: the onion address and the token in the values' file, nothing for https",
+      code in (0, None) and seen.get("defines") == {"ONION_DOMAIN": ONION, "API_TOKEN": TOKEN}, f"{code} {seen.get('defines')}")
+check("…and it says the phone needs Orbot running", "Orbot" in o and "9050" in o, o[-400:])
+o, code = apk(apex=True, domain=ONION)
+check("…--apex with an onion address: refused, nothing built", "--apex / --no-apex" in str(code) and not seen.get("argv"), str(code))
+o, code = apk(apex=None)
+check("an https address without --apex / --no-apex: refused, nothing built", "one of --apex / --no-apex is required" in str(code) and not seen.get("argv"), str(code))
+o, code = apk(apex=None, domain="abcdefgh.onion")
+check("a name that ends in .onion but is no onion address: refused", "is not an onion address" in str(code) and not seen.get("argv"), str(code))
+
+
+def app_run(tor):
+    seen.clear()
+    keep = (d._flutter_app_dir, d.subprocess.run, d._ensure_tor, d.clear_stale_linux_build)
+    d._flutter_app_dir, d._ensure_tor, d.clear_stale_linux_build = (lambda: app), (lambda *a, **k: tor), (lambda *a, **k: None)
+    d.subprocess.run = lambda argv, cwd=None, **k: seen.update(argv=argv, cwd=cwd) or types.SimpleNamespace(returncode=0)
+    o, code = io.StringIO(), 0
+    try:
+        with contextlib.redirect_stdout(o):
+            try:
+                d.cmd_app(types.SimpleNamespace(domain=ONION, token=TOKEN, apex=None))
+            except SystemExit as e:
+                code = e.code
+    finally:
+        d._flutter_app_dir, d.subprocess.run, d._ensure_tor, d.clear_stale_linux_build = keep
+    return plain(o.getvalue()), code
+
+
+o, code = app_run(tor=True)
+check("./dash app for the onion: flutter run with ONION_DOMAIN and the token, no HTTPS_DOMAIN",
+      f"--dart-define=ONION_DOMAIN={ONION}" in seen.get("argv", []) and f"--dart-define=API_TOKEN={TOKEN}" in seen.get("argv", [])
+      and not any("HTTPS_DOMAIN" in a for a in seen.get("argv", [])) and "over Tor" in o, f"{seen.get('argv')} {o}")
+check("…the token not printed", TOKEN not in o)
+o, code = app_run(tor=False)
+check("…no Tor here that gets into the Tor network: refused before the app starts, and says why", "no Tor on this computer" in str(code)
+      and not seen.get("argv"), str(code))
 
 import shutil
 shutil.rmtree(tmp, ignore_errors=True)

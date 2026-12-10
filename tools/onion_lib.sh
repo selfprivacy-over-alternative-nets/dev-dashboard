@@ -1,0 +1,116 @@
+# onion_lib.sh — the second way in, Tor (req 209): what the install line (tools/e2e_install_usb.sh, its last step) and the onion
+# route (tools/add-cloudflare.sh --method none, `./dash run reach.onion`) share. Every installed server is also an onion service (the
+# backend's nixos/sp-onion.nix): its key and address are made on the server when Tor first starts, in /var/lib/tor/hidden_service.
+# The caller defines `box` (a command on the server over SSH), and KEY and IP (the server's address on your network).
+#
+#   sp_onion_way            the server's onion address: looked at on the server (Tor runs, the address is there, the onion's web server
+#                           answers for it), then through Tor from this computer (/api/version, and the API's token accepted and a
+#                           request without it refused: tools/verify_install_native_ethernet.py --transport onion). The address shows
+#                           only shortened (sp_onion_short); last comes "[dash-app] onion=<address> ip=<IP> key=<KEY>", which dash
+#                           takes out of the run's output and shows only with the app's commands at the end of the run — never
+#                           recorded (without dash, SP_APP_AT_END unset: the app's commands for the onion, here). 0 = it answers through Tor; 1 = it does not (the server's Tor or the onion is not right);
+#                           3 = not checked from here (no Tor on this computer, or this network keeps Tor out) — the address is still named
+#   sp_tor_here             a Tor client on this computer at 127.0.0.1:9050 — the port the SelfPrivacy app uses — that really gets into the
+#                           Tor network: the one running, else one started for you (no sudo; its files in ~/.cache/dash-tor; it keeps
+#                           running for the app). 0 = it works; 1 = no Tor on this computer; 2 = Tor here does not get into the Tor network
+#   sp_onion_wait <addr> <seconds>   until the onion answers /api/version through it (a new address is published in the Tor network
+#                           within a few minutes); 1 = it did not in that time
+#   sp_onion_short <addr>   the address as a run's log shows it: its first 8 and last 6 letters, as dash's published records do
+#
+# For the tests: SP_TOR_SOCKS (the Tor client's address here; the app's is 127.0.0.1:9050), SP_TOR_DATA (the folder of a Tor started
+# here), SP_TOR_BOOT (seconds it may take to get in, 150), SP_ONION_LOOK (looks at the server for its address, 3 s apart: 40),
+# SP_ONION_WAIT (seconds the onion may take to answer through Tor, 600).
+
+declare -F token_cmd >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/net_lib.sh"   # token_cmd: the token read over SSH, never its value
+
+SP_ONION_DIR=/var/lib/tor/hidden_service
+SP_TOR_SOCKS=${SP_TOR_SOCKS:-127.0.0.1:9050}
+
+sp_onion_short(){ local o=${1%.onion}; printf '%s…%s.onion' "${o:0:8}" "${o: -6}"; }
+
+sp_tor_port_open(){ (exec 3<>"/dev/tcp/${SP_TOR_SOCKS%:*}/${SP_TOR_SOCKS##*:}") 2>/dev/null; }
+
+sp_tor_works(){   # a fetch through the proxy: a port that listens is not yet a Tor that gets anywhere (dash's req 189)
+  local u
+  for u in https://check.torproject.org/ https://www.wikipedia.org/; do
+    case "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --socks5-hostname "$SP_TOR_SOCKS" "$u" 2>/dev/null)" in 200|301|302) return 0 ;; esac
+  done
+  return 1
+}
+
+sp_tor_here(){
+  local d="${SP_TOR_DATA:-$HOME/.cache/dash-tor}" t0
+  if ! sp_tor_port_open; then
+    command -v tor >/dev/null 2>&1 || return 1
+    mkdir -p "$d" && chmod 700 "$d"
+    setsid tor --SocksPort "${SP_TOR_SOCKS##*:}" --DataDirectory "$d" --Log "notice file $d/tor.log" </dev/null >/dev/null 2>&1 &
+    echo "   started Tor on this computer for you (as you, no sudo; its files in ~/.cache/dash-tor) — it keeps running for the app"
+    for _ in $(seq 1 15); do sleep 2; sp_tor_port_open && break; done
+    sp_tor_port_open || return 2
+  fi
+  t0=$SECONDS
+  while :; do
+    sp_tor_works && return 0
+    [ $(( SECONDS - t0 )) -lt "${SP_TOR_BOOT:-150}" ] || return 2
+    sleep 5
+  done
+}
+
+sp_onion_wait(){   # <address> <seconds>
+  local o=$1 secs=$2 t0=$SECONDS n=0
+  while :; do
+    [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --socks5-hostname "$SP_TOR_SOCKS" -k "https://$o/api/version" 2>/dev/null)" = 200 ] && return 0
+    [ $(( SECONDS - t0 )) -lt "$secs" ] || return 1
+    n=$(( n + 1 )); [ $(( n % 6 )) != 0 ] || echo "   … not yet ($(( SECONDS - t0 )) s): a new onion address takes a few minutes to be published in the Tor network"
+    sleep 5
+  done
+}
+
+sp_onion_way(){
+  local o="" k="${KEY/#$HOME/\~}" rc tok
+  for _ in $(seq 1 "${SP_ONION_LOOK:-40}"); do
+    o=$(box "cat $SP_ONION_DIR/hostname" 2>/dev/null | tr -d '[:space:]')
+    [[ "$o" =~ ^[a-z2-7]{56}\.onion$ ]] && break
+    o=""; sleep 3
+  done
+  if [ -z "$o" ]; then
+    if ! box 'systemctl cat tor.service >/dev/null 2>&1 && test -e /etc/systemd/system/selfprivacy-onion-cert.service' 2>/dev/null; then
+      echo "   this server has no second way in: it was installed from an image made before it (no Tor on it) — write a stick again"
+    else
+      echo "   the server's Tor has made no onion address — what it says: ssh -i $k root@$IP journalctl -u tor -n 30"
+    fi
+    return 1
+  fi
+  if ! box "systemctl is-active --quiet tor && curl -sfk --connect-to ::127.0.0.1:7443 https://$o/api/version >/dev/null" 2>/dev/null; then
+    echo "   the server has an onion address, but its Tor or the onion's web server does not run — ssh -i $k root@$IP systemctl status tor nginx selfprivacy-onion-cert"
+    return 1
+  fi
+  echo "   the server's onion address: $(sp_onion_short "$o") (made on the server: the same after every restart; a new install makes a new one)"
+  echo "   on the server: Tor runs, and the onion's web server answers for that address"
+  sp_tor_here; rc=$?
+  case "$rc" in
+    1) echo "   NOT checked from this computer: it has no Tor (sudo apt install tor — the app needs it here too, to use this way in)" ;;
+    2) echo "   NOT checked from this computer: its Tor does not get into the Tor network (does this network keep Tor out?)" ;;
+  esac
+  if [ "$rc" = 0 ]; then
+    echo "   through Tor from this computer (a new address takes a few minutes to be published) …"
+    if ! sp_onion_wait "$o" "${SP_ONION_WAIT:-600}"; then
+      echo "   the onion did not answer through Tor within $(( ${SP_ONION_WAIT:-600} / 60 )) min — the server's Tor: ssh -i $k root@$IP journalctl -u tor -n 30"
+      rc=1
+    else
+      tok=$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' 2>/dev/null)
+      if SP_API_TOKEN="$tok" SP_TOR_SOCKS="$SP_TOR_SOCKS" python3 "$(dirname "${BASH_SOURCE[0]}")/verify_install_native_ethernet.py" --transport onion --onion "$o" | sed "s/$o/$(sp_onion_short "$o")/g; s/^/   /"; [ "${PIPESTATUS[0]}" = 0 ]; then
+        echo "   ✓ the second way in works: the server answers over Tor, from anywhere"
+      else rc=1; fi
+    fi
+  else rc=3; fi
+  if [ "${SP_APP_AT_END:-}" = 1 ]; then
+    echo "[dash-app] onion=$o ip=$IP key=$k"   # (run by dash: the app's commands come at the end of the whole run — req 201)
+  else
+    tok=$(token_cmd "$k" "$IP")
+    echo "   The SelfPrivacy app over Tor — this server's onion address is $o (keep it with the server's other details):"
+    echo "     ./dash app --domain $o --token $tok"
+    echo "     ./dash apk --domain $o --token $tok      (an Android phone needs Orbot — Tor for Android — running)"
+  fi
+  return "$rc"
+}

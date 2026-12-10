@@ -32,6 +32,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/install_lib.sh"
+. "$HERE/onion_lib.sh"   # sp_onion_short (req 209)
 FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; TWO=""; KEEP=""; SCREEN=""; TAG=""; NVME=""; USED=""; STALE=""
 while [ $# -gt 0 ]; do case "$1" in
   --firmware) FW=$2; shift 2 ;; --iso) ISO=$2; shift 2 ;; --hostonly) NET=$2; shift 2 ;; --flake) FLAKE=$2; shift 2 ;;
@@ -192,6 +193,10 @@ grep -q "the stick can come out of the server: it holds no credential any more a
 grep -q -- "-- 4/6  nixos-install" "$log" && grep -q "installed; the server restarts from its own disk\|== installed:" "$log" && ok "chain: the install's own output was followed to its end" || fail "chain: the install was not followed to the end"
 [ -n "$IP" ] && ok "chain: the installed server found by the key at $IP" || fail "chain: no [dash-found] IP"
 grep -q "== 8. VERIFY over transport=https" "$log" && ok "chain: stamped, and verified on the home network (the certificate is for example.org, the token is accepted)" || fail "chain: verify not reached"
+# req 209: the second way in — the VM's Tor is on the real Tor network (its first card is NAT), and so is this computer's
+grep -q "== 10. the second way in: Tor" "$log" && grep -q "✓ the second way in works: the server answers over Tor, from anywhere" "$log" \
+  && ok "chain: the second way in — the server's onion address answers through Tor from this computer, its token taken and a request without it refused" \
+  || fail "chain: the second way in (Tor): $(sed -n '/== 10. the second way in/,$p' "$log" | grep -E 'NOT checked|did not|FAIL|no second way|does not run|made no' | head -2 | tr '\n' ' ')"
 if [ "$FW" = bios ]; then [ -n "$pulled" ] && ok "bios: the stick started again after the install, said PULL THE STICK OUT, and the server restarted from its disk once it was out" || fail "bios: the pull-the-stick path did not happen"; fi
 
 if [ -n "$IP" ]; then
@@ -212,6 +217,11 @@ if [ -n "$IP" ]; then
   if [ "$FW" = efi ]; then [ "$(box 'findmnt -n -o FSTYPE /boot')" = vfat ] && box 'test -d /sys/firmware/efi && bootctl is-installed >/dev/null 2>&1' && ok "server: UEFI — systemd-boot on its EFI partition" || fail "server: /boot is $(box 'findmnt -n -o FSTYPE,SOURCE /boot')"
   else box 'test ! -d /sys/firmware/efi && test -d /boot/grub' && ok "server: BIOS — GRUB on the disk" || fail "server: no /boot/grub"; fi
   box 'systemctl is-active --quiet selfprivacy-api nginx sshd' && ok "server: the API, the web server and SSH run" || fail "server: $(box 'systemctl is-active selfprivacy-api nginx sshd' | tr '\n' ' ')"
+  ONION=$(box 'cat /var/lib/tor/hidden_service/hostname' | tr -d '[:space:]')
+  [[ "$ONION" =~ ^[a-z2-7]{56}\.onion$ ]] && box 'systemctl is-active --quiet tor && test "$(stat -c %a:%U /var/lib/tor/hidden_service)" = 700:tor' \
+    && ok "server: Tor runs as an onion service, its address made on it ($(sp_onion_short "$ONION")), its key for Tor only" || fail "server: no onion service ($(box 'systemctl is-active tor'))"
+  [ -z "$(box "ss -Hltn | awk '{ print \$4 }' | grep -E ':(9050|7443)\$' | grep -v '^127.0.0.1:7443\$'")" ] \
+    && ok "server: no Tor SOCKS port, and the onion's web server on 127.0.0.1:7443 only" || fail "server: ports $(box "ss -Hltn | awk '{ print \$4 }'" | tr '\n' ' ')"
   [ "$(box 'stat -c %a /etc/selfprivacy/secrets.json')" = 600 ] && [ "$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' | wc -c)" = 65 ] && ok "server: its own API token, made on it (64 hex, root only)" || fail "server: secrets.json"
   box 'test -s /etc/dev-test-build.json && jq -e .system /etc/dev-test-build.json >/dev/null' && ok "server: stamped with its build identity" || fail "server: no stamp"
   ssh -n -i "$WORK/other" $SSHO "root@$IP" true 2>/dev/null && fail "server: another key gets in" || ok "server: another key is refused"
@@ -251,6 +261,11 @@ if hit=$(sp_discover_by_key "$WORK/key" 300 installed "$IP"); then IP=${hit%% *}
   nc=""; for _ in $(seq 1 60); do nc=$(curl -sk --max-time 10 --resolve "cloud.example.org:443:$IP" https://cloud.example.org/status.php || true); case "$nc" in *'"installed":true'*) break ;; esac; sleep 5; done
   case "$nc" in *'"installed":true'*) ok "server: Nextcloud is installed and answers at https://cloud.example.org ($(echo "$nc" | grep -o '"versionstring":"[^"]*"'))" ;;
     *) fail "server: Nextcloud's status.php → ${nc:-no answer} ($(box 'systemctl is-active nextcloud-setup phpfpm-nextcloud kanidm' | tr '\n' ' '))" ;; esac
+  if [ -n "${ONION:-}" ]; then   # req 209: the same address after the power cycle, answering through Tor (the chain left a Tor running here)
+    [ "$(box 'cat /var/lib/tor/hidden_service/hostname' | tr -d '[:space:]')" = "$ONION" ] && ok "server: the same onion address after the power cycle" || fail "server: another onion address after the power cycle"
+    code=""; for _ in $(seq 1 40); do code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 30 --socks5-hostname 127.0.0.1:9050 "https://$ONION/api/version" || true); [ "$code" = 200 ] && break; sleep 5; done
+    [ "$code" = 200 ] && ok "server: after the power cycle it answers over Tor again ($(sp_onion_short "$ONION")/api/version, from this computer through Tor)" || fail "server: over Tor after the power cycle → '$code'"
+  fi
   [ -z "$TOKEN" ] || { [ "$(box 'cat /etc/selfprivacy/cloudflared.env')" = "TUNNEL_TOKEN=$FAKE_TOKEN" ] && ok "server: the token is still there after the restart" || fail "server: the token is gone after the restart"; }
 else fail "server: did not come back without the stick"; fi
 

@@ -28,6 +28,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/install_lib.sh"
 . "$HERE/prompt_lib.sh"
+. "$HERE/onion_lib.sh"      # the second way in, Tor (req 209): the last step
 
 DOMAIN=${DOMAIN:?required: the public domain of the server, e.g. DOMAIN=yourname.duckdns.org (dash: --domain)}
 TRANSPORT=${TRANSPORT:?required: https | none (install-only); dash derives https from --domain}
@@ -159,6 +160,12 @@ if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_h
   echo "   this installer image cannot install by itself: it has no installer/sp-install.sh, nixos/sp-server.nix and server/flake.nix"
   echo "   (req 193; since req 207 the server is upstream SelfPrivacy's configuration with Nextcloud)."
   echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry them (the public repo's main)."
+  exit 1
+fi
+# … and the second way in (req 209): every server it installs is also an onion service, which the chain's last step proves
+if ! sp_iso_has "$ISO" /selfprivacy-config/nixos/sp-onion.nix; then
+  echo "   this installer image has no nixos/sp-onion.nix: the server it installs would have no second way in, Tor (req 209)."
+  echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
   exit 1
 fi
 # … and what the route after the install needs from the installed system (req 203: dash hands the catalog entry's `image_needs`
@@ -411,6 +418,18 @@ if [ -n "$CF_TUNNEL_TOKEN" ]; then   # the tunnel the stick's token started (req
     echo "   the tunnel did not connect to Cloudflare — a wrong or deleted token? (ssh -i $KEY root@$IP journalctl -u selfprivacy-cloudflared)"
     echo "   The server itself is installed and verified on your home network. To give it the right token (dash asks it hidden and puts it on the server):"
     echo "     ./dash run reach.cloudflare-buy --on $SETUP --ip $IP --key $KEY --env DOMAIN=$DOMAIN"
-    exit 1
+    tunnel_bad=1   # (the run fails — after the second way in is looked at: that is the way in while the first one does not work)
   fi
 fi
+# req 209: every installed server is also an onion service (the backend's nixos/sp-onion.nix): its address is made on the server.
+# Looked at there, then through Tor from this computer; the address itself is named only with the app's commands at the end of the run.
+say "10. the second way in: Tor — the server's onion address"
+sp_onion_way; orc=$?
+[ -z "${tunnel_bad:-}" ] || exit 1
+case "$orc" in
+  0) ;;
+  3) echo "   (the server's side of it is right; the address is in the app's commands at the end of the run — try it where Tor works)" ;;
+  # exit 5 = installed and verified, only the second way in does not answer: dash records the install as failed, and still runs the
+  # route after it (the second way in never stands in the way of the first)
+  *) exit 5 ;;
+esac

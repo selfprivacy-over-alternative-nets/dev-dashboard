@@ -1862,3 +1862,80 @@
      installer's start — the VM process itself hung (spinning, deaf to power-off) while the host was loaded by other chats' builds —
      so it proves nothing either way; instead `nix-diff` of the image against main's: the backend's copied source is the ONLY
      difference — the system, its initrd and the squashfs are the same derivations, so the line changes nothing but the warning.
+
+209. **The second way in: every installed server is also an onion service — Tor, next to its first way in (Cloudflare or Tailscale), or as its only one.**
+   - **Asked 2026-12-10** (~01:45): "Regarding answers1.md step 6, set up tor as the second way in." The answers (step 6 and their
+     *Tor* part): every route is a way *in* and all open routes work at the same time — the server does not choose, the *client*
+     does, by the address it was given (the app talks to an address that ends in `.onion` through Tor, to any other over https:
+     `graphql_api_map.dart`); but the installed server had no onion service (Tor was only in the Tor VM's build), so Tor as a
+     second way in means the Tor module in the real server's configuration. Until then a server whose first way in went away (a
+     Cloudflare account closed, a domain not renewed, a tailnet gone) could no longer be reached or managed from outside.
+   - **Built.**
+     - **The server** — the backend's `nixos/sp-onion.nix`, imported by `nixos/sp-server.nix` (req 207: our part of upstream's
+       server configuration) next to `sp-tailscale.nix` and `sp-backup.nix`, and copied into `/etc/nixos/altnet/`, always on: Tor (nixpkgs' 0.4.9) as an onion service only — no SOCKS port, no relay; it only calls out,
+       like the tunnel. The onion's key is made on the server when Tor first starts (as the API's token is), in
+       `/var/lib/tor/hidden_service` (the Tor VM's folder: one path for every tool); the address stays across restarts, a new install
+       makes a new one. Tor hands the onion's port 443 to a web server of its own on `127.0.0.1:7443` (loopback, not in the firewall:
+       the onion shares no door with the public names) with what the app uses over Tor — `/graphql` with its websocket, `/api` — and
+       a page at `/` (Tor Browser). Its certificate is self-signed for the onion address (an onion needs no authority: the address is
+       the key), made after Tor wrote the address, made again when the address changed or within 30 days of its end — at every start
+       and by a daily timer, which hands it to the running nginx. Tor can never take the first way in down: without an address the
+       certificate is made for `*.onion` after a minute and nginx starts anyway (nginx `wants`, never `requires`, the certificate).
+       Its proxy headers are nixpkgs' own, set on each location (`recommendedProxySettings`): upstream SelfPrivacy's server
+       configuration, which step 4 installs, turns them on for all of nginx, and headers written by hand would reach the API twice.
+       Its port is not 8443: upstream's OpenConnect VPN (ocserv, a service the app can switch on) listens there on every address, and
+       nginx — the first way in with it — could then not start.
+     - **The install line's last step** (`tools/e2e_install_usb.sh`, step 10, after the tunnel's): `tools/onion_lib.sh`
+       `sp_onion_way` — on the server (Tor runs, the address is there, the onion's web server answers for it), then through Tor from
+       this computer: a Tor client at `127.0.0.1:9050` (the port the app uses), the running one or one started for you (no sudo, its
+       files in `~/.cache/dash-tor`, it keeps running for the app); until the new address answers `/api/version` (10 min at most),
+       then `verify_install_native_ethernet.py --transport onion` — the token taken, and a request without it refused (a failure now,
+       not a warning: the onion can be reached from anywhere). The address shows only shortened in the run (first 8 … last 6, as dash's
+       published records); in full only in a `[dash-app] onion=…` line, which dash takes out of the output and shows only with the
+       app's commands at the end — never recorded (req 201's way, as a Tailscale name). No Tor here, or a network that keeps Tor out:
+       "NOT checked from this computer" — not a failure; the address is still named. A tunnel that did not connect (step 9) no longer
+       ends the run before this step: that is when the second way in counts. Exit 5 = installed and verified, only the second way in
+       does not answer: dash records the install as failed and still runs the route after it (`--reach`) — the second way in never
+       stands in the way of the first; the backups after it (`--backup`, req 205) run then too. An installer image without
+       `nixos/sp-onion.nix` is refused before the stick is written (as req 203's `image_needs`): its server would have no second way in.
+     - **The onion route** (`reach.onion`, `tools/add-cloudflare.sh --method none`): the same look; on an install line
+       `--domain selfprivacy.box --reach onion` = a server with Tor as its ONLY way in (no domain of yours: the onion is its name).
+     - **The app's commands at the end of a run** (`dash` `app_lines`): the public address's two (req 201), then the onion's —
+       `./dash app --domain <onion> --token …` (dash starts Tor here when none runs; refuses when Tor here gets nowhere) and
+       `./dash apk --domain <onion> --token …` (the phone needs Orbot, Tor for Android, running) — "keep that address with the server's
+       other details: it reaches the server from anywhere, also when the first way in does not". The install's mark and the route's
+       are merged (an onion from an install that failed is not offered). `./dash app` / `./dash apk` take an onion address as
+       `ONION_DOMAIN` and no `--apex`/`--no-apex` (still required for an https address).
+   - **Decided alone** (the user was asleep; each one easy to turn): Tor on every install, not behind a flag — a second way in has to
+     be there before the first one fails, and it costs a small daemon that only calls out; the key made on the server, not on this
+     computer or the stick — nothing new to keep secret here, as the API's token; a loopback port of its own instead of a name rule
+     on 443; the full address only at the end of the run.
+   - **Verified 2026-12-10** (after step 4, on upstream's server configuration): the backend's server VM
+     (`checks.x86_64-linux.server`, Nextcloud 34) — the onion made, 700:tor, the API through 127.0.0.1:7443 (`/api/version`, an
+     authorised `/graphql`), its certificate, no SOCKS port, the same address after the pulled plug, no unit failed;
+     `tests/server_layout.sh` (UEFI and BIOS) and `tools/test_sp_install.sh` with the real image; `tools/test_onion_vm.sh` — each
+     header handed on once with nixpkgs' proxy headers on for all of nginx, the same address and certificate after a restart and a
+     power cut, an emptied key, a certificate cut short and a key of another pair each made again at the next start, the daily look,
+     nginx and the first way in without Tor; `tools/test_usb_vm.sh --firmware efi --nvme` (VirtualBox, the whole install from the
+     stick): the chain's step 10 reached the new onion address **through the real Tor network** from this computer — the token
+     taken, a request without it refused —, Tor on the server as an onion service only, 7443 on loopback, and after a power cycle
+     without the stick the same address answering over Tor again (and Nextcloud at cloud.). Not tried: a real computer, the app
+     itself over Tor against this server (L3), a phone with Orbot.
+   - **NOT built:** the app keeping the second address and switching to it by itself when the first fails (the answers: "small app
+     change, later"); the services' onion paths (Nextcloud …) — with step 4, once they run on the server; a "second way in" in the
+     setup diagram and the matrix; the onion address on the server's screen.
+   Code: backend `nixos/sp-onion.nix` (new), `nixos/sp-server.nix` (imports, screen text), `installer/sp-install.sh`
+   (`SERVER_MODULES`), `tests/server.py` + `tests/server_layout.sh`, `flake.nix` (openssl in the server test); dev-dashboard
+   `tools/onion_lib.sh` (new), `tools/e2e_install_usb.sh`, `tools/test_sp_install.sh`, `tools/add-cloudflare.sh`, `tools/verify_install_native_ethernet.py`, `dash`, `catalog.json`.
+   Tests: the backend's `nix build .#checks.x86_64-linux.server` (the real server on upstream's configuration in a VM: the onion
+   made, the API through 127.0.0.1:7443 — `/api/version` and an authorised `/graphql` —, its certificate, no SOCKS port, the same
+   address after the power cut) and `bash tests/server_layout.sh` (the onion in the evaluated `/etc/nixos`, UEFI and BIOS);
+   `bash tools/test_onion_vm.sh --flake <backend dir>` (KVM, VirtualBox stopped; a NixOS VM on the server's nixpkgs with the
+   module, a stand-in API and a stand-in first way in: the onion made on the server, no SOCKS port, 7443 on loopback only, the
+   certificate for the address and its key's rights, `/api/version`, `/graphql` with the websocket's headers, the page; the same
+   address and certificate after a restart and a power cut; a certificate near its end made again by the daily look and served
+   without a restart; Tor not starting — nginx still starts, the first way in answers, the certificate is `*.onion`; Tor back with
+   a new address — the daily look makes its certificate), `bash tools/test_onion_reach.sh` (the library and the route against a
+   stand-in server, Tor network and Tor here: every case above, the address and the token never shown), `python3
+   tools/test_app_at_end.py ./dash` (section 6), `bash tools/test_usb_vm.sh …` (the chain's step 10 through the real Tor network;
+   Tor on the installed server; the same address answering through Tor after a power cycle).
