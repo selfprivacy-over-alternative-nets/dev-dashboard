@@ -21,6 +21,10 @@
 #                                                "[sp-progress] <percent> <done> <total> <what>" line, from which dash draws the bar
 #   sp_progress_end                                 the bar gives way to the next line
 #   sp_dd_bar          <total bytes> <what…>        dd's status=progress text on stdin → progress reports (its other lines pass)
+#   sp_domain_look     <domain>                     what DNS says of the name the stick installs for (the placeholder selfprivacy.box is
+#                                                never looked up: the route names the server); 1 = an unclaimed DuckDNS name
+#   sp_build_reset / sp_build_line <line> / sp_build_end   `nix build -L` of the installer image as ONE progress bar: its build log
+#                                                (mksquashfs, xorriso) only in the file $SP_DETAIL, a warning or an error as it is
 #   sp_stick_reset / sp_stick_line <line>           what the stick prints while it installs, as the watching computer shows it: the steps
 #                                                in colour, and the thousand lines of nixos-install's fetching and building as ONE
 #                                                progress bar (every line is kept in the file $SP_DETAIL)
@@ -156,6 +160,61 @@ sp_dd_bar(){   # <total bytes> <what…>: dd writes "<bytes> bytes (…) copied,
 
 sp_dur(){ local s="$1"; if [ "$s" -lt 90 ]; then printf '%ss' "$s"; else printf '%sm%02ds' $(( s / 60 )) $(( s % 60 )); fi; }
 
+sp_domain_look(){   # <domain>: what DNS says of the name the stick installs for — one line; 1 = refuse (an unclaimed DuckDNS name).
+  # selfprivacy.box is the placeholder an install line names where the ROUTE gives the server its public name (dash's PLACEHOLDER_DOMAIN:
+  # Tailscale, Cloudflare's quick tunnel): never looked up — it is no name of yours, and "does not resolve yet, a typo?" would mislead
+  local d="${1,,}"
+  if [ "$d" = selfprivacy.box ]; then
+    echo "   $1: the placeholder name the server is built with — its public name comes from the route (Tailscale, Cloudflare's quick tunnel)"
+  elif getent hosts "$d" >/dev/null 2>&1; then echo "   $1 exists in DNS ✓"
+  elif [[ "$d" == *.duckdns.org ]]; then echo "   $1 is unknown to DNS — claim the name at duckdns.org first, or check the spelling"; return 1
+  else echo "   warning: $1 does not resolve yet — fine before its records are written, wrong if it is a typo"; fi
+}
+
+sp_build_reset(){ B_ANN=0; B_DONE=0; B_SIZE=""; B_CUR=""; B_ON=""; B_T0=$(date +%s); }
+
+sp_build_line(){   # <line>: one line of `nix build -L` (the installer image) as this computer shows it. What nix announces ("this derivation
+  # will be built:", "these 12 paths will be fetched (…)") and then starts ("copying path '…'", "building '…'") is ONE progress bar; the
+  # build's own log ("nixos-minimal> …": mksquashfs and xorriso, 50 lines and more) goes only into $SP_DETAIL, its newest line riding on the
+  # bar; the flake's own source being unpacked says nothing; anything else nix says (a warning, an error) shows as it is. sp_build_reset
+  # before the first line, sp_build_end after the last.
+  local l="$1" n p
+  [ -z "${SP_DETAIL:-}" ] || printf '%s\n' "$l" >> "$SP_DETAIL"
+  case "$l" in
+    "these "[0-9]*" derivations will be built:") n=${l#these }; B_ANN=$(( B_ANN + ${n%% *} )); return 0 ;;
+    "this derivation will be built:") B_ANN=$(( B_ANN + 1 )); return 0 ;;
+    "these "[0-9]*" paths will be fetched"*|"this path will be fetched"*)
+      case "$l" in these*) n=${l#these }; n=${n%% *} ;; *) n=1 ;; esac
+      B_ANN=$(( B_ANN + n ))
+      case "$l" in *"("*")"*) B_SIZE=${l#*\(}; B_SIZE=${B_SIZE%%\)*} ;; esac
+      return 0 ;;
+    "  /nix/store/"*) return 0 ;;   # (the lists under those lines)
+    "unpacking '"*"' into the Git cache..."|"copying '"*"' to the store"*) return 0 ;;   # (the flake's own source)
+    "copying path '"*|"building '/nix/store/"*)
+      [ "$B_ANN" -gt 0 ] || return 0
+      if [ -z "$B_ON" ]; then B_ON=1; sp_progress_end; printf '   %s parts to fetch and build%s\n' "$B_ANN" "${B_SIZE:+ ($B_SIZE)}"; fi
+      B_DONE=$(( B_DONE + 1 ))
+      p=${l#*\'}; p=${p%%\'*}; p=${p##*/}; p=${p#*-}; p=${p%.drv}
+      case "$l" in building*) B_CUR="building $p" ;; *) B_CUR="fetching $p" ;; esac
+      sp_progress $(( B_DONE - 1 )) "$B_ANN" "$B_CUR"   # (a part is done when the next one starts, or at the end)
+      return 0 ;;
+  esac
+  if [[ "$l" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*\>(\ |$) ]]; then   # the build's own log, "<name>> <text>"
+    n=${l#*>}; n=${n#"${n%%[![:space:]]*}"}
+    if [ -n "$n" ] && [ -n "$B_ON" ]; then sp_progress $(( B_DONE - 1 )) "$B_ANN" "$B_CUR: $n"; fi
+    return 0
+  fi
+  sp_progress_end; printf '   %s\n' "$l"
+}
+
+sp_build_end(){   # after the last line of `nix build`: the bar gives way to one line that says what it took
+  sp_progress_end
+  if [ -n "${B_ON:-}" ]; then
+    sp_progress "$B_ANN" "$B_ANN" "${B_CUR:-}"; sp_progress_end
+    printf '   %s%s parts fetched and built in %s%s\n' "${C_OK:-}" "$B_ANN" "$(sp_dur $(( $(date +%s) - B_T0 )))" "${C_0:-}"
+  else echo "   nothing to fetch or build: this image was made before"; fi
+}
+
 sp_stick_reset(){ F_ON=""; F_BUILD=0; F_FETCH=0; F_DONE=0; F_SIZE=""; F_TOLD=""; F_T0=0; F_LAST=""; }
 
 sp_stick_line(){   # <line>: one line of what the stick prints while it installs (`sp-install follow`), as this computer shows it.
@@ -235,9 +294,9 @@ sp_unmount_all(){   # a stick that is opened on this computer has mounted partit
       if [ -z "$told" ]; then told=1
         echo "   $p is opened at $t and still in use${who:+ — by: $who}."
         case "$who" in
-          *nautilus*|*nemo*|*[Tt]hunar*|*dolphin*|*caja*|*pcmanfm*)
-            echo "   Your file manager shows the stick in a window: close that window (or that tab), or click on another folder in it." ;;
-          *) echo "   Close what has it open: a file-manager window that shows the stick, a terminal standing in its folder, a file of it in a program." ;;
+          *nautilus*|*nemo*|*[Tt]hunar*|*dolphin*|*caja*|*pcmanfm*)   # (what YOU have to do: red, when colours are on)
+            echo "   ${C_BAD:-}Your file manager shows the stick in a window: close that window (or that tab), or click on another folder in it.${C_BAD:+${C_0:-}}" ;;
+          *) echo "   ${C_BAD:-}Close what has it open: a file-manager window that shows the stick, a terminal standing in its folder, a file of it in a program.${C_BAD:+${C_0:-}}" ;;
         esac
         echo "   Leave the stick in. This run goes on by itself once it is free (Ctrl-C stops it; nothing is erased yet) ..."
       fi

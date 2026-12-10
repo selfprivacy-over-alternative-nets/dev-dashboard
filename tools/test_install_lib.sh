@@ -152,4 +152,55 @@ out=$(printf '104857600 bytes (105 MB, 100 MiB) copied, 1 s, 105 MB/s\r209715200
   && ok "writing the stick: dd's running count becomes progress reports (its records lines say nothing new)" || fail "dd's progress: $out"
 out=$(printf "104857600 bytes (105 MB, 100 MiB) copied, 1 s, 105 MB/s\rdd: error writing '/dev/sdz': No space left on device\n" | ( sp_show_init; sp_dd_bar 209715200 "writing the stick" ) 2>&1)
 case "$out" in *"   dd: error writing '/dev/sdz': No space left on device") ok "… and what dd says when it fails is shown" ;; *) fail "dd's error line: $out" ;; esac
+# what YOU have to do while the stick is held open is red when colours are on (a terminal, or dash says so)
+out=$(SP_COLOR=1; sp_show_init; um holder udisks-works busy=2); e=$'\033'
+case "$out" in *"   $e[1;31mYour file manager shows the stick in a window: close that window (or that tab), or click on another folder in it.$e[0m"*) ok "unmount: … the file-manager line is red" ;; *) fail "unmount: the file-manager line not red: $(printf '%s' "$out" | cat -v | head -3)" ;; esac
+out=$(SP_COLOR=1; sp_show_init; um holder=bash udisks-works busy=1)
+case "$out" in *"   $e[1;31mClose what has it open:"*"$e[0m"*) ok "unmount: … and so is the general hint" ;; *) fail "unmount: the general hint not red" ;; esac
+case "$(um holder udisks-works busy=2)" in *"$e["*) fail "unmount: colour codes without colours on" ;; *) ok "unmount: … no colour codes when colours are off (a file, a test)" ;; esac
+# the name the stick installs for, as DNS sees it — the placeholder of a route that names the server is never looked up
+mkdir -p "$T/dns"; printf '#!/bin/sh\necho "getent $*" >> "%s/dns/calls"\n[ "$2" = "exists.example.org" ]\n' "$T" > "$T/dns/getent"; chmod +x "$T/dns/getent"
+dl(){ ( PATH="$T/dns:$PATH"; sp_domain_look "$1"; echo "rc=$?" ); }
+: > "$T/dns/calls"; out=$(dl selfprivacy.box)
+[ "$out" = "   selfprivacy.box: the placeholder name the server is built with — its public name comes from the route (Tailscale, Cloudflare's quick tunnel)"$'\n'"rc=0" ] && [ ! -s "$T/dns/calls" ] \
+  && ok "domain: the placeholder selfprivacy.box — said what it is, never looked up (no \"does not resolve, a typo?\")" || fail "domain, placeholder: $out / $(cat "$T/dns/calls")"
+out=$(dl Selfprivacy.Box); case "$out" in *"the placeholder name"*"rc=0") ok "domain: … in any case of letters" ;; *) fail "domain, placeholder in capitals: $out" ;; esac
+[ "$(dl exists.example.org)" = "   exists.example.org exists in DNS ✓"$'\n'"rc=0" ] && ok "domain: a name DNS knows" || fail "domain, known: $(dl exists.example.org)"
+case "$(dl nobody-here.duckdns.org)" in *"unknown to DNS — claim the name at duckdns.org first"*"rc=1") ok "domain: an unclaimed DuckDNS name stops the run" ;; *) fail "domain, duckdns: $(dl nobody-here.duckdns.org)" ;; esac
+case "$(dl not-yet.example.org)" in *"warning: not-yet.example.org does not resolve yet"*"rc=0") ok "domain: a bought name that does not resolve yet is a warning" ;; *) fail "domain, not yet: $(dl not-yet.example.org)" ;; esac
+# the installer image's `nix build -L`: what is fetched and built as one progress bar, its build log (mksquashfs, xorriso) only in the file
+H="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+cat > "$T/build.txt" <<EOT
+unpacking 'github:example/repo/0123456789abcdef' into the Git cache...
+evaluation warning: something worth knowing
+this derivation will be built:
+  /nix/store/$H-nixos-minimal-26.05-x86_64-linux.iso.drv
+these 2 paths will be fetched (1.50 MiB download, 9.00 MiB unpacked):
+  /nix/store/$H-squashfs-tools-4.7
+  /nix/store/$H-xorriso-1.5.6
+copying path '/nix/store/$H-squashfs-tools-4.7' from 'https://cache.nixos.org'...
+copying path '/nix/store/$H-xorriso-1.5.6' from 'https://cache.nixos.org'...
+building '/nix/store/$H-nixos-minimal-26.05-x86_64-linux.iso.drv'...
+nixos-minimal> structuredAttrs is enabled
+nixos-minimal> Parallel mksquashfs: Using 16 processors
+nixos-minimal>
+nixos-minimal> xorriso : UPDATE :  56.13% done
+EOT
+bfeed(){ ( SP_COLOR=0; SP_PROGRESS_ALL=1; sp_show_init; sp_build_reset; SP_DETAIL="$T/bdetail.txt"; : > "$SP_DETAIL"; while IFS= read -r l; do sp_build_line "$l"; done < "$1"; sp_build_end ) 2>&1 | sed 's/ built in [0-9]*s$/ built in 0s/'; }
+out=$(bfeed "$T/build.txt")
+want='   evaluation warning: something worth knowing
+   3 parts to fetch and build (1.50 MiB download, 9.00 MiB unpacked)
+[sp-progress] 0 0 3 fetching squashfs-tools-4.7
+[sp-progress] 33 1 3 fetching xorriso-1.5.6
+[sp-progress] 66 2 3 building nixos-minimal-26.05-x86_64-linux.iso
+[sp-progress] 66 2 3 building nixos-minimal-26.05-x86_64-linux.iso: structuredAttrs is enabled
+[sp-progress] 66 2 3 building nixos-minimal-26.05-x86_64-linux.iso: Parallel mksquashfs: Using 16 processors
+[sp-progress] 66 2 3 building nixos-minimal-26.05-x86_64-linux.iso: xorriso : UPDATE :  56.13% done
+[sp-progress] 100 3 3 building nixos-minimal-26.05-x86_64-linux.iso
+   3 parts fetched and built in 0s'
+[ "$out" = "$want" ] && ok "the image's build: one progress bar (its log's newest line on it), a warning as it is, no \"nixos-minimal>\" line on the screen" \
+  || fail "the image's build: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$out") | head -8)"
+cmp -s "$T/bdetail.txt" "$T/build.txt" && ok "… and every line of nix's output is kept in the build log" || fail "the build log differs from nix's output"
+printf "unpacking 'github:example/repo/0123456789abcdef' into the Git cache...\n" > "$T/build0.txt"
+[ "$(bfeed "$T/build0.txt")" = "   nothing to fetch or build: this image was made before" ] && ok "… an image made before: one line says so" || fail "the image's build, nothing to do: $(bfeed "$T/build0.txt")"
 echo; if [ "$bad" = 0 ]; then echo "all good"; else echo "$bad problem(s)"; fi; exit $(( bad > 0 ))

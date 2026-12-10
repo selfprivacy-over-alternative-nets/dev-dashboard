@@ -3537,7 +3537,10 @@ def cmd_run(args):
     if getattr(args, "token", None):
         env.append(f"API_TOKEN={args.token}")
     args.env = env
-    print(f"{BOLD}Running {len(entries)} command(s){OFF}\n")
+    if _then and len(entries) == 1:   # (an install line runs two: the install, then the route on the server it installed)
+        print(f"{BOLD}Running {entries[0]['id']}{OFF}, then {_then['entry']['id']} on the server it installs\n")
+    else:
+        print(f"{BOLD}Running {len(entries)} command(s){OFF}\n")
     results = [run_entry(e, args.config, net=args.net, method=args.on,
                          record=args.record, server_log=args.server_log,
                          ip=args.ip, extra_env=args.env, allow_dirty=args.allow_dirty,

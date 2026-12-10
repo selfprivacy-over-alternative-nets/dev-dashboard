@@ -80,9 +80,7 @@ if [ -n "$WIFI_SSID" ]; then
   is_wpa_psk "$WIFI_PSK" && [[ "$WIFI_PSK" != *$'\n'* ]] || { echo "WIFI_PSK is not a wifi password (8 to 63 characters, or a 64-character hex key)"; exit 1; }
 fi
 [[ "$CF_TUNNEL_TOKEN" != *[[:space:]]* ]] || { echo "CF_TUNNEL_TOKEN holds a space: give the token only (the long eyJ… word)"; exit 1; }
-if getent hosts "$DOMAIN" >/dev/null 2>&1; then echo "   $DOMAIN exists in DNS ✓"
-elif [[ "$DOMAIN" == *.duckdns.org ]]; then echo "   $DOMAIN is unknown to DNS — claim the name at duckdns.org first, or check the spelling"; exit 1
-else echo "   warning: $DOMAIN does not resolve yet — fine before its records are written, wrong if it is a typo"; fi
+sp_domain_look "$DOMAIN" || exit 1   # (the placeholder selfprivacy.box is not looked up: the route names the server)
 
 # Box build-identity JSON: dash's full $DEV_TEST_STAMP (repos, pins, state) when it runs the chain, else the flake's pins from git;
 # always with the flake, its revision and the moment.
@@ -136,7 +134,21 @@ say "1. the installer image, from the public repo, with what this install needs"
 mkdir -p "$CACHE"
 if [ -z "$ISO" ]; then
   echo "   building/fetching the installer image from $ISO_FLAKE (nix build) ..."
-  nix build -L "$ISO_FLAKE" --out-link "$CACHE/iso"
+  # one progress bar; the build's own log (mksquashfs, xorriso …) is kept in a file, and shown only when the build fails
+  mkdir -p "$CACHE/image-logs"; IMG_LOG="$CACHE/image-logs/$(date +%Y%m%d-%H%M%S).log"; ( umask 077; : > "$IMG_LOG" )
+  ls -1t "$CACHE/image-logs"/*.log 2>/dev/null | tail -n +11 | while IFS= read -r _old; do rm -f "$_old"; done   # (the newest ten stay)
+  SP_DETAIL=$IMG_LOG; sp_build_reset; _rc=1   # (the loop runs in this shell: it knows how nix ended before it says what the build took)
+  while IFS= read -r _l; do case "$_l" in "__sp_build_rc="*) _rc=${_l#*=} ;; *) sp_build_line "$_l" ;; esac
+  done < <(nix build -L "$ISO_FLAKE" --out-link "$CACHE/iso" 2>&1 && echo "__sp_build_rc=0" || echo "__sp_build_rc=$?")
+  SP_DETAIL=""
+  if [ "$_rc" != 0 ]; then
+    sp_progress_end
+    echo "   ${C_BAD:-}the installer image could not be built${C_BAD:+${C_0:-}} — the last lines of its log ($IMG_LOG):"
+    tail -n 30 "$IMG_LOG" | sed 's/^/     /'
+    exit 1
+  fi
+  sp_build_end
+  echo "   (the image's whole build log: $IMG_LOG)"
   ISO=$(find -L "$CACHE/iso" -name '*.iso' 2>/dev/null | head -1)
 fi
 [ -n "$ISO" ] && [ -f "$ISO" ] || { echo "no ISO found ('$ISO') — set ISO=<path> or ISO_FLAKE=<flake#attr>"; exit 1; }

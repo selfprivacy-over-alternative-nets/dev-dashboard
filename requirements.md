@@ -1687,3 +1687,37 @@
    with autobackup off; the first server's key pruned; a file the first server backed up restored on the second). **NOT verified:** a
    run against a real Backblaze account (none yet; only `b2_api.py look` was run against Backblaze), the app's restore screen (the
    VM test restores through the API the app calls), and a real install with the new image (the backend must be on the public `main`).
+
+208. **What a USB install line prints, tidied: the busy stick's "close it" line red, the placeholder name not looked up, the
+   installer image built as ONE progress bar, both commands named, no ZFS warning.**
+   - **Asked 2026-12-10** (~01:30, while the user's Tailscale install ran; the whole message a paste of its output, then "Fix those
+     small issues"): *Your file manager shows the stick in a window: close that window … — make that line red (if it occurs).* The
+     rest of the paste showed: `warning: selfprivacy.box does not resolve yet — fine before its records are written, wrong if it is a
+     typo` on a Tailscale line (where that name is the placeholder the route replaces — dash itself had stopped looking it up in req
+     198, the chain had not); `Running 1 command(s)` before a line that runs two (the install, then `reach.tailscale` on the server
+     it installs); `evaluation warning: boot.zfs.forceImportRoot is using the default value …`; and 55 raw lines of the image's build
+     log (`nixos-minimal> Parallel mksquashfs …`, xorriso's notes) — req 194 makes long output a progress bar.
+   - **Built.** `tools/install_lib.sh`: the busy stick's two lines that say what YOU must do (*Your file manager shows the stick …*
+     and *Close what has it open …*) are red when colours are on (`C_BAD`; never in a file). `sp_domain_look` — the chain's look at
+     the name, as dash's `domain_check`: `selfprivacy.box` (any case) is said to be the placeholder and never looked up; a known name ✓;
+     an unclaimed DuckDNS name stops the run; another name that does not resolve is a warning. `sp_build_reset` / `sp_build_line` /
+     `sp_build_end` — `nix build -L` of the installer image as one bar: what nix announces and starts (`these N derivations will be
+     built`, `these N paths will be fetched (…)`, `copying path`, `building`) are the bar's parts, the build's own log (`<name>> …`) only
+     in the file with its newest line riding on the bar, the flake's own source being unpacked says nothing, a warning or an error shows
+     as it is; at the end *N parts fetched and built in 2m20s*, or *nothing to fetch or build: this image was made before*.
+     `tools/e2e_install_usb.sh` step 1 keeps the build's whole log in `~/.cache/selfprivacy-usb/image-logs/<moment>.log` (the newest
+     ten, owner-only), prints its path, and on a failed build its last 30 lines; the loop runs in the chain's own shell, so the summary
+     is said only after nix succeeded. `dash`: *Running install.usb-0d, then reach.tailscale on the server it installs* on an install
+     line with `--reach`. The backend (Manager `backend/flake.nix`, the installer image only): `boot.zfs.forceImportRoot = false` —
+     the live installer never imports a ZFS pool as its root, so the coming default (26.11) changes nothing there; the server's own
+     system never had the warning.
+   - **Tests.** `bash tools/test_install_lib.sh`: both lines red with colours on and plain without; the placeholder said and never
+     looked up (a stand-in `getent` records every lookup), in capitals too; a known, an unclaimed DuckDNS and a not-yet name; a made-up
+     `nix build -L` output → exactly the expected progress reports and lines (no `nixos-minimal>` on the screen, the warning shown), the
+     detail file = every line, and an image made before → one line. For real (2026-12-10): the installer image of the backend with the
+     change built through the very loop the chain uses — on the screen *2 parts to fetch and build*, 58 progress reports, *2 parts
+     fetched and built in 2m20s*; the 64 lines of nix's output in the file; `nix eval` of the image: the ZFS warning gone (main: 1, the
+     change: 0). A VirtualBox USB install with that image (`tools/test_usb_vm.sh --firmware efi --nvme`) did not get past the
+     installer's start — the VM process itself hung (spinning, deaf to power-off) while the host was loaded by other chats' builds —
+     so it proves nothing either way; instead `nix-diff` of the image against main's: the backend's copied source is the ONLY
+     difference — the system, its initrd and the squashfs are the same derivations, so the line changes nothing but the warning.

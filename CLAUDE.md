@@ -55,6 +55,8 @@ The chain watches over SSH (`sp-install status|disks|answer|follow`), finds the 
 `SP_COLOR=1`; never in a file — a log holds no colour codes) and reports a long step as `[sp-progress] <percent> <done> <total> <what>`
 lines, which dash draws as ONE bar (`ProgressBar`; the relay is line by line, so the chain cannot redraw a line itself). The stick's
 nixos-install output (2000 lines) is such a bar (`sp_stick_line`); every line of it is kept in `~/.cache/selfprivacy-usb/install-logs/`.
+So is the installer image's own build (`nix build -L`, req 208: `sp_build_line` — mksquashfs and xorriso only in
+`~/.cache/selfprivacy-usb/image-logs/`, its last lines shown when the build fails); what the user must do while the stick is held open is red.
 **dash checks before it asks (req 195):** `checks_first` puts every entry a line will run (the install AND the `--reach` step after
 it) through the checkout checks — behind / dirty / pin, worded in one place, `state_refusals` — before any question. A pin and a
 checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake
