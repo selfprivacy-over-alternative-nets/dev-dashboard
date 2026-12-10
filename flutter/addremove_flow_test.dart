@@ -55,6 +55,20 @@ Future<bool> pumpUntil(
   return false;
 }
 
+/// Like [pumpUntil], true as soon as ANY of [finders] finds something.
+Future<bool> pumpUntilAny(
+  WidgetTester tester,
+  List<Finder> finders, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 400));
+    if (finders.any((final f) => f.evaluate().isNotEmpty)) return true;
+  }
+  return false;
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   if (Platform.environment['FRAME_POLICY_LIVE'] == '1') {
@@ -149,15 +163,22 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(start.first); // applyAll → runs the disableService mutation
 
-      // Wait for the applied job to report success FROM THE BACKEND over the transport.
-      // "Service disabled." is the disableService mutation's return message.
-      final applied = await pumpUntil(
-          tester, find.textContaining('Service disabled'),
+      // Wait for the applied job to report success FROM THE BACKEND over the transport. Before upstream
+      // 0.14.0 the app showed the disableService mutation's return message ("Service disabled."); since
+      // 0.14.0 the Operations panel lists the step "Turn off <service>" and marks it "Done" once that
+      // mutation succeeded (the "Rebuild system" step after it fails on this test VM: no rebuild unit).
+      final stepDone = find.descendant(
+          of: find.ancestor(
+              of: find.textContaining('Turn off $kServiceName'), matching: find.byType(ListTile)),
+          matching: find.text('Done'));
+      final applied = await pumpUntilAny(
+          tester, [find.textContaining('Service disabled'), stepDone],
           timeout: const Duration(seconds: 180));
       await shot(tester, 'disable-applied');
       expect(applied, isTrue,
-          reason: 'The backend never confirmed the disable mutation ("Service disabled.") within '
-              '180s — the app could not apply the service toggle over the transport.');
+          reason: 'The backend never confirmed the disable mutation ("Service disabled.", or the step '
+              '"Turn off $kServiceName …" marked "Done") within 180s — the app could not apply the '
+              'service toggle over the transport.');
 
       // The apply also finishes (a "Done" button appears even though the backend rebuild unit is
       // absent on the minimal test VM). Acknowledge + dismiss so we leave cleanly.
