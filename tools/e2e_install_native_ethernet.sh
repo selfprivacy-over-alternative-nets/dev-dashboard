@@ -305,7 +305,7 @@ print_next_steps(){
       echo "② No A-records — the IPv6 route publishes an AAAA to the box's public IPv6 (the guided finish does it)." ;;
     *)
       echo "② Add these 5 DNS A-records at your DNS host, pointing at <box-ip>:"
-      for sub in api cloud git matrix meet; do printf "     A   %-28s <box-ip>\n" "$sub.$DOMAIN"; done
+      for sub in api auth cloud git matrix meet; do printf "     A   %-28s <box-ip>\n" "$sub.$DOMAIN"; done
       echo "   <box-ip> = the box's LAN IP (home access) OR your router's PUBLIC IP (public access + forward :443)." ;;
   esac
   echo
@@ -487,7 +487,7 @@ fi
 B=$'\033[1m'; N=$'\033[0m'
 say "NEXT STEPS"
 echo "Add these 5 DNS A-records at your DNS host (home: box LAN IP $IP; public: your router's WAN IP + forward :443):"
-for sub in api cloud git matrix meet; do printf "     A   %-28s %s\n" "$sub.$DOMAIN" "$IP"; done
+for sub in api auth cloud git matrix meet; do printf "     A   %-28s %s\n" "$sub.$DOMAIN" "$IP"; done
 echo
 echo "Integration-test the whole stack (app driven against this backend):"
 if [ "$TRANSPORT" = onion ]; then _pm=none; else _pm="${PUBLIC_METHOD:-router}"; fi

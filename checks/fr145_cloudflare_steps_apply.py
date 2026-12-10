@@ -73,7 +73,7 @@ def yoshi(book, line, handed):   # FR129: Cloudflare's helper comes out of the c
 TOKEN_UP = [{"run": "e_cf_up"}, {"put": "key", "in": "relayCF"}]   # the connector dials out and shows the TUNNEL token ("key"): it identifies the tunnel
 INSTALL_PLAY = lambda get, token: [{"get": "light"}] + get + [{"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"put": "domain", "in": "server"}] + \
     ([{"put": "key", "in": "server", "copy": True}] if token else [])
-# req 206: the clicks through Cloudflare's API — dash, on your computer, shows Cloudflare your API token, gets the tunnel, its routes and the five names
+# req 206: the clicks through Cloudflare's API — dash, on your computer, shows Cloudflare your API token, gets the tunnel, its routes and the six names
 # made (Cloudflare's helper writes them in its phonebook) and brings the tunnel's token ("key") home; the API token never leaves your computer for the server
 API_CLICKS = lambda say: [{"get": "token", "from": "you"}, {"run": "e4cf"}, {"pop": "API token ✓ — dash makes the clicks", "dur": 1.2}, {"pop": say, "dur": 1.6}]
 KEY_HOME = [{"get": "key", "from": "relayCF"}, {"run": "e4cf", "back": True}]
@@ -101,15 +101,15 @@ S("buy", "", 1, label="token", title="Make one API token, keep it", show=["relay
         {"walk": "O"}, {"scene": False}, {"run": "e4cf", "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}])
 S("buy", "", 2, label="clicks", title="One line: dash makes the tunnel and the names", show=["e1"], cmdWhen=CMDS["cf2"],
   caption="You run ONE line. dash asks for the API token first (hidden: paste it from KeePass) and makes the clicks with it through "
-          "Cloudflare's API, before the stick is written: a tunnel for your server, its five routes (api, cloud, git, matrix and meet, "
-          "each to the server) and the five names, which Cloudflare's helper writes in its phonebook. The entries point to Cloudflare's "
+          "Cloudflare's API, before the stick is written: a tunnel for your server, its six routes (api, auth, cloud, git, matrix and meet, "
+          "each to the server) and the six names, which Cloudflare's helper writes in its phonebook. The entries point to Cloudflare's "
           "relay, not to your server, so your home IP address never appears in public DNS. Then dash fetches the tunnel's own token. "
           "Something in the way (an earlier provider's record, an earlier server still connected) is changed only after your yes.",
-  play=API_CLICKS("tunnel + 5 routes ✓ — api · cloud · git · matrix · meet") + [{"get": "domain"}] + yoshi("cfbook", "e1", True) + KEY_HOME + [{"wait": 0.4}])
+  play=API_CLICKS("tunnel + 6 routes ✓ — api · auth · cloud · git · matrix · meet") + [{"get": "domain"}] + yoshi("cfbook", "e1", True) + KEY_HOME + [{"wait": 0.4}])
 S("buy", "", 3, label="install", title="The same line installs; the tunnel dials out", show=INSTALL + TUN,
   caption="The same line goes on: it bakes the domain into the install (the web server is built for api., cloud., … of exactly that name), "
           "puts the tunnel's token on the stick (your API token stays on your computer) and builds SelfPrivacy. Once your server is up it "
-          "starts cloudflared with that token and dials out to Cloudflare, four connections it keeps open: the five names reach it at once. "
+          "starts cloudflared with that token and dials out to Cloudflare, four connections it keeps open: the six names reach it at once. "
           "Nothing on your router opens.",
   play=INSTALL_PLAY([], True) + TOKEN_UP + [{"pop": "tunnel connected ✓ (4 connections out)"}, {"run": "e_cf_up", "back": True}, {"wait": 0.4}])
 SHARE_PLAY = HOME + [{"get": "domain"}, {"run": SHARE}, {"who": "jazz", "appear": "friend"}, {"give": "domain", "to": "jazz"}, {"run": SHARE, "back": True}, {"wait": 0.4}]   # FR148: the hand-over and the way home
@@ -127,10 +127,10 @@ S("buy", "r", 0, label="token", title="Your domain and the API token are still y
           "(has it run out? Make a new one, as the first time: a minute).",
   play=[{"appear": "you", "foot": True}, {"pop": "same domain, same API token"}, {"get": "token", "from": "you"}, {"get": "domain"}, {"wait": 0.4}])
 S("buy", "r", 1, label="install again", title="Install again: a new tunnel, the same addresses", show=INSTALL + TUN, cmdWhen=CMDS["cfr1"],
-  caption="The same command. dash makes a NEW tunnel through the API and points the five names at it; the old tunnel is deleted, so its "
+  caption="The same command. dash makes a NEW tunnel through the API and points the six names at it; the old tunnel is deleted, so its "
           "token (on an old stick, a lost server) no longer works — if the old server is still switched on, dash asks first. The addresses "
           "stay the same and old links keep working; the stick carries the new tunnel token to the server.",
-  play=API_CLICKS("a new tunnel, the same five names ✓") + KEY_HOME + INSTALL_PLAY([], True) + TOKEN_UP
+  play=API_CLICKS("a new tunnel, the same six names ✓") + KEY_HOME + INSTALL_PLAY([], True) + TOKEN_UP
        + [{"pop": "the same addresses ✓"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
 # FR161: a stamped copy of the server's state (a small laptop), with the KeePass vault of that moment (the token in it) on its screen, goes
 # into the vault of the backup device, which keeps the last three and burns the oldest
@@ -147,11 +147,11 @@ S("buy", "s", 1, label="fire", title="Your server is lost", show=[],
 S("buy", "s", 2, label="restore", title="Restore from the backup: a new tunnel, the same addresses", show=[],
   caption="You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault "
           "inside, come back the same way. The server is built up again and gets its state back; the install line takes the API token from "
-          "KeePass, makes a new tunnel with it and points the five names there: the same addresses, nothing to change.",
+          "KeePass, makes a new tunnel with it and points the six names there: the same addresses, nothing to change.",
   play=[{"get": "light", "from": "backupdev"}, {"get": "snap", "from": "backupdev"},
         {"run": "e_backup"}, {"run": "e_cf_run", "back": True}, {"run": "e_cf_up", "back": True}, {"hammer": 3, "at": "server"},
         {"take": "vault", "from": "snap"}, {"put": "snap", "in": "server"}, {"open": "vault"}, {"take": "token", "from": "vault"}, {"close": "vault"}]
-       + HOME + [{"run": "e4cf"}, {"pop": "API token ✓ — a new tunnel, the same five names", "dur": 1.6}] + KEY_HOME
+       + HOME + [{"run": "e4cf"}, {"pop": "API token ✓ — a new tunnel, the same six names", "dur": 1.6}] + KEY_HOME
        + [{"run": ["e_cable", "e_usb"]}, {"put": "key", "in": "server", "copy": True}] + TOKEN_UP
        + [{"pop": "the same addresses ✓"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
 # ---------------- the free quick tunnel (FR146) ----------------

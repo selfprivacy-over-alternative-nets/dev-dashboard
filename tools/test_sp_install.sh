@@ -42,11 +42,11 @@ if mkstick "$T/a" "$T/small.iso" && sp_xorriso -indev "$T/a/keyed.iso" -osirrox 
 else fail "re-master with name=file"; fi
 if sp_iso_has "$T/a/keyed.iso" /sp/domain && ! sp_iso_has "$T/a/keyed.iso" /sp/nope; then ok "sp_iso_has: a file that is there, and one that is not"; else fail "sp_iso_has"; fi
 # req 203: what the route after the install needs of the installed system — an image from an older backend lacks it (refused before the stick is written)
-sp_xorriso -outdev "$T/img-old.iso" -map "$T/f" /selfprivacy-config/nixos/sp-box.nix >/dev/null 2>&1
-sp_xorriso -outdev "$T/img-new.iso" -map "$T/f" /selfprivacy-config/nixos/sp-box.nix -map "$T/f" /selfprivacy-config/nixos/sp-tailscale.nix >/dev/null 2>&1
-if [ "$(sp_image_lacks "$T/img-old.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)" = nixos/sp-tailscale.nix ] && [ -z "$(sp_image_lacks "$T/img-new.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)" ]; then
+sp_xorriso -outdev "$T/img-old.iso" -map "$T/f" /selfprivacy-config/nixos/sp-server.nix >/dev/null 2>&1
+sp_xorriso -outdev "$T/img-new.iso" -map "$T/f" /selfprivacy-config/nixos/sp-server.nix -map "$T/f" /selfprivacy-config/nixos/sp-tailscale.nix >/dev/null 2>&1
+if [ "$(sp_image_lacks "$T/img-old.iso" nixos/sp-server.nix nixos/sp-tailscale.nix)" = nixos/sp-tailscale.nix ] && [ -z "$(sp_image_lacks "$T/img-new.iso" nixos/sp-server.nix nixos/sp-tailscale.nix)" ]; then
   ok "sp_image_lacks: an image without the Tailscale service's module is named as lacking it; one with it lacks nothing (req 203)"
-else fail "sp_image_lacks: old=[$(sp_image_lacks "$T/img-old.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)] new=[$(sp_image_lacks "$T/img-new.iso" nixos/sp-box.nix nixos/sp-tailscale.nix)]"; fi
+else fail "sp_image_lacks: old=[$(sp_image_lacks "$T/img-old.iso" nixos/sp-server.nix nixos/sp-tailscale.nix)] new=[$(sp_image_lacks "$T/img-new.iso" nixos/sp-server.nix nixos/sp-tailscale.nix)]"; fi
 if sp_remaster_iso "$T/small.iso" "$T/a/key.pub" "$T/x.iso" "domain=$T/missing" >/dev/null 2>&1; then fail "a missing file should fail the re-master"; else ok "re-mastering refuses a file that is not there"; fi
 
 # ── 2. the block after the image: written here, read by the stick's installer ────────────────────────────────────────────────
@@ -94,8 +94,9 @@ ISO=${1:-}
 if [ -n "$ISO" ] && [ -f "$ISO" ]; then
   BIG=$(mktemp -d "$HOME/.cache/sp-install-test.XXXX")     # 1.4 GB twice: on disk, not in /tmp (RAM)
   if mkstick "$BIG/r" "$ISO"; then
-    sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/installer/sp-install.sh && sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/nixos/sp-box.nix \
-      && ok "real image: it carries the self-installer and the configuration for a real computer" || fail "real image: no installer/sp-install.sh or nixos/sp-box.nix in it (an older backend?)"
+    sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/installer/sp-install.sh && sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/nixos/sp-server.nix \
+      && sp_iso_has "$BIG/r/keyed.iso" /selfprivacy-config/server/flake.nix \
+      && ok "real image: it carries the self-installer and the configuration for a real computer" || fail "real image: no installer/sp-install.sh, nixos/sp-server.nix or server/flake.nix in it (an older backend?)"
     if sp_xorriso -indev "$BIG/r/keyed.iso" -osirrox on -extract /selfprivacy-config/installer/sp-install.sh "$BIG/in-image.sh" >/dev/null 2>&1 && cmp -s "$BIG/in-image.sh" "$SPI"; then
       ok "real image: its sp-install.sh is the one tested here"; else echo "note  the image's sp-install.sh differs from $SPI (the image is older or newer than this checkout)"; fi
     blocktest "$BIG/r" "real image"

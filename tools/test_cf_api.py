@@ -2,7 +2,7 @@
 """req 206 — tools/cf_api.py without Cloudflare: a stand-in for Cloudflare's API (a local HTTP server holding a pretend account:
 its domains, their DNS records, its tunnels with their routes, connections and secrets, and API tokens) answers every request
 the tool makes, over real HTTP, in Cloudflare's own envelope ({"success", "errors", "messages", "result"}).
-Shown: a new account gets the tunnel, its five routes and the five records; the state of 2026-12 (a tunnel made by hand, a server
+Shown: a new account gets the tunnel, its six routes and the six records; the state of 2026-12 (a tunnel made by hand, a server
 connected to it, the names pointing at it) is replaced only after a yes — and on a no nothing changes; a tunnel that also routes
 another name of yours keeps that route; a record of an earlier provider in a name's way goes only after a yes; an earlier
 install's own tunnel goes without a question; the step alone keeps the server's tunnel and writes nothing; tokens that are
@@ -199,12 +199,12 @@ fs, v, out, asked = run_setup()
 t = list(live_tunnels().values())
 check("one tunnel made, named for the domain and the time, managed by Cloudflare (its routes in the dashboard)", len(t) == 1
       and t[0]["name"] == "selfprivacy-example-org-20261210-0230" and t[0]["remote_config"], [x["name"] for x in t])
-check("… its routes: the five names → https://localhost:443, certificate verification off, the catch-all last", t and routes_of(t[0]["id"]) == WANT, t and routes_of(t[0]["id"]))
+check("… its routes: the six names → https://localhost:443, certificate verification off, the catch-all last", t and routes_of(t[0]["id"]) == WANT, t and routes_of(t[0]["id"]))
 recs = sorted((r["name"], r["type"], r["content"], r["proxied"], r["comment"]) for r in S["records"])
-check("… the five records: CNAME → <tunnel>.cfargotunnel.com, Proxied, with dash's comment", t and recs == sorted(
+check("… the six records: CNAME → <tunnel>.cfargotunnel.com, Proxied, with dash's comment", t and recs == sorted(
       (f"{n}.{D}", "CNAME", f"{t[0]['id']}.cfargotunnel.com", True, C.COMMENT) for n in C.NAMES), recs)
 check("… exit 0, nothing asked, each change said (tunnel, routes, records)", v == 0 and asked == [] and "(3 things set just now)" in out
-      and "made for the server" in out and "the tunnel's routes: api, cloud, git, matrix, meet" in out and "api, cloud, git, matrix, meet made" in out, out)
+      and "made for the server" in out and f"the tunnel's routes: {', '.join(C.NAMES)}" in out and f"{', '.join(C.NAMES)} made" in out, out)
 SHOW1 = out
 check("every request: the token in the Authorization header, never in an address", all(x["auth"] == f"Bearer {TOKEN}" for x in LOG)
       and not any(TOKEN in x["p"] or TOKEN in json.dumps(x["q"]) for x in LOG))
@@ -213,13 +213,13 @@ o = io.StringIO()
 with contextlib.redirect_stdout(o):
     tok, why = C.tunnel_token(TOKEN, D)
 dec = json.loads(base64.b64decode(tok)) if tok else {}
-check("token: the token of the tunnel the five names point at (what the stick carries)", why is None and dec.get("t") == (t and t[0]["id"]), why)
+check("token: the token of the tunnel the six names point at (what the stick carries)", why is None and dec.get("t") == (t and t[0]["id"]), why)
 n0 = len(writes())
 fs, v, out, asked = run_setup(fresh=False)
 check("the same again as the step alone: the tunnel kept, nothing written, nothing asked; exit 0", v == 0 and len(writes()) == n0 and asked == []
       and "kept — its token stays the one the server has" in out, out)
 
-print("== 2. the state of 2026-12: a tunnel made by hand, its server connected right now, the five names pointing at it")
+print("== 2. the state of 2026-12: a tunnel made by hand, its server connected right now, the six names pointing at it")
 def by_hand(**kw):
     account(**kw)
     S["tunnels"][HAND] = tunnel(HAND, "home", C.NAMES, live=True)
@@ -233,8 +233,8 @@ by_hand()
 fs, v, out, asked = run_setup(answer=True)
 SHOW2 = out
 new = [x for x in live_tunnels() if x != HAND]
-check("you say yes: a new tunnel; the five names pointed at it (changed in place); exit 0", v == 0 and len(new) == 1 and names_point() == new
-      and sum(1 for x in writes() if x["m"] == "PATCH" and "dns_records" in x["p"]) == 5, out)
+check("you say yes: a new tunnel; the six names pointed at it (changed in place); exit 0", v == 0 and len(new) == 1 and names_point() == new
+      and sum(1 for x in writes() if x["m"] == "PATCH" and "dns_records" in x["p"]) == len(C.NAMES), out)
 check("… the hand-made tunnel: a new secret first (its server cannot connect again), its connections cleaned, then deleted",
       S["tunnels"][HAND]["deleted_at"] and S["tunnels"][HAND]["secret"] != "old-secret"
       and [x["m"] for x in writes() if HAND in x["p"]] == ["PATCH", "DELETE", "DELETE"], [(x["m"], x["p"]) for x in writes()])
@@ -257,7 +257,7 @@ check("asked about it by name and value; no: nothing written, exit 1", v == 1 an
 account(records=[{"id": "rec-a", "type": "A", "name": f"meet.{D}", "content": "203.0.113.7", "proxied": False}])
 fs, v, out, asked = run_setup(answer=True)
 check("yes: the A record deleted, then meet's CNAME made (a CNAME stands alone at its name)", v == 0 and not any(r["id"] == "rec-a" for r in S["records"])
-      and len([r for r in S["records"] if r["type"] == "CNAME"]) == 5, out)
+      and len([r for r in S["records"] if r["type"] == "CNAME"]) == len(C.NAMES), out)
 
 print("== 5. a reinstall: an earlier install's own tunnel, its server off")
 account()
@@ -279,9 +279,9 @@ account()
 S["tunnels"][EARLIER] = tunnel(EARLIER, "selfprivacy-example-org-20261201-1000", ["api", "cloud"], live=True)
 S["records"] = [cname(n, EARLIER, C.COMMENT) for n in ("api", "cloud")]
 fs, v, out, asked = run_setup(fresh=False, answer=None)
-check("the server's tunnel (the one api points at) kept and completed: its five routes, the three missing records; nothing asked, nothing deleted",
+check(f"the server's tunnel (the one api points at) kept and completed: its {len(C.NAMES)} routes, the {len(C.NAMES) - 2} missing records; nothing asked, nothing deleted",
       v == 0 and asked == [] and list(live_tunnels()) == [EARLIER] and routes_of(EARLIER) == WANT and names_point() == [EARLIER]
-      and len(S["records"]) == 5, out)
+      and len(S["records"]) == len(C.NAMES), out)
 
 print("== 7. tokens that change nothing")
 for tok, said in (("cfut_" + "TESTwrongAbCdEfGhIjKlMnOpQrStUvWxYz012345" + "z9Y8x7", "does not accept this API token"),):

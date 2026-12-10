@@ -371,7 +371,7 @@
           ]
         },
         {
-          "say": "Copy the token (cfut_…) into KeePass now, as the password of an entry titled Cloudflare API token: it is shown only once. dash asks for it; with it, dash makes the tunnel, its routes and the five names",
+          "say": "Copy the token (cfut_…) into KeePass now, as the password of an entry titled Cloudflare API token: it is shown only once. dash asks for it; with it, dash makes the tunnel, its routes and the six names",
           "act": [
             {
               "point": "cfut_",

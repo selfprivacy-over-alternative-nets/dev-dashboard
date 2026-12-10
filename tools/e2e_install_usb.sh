@@ -154,8 +154,10 @@ fi
 [ -n "$ISO" ] && [ -f "$ISO" ] || { echo "no ISO found ('$ISO') — set ISO=<path> or ISO_FLAKE=<flake#attr>"; exit 1; }
 echo "   image: $ISO"
 # before anything is erased: can this image install by itself, for a real computer?
-if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_has "$ISO" /selfprivacy-config/nixos/sp-box.nix; then
-  echo "   this installer image cannot install by itself: it has no installer/sp-install.sh and nixos/sp-box.nix (req 193)."
+if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_has "$ISO" /selfprivacy-config/nixos/sp-server.nix \
+   || ! sp_iso_has "$ISO" /selfprivacy-config/server/flake.nix; then
+  echo "   this installer image cannot install by itself: it has no installer/sp-install.sh, nixos/sp-server.nix and server/flake.nix"
+  echo "   (req 193; since req 207 the server is upstream SelfPrivacy's configuration with Nextcloud)."
   echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry them (the public repo's main)."
   exit 1
 fi

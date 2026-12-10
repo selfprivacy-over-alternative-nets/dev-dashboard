@@ -339,7 +339,7 @@ check("… the registrar, DNSSEC, the names, the world and the way in are each s
       has(found, "ok", "registered: example.org is active at the registry of .org — registrar: Example Registrar B.V.")
       and has(found, "ok", "nameservers: Cloudflare's two (lia.ns.cloudflare.com, tom.ns.cloudflare.com)", "in the registry's database", "the two Cloudflare gave example.org")
       and has(found, "ok", "DNSSEC: off — no key in the registry's database")
-      and has(found, "ok", "api, cloud, git, matrix, meet", "Cloudflare proxies it") and has(found, "ok", "public resolvers", "go to Cloudflare's nameservers for example.org")
+      and has(found, "ok", "api, auth, cloud, git, matrix, meet", "Cloudflare proxies it") and has(found, "ok", "public resolvers", "go to Cloudflare's nameservers for example.org")
       and has(found, "ok", "reach a Cloudflare tunnel that has no server yet (error 1033)", "before the install"), str(found))
 wd = World()
 look(wd)
@@ -361,7 +361,7 @@ check("2026-12-08, first: an old DNSSEC record at the registry → the whole dom
 check("… records of an earlier provider in the way: which names, where they point, where to delete them, how to add the route",
       has(found, "bad", "is in the way", "api → 198.51.100.7", "meet → 198.51.100.7", c.RECORDS, c.TUNNELS, "Routes ▸ Add route ▸ Published application",
           "Service URL: https://localhost:443", "Disable TLS certificate verification: on") and "matrix →" not in "".join(lv(found, "bad")), str(lv(found, "bad")))
-check("… the name that has nothing: no route yet", has(found, "bad", "no route yet for matrix", "Subdomain: the name (matrix)   Domain: example.org"))
+check("… the name that has nothing: no route yet", has(found, "bad", "no route yet for auth, matrix", "Subdomain: the name (auth · matrix)   Domain: example.org"))
 check("… and the resolvers' \"server failure\" is laid at the DNSSEC record, not counted as a second point",
       has(found, "note", "public resolvers", "\"server failure\"", "follows from the point above") and not lv(found, "wait") and not has(found, "bad", "public resolvers"), str(found))
 raw = {n: ("raw", TUN) for n in c.NAMES}
@@ -380,7 +380,7 @@ check("the names show the tunnel's own name with the registrar right, Cloudflare
       "DNS only, and what to do for each",
       v == 1 and has(found, "bad", "is not proxying example.org", "Look at the domain's Overview page:  " + c.OVERVIEW,
                      "it says \"Pending Nameserver Update\" → Cloudflare has not activated the domain yet: the button there checks the",
-                     "it says Active → the records are \"DNS only\": switch api, cloud, git, matrix, meet to Proxied —  " + c.RECORDS,
+                     "it says Active → the records are \"DNS only\": switch api, auth, cloud, git, matrix, meet to Proxied —  " + c.RECORDS,
                      "Edit ▸ Proxy status: Proxied ▸ Save", "TXT or MX record — SPF, DKIM, DMARC — can never be proxied"), str(lv(found, "bad")))
 wd = World(names=raw, edge_cert=False)
 f, found, v = look(wd)
@@ -388,7 +388,7 @@ check("2026-12-08, fourth: registrar right, the names set to Proxied, the domain
       "for it: Pending, said as one cause, where to ask for a look now, and that the records need no change",
       v == 1 and len(lv(found, "bad")) == 1
       and has(found, "bad", "Cloudflare has not activated example.org yet: it is still \"Pending Nameserver Update\" there",
-              "also the names set to Proxied (api, cloud, git, matrix, meet: the tunnel's own name)", "Your registrar is right (the ✓ above)",
+              "also the names set to Proxied (api, auth, cloud, git, matrix, meet: the tunnel's own name)", "Your registrar is right (the ✓ above)",
               "at most a day", "the domain's Overview page  " + c.OVERVIEW + "  ▸ the button that checks the nameservers",
               "Nothing to change in the DNS records.", "\"DNS only\" is right for those")
       and not has(found, "bad", "Proxy status: Proxied") and not has(found, "bad", "it says Active"), str(lv(found, "bad")))
@@ -396,7 +396,7 @@ check("… the edge is asked once, at Cloudflare's own address, for the first su
 f, found, v = look(World(names=dict(raw, cloud=("proxied",)), edge_cert=True))
 check("the domain is active at Cloudflare (its edge has the certificate), names still show the tunnel's own name: they are DNS only — "
       "which ones, where, and which records stay DNS only",
-      v == 1 and has(found, "bad", "Cloudflare: api, git, matrix, meet are set to \"DNS only\"", "Switch each of them to Proxied:  " + c.RECORDS,
+      v == 1 and has(found, "bad", "Cloudflare: api, auth, git, matrix, meet are set to \"DNS only\"", "Switch each of them to Proxied:  " + c.RECORDS,
                      "the record ▸ Edit ▸ Proxy status: Proxied ▸ Save", "(Only these. A TXT or MX record — SPF, DKIM, DMARC — can never be proxied")
       and has(found, "ok", "Cloudflare: cloud — proxied") and not has(found, "bad", "Pending"), str(found))
 f, found, v = look(World(names=dict({n: ("proxied",) for n in c.NAMES}, meet=("raw", TUN)), edge_cert=True))
@@ -411,8 +411,8 @@ f, found, v = look(World(names=raw), tunnel=TUN)
 check("… the token's own tunnel: no such point", not any("another tunnel" in t for t in lv(found, "bad")))
 f, found, v = look(World(names={n: ("missing",) for n in c.NAMES}))
 check("the domain is right, the names have no route yet: one point, with the link and every value to fill in",
-      v == 1 and len(lv(found, "bad")) == 1 and has(found, "bad", "no route yet for api, cloud, git, matrix, meet", "https://dash.cloudflare.com/?to=/:account/tunnels",
-                                                    "Subdomain: the name (api · cloud · git · matrix · meet)"), str(lv(found, "bad")))
+      v == 1 and len(lv(found, "bad")) == 1 and has(found, "bad", "no route yet for api, auth, cloud, git, matrix, meet", "https://dash.cloudflare.com/?to=/:account/tunnels",
+                                                    "Subdomain: the name (api · auth · cloud · git · matrix · meet)"), str(lv(found, "bad")))
 f, found, v = look(World(ns=CFNS + ["ns1.registrar.example."]))
 check("the registrar lists a third nameserver next to Cloudflare's two", v == 1 and has(found, "bad", "and others as well: ns1.registrar.example", "only Cloudflare's two may be listed"))
 f, found, v = look(World(zone_ns=["ada.ns.cloudflare.com.", "bob.ns.cloudflare.com."]))
@@ -431,7 +431,7 @@ f, found, v = look(World(ns=["ns1.registrar.example.", "ns2.registrar.example."]
 check("nameservers of another provider, and every name of the route answered by Cloudflare all the same (only some names handed to "
       "Cloudflare): no fault — a note (exit 0)",
       v == 0 and has(found, "note", "example.org is not on Cloudflare's own nameservers (ns1.registrar.example, ns2.registrar.example), but its names do go through Cloudflare: fine")
-      and has(found, "ok", "api, cloud, git, matrix, meet", "Cloudflare proxies it"), str(found))
+      and has(found, "ok", "api, auth, cloud, git, matrix, meet", "Cloudflare proxies it"), str(found))
 f, found, v = look(World(known=False))
 check("Cloudflare's nameservers refuse the domain: not in a Cloudflare account", v == 1 and has(found, "bad", "do not answer for example.org", "is not in a Cloudflare account"))
 f, found, v = look(World(ds=[2371], keys=[2371, 34505]))
@@ -487,8 +487,8 @@ def look_api(wd, **kw):
     found = c.judge(f, now=NOW, api=True, **kw)
     return f, found, c.verdict(found)
 f, found, v = look_api(World(names={n: ("missing",) for n in c.NAMES}))
-check("no route yet for the five names: a note that dash makes them next — nothing to put right by hand (exit 0)",
-      v == 0 and not lv(found, "bad") and has(found, "note", "no route yet for api, cloud, git, matrix, meet", c.API_NEXT)
+check("no route yet for the six names: a note that dash makes them next — nothing to put right by hand (exit 0)",
+      v == 0 and not lv(found, "bad") and has(found, "note", f"no route yet for {', '.join(c.NAMES)}", c.API_NEXT)
       and not any("Published application" in "\n".join(x["fix"]) for x in found), str(found))
 o = io.StringIO()
 c.render(found, "example.org", out=o, api=True)
@@ -527,7 +527,7 @@ def live(**kw):
 f, found, v = look(live(), server=True, routes=good)
 check("the server answers through Cloudflare and its routes are right: everything in place (exit 0)",
       v == 0 and has(found, "ok", "https://api.example.org/api/version answers through Cloudflare")
-      and has(found, "ok", "the tunnel's routes: api, cloud, git, matrix, meet → https://localhost:443, certificate verification off", "no. 5"), str(found))
+      and has(found, "ok", "the tunnel's routes: api, auth, cloud, git, matrix, meet → https://localhost:443, certificate verification off", "no. 5"), str(found))
 f, found, v = look(live(), server=True, routes=None)
 check("the server's tunnel got no route at all from Cloudflare", v == 1 and has(found, "bad", "has sent this server's tunnel no route at all", c.TUNNELS))
 f, found, v = look(live(), server=True, routes=c.routes_from_log(older))

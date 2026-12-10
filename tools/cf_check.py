@@ -9,7 +9,7 @@ It only LOOKS, and only at what anyone on the internet can see: no Cloudflare lo
                      and under its own heading: registered and active, the nameservers (Cloudflare's, in the registry's
                      database and at every nameserver of the registry), DNSSEC (off, or the key the domain is signed with),
                      and three public resolvers (when they hold something old it says for how long)
-  3. Cloudflare      its nameservers must answer for the domain, and for each name of the route (api cloud git matrix meet)
+  3. Cloudflare      its nameservers must answer for the domain, and for each name of the route (api auth cloud git matrix meet)
                      with Cloudflare's own addresses: the name has its route and Cloudflare proxies it. The tunnel's raw
                      name instead = the domain is still "Pending" at Cloudflare, or the record is "DNS only" — which of the
                      two: Cloudflare's edge is asked for the name's certificate (it has one only once the domain is active
@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dns_wire import T, RCODE, ROOTS, RESOLVERS, CannotCheck, Dns, Reply, fq, key_tag, build_query, parse_reply, system_addrs, _first, find_zone  # noqa: F401
 import registrar_check as registrar     # the registrar's part of the look (req 197): one place decides it, here and by itself
 
-NAMES = ["api", "cloud", "git", "matrix", "meet"]
+NAMES = ["api", "auth", "cloud", "git", "matrix", "meet"]   # auth: Kanidm, where Nextcloud and the app's users log in (req 207)
 # https://www.cloudflare.com/ips-v4/ and /ips-v6/ (read 2026-12-08): the addresses Cloudflare answers with for a proxied name
 CF_NETS = [ipaddress.ip_network(n) for n in """173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18
 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14

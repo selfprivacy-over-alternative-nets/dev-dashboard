@@ -160,7 +160,7 @@ full before anything runs, and recorded with the run:
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN>
 ```
 And make it reachable in the same run (req 192): add the route — dash asks its secrets hidden before the stick is written (Cloudflare: ONE
-API token, with which dash makes the tunnel, its five routes and names and fetches the tunnel token — req 206); the stick carries them to the server (req 193: the tunnel starts with it, and the installer wipes them off the stick),
+API token, with which dash makes the tunnel, its six routes and names and fetches the tunnel token — req 206); the stick carries them to the server (req 193: the tunnel starts with it, and the installer wipes them off the stick),
 then dash checks the route on the server it found, with this install's key (recorded as its own run):
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy

@@ -50,7 +50,9 @@ ask's `keepass` is the entry's title) — never put one on a command line or in 
 **The stick installs by itself (req 193): nothing is typed on the server.** `tools/e2e_install_usb.sh` puts the key, the domain, the disk
 rule (`--disk only|ask|<serial number>` — never a name like sda: names change between starts) and the serial numbers of this computer's disks into the image (`/sp/…`), and the credentials into one block
 after the image; the backend's `installer/sp-install.sh` (started by `nixos/sp-autoinstall.nix` in the live installer) erases the server's
-internal disk, installs `nixosConfigurations.selfprivacy-https` (`nixos/sp-box.nix`: the domain from a file, UEFI or BIOS), puts the
+internal disk, lays `/etc/nixos` out as on every upstream SelfPrivacy server (the backend's `server/` + `nixos/` as `altnet/` +
+`userdata.json`) and installs upstream's configuration with `nixos/sp-server.nix` — Nextcloud and Kanidm from the start (req 207;
+`./dash run L2.server` starts it in a VM) —, puts the
 credentials on the server's disk and overwrites the block with a "used" mark — a used stick holds no secret and never erases a disk again.
 The chain watches over SSH (`sp-install status|disks|answer|follow`), finds the installed server by the key, stamps and verifies it.
 **What a run shows (req 194):** the chain colours its steps (`sp_show_init` in `tools/install_lib.sh`: on a terminal, or when dash says

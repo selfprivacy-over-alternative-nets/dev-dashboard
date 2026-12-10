@@ -34,7 +34,7 @@ ASKED="$T/asked-of-the-server"
 box(){ printf '%s\n' "$1" >> "$ASKED"; PATH="$T/srv:$PATH" bash -c "$1"; }
 msg(){ printf '%s\n' "$*" >&2; }
 B=""; X=""; GR=""
-SUBS=(api cloud git matrix meet); DOMAIN=example.org; CF_TUNNEL_TOKEN="eyJ-not-a-real-token"
+SUBS=(api auth cloud git matrix meet); DOMAIN=example.org; CF_TUNNEL_TOKEN="eyJ-not-a-real-token"
 
 # ── the look: a stand-in that notes its arguments, what it read and whether it could see the token ────────────────────────
 cat > "$T/look.py" <<'EOF'
@@ -81,8 +81,8 @@ echo "c0ffee00c0ffee00c0ffee00c0ffee00" > "$SRV/id"
 echo "== 2. what the look is given, and what its answer does"
 printf '%s\n' "$((START+1)).000001 box cloudflared[9]: INF Starting tunnel" "$((START+3)).6 box cloudflared[9]: $LINE5" > "$SRV/journal"
 looks "0"; rep=$(cf_settings selfprivacy-cloudflared 2>&1); rc=$?
-[ "$rc" = 0 ] && [ "$(cat "$LOOK/args")" = "--domain example.org --names api,cloud,git,matrix,meet --server --config - --token-env CF_TUNNEL_TOKEN" ]
-check "the look gets the domain, the five names, 'a server is connected', the routes on its input, and the NAME of the token's variable" $? "$(cat "$LOOK/args")"
+[ "$rc" = 0 ] && [ "$(cat "$LOOK/args")" = "--domain example.org --names api,auth,cloud,git,matrix,meet --server --config - --token-env CF_TUNNEL_TOKEN" ]
+check "the look gets the domain, the six names, 'a server is connected', the routes on its input, and the NAME of the token's variable" $? "$(cat "$LOOK/args")"
 grep -q 'version=5' "$LOOK/stdin" && [ "$(wc -l < "$LOOK/stdin")" = 1 ]; check "… the routes line is what it reads" $? "$(cat "$LOOK/stdin")"
 [ "$(cat "$LOOK/token")" = seen ] && ! grep -q 'eyJ' "$LOOK/args"; check "… the token reaches it in the environment, never on its command line" $?
 [ "$rep" = "report of look 1" ] && [ "$(cat "$LOOK/n")" = 1 ]; check "everything right: one look, its report shown" $? "$rep"

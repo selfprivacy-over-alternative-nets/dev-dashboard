@@ -96,7 +96,7 @@ box(){ ssh $SSHO "root@$IP" "$@"; }
 box_tty(){ ssh -t $SSHO "root@$IP" "$@"; }
 putfile(){ ssh $SSHO "root@$IP" "cat > '$1'"; }
 NIXX="nix --extra-experimental-features 'nix-command flakes'"
-SUBS=(api cloud git matrix meet)
+SUBS=(api auth cloud git matrix meet)   # auth: Kanidm, the logins of Nextcloud and the app's users (req 207)
 # Any step that leaves the route NOT working records why; the script then exits non-zero at the end, so a
 # `./dash run reach.<row>` (or finish_box_setup's step 8) never records a half-applied route as a success.
 APPLY_FAILED=""
@@ -421,7 +421,7 @@ say "3/4  configuring: $METHOD"
 case "$METHOD" in
   cloudflare)
     # req 193: a server installed from the USB stick runs the tunnel as a service of its own system (selfprivacy-cloudflared,
-    # backend nixos/sp-box.nix): its token lies in /etc/selfprivacy/cloudflared.env (root only), never on a command line, and
+    # backend nixos/sp-cloudflared.nix): its token lies in /etc/selfprivacy/cloudflared.env (root only), never on a command line, and
     # the tunnel comes back after a restart. Nothing has to be installed on such a server.
     SP_TUNNEL=0; [ "$CF_MODE" = named ] && box "systemctl cat selfprivacy-cloudflared.service >/dev/null 2>&1" && SP_TUNNEL=1
     [ "$SP_TUNNEL" = 1 ] || { CF=$(ensure_on_box cloudflared cloudflared 0) || exit 1; }

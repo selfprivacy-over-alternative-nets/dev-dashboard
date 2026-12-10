@@ -413,7 +413,7 @@ def build(d):
                        "v6pf": "Your server sends the tunnel's IPv6 to DuckDNS every 5 minutes; the VPN's IPv4 you set by hand on DuckDNS's website, once. Both never change."}[role]
                 book[role] = step(f"vp{v}{role}4", W6(vals), label="phonebook", title="The phonebook: the tunnel's addresses", show=["e_duck_srv"] if role != "pf" else [], caption=cap, play=play)
             else:
-                pop = {"server6": "×5 AAAA → the tunnel's address", "pf": "×5 AAAA + ×5 A → your IPv6, the VPN's IPv4", "v6pf": "×5 A + ×5 AAAA → the VPN's addresses"}[role]
+                pop = {"server6": "×6 AAAA → the tunnel's address", "pf": "×6 AAAA + ×6 A → your IPv6, the VPN's IPv4", "v6pf": "×6 A + ×6 AAAA → the VPN's addresses"}[role]
                 cap = {"server6": "You write the tunnel's IPv6 address in the registrar's phonebook by hand: an AAAA record for api., cloud., git., matrix. and meet. It never changes.",
                        "pf": "You write both by hand: AAAA records with your server's own IPv6 (for the friends on IPv6) and A records with the VPN's IPv4 (for everyone else), "
                              "for api., cloud., git., matrix. and meet. The VPN's address never changes.",
@@ -468,7 +468,7 @@ def build(d):
                        + (" The tunnel's IPv6 the server sends by itself every 5 minutes, for the friends on IPv6." if role == "v6pf" else ""))
                 pbook.append(step(f"vp{v}{role}p4", WP(vals), label="phonebook", title="The phonebook: the VPN's address", show=["e_duck_srv"] if role == "v6pf" else [], caption=cap, play=play))
             else:
-                pop = {"pf": f"×5 A → {A4}", "v6pf": "×5 A + ×5 AAAA → the VPN's addresses"}[role]
+                pop = {"pf": f"×6 A → {A4}", "v6pf": "×6 A + ×6 AAAA → the VPN's addresses"}[role]
                 cap = ("You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., cloud., git., matrix. and meet. It never changes, so this is once."
                        + (" The AAAA records with the tunnel's IPv6 too, for the friends on IPv6." if role == "v6pf" else ""))
                 pbook.append(step(f"vp{v}{role}p4", WP(vals), label="phonebook", title="Write the VPN's address in the phonebook, by hand", show=[], caption=cap, play=by_hand("pbook", "e_pb_you", pop)))

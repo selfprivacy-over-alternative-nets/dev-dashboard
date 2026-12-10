@@ -109,10 +109,10 @@ def build(d, cat):
                       "updates the phonebook.",
               play=INSTALL_PLAY)
             S(nm, 2, label="phonebook", title="Write your public address in the phonebook, by hand", show=[], cmdWhen=cmd_reach,
-              caption="The make-reachable command checks the install and prints what to set up: the port-forward, and five A records pointing at your "
-                      "router's public IPv4 address: api, cloud, git, matrix and meet of yourdomain.org. You write them in the registrar's phonebook "
+              caption="The make-reachable command checks the install and prints what to set up: the port-forward, and six A records pointing at your "
+                      "router's public IPv4 address: api, auth, cloud, git, matrix and meet of yourdomain.org. You write them in the registrar's phonebook "
                       "yourself. They point at your router, not at your server.",
-              play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×5 A records → your public IPv4"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
+              play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×6 A records → your public IPv4"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
         S(nm, 3, label="router", title="Open the fire wall and port 443 by hand", show=GATES, caption=GATE_CAP, play=OPEN2)
         S(nm, 4, label="share", title="Send your friend the link", show=["friend", "e_share", "e_sharevm"],
           caption="You send your friend the link, for example in a chat message.", play=SHARE)
@@ -120,7 +120,7 @@ def build(d, cat):
           caption="Your friend opens the link to call you on Jitsi Meet. The phone asks " + ("DuckDNS" if duck else "the registrar's phonebook")
                   + " and gets your router's public IPv4 address" + ("" if duck else " (the A record you wrote)") + ", so the call arrives at your router, "
                   "which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: "
-                  + ("the DuckDNS timer is yours to add; " if duck else "a new public address (home connections get one now and then) means editing the five records again by hand; ")
+                  + ("the DuckDNS timer is yours to add; " if duck else "a new public address (home connections get one now and then) means editing the six records again by hand; ")
                   + "a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: "
                   "Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",   # FR153
           play=friend(bk, lk))

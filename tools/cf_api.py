@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cf_api — the Cloudflare clicks made through Cloudflare's API: your domain's tunnel, its five routes and their five DNS records
+"""cf_api — the Cloudflare clicks made through Cloudflare's API: your domain's tunnel, its six routes and their six DNS records
 (requirements.md req 206).
 
 Asked 2026-12-10: "Let the install line do the Cloudflare clicks, with an API token."
@@ -8,23 +8,23 @@ What stays by hand: the Cloudflare account, the domain at Cloudflare (bought the
 your registrar — tools/registrar_check.py looks at that), and ONE API token (dash.cloudflare.com/profile/api-tokens ▸ Create
 token; three permissions: Account · Cloudflare Tunnel · Edit, Zone · DNS · Edit, Zone · Zone · Read — for your one domain).
 dash asks that token hidden (or reads it from your KeePass database) and this tool does the rest with it, from this computer:
-  look   reads: the token (accepted? until when?), the domain at Cloudflare (active, or still "Pending"?), the five names'
+  look   reads: the token (accepted? until when?), the domain at Cloudflare (active, or still "Pending"?), the six names'
          records, and the tunnels that have to do with them (named for this domain by an earlier install, routing one of the
          names, or the one a name points at) — each with whether a server is connected to it right now
   setup  the look, then makes what the dashboard's Tunnels page and Routes ▸ Add route ▸ Published application make:
          · a tunnel for the server — on an install (--fresh) a NEW one, named selfprivacy-<your domain>-<date>: an earlier
            install's tunnel token stops working (as an install makes a fresh SSH key); on the step alone the one the names
            point at is kept, so the server's token stays good
-         · its five routes: api cloud git matrix meet .<domain> → https://localhost:443, certificate verification off (the
+         · its six routes: api auth cloud git matrix meet .<domain> → https://localhost:443, certificate verification off (the
            server's own certificate is self-signed); routes the tunnel has for other names are kept
-         · the five DNS records: CNAME <name> → <tunnel id>.cfargotunnel.com, Proxied, with a comment that dash made it
+         · the six DNS records: CNAME <name> → <tunnel id>.cfargotunnel.com, Proxied, with a comment that dash made it
          · an earlier install's tunnel deleted (or, when it also routes names of yours that are not the server's, only the
            server's names taken out of it)
          What would cut off a server that is connected right now, or delete a record or tunnel dash did not make (a record of
          an earlier provider in a name's way, a tunnel you made by hand), is done only once you say yes — ONE question that
          lists it all (SP_CF_REPLACE_OLD=yes|no where there is no terminal; no terminal and no answer = no). Any ✗ before the
          changes = nothing changed.
-  token  the token of the tunnel the five names point at, on stdout for dash — the stick carries it to the server (req 193)
+  token  the token of the tunnel the six names point at, on stdout for dash — the stick carries it to the server (req 193)
 
 The API token comes in the environment (CF_API_TOKEN), never on a command line. Nothing printed holds a token, the account's
 ID, a zone ID or an address a server connects from; a tunnel is named by its name and the first 8 characters of its ID.
@@ -43,7 +43,7 @@ create-remote-tunnel-api, create-token, token-formats, account-owned-tokens). A 
 import argparse, base64, datetime, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
 API = "https://api.cloudflare.com/client/v4"
-NAMES = ["api", "cloud", "git", "matrix", "meet"]
+NAMES = ["api", "auth", "cloud", "git", "matrix", "meet"]   # auth: Kanidm, where Nextcloud's users log in (req 207); = cf_check.NAMES
 SERVICE = "https://localhost:443"           # the server's nginx, on the same machine as its cloudflared (as the hand-made routes had it)
 CATCH_ALL = "http_status:404"               # Cloudflare wants a last rule without a hostname
 COMMENT = "SelfPrivacy server: made by dash (req 206)"
@@ -376,7 +376,7 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
             add("note", f"tunnel {t['name']} ({short(t['id'])}) of an earlier install: no name points at it any more — left as it is"
                 + (" (a server is connected to it)" if t["live"] else ""))
     if p["asks"]:
-        print(f"\n   For the server's tunnel and its five names, this would change in your Cloudflare account:")
+        print(f"\n   For the server's tunnel and its six names, this would change in your Cloudflare account:")
         for a in p["asks"]:
             print(f"     · {a}")
         if not confirm("   ▸ go ahead? [y/N] "):
@@ -399,7 +399,7 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
         t = {"id": r["id"].lower(), "name": name}
         rules = []
         add("set", f"tunnel {name} ({short(t['id'])}) made for the server" + (" — a new one for this install: an earlier install's token no longer works" if fresh else ""))
-    # 2. its five routes
+    # 2. its six routes
     want = merged_ingress(rules, domain, names)
     if _norm(rules) != _norm(want):
         st, j = call(token, "PUT", f"/accounts/{acc}/cfd_tunnel/{t['id']}/configurations", {"config": {"ingress": want}})
@@ -411,7 +411,7 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
             + (f" ({kept} route{'s' if kept != 1 else ''} of yours for other names kept)" if kept else ""))
     else:
         add("ok", f"the tunnel's routes: {', '.join(names)} → {SERVICE}, certificate verification off")
-    # 3. the five records
+    # 3. the six records
     target_host = f"{t['id']}.cfargotunnel.com"
     made, moved, same = [], [], []
     for n in names:

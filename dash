@@ -614,7 +614,7 @@ def backup_secret(v):
 
 def cf_apitoken(v):
     """(token, None) or (None, why): what was pasted, reduced to a Cloudflare API token (req 206: with it dash makes the tunnel, its
-    routes and the five records itself — tools/cf_api.py). Since 2026 a user's token starts with cfut_ and an account's with cfat_
+    routes and the six records itself — tools/cf_api.py). Since 2026 a user's token starts with cfut_ and an account's with cfat_
     (40 characters and a checksum after it); one made before is one word of 40 letters and digits. A pasted `Authorization: Bearer …`
     or curl line is fine: its token is kept. Whether Cloudflare takes it, the set-up that follows asks Cloudflare. A refusal never
     repeats what was pasted."""
@@ -2104,7 +2104,7 @@ def backup_cmd_full(eid, on, ip, env, keepass=None):
 def cloudflare_setup(args, entry, env, fresh, run=None, fetch=None, look=None, out=None, argv=None, waits=(0, 10, 20, 30)):
     """req 206: the Cloudflare route with your API token (asked hidden, or from KeePass: CF_API_TOKEN). Before anything is written —
     the stick, the server — the entry's `api_setup` tool (tools/cf_api.py, see its head) makes the clicks with it: the server's
-    tunnel (`fresh`, an install line: a NEW one, so an earlier install's token stops working), its five routes and the five DNS
+    tunnel (`fresh`, an install line: a NEW one, so an earlier install's token stops working), its six routes and the five DNS
     records; what would cut off a server that is connected now, or delete what dash did not make, only after your yes. Then it
     fetches the tunnel's token, which takes the API token's place in the env: the stick carries it to the server (req 193) as it
     carried the token you pasted before; the API token never leaves this computer. Last, the look of req 196 once more, now that

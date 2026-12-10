@@ -247,6 +247,10 @@ if hit=$(sp_discover_by_key "$WORK/key" 300 installed "$IP"); then IP=${hit%% *}
   box 'systemctl is-active --quiet selfprivacy-api nginx' && ok "server: starts from its own disk without the stick; the API and the web server run ($IP)" || fail "server: up without the stick, but the API does not run"
   code=""; for _ in $(seq 1 40); do code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "api.example.org:443:$IP" https://api.example.org/api/version || true); [ "$code" = 200 ] && break; sleep 3; done   # (the API answers a little after its service says it runs)
   [ "$code" = 200 ] && ok "server: https://api.example.org/api/version answers 200 at its address" || fail "server: api/version → $code"
+  # req 207: the server is upstream SelfPrivacy's configuration, and Nextcloud runs on it from the start
+  nc=""; for _ in $(seq 1 60); do nc=$(curl -sk --max-time 10 --resolve "cloud.example.org:443:$IP" https://cloud.example.org/status.php || true); case "$nc" in *'"installed":true'*) break ;; esac; sleep 5; done
+  case "$nc" in *'"installed":true'*) ok "server: Nextcloud is installed and answers at https://cloud.example.org ($(echo "$nc" | grep -o '"versionstring":"[^"]*"'))" ;;
+    *) fail "server: Nextcloud's status.php → ${nc:-no answer} ($(box 'systemctl is-active nextcloud-setup phpfpm-nextcloud kanidm' | tr '\n' ' '))" ;; esac
   [ -z "$TOKEN" ] || { [ "$(box 'cat /etc/selfprivacy/cloudflared.env')" = "TUNNEL_TOKEN=$FAKE_TOKEN" ] && ok "server: the token is still there after the restart" || fail "server: the token is gone after the restart"; }
 else fail "server: did not come back without the stick"; fi
 
@@ -265,7 +269,10 @@ if hit=$(sp_discover_by_key "$WORK/key" 420 live ""); then LIP=${hit%% *}; s=""
   d=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$LIP" 'sp-install status' 2>/dev/null | sed -n 's/^detail=//p')
   [ "$s" = failed ] && case "$d" in *"has done its install"*"erases nothing any more"*) true ;; *) false ;; esac && ok "used stick: it starts, says it has done its install, and stops" || fail "used stick: state=$s detail=$d"
   sleep 45   # (longer than the countdown: had it gone on, the disk would be partitioned by now)
-  parts=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$LIP" 's=$(lsblk -no PKNAME "$(findmnt -n -o SOURCE /iso)" | head -1); lsblk -ln -o NAME,TYPE,PKNAME | awk -v s="$s" '"'"'$2 == "part" && $3 != s'"'"' | wc -l' 2>/dev/null)
+  # the stick = the disk /iso comes from. Its partition 1 starts at sector 0, so the whole stick and partition 1 carry the
+  # same label and /iso is mounted from either one: from the whole stick PKNAME is empty, and the stick itself is meant
+  # (the installer's boot_disk does the same). Without that fallback the stick's own 2 partitions were counted, now and then.
+  parts=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$LIP" 'src=$(findmnt -n -o SOURCE /iso); s=$(lsblk -no PKNAME "$src" | head -1 | tr -d " "); s=${s:-$(basename "$src")}; lsblk -ln -o NAME,TYPE,PKNAME | awk -v s="$s" '"'"'$2 == "part" && $3 != s'"'"' | wc -l' 2>/dev/null)
   [ "$parts" = 0 ] && ok "used stick: the other computer's disk is untouched (no partition on it)" || fail "used stick: the blank disk has '$parts' partition(s)"
 else fail "used stick: the installer did not come up on the blank computer"; fi
 

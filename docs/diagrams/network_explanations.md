@@ -100,7 +100,7 @@ Sources: Tailscale docs — [Key expiry](https://tailscale.com/docs/features/acc
 ## cloudflare-buy
 
 A Cloudflare Tunnel with a domain you buy gives your server stable addresses (`https://api.yourdomain.org`, plus
-`cloud.`, `git.`, `matrix.` and `meet.`) that work on any home network, without opening anything on your router.
+`auth.`, `cloud.`, `git.`, `matrix.` and `meet.`) that work on any home network, without opening anything on your router.
 The domain costs money every year; Cloudflare itself is free. Diagram:
 [setup-map, reach = Cloudflare, name = buy](../../flow.html#setup-map;method=cable;net=0a;reach=cloudflare;name=buy).
 
@@ -116,8 +116,8 @@ The domain costs money every year; Cloudflare itself is free. Diagram:
    thing you do at Cloudflare's website.
 4. **One line does the rest** (`./dash run install --to-usb … --domain … --reach cloudflare --name buy`). It asks
    the API token (hidden), and before the stick is written it makes, through Cloudflare's API, what you would
-   otherwise click: a tunnel for the server, its five routes (`api`, `cloud`, `git`, `matrix` and `meet`, each to
-   `https://localhost:443` with certificate verification off — the server's certificate is its own) and the five
+   otherwise click: a tunnel for the server, its six routes (`api`, `auth`, `cloud`, `git`, `matrix` and `meet`, each to
+   `https://localhost:443` with certificate verification off — the server's certificate is its own) and the six
    names. Cloudflare's phonebook answers them with **Cloudflare's relay addresses**, not your server's, so your home
    IP address never appears in public DNS. Then dash fetches the tunnel's own token (`eyJ…`).
 5. **The installer bakes the domain in.** The server's web server is built for `api.`, `cloud.`, … of exactly that
@@ -125,7 +125,7 @@ The domain costs money every year; Cloudflare itself is free. Diagram:
    new server, which starts `cloudflared` with it as a service of its own. This connector dials *out* to Cloudflare
    (four connections to at least two Cloudflare data centers) and keeps them open, so the router's gates stay shut;
    after a restart it dials out again by itself.
-6. **Every install makes a new tunnel** for the same five names: the addresses stay, and an old stick's tunnel
+6. **Every install makes a new tunnel** for the same six names: the addresses stay, and an old stick's tunnel
    token stops working. If an earlier server is still connected, or something of an earlier provider stands in the
    way of a name, dash asks before it changes that.
 
@@ -144,7 +144,7 @@ let it limit sites that mostly serve video or other large files.
   Cloudflare, so nothing in the phonebook changes. The connector is a service of the server's own system: after a
   restart it dials out again by itself.
 - **Reinstall:** the same line with the same API token (from your password manager; if it has run out, make a new
-  one: a minute). dash makes a new tunnel, points the same five names at it and deletes the old one: the addresses
+  one: a minute). dash makes a new tunnel, points the same six names at it and deletes the old one: the addresses
   stay the same and old links keep working, while the old tunnel's token (on an old stick, a lost server) no longer
   connects.
 - **A leaked API token** lets someone change your domain's names and tunnels: delete it on Cloudflare's API Tokens
@@ -332,8 +332,8 @@ the phonebook by hand. Diagram:
 3. **At the end, the installer looks for the server's public IPv6 address** and prints it. If there is none, it
    stops and tells you to use Cloudflare. For this route nothing runs on the server to update the phonebook.
 4. **Write the address in the registrar's phonebook, by hand:** an AAAA record (name → IPv6 address) for
-   `api.yourdomain.org` pointing to the server's IPv6 address, and the same for `cloud.`, `git.`, `matrix.` and
-   `meet.`. Some registrars allow one wildcard record `*.yourdomain.org` instead.
+   `api.yourdomain.org` pointing to the server's IPv6 address, and the same for `auth.`, `cloud.`, `git.`,
+   `matrix.` and `meet.`. Some registrars allow one wildcard record `*.yourdomain.org` instead.
 5. **Open the fire wall in your router, once, by hand:** allow incoming TCP 443 to the server's IPv6 address, as
    with DuckDNS. This is not a port-forward: on IPv6 the router has no receptionist.
 6. **The phonebook entry is your server's own address.** Anyone can look it up, and it shows your provider and
@@ -351,13 +351,13 @@ diagram: [reach = Direct IPv6, name = buy, VPN = Mullvad](../../flow.html#setup-
   there is no automatic certificate. With a bought domain, DNS-01 works through the registrar's DNS API, if it has
   one, and HTTP-01 works over port 80, which the server doesn't answer yet.
 - **The installer prints only one record**, for the bare `yourdomain.org`. But the app connects to
-  `api.yourdomain.org`, and the other services live on `cloud.`, `git.`, `matrix.` and `meet.`. Set all five
-  (step 4). The port-forward route already prints all five.
+  `api.yourdomain.org`, the logins on `auth.`, and the other services on `cloud.`, `git.`, `matrix.` and `meet.`. Set
+  all six (step 4). The port-forward route already prints all six.
 
 ### Reboot, new home IP, reinstall, expiry
 - **Reboot:** this route has nothing to restart (no tunnel, no updater), and the server normally keeps its
   address.
-- **New home IPv6 address:** nothing updates the phonebook. Edit the five records by hand, and open the fire wall
+- **New home IPv6 address:** nothing updates the phonebook. Edit the six records by hand, and open the fire wall
   again if your router tied the opening to the old address. Until then friends get the old address, and phonebooks
   along the way may remember it for the record's lifetime (often an hour or more).
 - **Moving the server:** home only, as with DuckDNS.

@@ -1768,6 +1768,67 @@
    answers are written after Cloudflare's OpenAPI schema and docs (read 2026-12-10), not recorded. The first real run is the
    user's next install (req 159): its hand-made tunnel is then replaced by a new one, after a yes.
 
+207. **The server the stick installs is upstream SelfPrivacy's own server configuration, and Nextcloud runs on it from the start.**
+   - **Asked 2026-12-10**: "do step 4" — step 4 of `selfprivacy-private/feedback/answers1.md`: "Make one service really run on the
+     installed server: Nextcloud. Not Jitsi. With upstream's Nextcloud module (your choice, 2026-12-10): its 'latest' is Nextcloud
+     34." Before this, the installed server (`nixosConfigurations.selfprivacy-https`, the backend's `nixos/sp-box.nix`) had the names
+     in nginx and "enabled" in its settings file, but nothing ran behind `cloud.`, `git.`, `matrix.`, `meet.`; and the app's switch
+     for a service started `sp-nixos-rebuild.service`, which that server did not have.
+   - **Built.**
+     - **One install path**: the stick lays `/etc/nixos` out as on every upstream SelfPrivacy server and installs
+       `nixosConfigurations.default` from it — the backend's `server/` (upstream's `flake.nix` template, with OUR API fork as the
+       API input; its `flake.lock`; `deployment.nix`), the backend's `nixos/` as `altnet/`, and, never in git, `userdata.json`
+       (the domain, the boot loader — systemd-boot on UEFI, GRUB on the disk's by-id name on BIOS —, Nextcloud on),
+       `authorized_keys`, `domain`, `hardware-configuration.nix` (`installer/sp-install.sh`: `lay_out_config`, `userdata_file`).
+       `nixosConfigurations.selfprivacy-https` and `nixos/sp-box.nix` are gone; what the stick adds to upstream's configuration is
+       `nixos/sp-server.nix` (+ `sp-install-key.nix`, `sp-cloudflared.nix`, `sp-tailscale.nix`, `sp-backup.nix`). The app's switches now work as
+       upstream's do: the API rewrites the same `flake.nix` and rebuilds.
+     - **Nextcloud 34** (upstream's module, its `latest`), with **Kanidm** for the logins: a user made in the app (the API) is a
+       person in Kanidm, in `sp.full_users` and through it in `sp.nextcloud.users`; Nextcloud's login button sends the browser to
+       `auth.<domain>`. The API fork keeps its users in Kanidm, as upstream does (API `repositories/users/__init__.py`;
+       `SELFPRIVACY_USERS=json` only on Manager's Tor VM and HTTPS test modules, which have no Kanidm).
+     - **Certificates**: no DNS provider's token is given, so no certificate is ordered (the order and its timer are off); the ACME
+       module's own self-signed ones serve. Where the server calls itself over HTTPS (the API → Kanidm; Nextcloud → Kanidm's OpenID
+       settings) that certificate is accepted: a CA file of the system's authorities plus the ACME module's CA for the API,
+       `user_oidc` `httpclient.allowselfsigned` for Nextcloud — `auth.<domain>` is 127.0.0.1 on the server itself.
+     - **Six names**: Nextcloud's login goes to `auth.`, so every route needs `api`, `auth`, `cloud`, `git`, `matrix`, `meet`
+       (`tools/cf_check.py`, `tools/cf_api.py`, `tools/add-cloudflare.sh`, `tools/finish_box_setup.sh`, the stories,
+       `network_explanations.md`). With the API token (req 206) the install line makes all six itself; a tunnel made before has
+       five, and the install line's look says `auth` is missing.
+     - **The Tailscale route** keeps working: Funnel gives ONE name and hands nginx that name; upstream's nginx sends unknown names
+       to a 404 server, so the API's vhost also answers for `*.ts.net`. Nextcloud and Kanidm are not reached from outside there.
+     - **Nothing goes to SelfPrivacy's own machines because of a setting of ours**: the server's binary cache is cache.nixos.org only
+       (upstream's `cache.selfprivacy.org` forced out), and the image carries the sources the server's `flake.lock` names (the same
+       store paths as the backend's inputs — `checks.server-pins` compares revisions and content hashes), so `nixos-install` fetches
+       nothing from git.selfprivacy.org — checked with no network at all. **Still upstream's behaviour:** the API asks
+       git.selfprivacy.org every 12 hours for upstream's suggested services; when the app turns on ANOTHER service, the API adds that
+       service's module to `flake.nix` and nix fetches it from git.selfprivacy.org; and a rebuild after a garbage collection
+       removed the sources fetches them again from there.
+   - **The check**: `./dash run L2.server` (catalog; repo the Manager, run in `backend/`) — `nix build .#checks.x86_64-linux.server`
+     starts the configuration for a made-up example.org in a throwaway VM: the API answers through nginx; a made-up `*.ts.net` name
+     reaches the API and a name nobody set up gets 404; Nextcloud is installed (34.0.6) and the API lists it enabled and ACTIVE; a
+     user made through the API is in Kanidm and in `sp.nextcloud.users`; Nextcloud's login button answers 303 to
+     `https://auth.example.org/ui/oauth2?client_id=nextcloud…`; then the plug is pulled with every certificate file emptied (as a
+     power cut right after the first start can leave them) and the server comes back with new ones — the API and Nextcloud answer
+     (`selfprivacy-acme-ca-check`: the ACME module remakes its certificates at every start, its own CA only when the key is
+     missing — an empty one is removed first); no unit failed. Then `checks.server-pins` and
+     `tests/server_layout.sh` (the installer's own functions lay `/etc/nixos` out for a UEFI and a BIOS computer, and that
+     evaluates: domain, boot loader, Nextcloud at cloud., SSH by the key only, the route services' conditions, no certificate order).
+     `tools/test_usb_vm.sh` also asks the installed server's `status.php`.
+   - **Verified 2026-12-10**: the VM check passed (API 0930f0d6, the plug pull included; 201 s); the API's whole suite on
+     0930f0d6 (1016 passed, its PAM VM test too); `server_layout.sh` all ok for both firmwares; a VirtualBox USB install of the
+     new image (`tools/test_usb_vm.sh --firmware efi --nvme --token`): 35 ok — after a power cycle without the stick the API
+     answers and Nextcloud answers ("versionstring":"34.0.6"), and the used stick erases nothing; `./dash run L2.backend
+     --net tor` and `--net https` pass on the new Manager and API (tor-tests 8b07f19);
+     `test_cf_check.py`, `test_cf_api.py`, `test_cf_reach.sh`, `test_sp_install.sh`, `test_install_args.sh` and the four parity
+     checks pass. **NOT verified:** a real install, a login with a password through Kanidm in a browser, Nextcloud through
+     Cloudflare or from the app — the test that counts is a fresh install, the app, Nextcloud in a browser (req 159).
+   Code: backend `nixos/sp-server.nix` (new), `nixos/sp-cloudflared.nix` (new, out of `sp-box.nix`), `server/` (new),
+   `installer/sp-install.sh`, `flake.nix` (`checks.server`, `checks.server-pins`, `nixosConfigurations.sp-server-example`, the
+   image's `storeContents`), `tests/server.py`, `tests/server_layout.sh`; API `repositories/users/__init__.py`; dev-dashboard
+   `catalog.json` (`L2.server`), the files named above, `tools/e2e_install_usb.sh` and `tools/test_sp_install.sh` (an image must
+   carry `nixos/sp-server.nix` and `server/flake.nix`), `tools/test_usb_vm.sh`.
+
 208. **What a USB install line prints, tidied: the busy stick's "close it" line red, the placeholder name not looked up, the
    installer image built as ONE progress bar, both commands named, no ZFS warning.**
    - **Asked 2026-12-10** (~01:30, while the user's Tailscale install ran; the whole message a paste of its output, then "Fix those

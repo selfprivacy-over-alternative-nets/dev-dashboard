@@ -148,7 +148,7 @@ for nm in ("duckdns", "buy"):
         S(nm, "", 2, label="phonebook", title="Write the address in the phonebook, by hand", show=[],
           caption="You write the server's IPv6 address in the registrar's phonebook yourself: an AAAA record for api.yourdomain.org, and the same "
                   "for cloud., git., matrix. and meet. (Gap today: the installer prints only one record, for the bare domain.)",
-          play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×5: api · cloud · git · matrix · meet"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
+          play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×6: api · auth · cloud · git · matrix · meet"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
     S(nm, "", 3, label="fire wall", title="Open the router's fire wall by hand", show=FW,
       caption="On IPv6 the router has no receptionist (no port-forward), only a fire wall, and most home routers let no visitor in until you open "
               "it. You do that once, by hand, in the router's settings: allow TCP 443 to the server's IPv6 address, which the installer printed.",
@@ -193,9 +193,9 @@ for nm in ("duckdns", "buy"):
           play=[{"update": "duck"}, {"pop": "old entry replaced ✓"}, {"wait": 0.4}])
     else:
         S(nm, "r", 2, label="phonebook", title="Edit the records again, by hand", show=["pbook", "e_pb_you"],
-          caption="Nothing updates the registrar's phonebook for you: edit the five AAAA records by hand to the new address. Until then friends "
+          caption="Nothing updates the registrar's phonebook for you: edit the six AAAA records by hand to the new address. Until then friends "
                   "get the old address, and phonebooks along the way may remember it for an hour or more.",
-          play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×5 records → the new address"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
+          play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×6 records → the new address"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
     S(nm, "r", 3, label="fire wall", title="Open the fire wall again", show=FW,
       caption="The opening you made named the old address, so for the new one the fire wall is shut again. Open it once more, by hand, for "
               "TCP 443 to the new address.", play=FW_AGAIN)
@@ -228,8 +228,8 @@ for nm in ("duckdns", "buy"):
           play=[{"update": "duck"}, {"pop": "old entry replaced ✓"}, {"wait": 0.4}])
     else:
         S(nm, "s", 3, label="phonebook", title="Edit the records again, by hand", show=["pbook", "e_pb_you"],
-          caption="Nothing updates the registrar's phonebook for you: edit the five AAAA records by hand to the restored server's new address.",
-          play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×5 records → the new address"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
+          caption="Nothing updates the registrar's phonebook for you: edit the six AAAA records by hand to the restored server's new address.",
+          play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×6 records → the new address"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
     S(nm, "s", 4, label="fire wall", title="Open the fire wall again", show=FW,
       caption="The fire wall opening named the old address, so open it once more, by hand, for the new one.", play=FW_AGAIN)
 d["steps"] = [s for s in d["steps"] if not s["id"].startswith("v6")] + steps

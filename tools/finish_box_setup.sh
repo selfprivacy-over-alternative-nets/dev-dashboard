@@ -53,7 +53,7 @@ is_ipv4(){ [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
   local o IFS=.; for o in $1; do [ "$((10#$o))" -le 255 ] || return 1; done; return 0; }
 is_private(){ case "$1" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*) return 0;; *) return 1;; esac; }
 
-SUBS=(api cloud git matrix meet)
+SUBS=(api auth cloud git matrix meet)   # auth: Kanidm, where Nextcloud's users log in (req 207)
 dns_records(){ local ip="$1" s; for s in "${SUBS[@]}"; do printf "     A   %-28s %s\n" "$s.$DOMAIN" "$ip"; done; }
 
 # Resolve one name's first A record via PUBLIC resolvers (avoids this laptop's cache + /etc/hosts,

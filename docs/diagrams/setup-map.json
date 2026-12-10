@@ -9989,7 +9989,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5: api · cloud · git · matrix · meet"
+          "pop": "×6: api · auth · cloud · git · matrix · meet"
         },
         {
           "back": true,
@@ -10034,7 +10034,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 AAAA → the tunnel's address"
+          "pop": "×6 AAAA → the tunnel's address"
         },
         {
           "back": true,
@@ -10078,7 +10078,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 A + ×5 AAAA → the VPN's addresses"
+          "pop": "×6 A + ×6 AAAA → the VPN's addresses"
         },
         {
           "back": true,
@@ -10126,7 +10126,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 AAAA + ×5 A → your IPv6, the VPN's IPv4"
+          "pop": "×6 AAAA + ×6 A → your IPv6, the VPN's IPv4"
         },
         {
           "back": true,
@@ -12847,7 +12847,7 @@
       "title": "The tunnel again: the same address"
     },
     {
-      "caption": "Nothing updates the registrar's phonebook for you: edit the five AAAA records by hand to the new address. Until then friends get the old address, and phonebooks along the way may remember it for an hour or more.",
+      "caption": "Nothing updates the registrar's phonebook for you: edit the six AAAA records by hand to the new address. Until then friends get the old address, and phonebooks along the way may remember it for an hour or more.",
       "id": "v6br2",
       "label": "phonebook",
       "play": [
@@ -12865,7 +12865,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 records → the new address"
+          "pop": "×6 records → the new address"
         },
         {
           "back": true,
@@ -13732,7 +13732,7 @@
       "title": "The tunnel again: the same address"
     },
     {
-      "caption": "Nothing updates the registrar's phonebook for you: edit the five AAAA records by hand to the restored server's new address.",
+      "caption": "Nothing updates the registrar's phonebook for you: edit the six AAAA records by hand to the restored server's new address.",
       "id": "v6bs3",
       "label": "phonebook",
       "play": [
@@ -13750,7 +13750,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 records → the new address"
+          "pop": "×6 records → the new address"
         },
         {
           "back": true,
@@ -14035,7 +14035,7 @@
       "title": "Make one API token, keep it"
     },
     {
-      "caption": "You run ONE line. dash asks for the API token first (hidden: paste it from KeePass) and makes the clicks with it through Cloudflare's API, before the stick is written: a tunnel for your server, its five routes (api, cloud, git, matrix and meet, each to the server) and the five names, which Cloudflare's helper writes in its phonebook. The entries point to Cloudflare's relay, not to your server, so your home IP address never appears in public DNS. Then dash fetches the tunnel's own token. Something in the way (an earlier provider's record, an earlier server still connected) is changed only after your yes.",
+      "caption": "You run ONE line. dash asks for the API token first (hidden: paste it from KeePass) and makes the clicks with it through Cloudflare's API, before the stick is written: a tunnel for your server, its six routes (api, auth, cloud, git, matrix and meet, each to the server) and the six names, which Cloudflare's helper writes in its phonebook. The entries point to Cloudflare's relay, not to your server, so your home IP address never appears in public DNS. Then dash fetches the tunnel's own token. Something in the way (an earlier provider's record, an earlier server still connected) is changed only after your yes.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -14105,7 +14105,7 @@
         },
         {
           "dur": 1.6,
-          "pop": "tunnel + 5 routes ✓ — api · cloud · git · matrix · meet"
+          "pop": "tunnel + 6 routes ✓ — api · auth · cloud · git · matrix · meet"
         },
         {
           "get": "domain"
@@ -14164,7 +14164,7 @@
       "title": "One line: dash makes the tunnel and the names"
     },
     {
-      "caption": "The same line goes on: it bakes the domain into the install (the web server is built for api., cloud., … of exactly that name), puts the tunnel's token on the stick (your API token stays on your computer) and builds SelfPrivacy. Once your server is up it starts cloudflared with that token and dials out to Cloudflare, four connections it keeps open: the five names reach it at once. Nothing on your router opens.",
+      "caption": "The same line goes on: it bakes the domain into the install (the web server is built for api., cloud., … of exactly that name), puts the tunnel's token on the stick (your API token stays on your computer) and builds SelfPrivacy. Once your server is up it starts cloudflared with that token and dials out to Cloudflare, four connections it keeps open: the six names reach it at once. Nothing on your router opens.",
       "id": "cf3",
       "label": "install",
       "play": [
@@ -14494,7 +14494,7 @@
       "title": "Your domain and the API token are still yours"
     },
     {
-      "caption": "The same command. dash makes a NEW tunnel through the API and points the five names at it; the old tunnel is deleted, so its token (on an old stick, a lost server) no longer works — if the old server is still switched on, dash asks first. The addresses stay the same and old links keep working; the stick carries the new tunnel token to the server.",
+      "caption": "The same command. dash makes a NEW tunnel through the API and points the six names at it; the old tunnel is deleted, so its token (on an old stick, a lost server) no longer works — if the old server is still switched on, dash asks first. The addresses stay the same and old links keep working; the stick carries the new tunnel token to the server.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -14564,7 +14564,7 @@
         },
         {
           "dur": 1.6,
-          "pop": "a new tunnel, the same five names ✓"
+          "pop": "a new tunnel, the same six names ✓"
         },
         {
           "from": "relayCF",
@@ -14764,7 +14764,7 @@
       "title": "Your server is lost"
     },
     {
-      "caption": "You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault inside, come back the same way. The server is built up again and gets its state back; the install line takes the API token from KeePass, makes a new tunnel with it and points the five names there: the same addresses, nothing to change.",
+      "caption": "You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault inside, come back the same way. The server is built up again and gets its state back; the install line takes the API token from KeePass, makes a new tunnel with it and points the six names there: the same addresses, nothing to change.",
       "id": "cfs2",
       "label": "restore",
       "play": [
@@ -14821,7 +14821,7 @@
         },
         {
           "dur": 1.6,
-          "pop": "API token ✓ — a new tunnel, the same five names"
+          "pop": "API token ✓ — a new tunnel, the same six names"
         },
         {
           "from": "relayCF",
@@ -17666,7 +17666,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 A → 203.0.113.9"
+          "pop": "×6 A → 203.0.113.9"
         },
         {
           "back": true,
@@ -17709,7 +17709,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 A + ×5 AAAA → the VPN's addresses"
+          "pop": "×6 A + ×6 AAAA → the VPN's addresses"
         },
         {
           "back": true,
@@ -17743,7 +17743,7 @@
       "title": "Write the VPN's address in the phonebook, by hand"
     },
     {
-      "caption": "The make-reachable command checks the install and prints what to set up: the port-forward, and five A records pointing at your router's public IPv4 address: api, cloud, git, matrix and meet of yourdomain.org. You write them in the registrar's phonebook yourself. They point at your router, not at your server.",
+      "caption": "The make-reachable command checks the install and prints what to set up: the port-forward, and six A records pointing at your router's public IPv4 address: api, auth, cloud, git, matrix and meet of yourdomain.org. You write them in the registrar's phonebook yourself. They point at your router, not at your server.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -17787,7 +17787,7 @@
           "write": "pbook"
         },
         {
-          "pop": "×5 A records → your public IPv4"
+          "pop": "×6 A records → your public IPv4"
         },
         {
           "back": true,
@@ -17930,7 +17930,7 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks the registrar's phonebook and gets your router's public IPv4 address (the A record you wrote), so the call arrives at your router, which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: a new public address (home connections get one now and then) means editing the five records again by hand; a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",
+      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks the registrar's phonebook and gets your router's public IPv4 address (the A record you wrote), so the call arrives at your router, which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: a new public address (home connections get one now and then) means editing the six records again by hand; a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",
       "cmdWhen": {
         "method": {
           "cable": {

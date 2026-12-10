@@ -2,7 +2,7 @@
 the way the matrix builds its cells (app.js cellCmd0), with the view's values filled in and never an address:
   - the install step: on a USB stick ONE line that also makes the server reachable — `./dash run install --to-usb … --domain …
     --reach cloudflare --name <name>`: for a bought domain dash asks for ONE Cloudflare API token (hidden, or reads it from your KeePass
-    database) and, before the stick is written, makes the tunnel, its five routes and the five names through Cloudflare's API and
+    database) and, before the stick is written, makes the tunnel, its six routes and the six names through Cloudflare's API and
     fetches the tunnel's token (req 206); the stick carries that tunnel token to the server (req 193: nothing is typed there; usb-0c's
     line names its setup) and dash then checks the tunnel on the server it found (req 192); a cable / wifi install ends before the server is on its own network, so there the matrix's install
     cell is followed by its make-reachable cell; the VM: its install cell and the matrix's "not wired for the VM" words;
