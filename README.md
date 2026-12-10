@@ -225,6 +225,9 @@ tools/
   test_vpn_gate.py       tests the VPN axis (req 191) without a box, a VPN account or IPv6 — where --vpn is taken,
                          the Mullvad app's answers, the IPv6 way out, the box's tunnel, no address in the record:
                          python3 tools/test_vpn_gate.py ./dash
+  b2_api.py · add_backup.py · sp_backup_server.py   the server's backups to Backblaze B2 (req 205): the bucket and the
+                         server's key from your master key, the server joined over SSH; b2_standin.py = B2 for the tests:
+                         python3 tools/test_backup.py ./dash · bash tools/test_backup_vm.sh --flake <backend dir>
   gen_catalog.py · gen_demo.py                          (re)generate catalog.json / demo data
 testresults/             SEPARATE repo (git-ignored here): results.jsonl + logs/ + media/ + the spec
 state/                   per-deploy local state (keepass DBs, L3 golden baselines) — git-ignored

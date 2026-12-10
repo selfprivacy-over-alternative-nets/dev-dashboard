@@ -85,6 +85,21 @@ one-time pre-approved key (6 h), which replaces the token in the run's env; the 
 (stdin → a root-only file → `tailscale up --auth-key=file:` → removed), and `ts_drop_minted` withdraws it when the run ends. The token
 never leaves this computer. Any ✗ = nothing written. The USB line is `… --domain selfprivacy.box --reach tailscale`
 (`PLACEHOLDER_DOMAIN`: the route names the server).
+**The server's backups to Backblaze B2 (req 205):** `--backup backblaze` on a USB install line (last step), or `./dash run
+backup.backblaze --on <SETUP> --ip … --key … --env DOMAIN=…` on an installed server. By hand only: the account and its MASTER application
+key (how-to `b2-master-key`; asked hidden or from KeePass *Backblaze keyID* / *Backblaze applicationKey*, `"stick": false`).
+`backblaze_first` runs `tools/b2_api.py look` before any question; `backblaze_setup` runs `b2_api.py setup --domain` (the key a master
+key · the bucket found by its bucket info `selfprivacy-domain`, or made: `sp-<domain>-<8 hex>`, private, hidden files deleted after 30
+days · whether it holds restic's repository) then `mint` (the SERVER's key: that bucket only, list/read/write — not delete), which
+replaces the master key in the env: the master key never leaves this computer. A bucket with backups needs their encryption key (KeePass
+*SelfPrivacy backups <bucket>*, else `~/.config/selfprivacy/backup-keys/<bucket>.key`, else asked) → mode `attach`; else mode `new`. The
+step, `tools/add_backup.py`, sends `tools/sp_backup_server.py` over SSH as `python3 -` (settings in that stream only): the API's GraphQL
+`initializeRepository` (with `localSecret` to join) · daily autobackup + quotas (new only: a joined server keeps it off until you
+restore, or its quotas would prune the old server's snapshots) · a first backup of `selfprivacy-api` · the key read back (`[sp-secret]`,
+written 0600, never shown). Its pass test is from THIS computer with the server's key: the bucket holds a snapshot. `backblaze_after`
+puts a new key into KeePass (a NEW entry, never a change; `KeePass.add`) and removes the file, prunes older server keys; a key no
+server took is deleted at exit (`b2_drop_minted`). The image needs `nixos/sp-backup.nix` (restic + rclone on the API's units, `/var/dkim`
+— the image's API service had neither) — `image_needs`, as req 203.
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
 month, the side it is for, ↗ its page) indented under it; a value is a provider (`vpn=pf-ovpn`, `vpn=v6-route64`; old level links are
@@ -136,6 +151,11 @@ answers, the IPv6 way out, the box's tunnel, every decision of the level check, 
 The API itself (req 204), without a box or the network, in throwaway VMs (KVM; VirtualBox stopped): `./dash run L1.onion-routing`
 (our onion URL routing, seconds) and `./dash run L1.api-suite` (upstream SelfPrivacy's whole CI for the API — 1000+ Python tests,
 black, i18n, the PAM module, Bandit — about 10 minutes; Nix keeps a passed run, so the same API commit again takes seconds).
+The backups to Backblaze (req 205), without an account, a server or the internet: `python3 tools/test_backup.py ./dash` (a stand-in for
+B2's API, `tools/b2_standin.py`; dash's own `backblaze_setup` / `backblaze_after`, `add_backup.py` against a pretend server, the real
+keepassxc-cli on a throwaway database); the whole chain in NixOS VMs — the real API, restic and rclone against the stand-in, a first
+server's backups, a second server joining them with the key (a wrong key refused), a restore: `bash tools/test_backup_vm.sh --flake
+<backend dir>` (KVM, about 10 minutes). For real it only looks: `python3 tools/b2_api.py look`.
 
 ## Rules
 - After editing `docs/diagrams/*.json` directly, ask the user to reload the editor tab before they save — a stale tab

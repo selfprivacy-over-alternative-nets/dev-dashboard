@@ -1622,3 +1622,61 @@
    - Nix keeps a passed check: the same commit run again finishes at once (the same code gives the same result). It needs
      KVM (VirtualBox must be stopped meanwhile, as for every L1/L2 entry). `./dash here` keeps running only `L1.onion-routing`
      (seconds); the suite is run by name.
+
+205. **The server's backups go to Backblaze B2, every day — set up by dash from your master application key; a new server joins them again, and you restore in the app.**
+   - **Asked 2026-12-10:** "According to answers1.md prepare the backups to Backblaze (I do not yet have an account, prep
+     everything so that when I give it/set it up, it works)." answers1 (step 6, table B): `backup` = a daily backup to Backblaze,
+     passed when *a snapshot appears in the Backblaze bucket*; `restore` = a new computer → the install line → restore from
+     Backblaze in the app.
+   - **What stays by hand:** the Backblaze account (a browser — B2 has no sign-up API) and, once, its **master application key**
+     (secure.backblaze.com ▸ B2 Cloud Storage ▸ Application Keys ▸ *Generate New Master Application Key*: a keyID of 12 characters and
+     an applicationKey, shown once), kept in KeePass as *Backblaze keyID* and *Backblaze applicationKey*. The how-to says so
+     (`b2-master-key` v1, checked against Backblaze's own docs on 2026-12-10, schematic picture). A key made with *Add a New
+     Application Key* is refused: it cannot make keys.
+   - **The lines:** `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> [--reach …] --backup backblaze [--keepass
+     <FILE.kdbx>]` — the backups switched on at the very end of the install run — and, for a server that is installed, `./dash run
+     backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>` (the domain is a required value: the
+     step checks it is the server's own). `--backup` without `--to-usb` is refused with that second line.
+   - **Before anything is asked:** `tools/b2_api.py look` — does Backblaze's API answer from this network (a sign-in without a key; the
+     server needs it every day too)? Then the keyID and applicationKey are asked hidden (shape checks `b2_key_id`, `b2_app_key`: the
+     one pasted for the other is said so, and a refusal never repeats what was pasted) or read from KeePass; they never go on the stick.
+   - **Before the stick is written** (`backblaze_setup`, `b2_api.py setup --domain …`): the key accepted, a master key (else ✗ and
+     where to make one) · the server's bucket found by its bucket info `selfprivacy-domain`, or made: private, named
+     `sp-<domain>-<8 hex digits>` (bucket names are unique across Backblaze), a deleted (hidden) file kept 30 days as the app sets it;
+     two buckets for one domain, or a public one, ✗ · whether it holds restic's repository, and how many snapshots. Then `b2_api.py mint`
+     makes the **server's key**: that bucket only, with the app's rights (list buckets, list / read / write files — not delete: a server
+     in the wrong hands can hide files, which Backblaze keeps 30 days, but not destroy them). It replaces the master key in the run's
+     env: **the master key never leaves this computer**. A key no server took (the run stopped) is deleted when the run ends.
+   - **The step** `backup.backblaze` (`tools/add_backup.py`, over SSH with the install's key; `tools/sp_backup_server.py` is the
+     program of `python3 -`, its settings in that stream only) talks to the server's own API (GraphQL on 127.0.0.1:5050, its token
+     from `/etc/selfprivacy/secrets.json`): the domain is the server's, restic and rclone are on the API's units, the server backs up
+     nowhere else (dash never moves a server's backups). **New backups** (an empty bucket): `initializeRepository` (provider
+     BACKBLAZE, the bucket, the server's key) — the API makes the encryption key, restic's password —, automatic backups every day
+     (`setAutobackupPeriod` 1440) keeping the last 3 by hand, 7 daily, 4 weekly, 12 monthly, 2 yearly (`setAutobackupQuotas`; the app
+     can change both), a first backup of the server's own settings (`startBackup` `selfprivacy-api`: userdata.json, secrets.json,
+     the DKIM keys), its job followed to the end. The encryption key is read back from the API and written for dash to a file only
+     you can read (`~/.config/selfprivacy/backup-keys/<bucket>.key`, 0600, never over an existing one) — never shown, never in a log.
+     **Backups that are there** (a new server for the same domain): the encryption key from KeePass (*SelfPrivacy backups
+     <bucket>*), else that file, else asked hidden; `initializeRepository` with it as `localSecret` joins the repository without
+     making one. The API does not refuse a wrong key, so the step does: the snapshots reloaded, `isInitialized`, and as many listed as
+     this computer counts at Backblaze — else ✗ "the encryption key given does not open the backups", nothing changed. A joined server's
+     automatic backups stay off until you have restored (in the app: Backups ▸ a snapshot ▸ Restore; then switch them on there) — a
+     new server's first backups would otherwise push the old ones out by the quotas.
+   - **Passed when** (answers1's test), from THIS computer with the server's own key: the bucket holds the repository and at least
+     one snapshot (`b2_api.py count`). Then (`backblaze_after`) a new encryption key goes into your KeePass database as a NEW entry,
+     *SelfPrivacy backups <bucket>* (user name: the domain; a note on what it opens) — dash's one write to KeePass (`KeePass.add`: an
+     entry that is there is never changed; read back before the file is removed); without `--keepass` the file stays and dash says
+     where. The keys an earlier server had for the bucket are deleted (`b2_api.py prune`).
+   - **The image carries restic and rclone** — the backend's `nixos/sp-backup.nix` (new): both on the PATH of the API and its worker,
+     and `/var/dkim`; the image's API service had neither, so a backup failed on the server. The catalog's `image_needs` makes the
+     install line refuse an image without it before the stick is written (as req 203). A server installed before it is refused by the
+     step ("Install it again from a new stick"); a change in the backend reaches a stick only once it is on the public `main`.
+   Code: dev-dashboard `tools/b2_api.py`, `tools/add_backup.py`, `tools/sp_backup_server.py`, `tools/b2_standin.py` (new),
+   `catalog.json` (`backups`: `backup.backblaze`; install.usb's text), `dash` (`--backup`, `backblaze_first`, `backblaze_setup`,
+   `backblaze_after`, `KeePass.add`, the shape checks), `app_matrix.js`, `docs/howto/howto.json` + `docs/howto/b2-master-key/`;
+   backend `nixos/sp-backup.nix`, `flake.nix`. Tests: `python3 tools/test_backup.py ./dash` (a stand-in for B2's API; no account, no
+   server), `bash tools/test_backup_vm.sh --flake <backend dir>` (NixOS VMs with the real API 3.9.2, restic 0.18 and rclone 1.76
+   against the stand-in: new backups made, the key kept, daily on; a second server finds them, a wrong key refused, the right one joins
+   with autobackup off; the first server's key pruned; a file the first server backed up restored on the second). **NOT verified:** a
+   run against a real Backblaze account (none yet; only `b2_api.py look` was run against Backblaze), the app's restore screen (the
+   VM test restores through the API the app calls), and a real install with the new image (the backend must be on the public `main`).

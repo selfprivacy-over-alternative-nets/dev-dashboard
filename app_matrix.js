@@ -381,7 +381,7 @@
   function renderMatrix() {
     CELLS = [];
     const RES = resultsByTest();
-    const entries = [...(CAT.tests || []), ...(CAT.installs || []), ...(CAT.reaches || [])];
+    const entries = [...(CAT.tests || []), ...(CAT.installs || []), ...(CAT.reaches || []), ...(CAT.backups || [])];
     const groups = new Map();
     for (const e of entries) {
       const g = e.group || e.level || e.category || "misc";

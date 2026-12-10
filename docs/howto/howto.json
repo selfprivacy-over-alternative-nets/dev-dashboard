@@ -205,5 +205,73 @@
       "imageKind": "schematic",
       "notes": "Only when the token in KeePass has run out (Tailscale then refuses it, and dash says so before anything is written): the server's one-time auth key dash makes itself, at every install."
     }
+  ],
+  "b2-master-key": [
+    {
+      "v": 1,
+      "checked": "2026-12-10",
+      "site": "Backblaze",
+      "title": "A Backblaze account and its master application key, for the server's backups",
+      "source": "https://www.backblaze.com/docs/cloud-storage-create-and-manage-app-keys",
+      "expect": [
+        "In the Master Application Key section, click",
+        "Generate New Master Application Key",
+        "Yes! Generate Master Key",
+        "the applicationKey appears only once"
+      ],
+      "also": [
+        {
+          "source": "https://www.backblaze.com/docs/cloud-storage-application-keys",
+          "expect": [
+            "This key has all capabilities, access to all buckets, and has no file prefix restrictions or expiration."
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "say": "Sign up for B2 Cloud Storage at backblaze.com: Get Started Free (an e-mail address and a password; no credit card)",
+          "href": "https://www.backblaze.com/sign-up/cloud-storage"
+        },
+        {
+          "say": "Log in at secure.backblaze.com, with that e-mail address and password",
+          "href": "https://secure.backblaze.com/user_signin.htm"
+        },
+        {
+          "say": "B2 Cloud Storage › Application Keys: in the Master Application Key section, Generate New Master Application Key › Yes! Generate Master Key",
+          "href": "https://secure.backblaze.com/app_keys.htm",
+          "menu": [
+            "B2 Cloud Storage",
+            "Application Keys"
+          ],
+          "act": [
+            {
+              "open": "https://secure.backblaze.com/app_keys.htm"
+            },
+            {
+              "click": "Generate New Master Application Key"
+            },
+            {
+              "click": "Yes! Generate Master Key"
+            }
+          ]
+        },
+        {
+          "say": "Copy both values into KeePass now, each as an entry's password: keyID as \"Backblaze keyID\", applicationKey as \"Backblaze applicationKey\" — Backblaze shows the applicationKey only once. dash reads them there (--keepass) and makes the bucket and the server's key itself",
+          "act": [
+            {
+              "point": "applicationKey:",
+              "secret": true,
+              "before": "",
+              "tail": " •••••••••••••••••••••••••••••••",
+              "label": "↑ the applicationKey, shown once — and the keyID above it: copy both now",
+              "say": "copy keyID and applicationKey — the key is shown only once"
+            }
+          ]
+        }
+      ],
+      "image": "docs/howto/b2-master-key/b2-master-key.v1.2026-12-10.gif",
+      "imageKind": "schematic",
+      "notes": "Once, for the server's backups (req 205). Make no bucket and no other key by hand: dash makes the server's bucket (private, named sp-<your domain>-…) and a key for that bucket only, with this master key, which never leaves your computer. A new master key makes the old one invalid: if you generate one again, replace both KeePass entries."
+    }
   ]
 }
