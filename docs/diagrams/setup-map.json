@@ -1908,6 +1908,62 @@
             "v6pf-linode"
           ]
         ]
+      },
+      {
+        "default": "on",
+        "id": "tor",
+        "inKey": false,
+        "label": "Tor",
+        "naWhy": {
+          "reach": {
+            "onion": "Not applicable: on the onion route Tor is the server's only way in — it cannot be left out."
+          },
+          "text": "Not applicable: Tor is decided on the USB-stick install line (Install › USB stick); a server that is installed switches it in the app, Server ▸ Settings ▸ Onion service (Tor)."
+        },
+        "options": [
+          {
+            "help": "The server is also an onion service (req 209): its API and Nextcloud at onion addresses of their own — the second way in, from anywhere, also when the first one does not work. The install line ends with the onion address; the app learns it from the server and offers Internet · Tor top right (req 214). Its Server ▸ Settings switches Tor off.",
+            "label": "On",
+            "value": "on"
+          },
+          {
+            "help": "--no-tor (req 214): no Tor on the server at all — https only, nothing Tor-ish on your network; the install line's last step looks that none runs. The app's Server ▸ Settings ▸ Onion service (Tor) switches it on later (a rebuild of about a minute; its onion address is made then).",
+            "label": "Off",
+            "says": [
+              [
+                "./dash run install --to-usb",
+                "./dash run install --no-tor --to-usb"
+              ]
+            ],
+            "value": "off"
+          }
+        ],
+        "optionsWhen": {
+          "method": {
+            "usb": [
+              "on",
+              "off"
+            ]
+          },
+          "reach": {
+            "cloudflare": [
+              "on",
+              "off"
+            ],
+            "ipv6": [
+              "on",
+              "off"
+            ],
+            "portfwd": [
+              "on",
+              "off"
+            ],
+            "tailscale": [
+              "on",
+              "off"
+            ]
+          }
+        }
       }
     ],
     "view": {

@@ -10,7 +10,7 @@ Two things live here:
    *Changed since* lines).
 
 ## The story steps (setup-map: Tailscale, Direct IPv6 with DuckDNS or a bought domain, Cloudflare with a bought domain or the quick tunnel, Port-forward with DuckDNS or a bought domain — the two direct routes also at each VPN level)
-They are written by scripts, run from this folder in this order (all seven, always — each one moves its own steps to the end, and a
+They are written by scripts, run from this folder in this order (all eight, always — each one moves its own steps to the end, and a
 later one conditions what an earlier one wrote):
 
 ```
@@ -21,6 +21,7 @@ python3 checks/fr145_cloudflare_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr152_portfwd_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr153_vpn_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr167_backup_apply.py docs/diagrams/setup-map.json
+python3 checks/req214_tor_apply.py docs/diagrams/setup-map.json
 ```
 They keep the layout of items that already exist (`checks/keep_layout.py`), so a re-run never undoes an editor change.
 A link without `;step=` opens a story at its last step; `;step=all` is the whole view (FR148).
@@ -116,9 +117,13 @@ written 0600, never shown). Its pass test is from THIS computer with the server'
 puts a new encryption key into KeePass (a NEW entry, never a change; `KeePass.add`) and removes the file, prunes older server keys; a key no
 server took is deleted at exit (`b2_drop_minted`). The image needs `nixos/sp-backup.nix` (restic + rclone on the API's units, `/var/dkim`
 — the image's API service had neither) — `image_needs`, as req 203.
-**The second way in, Tor (req 209):** every server installed from a stick is also an onion service (the backend's
-`nixos/sp-onion.nix`: its key made on the server, in `/var/lib/tor/hidden_service`; Tor hands the onion's 443 to nginx on `127.0.0.1:7443`
-only; no SOCKS port). The install line's last step (step 10, `tools/onion_lib.sh` `sp_onion_way`) looks at it on the server, then through
+**The second way in, Tor (req 209, req 214):** every server installed from a stick is also an onion service, unless the line says
+`--no-tor` (only with `--to-usb`; refused with `--reach onion`). Since req 214 Tor is upstream's server configuration's own option in OUR fork
+of it (`selfprivacy-over-alternative-nets/selfprivacy-nixos-config`, branch `flakes`: `tor/tor.nix`, `selfprivacy.tor.enable` = userdata.json
+`"tor": {"enable"}`, which the installer writes from the stick's `/sp/tor`; the app switches it in Server ▸ Settings): the API's onion key made
+on the server in `/var/lib/tor/onion/selfprivacy-api` (`/var/lib/tor/hidden_service` on a server from before req 214 — every tool reads
+both), Tor hands its 443 to nginx on `127.0.0.1:7443`, Nextcloud's own onion (its `onion` setting) to `7444`; no SOCKS port. Tor off
+(`--no-tor`): `sp_onion_way` returns 4 and step 10 checks that NO Tor runs. The install line's last step (step 10, `tools/onion_lib.sh` `sp_onion_way`) looks at it on the server, then through
 Tor from this computer (`127.0.0.1:9050`, the app's port; a Tor is started for you when none runs); no Tor here = "NOT checked", not a
 failure; exit 5 = only the second way in failed (dash still runs the route). The address shows only shortened in a run; in full only in
 `[dash-app] onion=…`, which dash shows with the app's commands at the end (`./dash app|apk --domain <onion> --token …`: no `--apex`; the
@@ -174,10 +179,12 @@ server); for real it only looks: `python3 tools/ts_check.py --fresh`. Tailscale 
 `nixos/sp-tailscale.nix`, `selfprivacy-tailscaled`, switched on by `/etc/selfprivacy/tailscale` — never a unit in `/run`, which every start
 empties); that it starts with the server, in a NixOS VM: `bash tools/test_ts_reboot_vm.sh --flake <backend dir>` (KVM, a few minutes). Tailscale's API (req 202), without the internet or a tailnet:
 `python3 tools/test_ts_api.py ./dash` (a stand-in API; also dash's own `tailscale_setup`). Every key and token in a test is made up, and put together from two halves so that the scan below stays quiet.
-The second way in, Tor (req 209): `bash tools/test_onion_reach.sh` (the library and the onion route against a stand-in server, Tor
-network and Tor here; no internet) and, in a NixOS VM, `bash tools/test_onion_vm.sh --flake <backend dir>` (KVM, VirtualBox stopped; a few
-minutes: the module's onion, web server, certificate and its renewal, a restart, a power cut, and Tor not starting — the first way in still
-answers). Through the real Tor network: `tools/test_usb_vm.sh` (its step 10, and after the power cycle).
+The second way in, Tor (req 209, req 214): `bash tools/test_onion_reach.sh` (the library and the onion route against a stand-in server, Tor
+network and Tor here — Tor off too; no internet). The module itself is tested where it lives, in the fork: `nix build
+.#checks.x86_64-linux.tor` (its onions, web servers, certificates and their renewal, a restart, a power cut, Tor not starting — the first
+way in still answers) and `.#checks.x86_64-linux.first-boot-tor` (a whole server: the API and Nextcloud at their onions); the real server
+both ways in Manager's `checks.server` / `checks.server-no-tor`. Through the real Tor network: `tools/test_usb_vm.sh` (its step 10, and
+after the power cycle; `--no-tor`: no Tor on the server). On a server it kept (`--keep`): the app's switch, server side, `bash tools/test_tor_switch_server.sh --ip <ip> --key <key>` (off and on again through the API and a rebuild; `--copy <store path>` for a fork commit not on GitHub yet), and the app itself, `bash tools/test_app_tor_route.sh --ip <ip> --key <key> --app <app checkout> --phase choose|tor-only --out <dir>` (headless; on a network that keeps Tor out, `--tor-standin <port>`: NOT the Tor network). The diagram's Tor toggle: `python3 checks/ui_tor.py` (port 8099).
 The app's Linux build dir, shared by `./dash app` (the system Flutter) and the L3 run (the app flake's `.#linux` shell), is started clean when the other one configured it (req 199, req 180): `python3 tools/test_linux_build_dir.py ./dash`.
 The app's two commands at the end of a run that made a server reachable (`./dash app`, then `./dash apk` — the phone's .apk; req 201), without a server, Flutter, Nix or a phone: `python3 tools/test_app_at_end.py ./dash` (the step's side: `bash tools/test_ts_reach.sh`, section 4).
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's

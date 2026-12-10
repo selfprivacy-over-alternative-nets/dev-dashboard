@@ -192,6 +192,25 @@ check("an explicit --key is used and no key is generated; --ip goes into the com
 a5 = A(); a5.__dict__.update(a.__dict__); a5.wifi = "HomeWifi"; a5.env = ["USB_CONFIRMED=/dev/mmcblk0"]
 r = d.install_run_prep(a5, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False)
 check("--wifi HomeWifi → usb-0d, WIFI_SSID for the chain, in the full command", r["on"] == "usb-0d" and "WIFI_SSID=HomeWifi" in r["env"] and "--wifi HomeWifi" in r["cmd_full"], str((r["on"], r["cmd_full"])))
+# ---- req 214: --no-tor — a server without the second way in (no Tor on it at all) ----
+check("without --no-tor Tor stays on: no TOR for the chain (its default is on), nothing about it on the line",
+      not any(kv.startswith("TOR=") for kv in prep["env"]) and "--no-tor" not in full and "TOR" not in full, full)
+a6 = A(); a6.__dict__.update(a.__dict__); a6.no_tor = True; a6.env = ["USB_CONFIRMED=/dev/mmcblk0"]
+r = d.install_run_prep(a6, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False)
+check("--no-tor → TOR=off for the chain, and --no-tor on the written-out line (not as an --env)",
+      r is not None and "TOR=off" in r["env"] and r["cmd_full"].split().count("--no-tor") == 1 and "--env TOR" not in r["cmd_full"], str(r and r["cmd_full"]))
+a7 = A(); a7.__dict__.update(a6.__dict__); a7.env = ["USB_CONFIRMED=/dev/mmcblk0", "TOR=off"]; a7.no_tor = False
+r = d.install_run_prep(a7, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False)
+check("…--env TOR=off is the same install: written out as --no-tor", r is not None and "TOR=off" in r["env"] and " --no-tor" in r["cmd_full"]
+      and "--env TOR" not in r["cmd_full"], str(r and r["cmd_full"]))
+a7.env = ["USB_CONFIRMED=/dev/mmcblk0", "TOR=maybe"]
+check("…--env TOR=maybe: refused (on or off)", d.install_run_prep(a7, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False) is None)
+a8 = A(); a8.__dict__.update(a6.__dict__); a8.reach = "onion"
+check("--no-tor with --reach onion: refused — Tor would be that server's only way in",
+      d.install_run_prep(a8, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False) is None)
+a9 = A(); a9.__dict__.update(a6.__dict__); a9.to_usb = None; a9.ids = ["install.cable-0a"]; a9.on = "cable-0a"; a9.env = []
+check("--no-tor without --to-usb: refused (it decides what the stick installs)",
+      d.install_run_prep(a9, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False) is None)
 # ---- redaction of the stored command ----
 red = d.redact_cmdline("./dash run L3.connect.desktop --token abc123 --env WIFI_PSK=s3cret --env DOMAIN=x.org")
 check("tokens and wifi passwords are redacted in the stored command", "abc123" not in red and "s3cret" not in red and "--token <redacted>" in red and "WIFI_PSK=<redacted>" in red and "DOMAIN=x.org" in red, red)

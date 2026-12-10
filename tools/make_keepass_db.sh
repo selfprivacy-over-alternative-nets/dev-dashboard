@@ -37,7 +37,7 @@ SSHO=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTime
 # Pull live values from the box when not supplied.
 if [ -n "$IP" ]; then
   [ -z "$TOKEN" ] && TOKEN=$(ssh "${SSHO[@]}" "root@$IP" 'jq -r .api.token /etc/selfprivacy/secrets.json' 2>/dev/null || true)
-  [ -z "$ONION" ] && ONION=$(ssh "${SSHO[@]}" "root@$IP" 'cat /var/lib/tor/hidden_service/hostname 2>/dev/null' 2>/dev/null || true)
+  [ -z "$ONION" ] && ONION=$(ssh "${SSHO[@]}" "root@$IP" 'cat /var/lib/tor/onion/selfprivacy-api/hostname 2>/dev/null || cat /var/lib/tor/hidden_service/hostname 2>/dev/null' 2>/dev/null || true)
 fi
 
 # Master password: env, else interactive prompt. Never echoed / logged.

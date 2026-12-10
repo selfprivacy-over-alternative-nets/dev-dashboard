@@ -1,6 +1,8 @@
 # onion_lib.sh — the second way in, Tor (req 209): what the install line (tools/e2e_install_usb.sh, its last step) and the onion
-# route (tools/add-cloudflare.sh --method none, `./dash run reach.onion`) share. Every installed server is also an onion service (the
-# backend's nixos/sp-onion.nix): its key and address are made on the server when Tor first starts, in /var/lib/tor/hidden_service.
+# route (tools/add-cloudflare.sh --method none, `./dash run reach.onion`) share. An installed server is also an onion service unless it
+# was installed with --no-tor (req 214: "tor": {"enable": false} in its userdata.json; the app's Server ▸ Settings switches it on and
+# off): our fork of selfprivacy-nixos-config (tor/tor.nix) makes its key and address when Tor first starts, in
+# /var/lib/tor/onion/selfprivacy-api (a server installed before req 214: /var/lib/tor/hidden_service, by the backend's sp-onion.nix).
 # The caller defines `box` (a command on the server over SSH), and KEY and IP (the server's address on your network).
 #
 #   sp_onion_way            the server's onion address: looked at on the server (Tor runs, the address is there, the onion's web server
@@ -9,13 +11,15 @@
 #                           only shortened (sp_onion_short); last comes "[dash-app] onion=<address> ip=<IP> key=<KEY>", which dash
 #                           takes out of the run's output and shows only with the app's commands at the end of the run — never
 #                           recorded (without dash, SP_APP_AT_END unset: the app's commands for the onion, here). 0 = it answers through Tor; 1 = it does not (the server's Tor or the onion is not right);
-#                           3 = not checked from here (no Tor on this computer, or this network keeps Tor out) — the address is still named
+#                           3 = not checked from here (no Tor on this computer, or this network keeps Tor out) — the address is still named;
+#                           4 = Tor is off on this server (req 214: --no-tor, or switched off in the app) — nothing to look at
 #   sp_tor_here             a Tor client on this computer at 127.0.0.1:9050 — the port the SelfPrivacy app uses — that really gets into the
 #                           Tor network: the one running, else one started for you (no sudo; its files in ~/.cache/dash-tor; it keeps
 #                           running for the app). 0 = it works; 1 = no Tor on this computer; 2 = Tor here does not get into the Tor network
 #   sp_onion_wait <addr> <seconds>   until the onion answers /api/version through it (a new address is published in the Tor network
 #                           within a few minutes); 1 = it did not in that time
 #   sp_onion_short <addr>   the address as a run's log shows it: its first 8 and last 6 letters, as dash's published records do
+#   sp_tor_setting          what the server's userdata.json says: on | off (req 214); on for a server from before req 214 (no key)
 #
 # For the tests: SP_TOR_SOCKS (the Tor client's address here; the app's is 127.0.0.1:9050), SP_TOR_DATA (the folder of a Tor started
 # here), SP_TOR_BOOT (seconds it may take to get in, 150), SP_ONION_LOOK (looks at the server for its address, 3 s apart: 40),
@@ -23,7 +27,8 @@
 
 declare -F token_cmd >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/net_lib.sh"   # token_cmd: the token read over SSH, never its value
 
-SP_ONION_DIR=/var/lib/tor/hidden_service
+SP_ONION_DIR=/var/lib/tor/onion/selfprivacy-api   # the API's onion (req 214); /var/lib/tor/hidden_service before it
+SP_ONION_DIR_OLD=/var/lib/tor/hidden_service
 SP_TOR_SOCKS=${SP_TOR_SOCKS:-127.0.0.1:9050}
 
 sp_onion_short(){ local o=${1%.onion}; printf '%s…%s.onion' "${o:0:8}" "${o: -6}"; }
@@ -66,15 +71,28 @@ sp_onion_wait(){   # <address> <seconds>
   done
 }
 
+sp_tor_setting(){
+  case "$(box 'jq -r "if has(\"tor\") then .tor.enable else \"none\" end" /etc/nixos/userdata.json' 2>/dev/null | tr -d '[:space:]')" in
+    false) echo off ;;
+    *) echo on ;;
+  esac
+}
+
 sp_onion_way(){
-  local o="" k="${KEY/#$HOME/\~}" rc tok
+  local o="" k="${KEY/#$HOME/\~}" rc tok unit=selfprivacy-onion-selfprivacy-api
+  if [ "$(sp_tor_setting)" = off ]; then
+    echo "   Tor is off on this server (installed with --no-tor, or switched off in the app): it has no second way in."
+    echo "   To switch it on: the app's Server ▸ Settings ▸ Onion service (Tor) — the server then makes its onion address (a minute)."
+    return 4
+  fi
   for _ in $(seq 1 "${SP_ONION_LOOK:-40}"); do
-    o=$(box "cat $SP_ONION_DIR/hostname" 2>/dev/null | tr -d '[:space:]')
+    o=$(box "cat $SP_ONION_DIR/hostname 2>/dev/null || cat $SP_ONION_DIR_OLD/hostname" 2>/dev/null | tr -d '[:space:]')
     [[ "$o" =~ ^[a-z2-7]{56}\.onion$ ]] && break
     o=""; sleep 3
   done
+  box "test -e /etc/systemd/system/$unit.service" 2>/dev/null || unit=selfprivacy-onion-cert   # a server from before req 214
   if [ -z "$o" ]; then
-    if ! box 'systemctl cat tor.service >/dev/null 2>&1 && test -e /etc/systemd/system/selfprivacy-onion-cert.service' 2>/dev/null; then
+    if ! box "systemctl cat tor.service >/dev/null 2>&1 && test -e /etc/systemd/system/$unit.service" 2>/dev/null; then
       echo "   this server has no second way in: it was installed from an image made before it (no Tor on it) — write a stick again"
     else
       echo "   the server's Tor has made no onion address — what it says: ssh -i $k root@$IP journalctl -u tor -n 30"
@@ -82,7 +100,7 @@ sp_onion_way(){
     return 1
   fi
   if ! box "systemctl is-active --quiet tor && curl -sfk --connect-to ::127.0.0.1:7443 https://$o/api/version >/dev/null" 2>/dev/null; then
-    echo "   the server has an onion address, but its Tor or the onion's web server does not run — ssh -i $k root@$IP systemctl status tor nginx selfprivacy-onion-cert"
+    echo "   the server has an onion address, but its Tor or the onion's web server does not run — ssh -i $k root@$IP systemctl status tor nginx $unit"
     return 1
   fi
   echo "   the server's onion address: $(sp_onion_short "$o") (made on the server: the same after every restart; a new install makes a new one)"

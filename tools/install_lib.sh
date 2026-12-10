@@ -4,6 +4,7 @@
 #                                                stick needs to install by itself (/sp/<name>: domain, disk, never-erase, secrets —
 #                                                req 193) into the installer image
 #   sp_iso_has         <iso> <path>                 is that file in the image?
+#   sp_iso_cat         <iso> <path>                 that file's text
 #   sp_never_erase     <stick device>               the serial numbers of THIS computer's disks (not the stick's): the stick never erases them
 #   sp_system_disks                                 the disks this computer runs from (/, /boot, /home …): never a stick to write
 #   sp_disk_ident      <disk>                       what tells one drive from another (serial number, WWN, size, model): the drive that was
@@ -38,6 +39,10 @@
 sp_xorriso(){ if command -v xorriso >/dev/null 2>&1; then xorriso "$@"; else nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#xorriso -c xorriso "$@"; fi; }
 
 sp_iso_has(){ sp_xorriso -indev "$1" -find "$2" 2>/dev/null | grep -qF "$2"; }   # <iso> <path in it>
+sp_iso_cat(){   # <iso> <path in it>: that file's text (nothing when the image does not carry it)
+  local d; d=$(mktemp -d "${TMPDIR:-/tmp}/sp-iso-cat.XXXXXX") || return 1
+  sp_xorriso -osirrox on -indev "$1" -extract "$2" "$d/f" >/dev/null 2>&1 && cat "$d/f"
+  chmod -R u+w "$d" 2>/dev/null; rm -rf "$d"; }
 sp_image_lacks(){   # <iso> <path>…: of these files of the image's flake (/selfprivacy-config/<path>), the ones it does NOT carry, one a line
   local iso="$1" p; shift
   for p in "$@"; do sp_iso_has "$iso" "/selfprivacy-config/$p" || echo "$p"; done; }

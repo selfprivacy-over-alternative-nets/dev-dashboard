@@ -1864,6 +1864,9 @@
      difference — the system, its initrd and the squashfs are the same derivations, so the line changes nothing but the warning.
 
 209. **The second way in: every installed server is also an onion service — Tor, next to its first way in (Cloudflare or Tailscale), or as its only one.**
+   *Changed by req 214: Tor is a setting (on from our sticks unless `--no-tor`; the app switches it), the module is upstream's
+   configuration's own in our fork of it (`tor/tor.nix`), the onion in `/var/lib/tor/onion/selfprivacy-api`; `nixos/sp-onion.nix` and
+   `tools/test_onion_vm.sh` below are gone.*
    - **Asked 2026-12-10** (~01:45): "Regarding answers1.md step 6, set up tor as the second way in." The answers (step 6 and their
      *Tor* part): every route is a way *in* and all open routes work at the same time — the server does not choose, the *client*
      does, by the address it was given (the app talks to an address that ends in `.onion` through Tor, to any other over https:
@@ -2095,3 +2098,112 @@
    NetworkManager —, the password on no screen and in no journal, the prompt's own lines in the journal and not on the screen, the wifi gone and back — closed by itself —, a restart — joined by itself, no prompt —, `0` and a hidden wifi by its
    name, an older connection removed, no wifi device); Manager's `bash backend/tests/server_layout.sh` (the installed layout carries
    it: the watch on, 120 s, tty1).
+
+214. **Tor, a switch: on by default from the stick, `--no-tor` leaves it out, the app turns it on and off — and each service can have an onion address of its own.**
+   - **Asked 2026-12-10** (~21:00), after the answers to `tor_questions.md` (the user's four issues: a `--no-tor`; the app choosing
+     Internet or Tor; switching Tor off on the server, kept; per service Tor and/or https): *"Build the full solution. Don't stop untill
+     you are done and have verified that it works."* — the answers' build steps 1–4 (step 5, later: the app falling back by itself, a
+     Kanidm onion, Tor-only services). Weighed against what the two maintainers said in the forum (threads 104 and 110): Tor is a
+     setting, off unless switched on, as kirill's "simple checkbox"; upstream's own mechanisms (userdata.json, a module option with a
+     `meta` block, the API's settings pattern); nothing sent upstream.
+   - **The server** — upstream's server configuration's own option, in OUR fork of it
+     (`selfprivacy-over-alternative-nets/selfprivacy-nixos-config`, branch `flakes` = upstream's 827123b + one commit; its `FORK.md`):
+     `tor/tor.nix`, `selfprivacy.tor.enable` = userdata.json `"tor": {"enable": …}` (off unless set, as upstream would want it). While
+     on: the API at an onion address of its own (`/var/lib/tor/onion/selfprivacy-api`, NixOS's own folder for an onion: before this
+     `/var/lib/tor/hidden_service`; every tool reads both), each service that asks at one of its own — each a copy of the service's
+     own nginx block (taken as data, nothing written twice) on a loopback port (the API 7443, then 7444 …), with a self-signed
+     certificate for that address, answering only for it (421 for any other name); no SOCKS port, never a relay. **Nextcloud's**
+     module has the setting `onion` ("Also reachable over Tor"), shown by the app with its other settings without a line of app
+     code; on, Nextcloud has its own onion and takes `*.onion` names. Switching Tor off keeps the keys: on again = the same addresses.
+     Manager's `nixos/sp-onion.nix` is gone; the server's flake (`backend/server/flake.nix`) and the backend's pin the fork and its
+     Nextcloud module, and the stick carries their source (nothing fetched during the install). A service the app installs later comes
+     from the same fork (the API builds its address from the configuration's).
+   - **The install line**: `--no-tor` (with `--to-usb` only; refused with `--reach onion`, where Tor is the only way in; `--env TOR=off`
+     is written down as `--no-tor`). The stick's `/sp/tor` tells the installer: Tor and Nextcloud's onion on, or both off. Step 10 with
+     Tor off: no Tor on the server, as asked (exit 5 if Tor runs anyway). An image whose server is not on the fork, or whose installer
+     writes no Tor setting, is refused before the stick is written. Fixed on the way: step 10 under `set -e` ended the run before it
+     could tell its cases apart (req 209's).
+   - **The API** (our fork, `tor-support`): `system.settings.tor { enable onionAddress }`, `changeTorSettings(settings: {enable})` (into
+     userdata.json; the app's rebuild applies it), `Service.onionUrl`. An address is shown only while Tor is on, the running system has
+     Tor, the service's `onion` setting is on (the API always has one) and Tor has made it — a configuration without the Tor module
+     (upstream's update channel, picked in the app) shows none. The old Tor-only VM's paths (`services/onion_routing.py`) stay: that VM
+     still uses them.
+   - **The app** (our fork): it learns a server's onion address, and its services' onion links, from the server (every 10 minutes; an
+     API without Tor = nothing of this shows). **Server ▸ Settings ▸ Onion service (Tor)**, under SSH: a switch, the address with a copy
+     button; like SSH it queues a change, the rebuild applies it. It never cuts the way the app is on without a word: a server whose
+     name IS its onion keeps Tor on ("Tor is this server's only way in"); switching off while this device goes over Tor asks first.
+     **Top right**, only while the server has an onion next to its name: one icon (a globe / a lock) → "Reach this server over:
+     Internet · Tor", with whether Tor runs on this device (its SOCKS port, Orbot on a phone); the choice is per device and kept; over
+     Tor a service's page shows its onion link (or its public one with "internet only"). The server switching Tor off = back to the
+     internet by itself.
+   - **dash's last lines** (`app_lines`): ONE pair of commands (the public address), the onion named as the second way in ("the app
+     learns it from the server by itself"), and in grey `./dash app --domain <onion> …` for when the first way in does not work at all.
+   - **The setup diagram**: a look-only toggle **Tor: On · Off** (not in the matrix key), last in the bar, for a USB install with a
+     public route; Off adds `--no-tor` to the install line in every USB story (`checks/req214_tor_apply.py`, the eighth script; `says`
+     now reword commands too — `flow.js`, `docs/gen_flow_svg.py`).
+   - **Decided alone** (each easy to turn): Tor stays ON by default on OUR sticks (a second way in has to be there before the first
+     fails; `--no-tor` to leave it out) while the fork's option is off by default (upstream's servers do not change); Nextcloud's onion
+     goes with it from the stick; the fork's branch is `flakes` (the branch the servers follow, upstream's name), not `tor`; the old
+     subpath routing stays in the API for the Tor-only VM (the answers said out); the app's "Stable channel" stays upstream's — the
+     fork shows as a custom channel.
+   - **NOT built:** the answers' step 5. Until the fork is on GitHub, a real server cannot rebuild (a rebuild fetches the
+     configuration by its address; the stick's install needs nothing).
+   - **Verified** (2026-12-10, 21:00 to 23:20; this laptop; nothing pushed, so every run used the local commits):
+     - **The fork**: `checks.tor` (the module alone: both onions' web servers from the copied blocks, their certificates, 421
+       for any other name, the keys kept from off to on), `checks.first-boot-tor` (a whole server: the API and Nextcloud at their
+       onions) and `fmt-check` pass on the committed tree.
+     - **The API**: the whole suite, 1035 passed and 1 xfailed (the Tor tests among them; black clean).
+     - **Manager**, with the locks on the fork and the API: `checks.server-pins`; `tests/server_layout.sh` (27 checks, also with
+       the stick's nix 2.34.9 and no network at all: the stick needs nothing from GitHub); `checks.server` (both onion addresses,
+       the API tells the app both, Nextcloud's login page over its onion, so `*.onion` is a trusted domain); `checks.server-no-tor`
+       (a server without Tor; the API switches it on and off; the keys stay; no address while the running system has no Tor).
+     - **The app**: the whole suite, 2686 passed and 3 skipped. The 351 failures are main's own: the same 347 Widgetbook catalogue
+       goldens and 4 behaviour tests, by name. `flutter analyze` adds nothing; the format is clean.
+     - **dev-dashboard**: `test_install_args`, `test_app_at_end`, `test_onion_reach`; the eight diagram scripts leave
+       `setup-map.json` as it is; in the browser `ui_tor`, `ui_backup`, `parity_cmds`, `ui_na_help` and `ui_controls`, with 0
+       problems. The matrix checks need the git-ignored `testresults/` folder: in a worktree, which has none, the matrix page
+       never reaches "networkidle" and they time out, so main's folder was linked in for them.
+     - **Two whole USB installs** in VirtualBox (EFI, from a new ISO; `tools/test_usb_vm.sh`):
+       - Tor on (`--keep`): both onion addresses made on the server, no SOCKS port, 7443 and 7444 on loopback only; https and
+         Nextcloud 34.0.6 after a power cycle, with the same onion address. The run was stopped after that: what followed needed the
+         Tor network (below), and the used-stick checks ran in the second install;
+       - `--no-tor`: every check ok, none failed. The stick said Tor off, step 10 found no Tor, and userdata.json says Tor off with
+         no onion for Nextcloud. There is no Tor service, no onion key and nothing on 7443 or 9050, still none after a power cycle.
+         The used stick erases nothing in a second computer.
+     - **The app's switch, server side**, on that server (`tools/test_tor_switch_server.sh`: what the app does on Apply, i.e.
+       `changeTorSettings` and then a rebuild job, polled):
+       - off: no Tor unit, nothing on 7443/7444, the API says off with no address and no onion links, https answers, the keys stay;
+       - on again: Tor runs with the same two addresses, the API shows them, both onion web servers answer.
+       The first rebuild needed one thing first, see "Found on the way".
+     - **The app itself** on that server: `tools/test_app_tor_route.sh … --tor-standin 19050` (headless, the real API, a private
+       /etc/hosts; screenshots looked at):
+       - "choose": the app learns the onion address, the icon top right appears, the sheet takes this device over Tor, and Nextcloud's
+         page shows Nextcloud's own onion;
+       - "tor-only" (example.org leads nowhere): the app comes back on Tor and loads the server's details over the onion alone,
+         including the resource charts and "General information" below them.
+   - **NOT verified**:
+     - **The Tor network**. That evening this laptop's network let https through but no Tor relay (all twelve probed; its Tor stayed at
+       "Bootstrapped 5%"), as on 2026-11-04. So step 10 says "NOT checked from this computer", and the app ran with
+       `--tor-standin`: a SOCKS port (`tools/onion_socks_standin.py`) that hands the two onion names to the server's onion web servers
+       over SSH, as Tor hands an onion connection to its target. It is NOT the Tor network. (The app's SOCKS library sends the name with
+       a NUL at its end; Tor reads it as a C string, and so does the stand-in.)
+     - A real computer, a phone (Orbot), the `--no-tor` install on hardware.
+   - **Found on the way**: upstream's API adds the monitoring module to the server's flake at its first start
+     (`migrations/add_monitoring.py`), at the configuration's own address. So the server's FIRST rebuild locks it from GitHub, and
+     with the fork not yet on GitHub every rebuild fails ("could not read Username for 'https://github.com'"). The test locks it as
+     nix would from GitHub (with `--copy`). Also: a KVM test and a VirtualBox VM cannot run at the same time on this laptop (the KVM
+     guest dies with "KVM: entry failed, hardware error 0x0").
+   Code: the fork (`tor/tor.nix`, `sp-modules/nextcloud/module.nix`, `configuration.nix`, `checks/tor.nix`, `flake.nix`, `FORK.md`);
+   Manager `backend/flake.nix` (+ lock), `backend/server/flake.nix` (+ lock), `backend/nixos/sp-server.nix`, `backend/installer/
+   sp-install.sh`, `backend/tests/` (`server.py`, `server-no-tor.py`, `server_lib.py`, `server_layout.sh`), `nixos/sp-onion.nix` removed;
+   the API (`actions/tor.py`, `graphql/queries/system.py`, `graphql/mutations/system_mutations.py`, `graphql/common_types/service.py`,
+   `graphql/queries/backup.py`, `services/service.py`, `tests/test_graphql/test_tor.py`); the app (`fork_routes.dart`, `tor_repository.dart`,
+   `tor_api.dart`, `tor.graphql`, `tor_settings.dart`, `server_settings_*`, `tor_setting_tile.dart`, `server_route_choice.dart`,
+   `route_choice_button.dart`, `route_choice_sheet.dart`, `service.dart`, translations, tests and catalogue cases); dev-dashboard `dash`,
+   `tools/e2e_install_usb.sh`, `tools/onion_lib.sh`, `tools/install_lib.sh` (`sp_iso_cat`), `tools/add-cloudflare.sh`,
+   `tools/make_keepass_db.sh`, `tools/e2e_install_native_ethernet.sh`, `catalog.json`, `flow.js`, `docs/gen_flow_svg.py`,
+   `docs/diagrams/setup-map.json`, `checks/req214_tor_apply.py`; `tools/test_onion_vm.sh` removed (the fork's `checks.tor` tests the module
+   where it lives). Tests: `tools/test_usb_vm.sh` (`--no-tor`; Nextcloud's onion), `tools/test_tor_switch_server.sh` (the switch, server
+   side), `tools/test_app_tor_route.sh` + `flutter/torroute_flow_test.dart` (the app; `--tor-standin` = `tools/onion_socks_standin.py`),
+   `checks/ui_tor.py` (the diagram's toggle), `tools/test_install_args.py`, `tools/test_app_at_end.py`, `tools/test_onion_reach.sh`,
+   `tools/test_sp_install.sh`.

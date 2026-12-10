@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the second way in, Tor (req 209) — tools/onion_lib.sh as the install line's last step uses it, and the onion route
+# Tests the second way in, Tor (req 209, req 214) — tools/onion_lib.sh as the install line's last step uses it, and the onion route
 # (tools/add-cloudflare.sh --method none, as dash runs it) — without a server, Tor or the internet: `ssh` is a stand-in that runs what
 # is sent "to the server" in a folder that plays the server's disk; `curl` is a stand-in for the Tor network (the onion answers after a
 # number of tries, or never; the API takes the token or refuses a request without it); a stand-in `tor` and a listener play this
@@ -7,7 +7,9 @@
 # or does not run, an onion that never answers, a token not taken — each a failure that says what to do; no Tor here, or a Tor that
 # does not get in — "not checked from here", and the address still named; a Tor started for you when none runs; the address shown
 # only shortened in the run, and in full only in the line dash takes for the app's commands (or, without dash, in those commands);
-# the token never on a command line and never printed.
+# the token never on a command line and never printed. req 214: the onion where our fork of selfprivacy-nixos-config keeps it
+# (/var/lib/tor/onion/selfprivacy-api), a server from before it (/var/lib/tor/hidden_service) still found, and a server with Tor off
+# (--no-tor, or switched off in the app) said to be one — exit 4, nothing looked for.
 #   bash tools/test_onion_reach.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,7 +68,7 @@ cat > "$SRV/bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   "is-active --quiet tor") [ -e "$SRV/tor-active" ] ;;
-  "cat tor.service") [ -e "$SRV/fs/etc/systemd/system/selfprivacy-onion-cert.service" ] ;;
+  "cat tor.service") [ -e "$SRV/fs/etc/systemd/system/selfprivacy-onion-selfprivacy-api.service" ] || [ -e "$SRV/fs/etc/systemd/system/selfprivacy-onion-cert.service" ] ;;
   *) exit 0 ;;
 esac
 EOF
@@ -79,13 +81,17 @@ chmod +x "$SRV/bin/"*
 free_port(){ python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 PORT=$(free_port)
 
-server(){   # <new|old|no-address|tor-down|web-down>: the server as a case wants it
-  rm -rf "$SRV/fs" "$SRV/tor-active" "$SRV/onion-web" "$SRV/ssh-argv"; mkdir -p "$SRV/fs/etc/selfprivacy" "$SRV/fs/etc/nixos" "$SRV/fs/var/lib/tor/hidden_service" "$SRV/fs/etc/systemd/system"
+server(){   # <new|req209|old|tor-off|no-address|tor-down|web-down>: the server as a case wants it
+  local dir=onion/selfprivacy-api unit=selfprivacy-onion-selfprivacy-api tor=',"tor":{"enable":true}'
+  [ "$1" = req209 ] && { dir=hidden_service; unit=selfprivacy-onion-cert; tor=""; }       # installed before req 214 (sp-onion.nix)
+  [ "$1" = old ] && tor=""                                                                # an image from before req 209: no Tor at all
+  [ "$1" = tor-off ] && tor=',"tor":{"enable":false}'                                     # req 214: --no-tor, or switched off in the app
+  rm -rf "$SRV/fs" "$SRV/tor-active" "$SRV/onion-web" "$SRV/ssh-argv"; mkdir -p "$SRV/fs/etc/selfprivacy" "$SRV/fs/etc/nixos" "$SRV/fs/var/lib/tor/$dir" "$SRV/fs/etc/systemd/system"
   printf '{"api":{"token":"%s"}}\n' "$TOKEN" > "$SRV/fs/etc/selfprivacy/secrets.json"
-  echo '{"domain":"example.org"}' > "$SRV/fs/etc/nixos/userdata.json"
-  [ "$1" = old ] && return
-  touch "$SRV/fs/etc/systemd/system/selfprivacy-onion-cert.service"
-  [ "$1" = no-address ] || echo "$ONION" > "$SRV/fs/var/lib/tor/hidden_service/hostname"
+  echo "{\"domain\":\"example.org\"$tor}" > "$SRV/fs/etc/nixos/userdata.json"
+  case "$1" in old|tor-off) return ;; esac
+  touch "$SRV/fs/etc/systemd/system/$unit.service"
+  [ "$1" = no-address ] || echo "$ONION" > "$SRV/fs/var/lib/tor/$dir/hostname"
   [ "$1" = tor-down ] || touch "$SRV/tor-active"
   [ "$1" = web-down ] || touch "$SRV/onion-web"
 }
@@ -135,9 +141,17 @@ o=$(lib); check "a server from an image made before the second way in: 'write a 
 server no-address; here running works 0
 o=$(lib); check "Tor made no address: says where to look (journalctl -u tor), exit 1" "$(has "$o" "rc=1" && has "$o" "has made no onion address" && has "$o" "journalctl -u tor"; echo $?)" "$o"
 server tor-down; here running works 0
-o=$(lib); check "Tor does not run: exit 1, says so" "$(has "$o" "rc=1" && has "$o" "its Tor or the onion's web server does not run"; echo $?)" "$o"
+o=$(lib); check "Tor does not run: exit 1, says so — and which units to look at" "$(has "$o" "rc=1" && has "$o" "its Tor or the onion's web server does not run" && has "$o" "systemctl status tor nginx selfprivacy-onion-selfprivacy-api"; echo $?)" "$o"
 server web-down; here running works 0
 o=$(lib); check "the onion's web server does not answer: exit 1" "$(has "$o" "rc=1" && has "$o" "does not run" && ! has "$o" "through Tor from this computer"; echo $?)" "$o"
+
+echo "== 3b. req 214: Tor as a setting"
+server tor-off; here running works 0
+o=$(lib); check "Tor off on the server (--no-tor, or the app): said so, with where to switch it on — exit 4, nothing looked for" "$(has "$o" "rc=4" && has "$o" "Tor is off on this server" && has "$o" "Server ▸ Settings ▸ Onion service (Tor)" && ! has "$o" "[dash-app]" && ! grep -q hostname "$SRV/ssh-argv"; echo $?)" "$o"
+server req209; here running works 0
+o=$(lib); check "a server installed before req 214 (its onion in /var/lib/tor/hidden_service): still found, and it answers (exit 0)" "$(has "$o" "rc=0" && has "$o" "✓ the second way in works" && has "$o" "[dash-app] onion=$ONION"; echo $?)" "$o"
+server req209; rm -f "$SRV/tor-active"; here running works 0
+o=$(lib); check "…its Tor down: the unit it had then, to look at (selfprivacy-onion-cert)" "$(has "$o" "rc=1" && has "$o" "systemctl status tor nginx selfprivacy-onion-cert"; echo $?)" "$o"
 
 echo "== 4. through Tor: an onion that never answers, a token not taken"
 server new; here running works never
@@ -166,10 +180,16 @@ server tor-down; here running works 0
 o=$(route); check "the server's Tor does not run: NOT done (exit 1), says why" "$(has "$o" "rc=1" && has "$o" "NOT done (none)" && has "$o" "onion address does not answer"; echo $?)" "$o"
 server new; here running blocked 0
 o=$(route); check "this network keeps Tor out: done, with the word that it could not be tried here" "$(has "$o" "rc=0" && has "$o" "could not be tried from this computer"; echo $?)" "$o"
+server tor-off; here running works 0
+o=$(route); check "req 214: Tor off on the server: NOT done (exit 1) — no way in from outside the home network, says so" "$(has "$o" "rc=1" && has "$o" "NOT done (none)" && has "$o" "Tor is off on this server"; echo $?)" "$o"
 
 echo "== 7. the install line's last step"
 s=$(cat "$HERE/e2e_install_usb.sh")
-check "the chain reads the library and ends with the second way in, after the tunnel's step" "$(has "$s" '. "$HERE/onion_lib.sh"' && has "$s" 'say "10. the second way in: Tor' && test "$(grep -n 'say "10. the second way in' <<< "$s" | cut -d: -f1)" -gt "$(grep -n 'say "9. the Cloudflare tunnel' <<< "$s" | cut -d: -f1)"; echo $?)"
+check "the chain reads the library and ends with the second way in, after the tunnel's step" "$(has "$s" '. "$HERE/onion_lib.sh"' && has "$s" 'say "10. the second way in: Tor' && test "$(grep -n 'say "10. the second way in' <<< "$s" | head -1 | cut -d: -f1)" -gt "$(grep -n 'say "9. the Cloudflare tunnel' <<< "$s" | cut -d: -f1)"; echo $?)"
+check "…its answer is read under set -e: 'not checked from here' (3) or a failure (1) reaches the case below, not the chain's end" "$(has "$s" 'orc=0; sp_onion_way || orc=$?' && ! grep -qE '^sp_onion_way; orc=' <<< "$s"; echo $?)"
+check "req 214: the stick carries the Tor setting (/sp/tor: on, or off with --no-tor)" "$(has "$s" 'printf '"'"'%s\n'"'"' "$TOR" > "$SPD/tor"' && has "$s" '"tor=$SPD/tor"'; echo $?)"
+check "…with --no-tor the last step looks that no Tor runs on the server, and the tunnel's failure still fails the run" "$(sed -n '/if \[ "\$TOR" = off \]; then/,/^fi/p' <<< "$s" | grep -q 'say "10. the second way in: Tor — off (--no-tor)"' && sed -n '/if \[ "\$TOR" = off \]; then/,/^fi/p' <<< "$s" | grep -qF '[ -z "${tunnel_bad:-}" ] || exit 1'; echo $?)"
+check "…an image without the Tor setting is refused before anything is written (our fork of selfprivacy-nixos-config, the installer's tor_setting)" "$(has "$s" 'selfprivacy-over-alternative-nets/selfprivacy-nixos-config' && has "$s" "grep -q 'tor_setting'"; echo $?)"
 check "…a tunnel that did not connect still gets the Tor step before the run fails" "$(has "$s" 'tunnel_bad=1' && ! sed -n '/say "9. the Cloudflare tunnel/,/say "10. the second way in/p' <<< "$s" | grep -q '^ *exit 1'; echo $?)"
 check "…only the second way in failing: exit 5 (dash still runs the route after it)" "$(has "$s" '*) exit 5 ;;'; echo $?)"
 

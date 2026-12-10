@@ -454,7 +454,7 @@ echo "   stamped: $(printf '%s' "$STAMP" | python3 -c "import sys,json;d=json.lo
 
 say "4. read freshly-deployed identity from the target"
 TOKEN=$(ssh $SSHO "root@$IP" 'jq -r .api.token /etc/selfprivacy/secrets.json')
-ONION=$(ssh $SSHO "root@$IP" 'cat /var/lib/tor/hidden_service/hostname 2>/dev/null || true')
+ONION=$(ssh $SSHO "root@$IP" 'cat /var/lib/tor/onion/selfprivacy-api/hostname 2>/dev/null || cat /var/lib/tor/hidden_service/hostname 2>/dev/null || true')
 echo "token=<${#TOKEN} chars>  onion=${ONION:-<none>}"
 
 say "4b. record deployment credentials in a KeePassXC DB (git-ignored under state/)"

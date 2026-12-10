@@ -605,7 +605,7 @@
     return ok(w[fb]) ? w[fb] : null; };
   // FR152: a step's commands per view: s.cmdWhen = {toggle: {value: cmd}} (like labelWhen), else s.cmd — one string or a list, one line each
   const isCmd = (v) => typeof v === "string" || Array.isArray(v);
-  const cmdsOf = (s) => { const r = s.cmdWhen ? pickWhen(s.cmdWhen, "cmd", isCmd) : null, v = r != null ? r : s.cmd; return v == null ? [] : (Array.isArray(v) ? v : [v]).map(String); };
+  const cmdsOf = (s) => { const r = s.cmdWhen ? pickWhen(s.cmdWhen, "cmd", isCmd) : null, v = r != null ? r : s.cmd; return v == null ? [] : (Array.isArray(v) ? v : [v]).map((c) => reword(c)); };   // req 214: a toggle's `says` reword commands too
   // FR162: a step done by hand at a company's website — the step names a how-to (docs/howto/howto.json, dated and versioned) and shows its
   // NEWEST version: where to log in, the page (a deep link with :account — no account ID in it), what to do there, the picture on hover
   const HOWTO_FILE = "docs/howto/howto.json";
@@ -615,7 +615,8 @@
     .concat([{ k: "show", text: `show how (${h.imageKind})`, href: h.image || "" }, { k: "source", text: `source: ${h.site}'s docs`, href: h.source || "" }]);
   const entryOf = (n) => { const r = n.entryWhen ? pickWhen(n.entryWhen, "entry") : null; return r != null ? r : String(n.entry || ""); };
   // FR167: a toggle option may redraw boxes and reword the story — o.looks = {box id: {icon, color, label}} (the Backup toggle: the backup
-  // device drawn as Backblaze's storage or as your own device) and o.says = [[words, instead], …] on step titles and captions; such a toggle
+  // device drawn as Backblaze's storage or as your own device) and o.says = [[words, instead], …] on step titles, captions and commands
+  // (req 214: the Tor toggle's Off adds --no-tor to the install line); such a toggle
   // only changes how a view LOOKS (t.inKey === false: it is not part of the view key, the matrix link or a new item's showWhen)
   const chosenOpts = () => toggles().map((t) => (t.options || []).find((o) => o.value === S.toggle[t.id])).filter(Boolean);
   const lookOf = (n) => { for (const o of chosenOpts()) if (o.looks && o.looks[n.id]) return o.looks[n.id]; return null; };

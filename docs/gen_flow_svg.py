@@ -123,7 +123,7 @@ _is_cmd = lambda v: isinstance(v, (str, list))
 def cmds_of(s, state):   # FR152: a step's commands per view (s.cmdWhen, like labelWhen), else s.cmd — one string or a list, one line each — mirrors flow.js cmdsOf
     r = _pick_when(s.get("cmdWhen") or {}, "cmd", state, _is_cmd)
     v = r if r is not None else s.get("cmd")
-    return [] if v is None else [str(x) for x in (v if isinstance(v, list) else [v])]
+    return [] if v is None else [reword(x, state) for x in (v if isinstance(v, list) else [v])]   # req 214: a toggle's `says` reword commands too
 
 
 def entry_of(n, state):   # FR122: the entry text, per view (n.entryWhen = {toggle: {value: entry}}), else n.entry — mirrors flow.js entryOf
@@ -154,7 +154,7 @@ def color_of(n, state):
     return (look_of(n, state) or {}).get("color") or n.get("color")
 
 
-def reword(txt, state):   # FR167: o.says = [[words, instead], …] on step titles and captions — mirrors flow.js reword
+def reword(txt, state):   # FR167: o.says = [[words, instead], …] on step titles, captions and (req 214) commands — mirrors flow.js reword
     r = str(txt or "")
     for o in _chosen(state or {}):
         for a, b in o.get("says") or []:

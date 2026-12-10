@@ -755,13 +755,15 @@ EOF
     prove_public "api.${DOMAIN:-$BOX_DOMAIN}" "is TCP 443 forwarded to $LAN on the router, and does the A record point at ${PUB:-your public IP}?"
     print_app_cmd "api.${DOMAIN:-$BOX_DOMAIN}" ;;
   none)
-    # req 209: every installed server is also an onion service (the backend's nixos/sp-onion.nix) — without a public tunnel that is
-    # its way in from anywhere: looked at on the server, then through Tor from this computer; the app's commands name the onion
+    # req 209: an installed server is also an onion service (our fork of selfprivacy-nixos-config, tor/tor.nix) — without a public
+    # tunnel that is its way in from anywhere: looked at on the server, then through Tor from this computer; the app's commands name
+    # the onion. req 214: a server installed with --no-tor (or switched off in the app) has none — then this route has nothing to give
     msg "${GR}No public tunnel — the server is reachable on your home network, and from anywhere over Tor (its onion address).${X}"
     sp_onion_way >&2; _orc=$?
     case "$_orc" in
       1) fail_later "the server's onion address does not answer (Tor)" ;;
       3) msg "${Y}The onion could not be tried from this computer (no Tor here, or this network keeps Tor out) — try the app's onion command where Tor works.${X}" ;;
+      4) fail_later "Tor is off on this server (--no-tor, or switched off in the app): without a public tunnel it has no way in from outside your home network" ;;
     esac ;;
   *) msg "${R}--method must be cloudflare | tailscale | ipv6 | ngrok | pinggy | localtunnel | router | none${X}"; exit 2;;
 esac

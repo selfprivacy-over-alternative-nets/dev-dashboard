@@ -18,6 +18,8 @@
 #   the domain, the key; TARGET_DISK = only (default: the server's ONE internal disk is erased without a question — never a disk
 #   of this computer) | ask (the stick waits for the disk's name: asked here) | <the disk's serial number> (that disk, without a
 #   question — a serial number stays the same, a name like sda can be another disk at the next start: a name is refused here);
+#   TOR = on (default: the server is also an onion service, the second way in — req 209) | off (dash: --no-tor, req 214: https
+#   only, no Tor on the server at all; the app's Server ▸ Settings switches it on later) — /sp/tor, the installer's "tor" in userdata.json;
 #   and the credentials — WIFI_SSID + WIFI_PSK (the server on wifi), CF_TUNNEL_TOKEN (the Cloudflare tunnel starts with the
 #   server). dash asks those hidden, or reads them from your KeePass database; here they come in the environment, never on a
 #   command line. They go into one block after the image, which the installer wipes off the stick once they are on the server.
@@ -46,6 +48,8 @@ IP=${IP:-}; MAC=${MAC:-}                               # optional: IP is tried f
 USB_CONFIRMED=${USB_CONFIRMED:-}                       # = USB_DEV when dash already showed the drive and had it confirmed
 TARGET_DISK=${TARGET_DISK:-only}                       # only | ask | <the disk's serial number>
 WIFI_SSID=${WIFI_SSID:-}; WIFI_PSK=${WIFI_PSK:-}; CF_TUNNEL_TOKEN=${CF_TUNNEL_TOKEN:-}
+TOR=${TOR:-on}                                         # on | off (req 214: dash's --no-tor)
+case "$TOR" in on|off) ;; *) echo "TOR=$TOR: on (the server is also an onion service) or off (https only; dash: --no-tor)"; exit 1 ;; esac
 SETUP=${SP_SETUP:-$( [ -n "$WIFI_SSID" ] && echo usb-0d || echo usb-0a )}
 CACHE=${SP_CACHE:-$HOME/.cache/selfprivacy-usb}        # images live on disk, not in /tmp (RAM)
 SSHO="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=6 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"   # IdentitiesOnly: the box trusts THIS key only; an agent offering other keys first gets cut off (MaxAuthTries)
@@ -162,9 +166,12 @@ if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_h
   echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry them (the public repo's main)."
   exit 1
 fi
-# … and the second way in (req 209): every server it installs is also an onion service, which the chain's last step proves
-if ! sp_iso_has "$ISO" /selfprivacy-config/nixos/sp-onion.nix; then
-  echo "   this installer image has no nixos/sp-onion.nix: the server it installs would have no second way in, Tor (req 209)."
+# … and the second way in, Tor, as a setting (req 209, req 214): the server's configuration is our fork of selfprivacy-nixos-config
+# (its tor/tor.nix reads "tor" in userdata.json — upstream's drops that key and has no Tor), and the installer writes /sp/tor into it
+if ! sp_iso_cat "$ISO" /selfprivacy-config/server/flake.nix | grep -q 'selfprivacy-over-alternative-nets/selfprivacy-nixos-config' \
+   || ! sp_iso_cat "$ISO" /selfprivacy-config/installer/sp-install.sh | grep -q 'tor_setting'; then
+  echo "   this installer image has no Tor setting (req 214): its server configuration is not our fork of selfprivacy-nixos-config,"
+  echo "   or its installer does not read /sp/tor — the server would get Tor neither on nor off as asked."
   echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
   exit 1
 fi
@@ -182,17 +189,20 @@ fi
 SPD=$(mktemp -d "${TMPDIR:-/tmp}/sp-stick.XXXXXX"); trap 'rm -rf "$SPD"' EXIT   # what goes into /sp on the stick — no secret among it
 printf '%s\n' "$DOMAIN" > "$SPD/domain"
 printf '%s\n' "$TARGET_DISK" > "$SPD/disk"          # only | ask | a serial number: the stick decides by itself, nobody has to answer it
+printf '%s\n' "$TOR" > "$SPD/tor"                    # on | off (req 214): userdata.json's "tor"
 sp_never_erase "$USB_DEV" > "$SPD/never-erase"
 SECRET_NAMES=""
 [ -z "$CF_TUNNEL_TOKEN" ] || SECRET_NAMES="CF_TUNNEL_TOKEN"
 [ -z "$WIFI_SSID" ] || SECRET_NAMES="${SECRET_NAMES:+$SECRET_NAMES }WIFI_SSID WIFI_PSK"
 printf '%s\n' "$SECRET_NAMES" > "$SPD/secrets"
 ISO_KEYED="$CACHE/installer-with-key.iso"
-sp_remaster_iso "$ISO" "$PUBKEY" "$ISO_KEYED" "domain=$SPD/domain" "disk=$SPD/disk" "never-erase=$SPD/never-erase" "secrets=$SPD/secrets" || exit 1
+sp_remaster_iso "$ISO" "$PUBKEY" "$ISO_KEYED" "domain=$SPD/domain" "disk=$SPD/disk" "tor=$SPD/tor" "never-erase=$SPD/never-erase" "secrets=$SPD/secrets" || exit 1
 echo "   the stick will install SelfPrivacy for $DOMAIN by itself; the disk it erases: $(
   case "$TARGET_DISK" in only) echo "the server's ONE internal disk, without a question (with several it asks)" ;; ask) echo "it asks for its name — here, on this computer" ;; *) echo "the one with the serial number $TARGET_DISK, without a question (no such disk in the server: it asks)" ;; esac)"
 echo "   never erased by this stick: the $(wc -l < "$SPD/never-erase") serial number(s) of this computer's own disks"
 echo "   credentials it carries: ${SECRET_NAMES:-none}"
+if [ "$TOR" = on ]; then echo "   Tor: on — the server is also an onion service, the second way in (switched off with --no-tor, or later in the app)"
+else echo "   Tor: off (--no-tor) — https only, no Tor on the server at all; the app's Server ▸ Settings ▸ Onion service (Tor) switches it on later"; fi
 
 say "2. write the stick (ERASED): $STICK"
 if [ -z "$SP_STICK_FILE" ]; then
@@ -421,10 +431,21 @@ if [ -n "$CF_TUNNEL_TOKEN" ]; then   # the tunnel the stick's token started (req
     tunnel_bad=1   # (the run fails — after the second way in is looked at: that is the way in while the first one does not work)
   fi
 fi
-# req 209: every installed server is also an onion service (the backend's nixos/sp-onion.nix): its address is made on the server.
-# Looked at there, then through Tor from this computer; the address itself is named only with the app's commands at the end of the run.
+# req 209: an installed server is also an onion service (our fork of selfprivacy-nixos-config, tor/tor.nix): its address is made on
+# the server. Looked at there, then through Tor from this computer; the address itself is named only with the app's commands at the end
+# of the run. req 214: with --no-tor (TOR=off) there is no Tor on the server at all — looked at, and nothing else.
+if [ "$TOR" = off ]; then
+  say "10. the second way in: Tor — off (--no-tor)"
+  if box 'systemctl is-active --quiet tor || test -e /etc/systemd/system/tor.service' 2>/dev/null; then
+    echo "   Tor runs on this server although the install line said --no-tor — its userdata.json: ssh -i $KEY root@$IP jq .tor /etc/nixos/userdata.json"
+    exit 5
+  fi
+  good "   no Tor on this server, as asked: https only ✓ (the app's Server ▸ Settings ▸ Onion service (Tor) switches it on)"
+  [ -z "${tunnel_bad:-}" ] || exit 1
+  exit 0
+fi
 say "10. the second way in: Tor — the server's onion address"
-sp_onion_way; orc=$?
+orc=0; sp_onion_way || orc=$?   # (not `sp_onion_way; orc=$?`: under set -e a non-zero answer would end the chain right there)
 [ -z "${tunnel_bad:-}" ] || exit 1
 case "$orc" in
   0) ;;

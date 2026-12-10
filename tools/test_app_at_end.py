@@ -229,7 +229,7 @@ check("an empty --token (the SSH read failed): refused before anything is built"
 check("the flavor's app id is its own: org.selfprivacy.app.nightly, not the store's (the app's android/app/build.gradle)",
       d.APK_FLAVOR == "nightly")
 
-print("== 6. the second way in, Tor (req 209): the onion address in the app's commands, ./dash app and ./dash apk over Tor")
+print("== 6. the second way in, Tor (req 209, req 214): the onion address in the app's commands, ./dash app and ./dash apk over Tor")
 ONION = "abcdefgh" * 7 + "." + "onion"   # made up: an onion address's shape (put together, so that the scan for real ones stays quiet)
 OMARK = f"[dash-app] onion={ONION} ip=192.0.2.10 key={KEY}"
 check("read: the onion, the server's IP and the key", d.app_marks(OMARK) == {"onion": ONION, "ip": "192.0.2.10", "key": KEY})
@@ -239,18 +239,19 @@ check("a server with the onion only (--reach onion): its app and .apk commands, 
       and "over Tor" in " ".join(L) and "--apex" not in " ".join(L) and "Orbot" in " ".join(L), "\n".join(L))
 both = dict(d.app_marks(MARK)); both.update(d.app_marks(OMARK))
 L = [x.strip() for x in map(plain, d.app_lines(both))]
-want = [f"./dash app --domain {HOST} --apex --token {tok}", f"./dash apk --domain {HOST} --apex --token {tok}",
-        f"./dash app --domain {ONION} --token {tok}", f"./dash apk --domain {ONION} --token {tok}"]
-check("the public address AND the onion: four commands — the public address's first, then the onion's",
-      [x for x in L if x.startswith("./dash")] == want, "\n".join(L))
+want = [f"./dash app --domain {HOST} --apex --token {tok}", f"./dash apk --domain {HOST} --apex --token {tok}"]
+check("req 214: the public address AND the onion: ONE pair of commands, the public address's — the app learns the onion itself",
+      [x for x in L if x.startswith("./dash")] == want and any("learns it from the server by itself" in x for x in L), "\n".join(L))
 check("…the onion named as the second way in, to keep with the server's details", any("second way in" in x and ONION in x for x in L)
       and any("password manager" in x and "also when the first way in does not" in x for x in L), "\n".join(L))
+check("…and the way in over Tor when the first one does not work, on one line", any(
+      x.startswith("Should the first way in not work at all") and f"./dash app --domain {ONION} --token {tok}" in x for x in L), "\n".join(L))
 _gp = getpass.getpass
 getpass.getpass = asks(CF_API)   # (req 206: the Cloudflare route asks its API token — never a tunnel token here: see asks())
 try:
     o = run_ids([{"status": "pass", "_app": d.app_marks(OMARK)}, {"status": "pass", "_app": d.app_marks(MARK)}],
                 ids=("L1.onion-routing", "reach.cloudflare-buy"))
-    check("the end of a run: the install's onion and the route's address make ONE set of commands",
+    check("the end of a run: the install's onion and the route's address make ONE set of commands (the onion's as the way back in)",
           f"./dash app --domain {HOST} --apex" in o and f"./dash app --domain {ONION} --token" in o, o[-900:])
     o = run_ids([{"status": "fail", "exit_code": 5, "_app": d.app_marks(OMARK)}, {"status": "pass", "_app": d.app_marks(MARK)}],
                 ids=("L1.onion-routing", "reach.cloudflare-buy"))

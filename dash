@@ -1116,13 +1116,15 @@ def token_read_cmd(key, ip):
 def app_lines(mark):
     """The last lines of a run that made a server reachable (req 201): the command that opens the app on THIS computer, then the
     one that builds the app for an Android phone (.apk) — both for the address the step named, with the token read over SSH.
-    req 209: and the same two for the server's onion address (`onion=` — the second way in, Tor, which every install has), named
-    here and nowhere else in the run; for a server without a public route (`--reach onion`) they are the only ones."""
+    req 209: the server's onion address (`onion=` — the second way in, Tor) is named here and nowhere else in the run. req 214: with a
+    public address too, the app learns the onion from the server by itself (its top-right icon then chooses Internet or Tor), so the
+    two lines stay two; the onion's own lines are for a server without a public route (`--reach onion`), and a way back in when
+    the public one does not work."""
     host, onion, ip, key = mark.get("host"), mark.get("onion"), mark.get("ip"), mark.get("key")
     if not ((host or onion) and ip and key):
         return []
     tok = token_read_cmd(key, ip)
-    out, n = [""], 0
+    out = [""]
     if host:
         apex = "--apex" if mark.get("apex", "1") == "1" else "--no-apex"
         out += [f"{BOLD}The SelfPrivacy app, for the server you just installed{OFF} (https://{host}) — run these from this folder:",
@@ -1130,17 +1132,22 @@ def app_lines(mark):
                 f"     ./dash app --domain {host} {apex} --token {tok}",
                 f"  {BOLD}2.{OFF} build it for an Android phone (an .apk; the command says how to put it on the phone):",
                 f"     ./dash apk --domain {host} {apex} --token {tok}"]
-        n = 2
-    if onion:
-        out += [(f"{BOLD}The second way in, over Tor{OFF} — this server's onion address is {BOLD}{onion}{OFF}" if host else
-                 f"{BOLD}The SelfPrivacy app, for the server you just installed — over Tor{OFF}: its onion address is {BOLD}{onion}{OFF}"),
-                f"  Keep that address with the server's other details (your password manager): it reaches the server from anywhere"
-                + (", also when the first way in does not." if host else "."),
-                f"  {BOLD}{n + 1}.{OFF} open the app with it on this computer (dash starts Tor here when it does not run):",
+        if onion:
+            out += [f"{BOLD}The second way in, over Tor{OFF} — this server's onion address is {BOLD}{onion}{OFF}",
+                    "  Keep that address with the server's other details (your password manager): it reaches the server from anywhere,"
+                    " also when the first way in does not.",
+                    "  The app learns it from the server by itself: its icon top right then chooses Internet or Tor on each device"
+                    " (Tor running there — on a phone, Orbot).",
+                    f"{GREY}  Should the first way in not work at all: ./dash app --domain {onion} --token {tok}"
+                    f" opens the app over Tor straight away.{OFF}"]
+    elif onion:
+        out += [f"{BOLD}The SelfPrivacy app, for the server you just installed — over Tor{OFF}: its onion address is {BOLD}{onion}{OFF}",
+                "  Keep that address with the server's other details (your password manager): it reaches the server from anywhere.",
+                f"  {BOLD}1.{OFF} open the app with it on this computer (dash starts Tor here when it does not run):",
                 f"     ./dash app --domain {onion} --token {tok}",
-                f"  {BOLD}{n + 2}.{OFF} build it for an Android phone (the phone needs Orbot — Tor for Android — running):",
+                f"  {BOLD}2.{OFF} build it for an Android phone (the phone needs Orbot — Tor for Android — running):",
                 f"     ./dash apk --domain {onion} --token {tok}"]
-    out += [f"{GREY}  {'All' if host and onion else 'Both'} read the server's API token over SSH, so run them on the network the server is on;"
+    out += [f"{GREY}  {'They' if host and onion else 'Both'} read the server's API token over SSH, so run them on the network the server is on;"
             f" elsewhere put the token from your password manager after --token. The .apk carries that token: put it on your own phone only.{OFF}"]
     return out
 
@@ -1155,12 +1162,14 @@ def full_install_cmd(ids, on, args, env):
     for flag, key in flags:
         if getattr(args, key, None):
             parts += [flag, str(getattr(args, key))]
+    if _env_get(env, "TOR") == "off":   # req 214
+        parts.append("--no-tor")
     key = _env_get(env, "KEY")
     if key:
         parts += ["--key", key]
     for kv in env:
         # KEY … TARGET_DISK are on the line as their flag; a secret is never on it (dash asks it, or reads it from KeePass)
-        if kv.split("=", 1)[0] not in ("KEY", "DOMAIN", "WIFI_SSID", "TARGET_DISK") + SECRET_ENV:
+        if kv.split("=", 1)[0] not in ("KEY", "DOMAIN", "WIFI_SSID", "TARGET_DISK", "TOR") + SECRET_ENV:
             parts += ["--env", kv]
     return redact_cmdline(" ".join(sh_word(p) for p in parts))
 
@@ -1245,6 +1254,17 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
             return None
         args.disk = disk
         env = [kv for kv in env if not kv.startswith("TARGET_DISK=")] + [f"TARGET_DISK={disk}"]
+        # req 214: Tor on the server (the second way in, req 209) unless --no-tor — refused where Tor would be the only way in
+        tor = "off" if getattr(args, "no_tor", False) else (_env_get(env, "TOR") or "on")
+        if tor not in ("on", "off"):
+            print(f"{RED}tor{OFF}  --env TOR={tor}: on (the server is also an onion service) or off (https only — that is --no-tor)")
+            return None
+        if tor == "off" and getattr(args, "reach", None) == "onion":
+            print(f"{RED}tor{OFF}  --no-tor with --reach onion: Tor would be this server's only way in — leave out one of the two")
+            return None
+        env = [kv for kv in env if not kv.startswith("TOR=")] + (["TOR=off"] if tor == "off" else [])
+        print("     Tor on the server: " + ("off (--no-tor) — https only; the app's Server ▸ Settings ▸ Onion service (Tor) switches it on later"
+              if tor == "off" else "on — it is also an onion service, the second way in (--no-tor leaves it out)"))
         print(f"     the server's disk the stick erases: " + {"only": "its ONE internal disk, without a question (shown on its screen for 30 s first; "
               "with several internal disks it asks) — --disk only", "ask": "it asks which; you answer here — --disk ask"}.get(disk, f"the one with the serial number {disk}, without a question (shown on its screen for 30 s first; "
               f"no such disk in the server: it asks) — --disk {disk}")
@@ -1256,6 +1276,10 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
     else:
         if getattr(args, "disk", None):
             print(f"{RED}disk{OFF}  --disk goes with a USB-stick install (--to-usb): there the stick erases one of the server's disks by itself")
+            return None
+        if getattr(args, "no_tor", False):
+            print(f"{RED}tor{OFF}  --no-tor goes with a USB-stick install (--to-usb): it decides what the stick installs "
+                  f"(a server that is installed: the app's Server ▸ Settings ▸ Onion service (Tor))")
             return None
         if getattr(args, "key", None):
             env = [kv for kv in env if not kv.startswith("KEY=")] + [f"KEY={args.key}"]
@@ -4979,11 +5003,12 @@ def resolve_backend_target(setup, net, ip, key, token):
            "onion": None, "https_domain": None,
            "server_log_cmd": " ".join(base) + " 'journalctl -u selfprivacy-api -u nginx -n 200 --no-pager'"}
     if net == "tor":
-        onion = subprocess.run(base + ["cat /var/lib/tor/hidden_service/hostname"],
+        onion = subprocess.run(base + [BOX_ONION_CMD],
                                capture_output=True, text=True, timeout=20).stdout.strip()
         if not onion.endswith(".onion"):
             print(f"{RED}no onion{OFF}  box {ip} has no published hidden service "
-                  f"(/var/lib/tor/hidden_service/hostname). Is tor up on the box?")
+                  f"(/var/lib/tor/onion/selfprivacy-api/hostname, or /var/lib/tor/hidden_service/hostname on a box from before req 214). "
+                  f"Is tor up on the box — or was it installed with --no-tor (its Server ▸ Settings switches Tor on)?")
             return None
         tgt["onion"] = onion
         print(f"{GREY}box onion (live): {onion}{OFF}")
@@ -5211,13 +5236,17 @@ def _backend_ssh_run(target, remote_cmd, input_data=None, timeout=30):
         return subprocess.CompletedProcess(argv, 1, "", str(ex))
 
 
+# a box's onion address: where our fork of selfprivacy-nixos-config keeps the API's (req 214), else where a box from before it did
+BOX_ONION_CMD = "cat /var/lib/tor/onion/selfprivacy-api/hostname 2>/dev/null || cat /var/lib/tor/hidden_service/hostname"
+
+
 def _backend_onion(target):
     """The backend's .onion for the always-available Tor restore channel (transport-independent, like
     the old addremove backstop) — live from the box, or the VM's published HS."""
     if target and target.get("kind") == "box":
         if target.get("onion"):
             return target["onion"]
-        o = (_backend_ssh_run(target, "cat /var/lib/tor/hidden_service/hostname", timeout=20).stdout or "").strip()
+        o = (_backend_ssh_run(target, BOX_ONION_CMD, timeout=20).stdout or "").strip()
         return o if o.endswith(".onion") else ""
     return _get_onion(retries=3)
 
@@ -5812,6 +5841,10 @@ def main():
     r.add_argument("--backup", choices=["backblaze"],
                    help="on a USB-stick install line (req 205): the server's backups switched on at the very end of the run — backblaze: "
                         "Backblaze B2 with your master application key (asked hidden, or from --keepass; it never leaves this computer)")
+    r.add_argument("--no-tor", dest="no_tor", action="store_true",
+                   help="on a USB-stick install line (req 214): a server without the second way in — no Tor on it at all, https only "
+                        "(\"tor\": {\"enable\": false} in its userdata.json). The app's Server ▸ Settings ▸ Onion service (Tor) switches it "
+                        "on later. Not with --reach onion: Tor would be that server's only way in")
     r.add_argument("--keepass", metavar="FILE.kdbx",
                    help="your KeePass database: its password is asked once (hidden) and the run's secrets are read from it by entry title "
                         "(\"Cloudflare tunnel token\", \"Wifi <SSID>\"; the value is the entry's password) — a missing one is asked instead (req 193). "
