@@ -1632,9 +1632,14 @@ def flake_pins(lock_path=None):
         d = json.load(open(lock_path))
     except Exception:
         return {}
+    return _lock_pins(d)
+
+
+def _lock_pins(d):
+    """{'selfprivacy-api': rev, 'nixpkgs': rev, 'manager': rev} (12 characters each) of a flake.lock's JSON; {} of anything else."""
     pins = {}
     for k in ("selfprivacy-api", "nixpkgs", "manager"):
-        rev = ((d.get("nodes", {}).get(k, {}) or {}).get("locked", {}) or {}).get("rev")
+        rev = ((((d or {}).get("nodes", {}) if isinstance(d, dict) else {}).get(k, {}) or {}).get("locked", {}) or {}).get("rev")
         if rev:
             pins[k] = rev[:12]
     return pins
@@ -1723,16 +1728,22 @@ def state_refusals(entry_id, behind, dirty_repos, drift, pin_problems):
     return out
 
 
-def entry_state(entry, extra_env=None):
+def entry_state(entry, extra_env=None, setup=None):
     """(behind, dirty repos, submodule drift, pin problems) of the checkouts an entry runs from — what state_refusals judges.
-    () for an entry no gate applies to (a note, a manual step)."""
+    () for an entry no gate applies to (a note, a manual step). req 212: a step against an installed server (`setup` a box) is
+    not judged on the checkouts of the code the server carries itself (server_side: Manager, the API) — the step says their
+    state as a note, next to what the server and GitHub have (box_three_checks)."""
     if not ((entry.get("category") in ("test", "install") or bool(entry.get("level"))) and not entry.get("_no_gate")):
         return ()
+    srv = server_side(entry, setup)
+    names = [n for n in (entry_repos(entry) or []) if n not in srv] if entry_repos(entry) else None
+    if names == []:
+        return ({}, [], [], [])
     lock = resolve_lock(extra_env, entry)
-    repos = project_repo_states(entry_repos(entry))
+    repos = project_repo_states(names)
     pr = (load_catalog().get("project_repos") or {})
-    drift = [d for d in (submodule_drift(pr.get(n)) for n in (entry_repos(entry) or list(pr))) if d]
-    pins = [m for m in (api_pin_mismatch(lock), lock_input_mismatch(lock, "manager", "manager")) if m]
+    drift = [d for d in (submodule_drift(pr.get(n)) for n in (names or list(pr))) if d]
+    pins = [m for m, n in ((api_pin_mismatch(lock), "api"), (lock_input_mismatch(lock, "manager", "manager"), "manager")) if m and n not in srv]
     return (repos_behind_upstream(repos, fetch=True), [r["name"] for r in repos if r.get("dirty")], drift, pins)
 
 
@@ -1771,8 +1782,12 @@ def checks_first(args, cat, state=None, out=None):
         return True
     out = out or print
     bad = False
+    setup = getattr(args, "on", None)   # (req 212: whether a step runs against an installed server — an install line's is its stick's)
+    if getattr(args, "to_usb", None):
+        on, err = derive_install_setup(args.to_usb, getattr(args, "wifi", None), getattr(args, "on", None), cat)
+        setup = None if err else on
     for e, env in run_plan(args, cat):
-        st = (state or entry_state)(e, env)
+        st = state(e, env) if state else entry_state(e, env, setup=setup)
         for block in (state_refusals(e["id"], *st) if st else []):
             out("\n".join(block))
             bad = True
@@ -2686,20 +2701,154 @@ def stamp_pins(stamp, show=None):
     return pins
 
 
+def _api_same():
+    """same(a, b): two API commits that hold the very same files (same_tree in this computer's API checkout)."""
+    rel = (load_catalog().get("project_repos") or {}).get("api")
+    repo = os.path.normpath(os.path.join(ROOT, rel)) if rel else None
+    return (lambda a, b: same_tree(repo, a, b)) if repo else (lambda a, b: False)
+
+
+def _pin_diff(have, want, same):
+    """[(pin, have's, want's)] for each pin (the API, nixpkgs) `want` names that `have` does not have — a commit given short
+    matches its long form; the API's also when both commits hold the very same files (`same`); nixpkgs strictly."""
+    out = []
+    for k in ("selfprivacy-api", "nixpkgs"):
+        h, w = str((have or {}).get(k) or ""), str((want or {}).get(k) or "")
+        if w and not (h and (h.startswith(w) or w.startswith(h))) and not (k == "selfprivacy-api" and h and same(h, w)):
+            out.append((k, h, w))
+    return out
+
+
 def box_pin_diffs(stamp, want, same=None):
     """List of 'k: box=X vs code=Y' where the box's deployed pin != the current code pin. The API's pin also corresponds when
     both commits hold the very same files (same_tree in the api checkout; `same(a, b)` stands in for it in the test)."""
-    out = []
+    return [f"{k}: box={(h or '?')[:12]} vs code={w}" for k, h, w in _pin_diff(stamp_pins(stamp), want, same or _api_same())]
+
+
+SERVER_REPOS = ("manager", "api")   # req 212: the code an installed server carries itself — its stamp's pins say which
+
+
+def server_side(entry, setup):
+    """req 212: the repos whose code a step against an INSTALLED server finds on the server itself (its stamp says which commit).
+    For such a step this computer's checkouts of them are not what runs, so their state is a note (box_three_checks' third look,
+    `this computer`), never a refusal. An empty set for any other run — an install, a VM, an L1/L2 test — whose checkouts ARE what
+    runs; and the app's checkout (an L3 run against a server) stays a gate: the app is what such a run tests."""
+    if not needs_box(entry) or _setup_backend_kind(setup) != "box":
+        return set()
+    return {n for n in (entry_repos(entry) or []) if n in SERVER_REPOS}
+
+
+def _git_out(repo, *a, timeout=20):
+    try:
+        r = subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, timeout=timeout)
+    except Exception:
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def github_side(lock_path, fetch=True):
+    """req 212: what GitHub has for the checkout that holds `lock_path` (Manager's backend/flake.lock) — the pins a NEW install
+    would put on a server, as its stick is built from the public repo's default branch (ISO_FLAKE_URL) — and how this computer's
+    checkout stands to it. {"repo", "ref", "pins", "local_pins", "ahead", "behind", "dirty", "fetched"}, or {"why"} when it cannot be
+    told. The fetch is the one repos_behind_upstream makes (once a minute at most); offline, the last fetched state is used and
+    `fetched` says so."""
+    if not lock_path or not os.path.exists(lock_path):
+        return {"why": "no lock file on this computer"}
+    top = _git_out(os.path.dirname(lock_path), "rev-parse", "--show-toplevel")
+    if not top:
+        return {"why": "the lock file is in no git checkout"}
+    fetched = True
+    if fetch and time.time() - _FETCHED.get(top, 0) > 60:
+        _FETCHED[top] = time.time()
+        try:
+            fetched = subprocess.run(["git", "-C", top, "fetch", "--quiet"], timeout=30, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL).returncode == 0
+        except Exception:
+            fetched = False
+    ref = _git_out(top, "rev-parse", "--abbrev-ref", "origin/HEAD")
+    if not ref or ref == "origin/HEAD":
+        ref = "origin/main" if _git_out(top, "rev-parse", "--verify", "-q", "origin/main") else None
+    if not ref:
+        return {"why": f"{os.path.basename(top)} has no origin/main"}
+    rel = os.path.relpath(os.path.realpath(lock_path), os.path.realpath(top))
+    try:
+        pins = _lock_pins(json.loads(_git_out(top, "show", f"{ref}:{rel}") or "null"))
+    except ValueError:
+        pins = {}
+    if not pins:
+        return {"why": f"{ref} has no {rel}"}
+    n = lambda a, b: int(_git_out(top, "rev-list", "--count", f"{a}..{b}") or 0)
+    return {"repo": os.path.basename(top), "ref": ref, "pins": pins, "local_pins": flake_pins(lock_path), "ahead": n(ref, "HEAD"),
+            "behind": n("HEAD", ref), "dirty": bool(_git_out(top, "status", "--porcelain", "--untracked-files=no")), "fetched": fetched}
+
+
+def box_three_checks(stamp, live, gh, local_notes=(), same=None):
+    """req 212 — a step against an installed server looks three ways, and only the first can stop it:
+      1. the server      its running system against the one written when it was installed (its stamp): changed since = the run
+                         is refused (a test would not be about the installed code; --allow-dirty forces it, flagged); the same = ✓.
+      2. GitHub          the pins it was installed with against what a NEW install would put on it now (`gh`: github_side):
+                         newer there = a note — a new install takes it; this run tests what the server has, and its record says so.
+      3. this computer   the checkout against GitHub — behind, ahead (on no server a stick installs: it is built from GitHub),
+                         uncommitted — and `local_notes` (the API checkout's state): a note. Without GitHub (offline, no upstream),
+                         look 2 says so and this one compares the server with this computer's checkout instead.
+    `live` = read_box_live (None: could not be read); `same(a, b)` = two API commits with the very same files. Returns
+    {"changed": why | None, "lines": [(level ok|note|bad, who, text)], "newer": [(pin, the server's, GitHub's)], "local": [texts]}."""
+    same = same or (lambda a, b: False)
     have = stamp_pins(stamp)
-    if same is None:
-        rel = (load_catalog().get("project_repos") or {}).get("api")
-        repo = os.path.normpath(os.path.join(ROOT, rel)) if rel else None
-        same = (lambda a, b: same_tree(repo, a, b)) if repo else (lambda a, b: False)
-    for k in ("selfprivacy-api", "nixpkgs"):
-        w = want.get(k)
-        if w and not have[k].startswith(w) and not (k == "selfprivacy-api" and have[k] and same(have[k], w)):
-            out.append(f"{k}: box={(have[k] or '?')[:12]} vs code={w}")
-    return out
+    lab = lambda k: "API" if k == "selfprivacy-api" else k
+    pins = lambda p: ", ".join(f"{lab(k)} {str(v)[:8]}" for k, v in p.items() if v) or "pins not recorded"
+    r = {"changed": None, "lines": [], "newer": [], "local": []}
+    L = r["lines"]
+    was, now = str(stamp.get("system") or ""), str((live or {}).get("system") or "")
+    if was and now and now != was:
+        r["changed"] = f"its running system ({now[:28]}…) is not the one written when it was installed ({was[:28]}…)"
+        L.append(("bad", "the server", f"changed since it was installed: {r['changed']} — rebuilt or edited on the server"))
+    elif was and now:
+        L.append(("ok", "the server", f"runs what was installed on it ({pins(have)})"))
+    elif not was:
+        L.append(("note", "the server", f"installed with {pins(have)}; whether it changed since is not known (its record has no running "
+                                        "system — a new install writes one)"))
+    else:
+        L.append(("note", "the server", f"installed with {pins(have)}; its running system could not be read — not compared"))
+    lp = gh.get("local_pins") or {}
+    short = lambda ds, i: ", ".join(f"{lab(d[0])} {(d[i] or '?')[:8]}" for d in ds)
+    if gh.get("pins"):
+        r["newer"] = _pin_diff(have, gh["pins"], same)
+        who = "GitHub" + ("" if gh.get("fetched", True) else " (as last fetched)")
+        if r["newer"]:
+            L.append(("note", who, f"{short(r['newer'], 2)} since the server was installed (it has {short(r['newer'], 1)}) — a new "
+                                   "install takes it; this run tests what the server has"))
+        else:
+            L.append(("ok", who, "the same as the server — a new install would put the same on it"))
+        repo, s = gh.get("repo") or "the checkout", (lambda n: "" if n == 1 else "s")
+        if gh.get("behind"):
+            r["local"].append(f"{repo} is {gh['behind']} commit{s(gh['behind'])} behind GitHub — git pull there")
+        if gh.get("ahead"):
+            r["local"].append(f"{repo} has {gh['ahead']} commit{s(gh['ahead'])} not on GitHub — on no server a stick installs (it is "
+                              "built from GitHub)")
+        if gh.get("dirty"):
+            r["local"].append(f"{repo} has changes not committed — on no server either")
+        dl = _pin_diff(lp, gh["pins"], same) if lp else []
+        if dl and not r["local"]:
+            r["local"].append(f"its lock pins {short(dl, 1)} (GitHub: {short(dl, 2)})")
+        r["local"] += list(local_notes)
+        L.append(("note", "this computer", "; ".join(r["local"])) if r["local"] else ("ok", "this computer", "the same as GitHub"))
+    else:
+        L.append(("note", "GitHub", f"not looked at ({gh.get('why') or 'unknown'})"))
+        dl = _pin_diff(have, lp, same) if lp else []
+        r["local"] = ([f"its checkout pins {short(dl, 2)} (the server has {short(dl, 1)})"] if dl else []) + list(local_notes)
+        L.append(("note", "this computer", "; ".join(r["local"])) if r["local"] else
+                 ("ok", "this computer", "its checkout pins what the server has"))
+    return r
+
+
+def print_box_checks(entry_id, bc, out=None):
+    """The three looks of box_three_checks, one line each, under the step they are for."""
+    out = out or print
+    mark = {"ok": f"{GREEN}✓{OFF}", "note": f"{GREY}·{OFF}", "bad": f"{RED}✗{OFF}"}
+    out(f"{GREY}  {entry_id} — the server it runs against (req 212):{OFF}")
+    for lv, who, text in bc["lines"]:
+        out(f"    {who:<14} {mark[lv]} {text}")
 
 
 def read_box_live(ip, key):
@@ -3145,14 +3294,17 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     _pins = flake_pins(_lock)
     _mm = api_pin_mismatch(_lock)
     _mm_mgr = lock_input_mismatch(_lock, "manager", "manager")   # self-contained test flakes pin manager too
-    _pin_problems = [m for m in (_mm, _mm_mgr) if m]
     _dirty_repos = [r["name"] for r in _repos if r.get("dirty")]
     _pr = (load_catalog().get("project_repos") or {})
-    _drift = []
-    for _n in (entry_repos(entry) or list(_pr)):
-        _d = submodule_drift(_pr.get(_n))
-        if _d:
-            _drift.append(_d)
+    _drift_by = [(_n, _d) for _n in (entry_repos(entry) or list(_pr)) for _d in [submodule_drift(_pr.get(_n))] if _d]
+    _drift = [_d for _n, _d in _drift_by]
+    # req 212: for a step against an installed server, the checkouts of the code the server carries itself (Manager, the API)
+    # are not what runs — their state is a note (the third look, box_three_checks), not a gate, and not the run's "dirty".
+    _srv = server_side(entry, method_tag)
+    _g_behind = {k: v for k, v in dict(_behind or {}).items() if k not in _srv}
+    _g_dirty = [n for n in _dirty_repos if n not in _srv]
+    _g_drift = [_d for _n, _d in _drift_by if _n not in _srv]
+    _g_pins = [m for m, n in ((_mm, "api"), (_mm_mgr, "manager")) if m and n not in _srv]
     # One hash identifying the whole code state (all repos' commits + their dirtiness).
     _state_hash = _state_hash_of(_repos)
     base = {
@@ -3166,9 +3318,9 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         "vpn": _vpn_val,   # req 191: the diagram's VPN toggle — how the visitor (the app on this computer) reached the box; an app run fills it in once checked
         "diagram_view": diagram_view(method_tag, (_row or {}).get("id"), _cat, vpn=_vpn_val),
         "records_video": bool(entry.get("records_video")),
-        "config_label": config_label or ("dirty" if _dirty_repos else ""),
-        "source": "automated", "behind_upstream": _behind,
-        "repos": _repos, "pins": _pins, "pin_mismatch": _mm or _mm_mgr, "state_hash": _state_hash,
+        "config_label": config_label or ("dirty" if _g_dirty else ""),
+        "source": "automated", "behind_upstream": _g_behind,
+        "repos": _repos, "pins": _pins, "pin_mismatch": next(iter(_g_pins), None), "state_hash": _state_hash,
         **{k: gs[k] for k in ("repo", "branch", "commit", "subject", "dirty", "diff_hash")},
         **extract_provenance(cmd),   # dial_domain (+ socks_port) for app runs → self-evident transport
         # req 190: the dash command with every value written out (derived ones included), redacted — a run is repeatable from its record
@@ -3190,7 +3342,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     # uncommitted changes / submodule drift, a pin that is not the checkout — the first that applies refuses the run, unless
     # --allow-dirty forces it (then it is flagged). cmd_run asks the same BEFORE a run's questions (req 195).
     if _gated and not allow_dirty:
-        _ref = state_refusals(entry["id"], _behind, _dirty_repos, _drift, _pin_problems)
+        _ref = state_refusals(entry["id"], _g_behind, _g_dirty, _g_drift, _g_pins)
         if _ref:
             print("\n".join(_ref[0]))
             return None
@@ -3230,10 +3382,10 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
               f"code. Set `sandbox = true` in nix.conf / drop --impure, or pass --allow-dirty.")
         return None
 
-    # Box-identity gate: a test that runs against the target must run against a box deployed from
-    # the CURRENT code. Read the box's /etc/dev-test-build.json; record it as the source of truth
-    # (box_stamp + box_stale) and refuse if the box is unreachable/unstamped/stale — unless
-    # --allow-dirty forces the run (in which case the staleness is still recorded, not hidden).
+    # Box-identity gate: read the box's /etc/dev-test-build.json (its stamp: what was installed on it) and record it as the
+    # source of truth; refuse if the box is unreachable / unstamped. req 212: then three looks (box_three_checks) — the server
+    # against what was installed on it (changed since = refused, unless --allow-dirty forces it: then flagged, box_stale), what a
+    # new install would put on it now (GitHub) and this computer's checkout: the last two are notes, kept in the record.
     if needs_box(entry) and _setup_backend_kind(method_tag) == "box":
         _bip = ip or _env_get(extra_env, "IP")
         _bkey = _env_get(extra_env, "KEY")
@@ -3253,7 +3405,6 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                                       "unreachable" if not _reach else "not stamped")
         else:
             base["box_stamp"] = _stamp
-            _bd = box_pin_diffs(_stamp, _pins)
             # MEASURE the box's running system (don't just trust the stamp, which is an install-time
             # claim): catch a box nixos-rebuilt / hand-edited after install — the stamp wouldn't
             # change, but /run/current-system would.
@@ -3264,14 +3415,23 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                 # (the exact built system, beyond the 3 pins; req 92).
                 if _live.get("system"):
                     base["closure"] = _live["system"]
-                _baseline = _stamp.get("system")
-                if _baseline and _live.get("system") and _live["system"] != _baseline:
-                    _bd = _bd + [f"running system {_live['system'][:28]}… ≠ stamped {str(_baseline)[:28]}… "
-                                 f"(box rebuilt/edited since install)"]
-                elif not _baseline:
-                    print(f"{GREY}note{OFF}  {entry['id']} — box stamp has no running-system baseline; "
-                          f"redeploy to enable drift detection.")
-            base["box_stale"] = bool(_bd)
+            # req 212: the three looks — the server, GitHub, this computer (the checkouts of what the server carries itself)
+            _ln = []
+            if "api" in _srv:
+                if _behind.get("api"):
+                    _ln.append(f"the API checkout is {_behind['api']} commit{'' if _behind['api'] == 1 else 's'} behind GitHub — git pull there")
+                if "api" in _dirty_repos:
+                    _ln.append("the API checkout has changes not committed — on no server")
+                if _mm:
+                    _ln.append(f"the API checkout is not what Manager pins ({_mm['msg']})")
+            if "manager" in _srv and _mm_mgr:
+                _ln.append(_mm_mgr["msg"])
+            _gh = github_side(_lock)
+            _bc = box_three_checks(_stamp, _live, _gh, local_notes=_ln, same=_api_same())
+            print_box_checks(entry["id"], _bc)
+            base["box_stale"] = bool(_bc["changed"])
+            base["box_newer"] = {"github": [{"pin": k, "server": h, "github": w} for k, h, w in _bc["newer"]],
+                                 "github_ref": _gh.get("ref"), "github_why": _gh.get("why"), "local": _bc["local"]}
             # Install-method gate (reqs 20-28/37): the box must have been installed the way THIS cell
             # claims. The stamp proves code identity, not how it was installed — so without this a
             # usb-* result could go green against a lan-installed box (a false positive for usb). Match
@@ -3307,11 +3467,10 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                 if _stamp.get("pins"):
                     base["pins"] = _stamp["pins"]
                 base["box_state_hash"] = _stamp.get("state_hash")
-            if _bd and not allow_dirty:
-                print(f"{RED}stale-box{OFF}  {entry['id']} — the deployed box ≠ the current code:")
-                for _d in _bd:
-                    print(f"    {_d}")
-                print(f"  redeploy the box before testing, or pass --allow-dirty.")
+            if _bc["changed"] and not allow_dirty:
+                print(f"{RED}server-changed{OFF}  {entry['id']} — the server is no longer what was installed on it: "
+                      f"{_bc['changed']}. A run now would not test the installed code.")
+                print(f"  install it again (a new install writes its record anew), or pass --allow-dirty (the result is then flagged).")
                 return None
 
     # Preflight: for an actual install, refuse up-front (with a fix) if the
@@ -3335,18 +3494,18 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         """Every gate this run was pushed past with --allow-dirty (req 85: never a silent clean pass)."""
         f = []
         if allow_dirty:
-            if _dirty_repos:
-                f.append("dirty:" + ",".join(_dirty_repos))
-            if _drift:
+            if _g_dirty:
+                f.append("dirty:" + ",".join(_g_dirty))
+            if _g_drift:
                 f.append("submodule-drift")
-            if _behind:
+            if _g_behind:
                 f.append("behind-upstream")
-            if _pin_problems:
+            if _g_pins:
                 f.append("pin-mismatch")
             if base.get("hermetic_problems"):
                 f.append("non-hermetic")
             if base.get("box_stale"):
-                f.append("stale-box")
+                f.append("server-changed")
             if base.get("box_method_mismatch"):
                 f.append("install-method-mismatch")
             if base.get("box_unverified"):
@@ -3901,23 +4060,19 @@ def cmd_report(args):
 
 
 def cmd_verify_box(args):
-    """Read /etc/dev-test-build.json from a deployed box and compare to the CURRENT code pins.
-    Answers: does this already-deployed box correspond to the code state you'd be testing?"""
+    """Read /etc/dev-test-build.json from a deployed box and look three ways, as a step against it does (req 212,
+    box_three_checks): is it still what was installed on it (exit 1 when not), what would a new install put on it now (GitHub),
+    and how this computer's checkout stands to GitHub (the last two are notes)."""
     if not ssh_reachable(args.ip, args.key):
         sys.exit(f"{RED}unreachable{OFF} — root@{args.ip} not reachable over SSH (box down / wrong IP / wrong key).")
     stamp = read_box_stamp(args.ip, args.key)
     if stamp is None:
         sys.exit(f"{RED}not-stamped{OFF} — root@{args.ip} is reachable but has no /etc/dev-test-build.json (deployed before stamping; redeploy to stamp it).")
-    want = flake_pins()  # current catalog-default deployed pins
-    diffs = box_pin_diffs(stamp, want)
     print(f"box root@{args.ip} deployed_at {stamp.get('deployed_at', '?')} from flake {stamp.get('flake', '?')}")
-    if diffs:
-        print(f"{RED}MISMATCH{OFF} — the box runs a DIFFERENT state than the current code:")
-        for d in diffs:
-            print("  " + d)
-        print("  redeploy the box before testing, so results reflect the current code.")
+    bc = box_three_checks(stamp, read_box_live(args.ip, args.key), github_side(resolve_lock(None)), same=_api_same())
+    print_box_checks("verify-box", bc)
+    if bc["changed"]:
         sys.exit(1)
-    print(f"{GREEN}MATCH{OFF} — box corresponds to current code pins ({', '.join(f'{k}={v}' for k, v in want.items())}).")
 
 
 def cmd_l3_baseline(args):
@@ -5009,7 +5164,7 @@ def _dispatch_l3(entry, net, setup, ip, extra_env, allow_dirty, base, reach=None
                          retries=retries, target=target, state_key=state_key,
                          reach=reach, reach_name=reach_name, marks=_marks or None)
     if rec:
-        extra = {k: base[k] for k in ("box_stamp", "box_live", "box_stale", "box_state_hash",
+        extra = {k: base[k] for k in ("box_stamp", "box_live", "box_stale", "box_newer", "box_state_hash",
                                       "box_method", "box_method_mismatch", "box_unverified", "repos", "pins", "closure",
                                       "reach_evidence", "reach_unverified",
                                       "forced", "forced_reasons")

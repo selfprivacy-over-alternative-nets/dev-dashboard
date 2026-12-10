@@ -582,6 +582,85 @@ check("a server on another API commit is 'other code' — unless both commits ho
       d.box_pin_diffs(st, want, same=lambda a, b: False) == ["selfprivacy-api: box=5d8117d0de30 vs code=bf2b18ae6c6d"]
       and d.box_pin_diffs(st, want, same=lambda a, b: True) == []
       and d.box_pin_diffs(st, dict(want, nixpkgs="ffffffffffff"), same=lambda a, b: True) == ["nixpkgs: box=23d72dabcb3b vs code=ffffffffffff"])
+# ==== req 212: a step against an installed server looks three ways — the server (is it what was installed on it?), GitHub (what would
+#      a new install put on it now?), this computer (its checkout against GitHub) — and only the first can stop it ====
+A1, A2, NX = "c9c3f4ea99cc" + "a" * 28, "4f750469f1cb", "02c2b5b48355"     # made up: two API commits, one nixpkgs
+SYS = "/nix/store/" + "s" * 32 + "-nixos-system-selfprivacy"
+st212 = {"pins": {"selfprivacy-api": A1, "nixpkgs": NX + "x" * 28}, "system": SYS}
+GH = {"repo": "Manager", "ref": "origin/main", "pins": {"selfprivacy-api": A2, "nixpkgs": NX}, "local_pins": {"selfprivacy-api": A2, "nixpkgs": NX},
+      "ahead": 0, "behind": 0, "dirty": False, "fetched": True}
+bc = d.box_three_checks(st212, {"system": SYS}, GH)
+txt = [(lv, who, t) for lv, who, t in bc["lines"]]
+check("the case of 2026-12-10: the server is what the stick installed, GitHub got a newer API during the install — NOT refused; three lines",
+      bc["changed"] is None and [(lv, who) for lv, who, _ in txt] == [("ok", "the server"), ("note", "GitHub"), ("ok", "this computer")]
+      and "runs what was installed on it (API c9c3f4ea, nixpkgs 02c2b5b4)" in txt[0][2]
+      and "API 4f750469 since the server was installed (it has API c9c3f4ea) — a new install takes it; this run tests what the server has" in txt[1][2]
+      and txt[2][2] == "the same as GitHub" and bc["newer"] == [("selfprivacy-api", A1, A2)], txt)
+bc = d.box_three_checks(st212, {"system": SYS.replace("sss", "ttt", 1)}, GH)
+check("…a server whose running system is not the one written at its install IS refused: changed since it was installed (rebuilt or edited)",
+      bool(bc["changed"]) and bc["lines"][0][0] == "bad" and "changed since it was installed" in bc["lines"][0][2] and "rebuilt or edited" in bc["lines"][0][2], bc["lines"])
+bc = d.box_three_checks({"pins": st212["pins"]}, {"system": SYS}, GH)
+bc2 = d.box_three_checks(st212, None, GH)
+check("…a record without a running system, or a server whose running system cannot be read: a note, not refused",
+      bc["changed"] is None and bc["lines"][0][0] == "note" and "not known" in bc["lines"][0][2]
+      and bc2["changed"] is None and bc2["lines"][0][0] == "note" and "could not be read" in bc2["lines"][0][2], (bc["lines"], bc2["lines"]))
+bc = d.box_three_checks(dict(st212, pins={"selfprivacy-api": A2 + "0" * 28, "nixpkgs": NX + "x" * 28}), {"system": SYS}, GH)
+check("…the server on what GitHub has (a long commit against a short one): ✓ GitHub, a new install would put the same on it",
+      bc["newer"] == [] and bc["lines"][1][0] == "ok" and "the same as the server" in bc["lines"][1][2], bc["lines"])
+bc = d.box_three_checks(st212, {"system": SYS}, GH, same=lambda a, b: True)
+check("…another API commit with the very same files counts as the same (same_tree); nixpkgs is compared strictly",
+      bc["newer"] == [] and d.box_three_checks(dict(st212, pins={"selfprivacy-api": A1, "nixpkgs": "f" * 12}), {"system": SYS}, GH,
+                                                 same=lambda a, b: True)["newer"] == [("nixpkgs", "f" * 12, NX)])
+bc = d.box_three_checks(st212, {"system": SYS}, dict(GH, ahead=1, behind=2, dirty=True), local_notes=["the API checkout has changes not committed — on no server"])
+t3 = bc["lines"][2][2]
+check("…this computer: behind (git pull), ahead (on no server a stick installs: it is built from GitHub), uncommitted, the API checkout — a note, never refused",
+      bc["changed"] is None and bc["lines"][2][0] == "note" and "Manager is 2 commits behind GitHub — git pull there" in t3
+      and "Manager has 1 commit not on GitHub — on no server a stick installs (it is built from GitHub)" in t3
+      and "Manager has changes not committed" in t3 and "the API checkout has changes not committed" in t3, t3)
+bc = d.box_three_checks(st212, {"system": SYS}, dict(GH, fetched=False))
+check("…GitHub not reachable now: its last fetched state, said so", bc["lines"][1][1] == "GitHub (as last fetched)", bc["lines"])
+bc = d.box_three_checks(st212, {"system": SYS}, {"why": "Manager has no origin/main", "local_pins": {"selfprivacy-api": A2, "nixpkgs": NX}})
+check("…no GitHub to look at: said why; this computer's checkout compared with the server instead — still a note",
+      bc["changed"] is None and bc["lines"][1] == ("note", "GitHub", "not looked at (Manager has no origin/main)")
+      and bc["lines"][2][0] == "note" and "its checkout pins API 4f750469 (the server has API c9c3f4ea)" in bc["lines"][2][2], bc["lines"])
+lines = []
+d.print_box_checks("reach.cloudflare-buy", d.box_three_checks(st212, {"system": SYS}, GH), out=lines.append)
+pl = [d.strip_ansi(x) for x in lines]
+check("…printed under the step: one line each, the server · GitHub · this computer, marked ✓ · ✗",
+      len(pl) == 4 and pl[1].split()[:3] == ["the", "server", "✓"] and pl[2].split()[:2] == ["GitHub", "·"] and pl[3].split()[:3] == ["this", "computer", "✓"], pl)
+RCB, L3E = d.entry_by_id(cat, "reach.cloudflare-buy"), next(e for e in cat["tests"] if e.get("level") == "L3")
+check("which checkouts a step against an installed server does NOT refuse on: Manager and the API (the server carries their code); "
+      "never for an install, a VM, or the app's checkout of an L3 run",
+      d.server_side(RCB, "usb-0d") == {"manager", "api"} and d.server_side(RCB, "vm") == set()
+      and d.server_side(d.entry_by_id(cat, "install.usb-0d"), "usb-0d") == set() and d.server_side(L3E, "usb-0d") == {"manager", "api"}
+      and "app" in d.entry_repos(L3E), (d.server_side(RCB, "usb-0d"), d.server_side(L3E, "usb-0d")))
+check("…so the step's own early check has nothing to refuse (no checkout looked at), and a plain run of it goes on to the server",
+      d.entry_state(RCB, [], setup="usb-0d") == ({}, [], [], [])
+      and d.checks_first(types.SimpleNamespace(to_usb=None, env=[], ids=["reach.cloudflare-buy"], on="usb-0d", allow_dirty=False), cat,
+                         out=lines.append) is True)
+src = open(os.path.join(d.ROOT, "dash"), encoding="utf-8").read()
+check("…run_entry: the old 'stale-box' refusal is gone; a changed server is refused as server-changed (forced: flagged), the looks recorded (box_newer)",
+      "stale-box{OFF}" not in src and "server-changed{OFF}" in src and 'f.append("server-changed")' in src and 'base["box_newer"]' in src
+      and "state_refusals(entry[\"id\"], _g_behind, _g_dirty, _g_drift, _g_pins)" in src)
+with tempfile.TemporaryDirectory() as g:      # github_side on a real checkout with an "origin" (no network: a local bare repo)
+    def git(c, *a):
+        return subprocess.run(["git", "-C", c, "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"] + list(a),
+                              capture_output=True, text=True).stdout.strip()
+    lock = lambda api: json.dumps({"nodes": {"selfprivacy-api": {"locked": {"rev": api}}, "nixpkgs": {"locked": {"rev": NX + "y" * 28}}}})
+    o, w = os.path.join(g, "origin.git"), os.path.join(g, "mgr")
+    git(g, "init", "-q", "--bare", "-b", "main", o); git(g, "clone", "-q", o, w)
+    os.makedirs(os.path.join(w, "backend")); open(os.path.join(w, "backend", "flake.lock"), "w").write(lock(A1))
+    git(w, "checkout", "-q", "-b", "main"); git(w, "add", "."); git(w, "commit", "-q", "-m", "pin A1"); git(w, "push", "-q", "origin", "main")
+    LP = os.path.join(w, "backend", "flake.lock")
+    g1 = d.github_side(LP, fetch=False)
+    open(LP, "w").write(lock(A2)); git(w, "commit", "-q", "-am", "pin A2")
+    g2 = d.github_side(LP, fetch=False)
+    open(os.path.join(w, "x"), "w").write("x"); git(w, "add", "x")
+    g3 = d.github_side(LP, fetch=False)
+    check("github_side: GitHub's pins (origin/main's lock), this checkout's, ahead / behind / uncommitted — read from git, nothing else",
+          g1["ref"] == "origin/main" and g1["pins"]["selfprivacy-api"] == A1[:12] and (g1["ahead"], g1["behind"], g1["dirty"]) == (0, 0, False)
+          and g2["pins"]["selfprivacy-api"] == A1[:12] and g2["local_pins"]["selfprivacy-api"] == A2[:12] and g2["ahead"] == 1
+          and g3["dirty"] is True and d.github_side(os.path.join(g, "none.lock"))["why"], (g1, g2, g3))
 # ==== req 198 + req 202: the Tailscale route on a USB install — looked at first; your API ACCESS TOKEN asked before the stick is
 #      written; with it your tailnet is set up and the server's one-time auth key made (tools/ts_api.py); neither rides on the stick ====
 def tsk(kind):      # a made-up key of Tailscale's shape, put together here: no line of this file holds the shape of a real one

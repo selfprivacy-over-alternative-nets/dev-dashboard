@@ -2008,3 +2008,39 @@
    `link`, `link --how`, the how-to's link = dash's; 10: dash's question with the link above it), `checks/ui_howto.py` (the deep link
    is the form; no 32-hex string in the caption but the Tunnel group's public ID), `tools/howto_docs_check.py` (v2's 13 texts on
    Cloudflare's live pages).
+
+212. **A step against an installed server looks three ways — the server, GitHub, this computer — and only "the server changed since it was installed" stops it.**
+   - **Asked 2026-12-10**, after the user's install line passed and its Cloudflare step was refused with *stale-box … selfprivacy-api:
+     box=c9c3f4ea vs code=4f750469*: the stick had installed API c9c3f4ea (what the public repo pinned when it was built), and another
+     chat moved this computer's Manager pin to 4f750469 during the install. The server was exactly what was installed; only the
+     reference had moved. "Can you distinguish … 'It is what you installed, but it is not what is on github'?" — "should it be 3
+     checks? What you just said it should install, what the current local state is, what the github state is?" — "yes."
+   - **The three looks** (dash `box_three_checks`, printed under the step by `print_box_checks`):
+     1. **the server** — its running system (`/run/current-system`) against the one written when it was installed (its stamp,
+        req 84): the same = ✓; **changed since it was installed** (rebuilt or edited on the server) = ✗, the run is refused as
+        `server-changed` (`--allow-dirty` forces it: flagged, `box_stale`, the matrix's *⚠ server changed*). A stamp without a
+        running system, or one that cannot be read: a note.
+     2. **GitHub** — the pins the server was installed with against what a NEW install would put on it now: the lock file of
+        Manager's `origin/main` (`github_side`: the checkout's fetch, once a minute at most; offline = the last fetched state, said
+        so) — the stick is built from the public repo's default branch. Newer there = a note: *API 4f750469 since the server was
+        installed (it has API c9c3f4ea) — a new install takes it; this run tests what the server has*.
+     3. **this computer** — Manager's checkout against GitHub (behind: `git pull`; ahead: on no server a stick installs; changes not
+        committed: on no server either), and the API checkout (behind, uncommitted, not what Manager pins): a note.
+     Without GitHub (no `origin/main`, no lock), look 2 says why and look 3 compares the server with this computer's checkout.
+   - **Which checkouts no longer stop such a step** (`server_side`): for a step against an installed server (an entry that needs a
+     box, `--on` a box setup: the reach.* and backup.* steps, an L3 run against a box), Manager's and the API's checkouts are not
+     what runs — the server carries that code — so their behind / uncommitted / pin state is look 3's note, not a refusal, both in
+     `checks_first` (req 195; `entry_state(…, setup)`) and when the step starts (`run_entry`); the run's `config_label` /
+     `behind_upstream` / `pin_mismatch` are about the other checkouts only. The app's checkout (an L3 run) still stops a run: the
+     app is what such a run tests. An install keeps every check of reqs 88 / 195.
+   - **Recorded:** `box_newer` (`github`: [{pin, server, github}], `github_ref`, `github_why`, `local`: the notes) next to `box_stamp`
+     / `box_live`; a result on older code than GitHub's is a pass of the code the server has. `./dash verify-box` prints the same
+     three looks (exit 1 only when the server changed since it was installed).
+   - **Changes:** req 88 (a checkout behind its upstream blocks the run) no longer applies to Manager's and the API's checkouts for a
+     step against an installed server; the old *stale-box* refusal (the server's pins against this computer's lock) is gone.
+   Code: `dash` (`_api_same`, `_pin_diff`, `_lock_pins`, `server_side`, `github_side`, `box_three_checks`, `print_box_checks`,
+   `entry_state`, `checks_first`, `run_entry`, `cmd_verify_box`), `app_matrix.js` (the flag's words). Tests: `python3
+   tools/test_install_args.py ./dash` (req 212 section: the case of 2026-12-10 not refused, a changed server refused, no running
+   system / not readable, the same as GitHub, same files, behind / ahead / uncommitted, GitHub as last fetched, no GitHub, the
+   printed lines, `server_side`, `entry_state` / `checks_first` of a step against a server, `github_side` on a real checkout with a
+   local "origin").

@@ -65,6 +65,10 @@ So is the installer image's own build (`nix build -L`, req 208: `sp_build_line` 
 it) through the checkout checks — behind / dirty / pin, worded in one place, `state_refusals` — before any question. A pin and a
 checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake
 (`stamp_json` in the chain), and one written without them is read through the flake revision it names (`stamp_pins`).
+**A step against an installed server looks three ways (req 212, `box_three_checks`):** the server (its running system against the one
+written at its install — changed since = the only refusal, `server-changed`), GitHub (what a new install would put on it now: Manager's
+`origin/main` lock — newer = a note) and this computer (Manager's / the API's checkout against GitHub — a note). For such a step those two
+checkouts are never a gate (`server_side`); the app's checkout of an L3 run is.
 **A route over Cloudflare with your own domain is looked at first (req 196):** `cloudflare_first` runs the catalog entry's `look_first`
 tool (`tools/cf_check.py --domain …`: it only reads what anyone can see — the registrar's nameservers, DNSSEC, each name's record at
 Cloudflare, public resolvers, Cloudflare's edge) before any question; exit 1 (something to put right) stops the run, 2 (resolvers not
