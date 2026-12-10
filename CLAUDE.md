@@ -133,6 +133,9 @@ The app's Linux build dir, shared by `./dash app` (the system Flutter) and the L
 The app's two commands at the end of a run that made a server reachable (`./dash app`, then `./dash apk` — the phone's .apk; req 201), without a server, Flutter, Nix or a phone: `python3 tools/test_app_at_end.py ./dash` (the step's side: `bash tools/test_ts_reach.sh`, section 4).
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
 answers, the IPv6 way out, the box's tunnel, every decision of the level check, no address in the record).
+The API itself (req 204), without a box or the network, in throwaway VMs (KVM; VirtualBox stopped): `./dash run L1.onion-routing`
+(our onion URL routing, seconds) and `./dash run L1.api-suite` (upstream SelfPrivacy's whole CI for the API — 1000+ Python tests,
+black, i18n, the PAM module, Bandit — about 10 minutes; Nix keeps a passed run, so the same API commit again takes seconds).
 
 ## Rules
 - After editing `docs/diagrams/*.json` directly, ask the user to reload the editor tab before they save — a stale tab

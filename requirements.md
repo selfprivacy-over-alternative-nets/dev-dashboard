@@ -1577,7 +1577,8 @@
        next to `sp-box.nix`: `selfprivacy-tailscaled` (tailscaled in userspace networking, state in `/var/lib/tailscale`,
        socket `/run/tailscale/tailscaled.sock`, `Restart=always`), wanted by `multi-user.target`, started only where
        `/etc/selfprivacy/tailscale` exists — like `selfprivacy-cloudflared` and its token file. The `tailscale` command is
-       the system's: the version the image's flake pins (1.90.9 on nixos-25.11), no install on the server.
+       the system's: the version the image's flake pins (1.90.9 on nixos-25.11; 1.104.5 since the backend moved to nixos-26.05,
+       Manager efdc484, 2026-12-10), no install on the server.
      - **The step switches it on**: it writes `/etc/selfprivacy/tailscale` (no key in it), starts the service, joins as
        before (the one-time key over SSH, req 198/202) and says "a service of its system, which starts whenever the server
        starts". A server without the service (installed from an image before this): stopped at once — install again from
