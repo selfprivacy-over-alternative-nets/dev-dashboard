@@ -1274,6 +1274,10 @@ def cmd_setups(args):
         rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr153_vpn_steps_apply.py"), "--check", DIAGRAM_JSON])
         if rc:
             sys.exit(1)
+        # FR167: the Backup toggle (Backblaze · your own device) is what its script writes, and every restore step reads right with Backblaze
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr167_backup_apply.py"), "--check", DIAGRAM_JSON])
+        if rc:
+            sys.exit(1)
 
 
 def entry_by_id(cat, cid):

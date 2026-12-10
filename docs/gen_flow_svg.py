@@ -131,7 +131,41 @@ def entry_of(n, state):   # FR122: the entry text, per view (n.entryWhen = {togg
     return r if r is not None else str(n.get("entry") or "")
 
 
+TOGGLES = []   # FR167: the diagram's toggles, set per diagram in render() — what the chosen options redraw (looks) and reword (says)
+NOKEY = set()   # FR167: the toggles that only change how a view LOOKS (inKey false): not part of the view key
+
+
+def _chosen(state):   # the options this view has chosen — mirrors flow.js chosenOpts
+    return [o for t in TOGGLES for o in (t.get("options") or []) if state.get(t["id"]) is not None and o.get("value") == state.get(t["id"])]
+
+
+def look_of(n, state):   # FR167: o.looks = {box id: {icon, color, label}} of a chosen option — mirrors flow.js lookOf
+    for o in _chosen(state or {}):
+        if (o.get("looks") or {}).get(n.get("id")):
+            return o["looks"][n["id"]]
+    return None
+
+
+def icon_of(n, state):
+    return (look_of(n, state) or {}).get("icon") or n.get("icon")
+
+
+def color_of(n, state):
+    return (look_of(n, state) or {}).get("color") or n.get("color")
+
+
+def reword(txt, state):   # FR167: o.says = [[words, instead], …] on step titles and captions — mirrors flow.js reword
+    r = str(txt or "")
+    for o in _chosen(state or {}):
+        for a, b in o.get("says") or []:
+            r = r.replace(a, b)
+    return r
+
+
 def label_of(n, state):   # FR149: a box's label per view (n.labelWhen, like entryWhen), else n.label — mirrors flow.js labelOf
+    lk = look_of(n, state)
+    if lk and lk.get("label") is not None:   # FR167: the look's label first
+        return str(lk["label"])
     r = _pick_when(n.get("labelWhen") or {}, "label", state)
     return r if r is not None else str(n.get("label", ""))
 
@@ -324,7 +358,7 @@ def anchor_box(n, b, vis, vis_ids, state):   # FR92: lines attach to a pictogram
     if not n or not b or not (n.get("nodeType") == "device" and n.get("icon") and not is_container(n, vis, vis_ids, state)):
         return b
     s_, ix, iy, _ = picto_geom(b, label_of(n, state).split("\n"))
-    bb = ICON_BOX.get(n["icon"], (0, 0, 24, 24))
+    bb = ICON_BOX.get(icon_of(n, state), (0, 0, 24, 24))
     k = s_ / 24.0
     return (ix + bb[0] * k, iy + bb[1] * k, bb[2] * k, bb[3] * k)
 
@@ -1102,7 +1136,7 @@ STEP_SET = None   # FR124: with a step active, the ids (boxes + lines) that step
 
 
 def shown(o, state):   # FR113: showWhen matches and the item isn't hidden in this exact view — mirrors flow.js visible
-    key = ";".join(f"{k}={CANON.get(k, {}).get(v, v)}" for k, v in state.items() if v is not None)   # state is built in toggle order
+    key = ";".join(f"{k}={CANON.get(k, {}).get(v, v)}" for k, v in state.items() if v is not None and k not in NOKEY)   # state is built in toggle order (FR167: not the look-only toggles)
     return when_ok(o.get("showWhen"), state) and key not in (o.get("hideIn") or []) and (STEP_SET is None or o.get("id") in STEP_SET)
 
 
@@ -2274,8 +2308,8 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
     return "".join(o)
 
 
-def caption_lines(s):   # FR124: the caption wrapped at 58 characters
-    words, lines, cur = (s.get("caption") or "").split(), [], ""
+def caption_lines(s, state=None):   # FR124: the caption wrapped at 58 characters (FR167: as this view's choices word it)
+    words, lines, cur = reword(s.get("caption"), state).split(), [], ""
     for w in words:
         if cur and len(cur) + 1 + len(w) > 58:
             lines.append(cur)
@@ -2338,17 +2372,17 @@ def how_height(h):
 
 def caption_height(s, state=None):
     m = len(cmds_of(s, state or {}))
-    return 30 + 16 * len(caption_lines(s)) + how_height(how_of(s)) + (15 * m + 6 if m else 0)
+    return 30 + 16 * len(caption_lines(s, state)) + how_height(how_of(s)) + (15 * m + 6 if m else 0)
 
 
 def caption_svg(s, i, x1, y1, state=None):   # FR124: the step's caption, a box bottom-right of the drawing (the editor shows the same text in #stepcap)
-    lines, cmds = caption_lines(s), cmds_of(s, state or {})
+    lines, cmds = caption_lines(s, state), cmds_of(s, state or {})
     W, lh = 400, 16
     H = caption_height(s, state)
     x, y = x1 - W - 8, y1 - H - 8
     o = [f'<g class="stepcap"><rect x="{x:.0f}" y="{y:.0f}" width="{W}" height="{H}" rx="6" fill="#14181f" fill-opacity="0.92" stroke="{DIM}"/>',
          f'<text x="{x + 12:.0f}" y="{y + 17:.0f}" font-size="10" fill="{DIM}" letter-spacing="0.6">STEP {i}</text>',
-         f'<text x="{x + 58:.0f}" y="{y + 17:.0f}" font-size="12" fill="{FG}" font-weight="700">{html.escape(s.get("title") or s.get("id", ""))}</text>']
+         f'<text x="{x + 58:.0f}" y="{y + 17:.0f}" font-size="12" fill="{FG}" font-weight="700">{html.escape(reword(s.get("title") or s.get("id", ""), state))}</text>']
     for k, ln in enumerate(lines):
         o.append(f'<text x="{x + 12:.0f}" y="{y + 36 + k * lh:.0f}" font-size="12" fill="{FG}">{html.escape(ln)}</text>')
     h, hy = how_of(s), y + 38 + len(lines) * lh - 10
@@ -2376,6 +2410,8 @@ def caption_svg(s, i, x1, y1, state=None):   # FR124: the step's caption, a box 
 
 def render(d):
     CANON.clear()
+    TOGGLES[:] = (d.get("meta") or {}).get("toggles") or []   # FR167
+    NOKEY.clear(); NOKEY.update(t["id"] for t in TOGGLES if t.get("inKey") is False)
     for t in (d.get("meta") or {}).get("toggles") or []:   # FR115: values sharing one layout share their view key
         for g in t.get("sameLayout") or []:
             CANON.setdefault(t["id"], {}).update({v: g[0] for v in g})
@@ -2468,7 +2504,7 @@ def render(d):
         if n and rid in box and n.get("nodeType") == "device" and n.get("icon") and not is_container(n, vis, vis_ids, state):
             s_, ix, iy, _ = picto_geom(box[rid], label_of(n, state).split("\n"))
             mark = len(o)
-            o.append(icon_svg(n["icon"], ix, iy, s_, PALETTE.get(n.get("color"), PALETTE["note"])[1], images))
+            o.append(icon_svg(icon_of(n, state), ix, iy, s_, PALETTE.get(color_of(n, state), PALETTE["note"])[1], images))
             o.append(gatehouse_under_svg(lst, box[rid][2]))
             wrap_new(rid, mark)
 
@@ -2574,7 +2610,7 @@ def render(d):
     nodes_by = {n["id"]: n for n in nodes}
     def screen_at(nid):   # FR138: a box's screen (the laptop's) — mirrors flow.js screenAt
         n, b = nodes_by.get(nid), box.get(nid)
-        q = n and ICON_SCREEN.get(n.get("icon"))
+        q = n and ICON_SCREEN.get(icon_of(n, state))
         if not b or not q or not (n.get("nodeType") == "device" and n.get("icon") and not is_container(n, vis, vis_ids, state)):
             return None
         s_, ix, iy, _ = picto_geom(b, label_of(n, state).split("\n"))
@@ -2593,7 +2629,7 @@ def render(d):
         if n["id"] in NEW:
             o.append('<g class="stepnew">')
             open_new = True
-        fill, stroke = PALETTE.get(n.get("color"), PALETTE["note"])
+        fill, stroke = PALETTE.get(color_of(n, state), PALETTE["note"])
         bx = box[n["id"]]
         see = n.get("seeThrough") or auto_see_through(n, vis, edges, vis_ids, state)
         op = ' fill-opacity="0.3"' if see else (' fill-opacity="0.55"' if is_container(n, vis, vis_ids, state) else "")
@@ -2632,13 +2668,13 @@ def render(d):
         if n.get("nodeType") == "device" and n.get("icon") and not is_container(n, vis, vis_ids, state):
             # FR89: a device IS its icon (pictogram) — no box drawn; the box still sizes + anchors it
             s_, ix, iy, ty = picto_geom(bx, lines)
-            sc, scr = ICON_SCREEN.get(n["icon"]), str(n.get("screen") or "")
+            sc, scr = ICON_SCREEN.get(icon_of(n, state)), str(n.get("screen") or "")
             if sc and scr.startswith("img:") and images.get(scr[4:]) and n["id"] not in houses:   # FR127: a picture on the icon's screen, under its outline
                 k24 = s_ / 24
                 o.append(f'<image href="{html.escape(images[scr[4:]], quote=True)}" x="{ix + sc[0] * k24:.1f}" y="{iy + sc[1] * k24:.1f}" '
                          f'width="{sc[2] * k24:.1f}" height="{sc[3] * k24:.1f}" preserveAspectRatio="xMidYMid meet"/>')
             if n["id"] not in houses:   # FR118: a gatehouse router was drawn under the pipes already
-                o.append(icon_svg(n["icon"], ix, iy, s_, stroke, images))
+                o.append(icon_svg(icon_of(n, state), ix, iy, s_, stroke, images))
             for i, ln in enumerate(lines):
                 o.append(f'<text x="{cx:.1f}" y="{ty + i * 15:.1f}" text-anchor="middle" font-size="12"{HALO} fill="{FG}">{html.escape(ln)}</text>')
             if n.get("childDiagram"):
@@ -2652,7 +2688,7 @@ def render(d):
             o.append(dog_ear_svg(bx, stroke, bg))
         if n.get("icon"):
             isz = 34 if n.get("nodeType") == "device" else 24   # FR89: a container device keeps its box, bigger icon
-            o.append(icon_svg(n["icon"], cx - isz / 2, bx[1] + 6, isz, stroke, images))
+            o.append(icon_svg(icon_of(n, state), cx - isz / 2, bx[1] + 6, isz, stroke, images))
             ty = bx[1] + isz + 18
         else:
             ty = bx[1] + bx[3] / 2.0 + 4

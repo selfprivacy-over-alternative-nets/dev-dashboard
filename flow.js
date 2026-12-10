@@ -23,7 +23,7 @@
   };
   const COLOR_KEYS = Object.keys(PALETTE);
   const ICONS = ["laptop", "server", "router", "cloud", "phone", "usb", "ethernet", "wifi", "safe", "relay",
-    "tor", "onion", "gear", "block", "pipe", "gate", "warn", "tag", "cart", "tornode", "doc", "port", "barrier", "key", "mario", "yoshi", "jazz", "cousin", "mullvad", "mole"];
+    "tor", "onion", "gear", "block", "pipe", "gate", "warn", "tag", "cart", "tornode", "doc", "port", "barrier", "key", "mario", "yoshi", "jazz", "cousin", "mullvad", "mole", "b2"];
   const EDGE_KINDS = ["plain", "cable", "wifi", "usb", "lan", "internet", "tunnel", "tor"];
 
   const $ = (id) => document.getElementById(id);
@@ -139,7 +139,7 @@
   // FR115: values in one of a toggle's sameLayout groups (method: LAN cable / wifi / USB) are ONE view for adding, pasting
   // and deleting — keys use the group's first value, new items get the whole group — so only their own lines differ.
   const sameGroup = (t, v) => (Array.isArray(t.sameLayout) && t.sameLayout.find((g) => g.includes(v))) || null;
-  const viewKey = (st = S.toggle) => toggles().filter((t) => st[t.id] != null).map((t) => `${t.id}=${(sameGroup(t, st[t.id]) || [st[t.id]])[0]}`).join(";");
+  const viewKey = (st = S.toggle) => toggles().filter((t) => st[t.id] != null && t.inKey !== false).map((t) => `${t.id}=${(sameGroup(t, st[t.id]) || [st[t.id]])[0]}`).join(";");
   const visible = (o) => whenMatches(o.showWhen) && !(Array.isArray(o.hideIn) && o.hideIn.includes(viewKey())) && inStep(o);
   // FR124: step mode — the d.steps whose showWhen matches are this view's story; step i shows only the union of the
   // `show` lists (box + line ids) of steps 0…i. null = the whole view. An item made while a step is on joins that step.
@@ -155,7 +155,7 @@
   function stepAdopt(id) { const s = S.step != null && stepsNow()[S.step]; if (s && !(s.show || []).includes(id)) (s.show = s.show || []).push(id); }
   function stepForget(id) { for (const s of (S.data && S.data.steps) || []) if (Array.isArray(s.show)) s.show = s.show.filter((x) => x !== id); }
   let NEW_SET = null;   // FR125: while a step is starting, the ids it adds to the picture (they fade in)
-  const thisViewWhen = () => { const w = {}; for (const t of toggles()) if (S.toggle[t.id] != null) w[t.id] = [...(sameGroup(t, S.toggle[t.id]) || [S.toggle[t.id]])]; return Object.keys(w).length ? w : null; };
+  const thisViewWhen = () => { const w = {}; for (const t of toggles()) if (S.toggle[t.id] != null && t.inKey !== false) w[t.id] = [...(sameGroup(t, S.toggle[t.id]) || [S.toggle[t.id]])]; return Object.keys(w).length ? w : null; };
   const activeContainerOf = (n) => (n.container && whenMatches(n.containerWhen)) ? n.container : null;
 
   /* ---------- geometry with containment (FR36) ---------- */
@@ -614,7 +614,17 @@
     .concat((h.rows || []).map((r, i) => ({ k: "row", text: `${i + 1}. ${r.say}`, href: r.href || "" })))
     .concat([{ k: "show", text: `show how (${h.imageKind})`, href: h.image || "" }, { k: "source", text: `source: ${h.site}'s docs`, href: h.source || "" }]);
   const entryOf = (n) => { const r = n.entryWhen ? pickWhen(n.entryWhen, "entry") : null; return r != null ? r : String(n.entry || ""); };
-  const labelOf = (n) => { const r = n.labelWhen ? pickWhen(n.labelWhen, "label") : null; return r != null ? r : String(n.label || ""); };   // FR149: a box's label per view (n.labelWhen, like entryWhen)
+  // FR167: a toggle option may redraw boxes and reword the story — o.looks = {box id: {icon, color, label}} (the Backup toggle: the backup
+  // device drawn as Backblaze's storage or as your own device) and o.says = [[words, instead], …] on step titles and captions; such a toggle
+  // only changes how a view LOOKS (t.inKey === false: it is not part of the view key, the matrix link or a new item's showWhen)
+  const chosenOpts = () => toggles().map((t) => (t.options || []).find((o) => o.value === S.toggle[t.id])).filter(Boolean);
+  const lookOf = (n) => { for (const o of chosenOpts()) if (o.looks && o.looks[n.id]) return o.looks[n.id]; return null; };
+  const iconOf = (n) => { const l = lookOf(n); return (l && l.icon) || n.icon; };
+  const colorOf = (n) => { const l = lookOf(n); return (l && l.color) || n.color; };
+  const reword = (txt) => { let r = String(txt || ""); for (const o of chosenOpts()) for (const [a, b] of o.says || []) r = r.split(a).join(b); return r; };
+  const captionOf = (s) => reword(s.caption), titleOf = (s) => reword(s.title || s.id);
+  const labelOf = (n) => { const l = lookOf(n); if (l && l.label != null) return String(l.label);   // FR167: the look's label first
+    const r = n.labelWhen ? pickWhen(n.labelWhen, "label") : null; return r != null ? r : String(n.label || ""); };   // FR149: a box's label per view (n.labelWhen, like entryWhen)
   function bookGeom(n, b) {   // the CLOSED book, centred above the label (lines attach to it)
     const lh = labelOf(n).split("\n").filter((l) => l).length * 15, h = Math.max(30, b.h - lh - (lh ? 6 : 0));
     const s = Math.min(h / (PB.H + 7), b.w / (2 * (PB.W + 5))), w = (PB.W + 5) * s, bh = (PB.H + 7) * s;
@@ -640,7 +650,7 @@
   function anchorBox(n, b) {   // FR92: lines attach to a pictogram's DRAWN icon, not its invisible box
     if (n && b && n.nodeType === "phonebook") { const B = bookGeom(n, b); return { x: B.x, y: B.y, w: B.w, h: B.h }; }   // FR119: the book
     if (!n || !b || !isPictogram(n)) return b;
-    const g = pictoGeom(b, labelOf(n).split("\n")), bb = ICON_BOX[n.icon] || [0, 0, 24, 24], k = g.s / 24;
+    const g = pictoGeom(b, labelOf(n).split("\n")), bb = ICON_BOX[iconOf(n)] || [0, 0, 24, 24], k = g.s / 24;
     return { x: g.x + bb[0] * k, y: g.y + bb[1] * k, w: bb[2] * k, h: bb[3] * k };
   }
   const EBADGE = 30;   // FR89: size of the icon drawn on an arrow (cable / wifi / usb / tunnel / tor)
@@ -1655,7 +1665,7 @@
   function stepPlans(epoly, boxOf) {   // FR125 / FR129: the plans of steps 0…step, each starting where the one before ended (and every step's length)
     const st = stepsNow(); if (S.step == null || !st[S.step]) return null;
     const boxAt = (id) => { const n = node(id); return n && boxOf[id] ? anchorBox(n, boxOf[id]) : null; };
-    const screenAt = (id) => { const n = node(id), b = boxOf[id], q = n && ICON_SCREEN[n.icon]; if (!b || !q || !isPictogram(n)) return null;   // FR138: its screen (the laptop's)
+    const screenAt = (id) => { const n = node(id), b = boxOf[id], q = n && ICON_SCREEN[iconOf(n)]; if (!b || !q || !isPictogram(n)) return null;   // FR138: its screen (the laptop's)
       const g = pictoGeom(b, labelOf(n).split("\n")), k = g.s / 24; return { x: g.x + q[0] * k, y: g.y + q[1] * k, w: q[2] * k, h: q[3] * k }; };
     let P = null, prev = null; const durs = [];
     for (let k = 0; k <= S.step; k++) { P = actorPlan(st[k], epoly, prev, k === 0, k === st.length - 1, boxAt, screenAt); prev = P && P.end;
@@ -1680,9 +1690,9 @@
       S.capEdit = null; cap.hidden = false; cap.textContent = ""; if ($("howpop")) $("howpop").hidden = true;
       const head = document.createElement("div"); head.className = "sc-head";
       const no = document.createElement("span"); no.textContent = `step ${S.step}`;
-      const title = document.createElement("b"); title.textContent = s.title || s.id;
+      const title = document.createElement("b"); title.textContent = titleOf(s);
       const btn = (text, tip) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = text; b.title = tip; return b; };
-      const n = st.length, ip = (S.step - 1 + n) % n, inx = (S.step + 1) % n, name = (i) => `${i} ${st[i].label || st[i].title || st[i].id}`;
+      const n = st.length, ip = (S.step - 1 + n) % n, inx = (S.step + 1) % n, name = (i) => `${i} ${st[i].label || titleOf(st[i])}`;
       const prev = btn("⏮", `previous step (${name(ip)}) — or hold ←`), next = btn("⏭", `next step (${name(inx)}) — or hold →`);   // FR137: round and round, like playing
       prev.onclick = () => setStep(ip); next.onclick = () => setStep(inx);
       const first = btn("⇤", `to the start (${name(0)})`); first.classList.add("sc-first"); first.onclick = () => setStep(0);   // FR165: back to step 0 in one click, left of ⏮ (the six others keep their pixels)
@@ -1694,8 +1704,8 @@
       const ctl = document.createElement("div"); ctl.className = "sc-ctl";   // FR154: the controls — the caption's last row (appended below, after the text)
       const keys = document.createElement("span"); keys.className = "sc-keys"; keys.textContent = "space ⏯ · ← → 2 s\nhold ← → step";   // FR165: two lines
       ctl.append(keys, first, prev, rw, pl, ff, next, all);
-      const body = document.createElement("div"); body.className = "sc-body"; body.textContent = s.caption || ""; cap.appendChild(body);
-      if (S.backend) { body.classList.add("editable"); body.title = "double-click to edit · Enter keeps it, Esc drops it";   // FR137: the caption is edited in place
+      const body = document.createElement("div"); body.className = "sc-body"; body.textContent = captionOf(s); cap.appendChild(body);
+      if (S.backend && captionOf(s) === (s.caption || "")) { body.classList.add("editable"); body.title = "double-click to edit · Enter keeps it, Esc drops it";   // FR137: the caption is edited in place (FR167: not where a toggle rewords it — edit it where it reads as written)
         body.ondblclick = (ev) => { ev.stopPropagation(); editCaption(body, s); }; }
       const h = howOf(s);
       if (h) {   // FR162: what to do at the company's website, by hand — dated and versioned; the picture shows on hover over "show how"
@@ -1824,7 +1834,7 @@
     // draw containers first, then normal nodes, then contained children on top
     const rank = (n) => activeContainerOf(n) ? 2 : (isContainer(n) ? 0 : 1);
     for (const n of [...vis].sort((a, b) => rank(a) - rank(b))) {
-      const pal = PALETTE[n.color] || PALETTE.note, bx = boxOf[n.id];
+      const pal = PALETTE[colorOf(n)] || PALETTE.note, bx = boxOf[n.id];   // (FR167: a look may colour it)
       const g = el("g", { class: "node" + (isContainer(n) ? " container" : "") + (S.sel === n.id ? " sel" : ""),
                           "data-id": n.id }, gNodes);
       if (NEW_SET && NEW_SET.has(n.id)) g.classList.add("stepnew");   // FR125: a box this step adds fades in
@@ -1836,9 +1846,9 @@
         const rect = el("rect", { x: hb.x, y: hb.y, width: hb.w, height: hb.h, rx: 3, ry: 3, fill: "transparent", stroke: "none" }, g);
         if (S.sel === n.id) { rect.setAttribute("stroke", pal.stroke); rect.style.strokeWidth = 1.5; }
         const pg = pictoGeom(bx, lines);
-        const sc = ICON_SCREEN[n.icon], scr = sc && imgSrc(n.screen), k24 = pg.s / 24;   // FR127: a picture on the icon's screen (n.screen = "img:<key>"), under its outline
+        const sc = ICON_SCREEN[iconOf(n)], scr = sc && imgSrc(n.screen), k24 = pg.s / 24;   // FR127: a picture on the icon's screen (n.screen = "img:<key>"), under its outline
         if (scr) el("image", { href: scr, x: pg.x + sc[0] * k24, y: pg.y + sc[1] * k24, width: sc[2] * k24, height: sc[3] * k24, preserveAspectRatio: "xMidYMid meet", class: "nscreen" }, houses[n.id] ? gUnder : g).style.cursor = "pointer";
-        const ic = drawIcon(houses[n.id] ? gUnder : g, n.icon, pg.x, pg.y, pg.s, pal.stroke);   // FR118: a gatehouse sits under its pipes
+        const ic = drawIcon(houses[n.id] ? gUnder : g, iconOf(n), pg.x, pg.y, pg.s, pal.stroke);   // FR118: a gatehouse sits under its pipes
         if (NEW_SET && NEW_SET.has(n.id)) ic.classList.add("stepnew");   // FR125 (the icon lives outside the node's group)
         if (houses[n.id]) gatehouseUnder(houses[n.id]);
         lines.forEach((ln, i) => { const t = el("text", { x: cx, y: pg.ty + i * 15, "text-anchor": "middle", class: "halo" }, g); t.textContent = ln; });
@@ -1868,7 +1878,7 @@
         let ty = bx.y + bx.h / 2 + 4;
         if (n.icon) {
           const is = n.nodeType === "device" ? 34 : 24;   // FR89: a container device keeps its box, with a bigger icon
-          drawIcon(g, n.icon, cx - is / 2, bx.y + 6, is, pal.stroke);
+          drawIcon(g, iconOf(n), cx - is / 2, bx.y + 6, is, pal.stroke);
           ty = bx.y + is + 18;
         }
         const startY = n.icon ? ty : ty - (lines.length - 1) * 8;
@@ -2127,7 +2137,7 @@
     }
     for (const id in g.nodes) for (const [kk, b] of g.nodes[id]) {
       if (boxOf[id] && geomKey(boxOf[id]) === kk) continue;
-      const n = node(id), pal = PALETTE[n.color] || PALETTE.note;
+      const n = node(id), pal = PALETTE[colorOf(n)] || PALETTE.note;
       const r = el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: pal.fill, stroke: pal.stroke, "stroke-width": 1.5 / k, "stroke-dasharray": `${6 / k} ${4 / k}` }, G);
       r.style.fillOpacity = "0.25";
       const t = el("text", { x: b.x + b.w / 2, y: b.y + b.h / 2 + 4, "text-anchor": "middle" }, G);
@@ -2179,6 +2189,7 @@
       e.textContent = "no toggles — add with ⚙ toggles (or ask Claude)"; bar.appendChild(e); bar.appendChild(anchorButton()); bar.appendChild(nailButton()); return; }
     for (const t of ts) {
       const opts = activeOptions(t);
+      if (!opts.length && t.inKey === false) continue;   // FR167: a toggle that only changes how a view looks is left out where it doesn't apply (it would change nothing)
       const wrap = document.createElement("span"); wrap.className = "tg";
       const lab = document.createElement("label"); lab.textContent = t.label || t.id; wrap.appendChild(lab);
       if (t.kind === "select") { selectToggle(t, opts, wrap); bar.appendChild(wrap); continue; }   // FR156: a dropdown, shown even where nothing is offered (all grayed)
@@ -2193,6 +2204,7 @@
         const b = document.createElement("button");
         b.textContent = o.label || o.value; b.className = S.toggle[t.id] === o.value ? "on" : "";
         b.onclick = () => pickToggle(t, o.value);
+        if (o.help) helpOn(b, `<b>${escHtml(o.label || o.value)}</b><br>${escHtml(o.help)}`);   // FR167: what a choice means, on hover
         seg.appendChild(b);
       }
       wrap.appendChild(seg); bar.appendChild(wrap);
@@ -2314,7 +2326,7 @@
     S.whole = i == null;   // FR148: ✕ = the whole view (;step=all), a step number = that step
     startStep(i);
     const s = S.step != null && stepsNow()[S.step], o = selObj();
-    status(s ? `step <b>${S.step}</b> — ${s.title || s.id}${o && !visible(o) ? ` · <b>${o.id}</b> is not in this step — ☐ in step adds it` : ""}` : "the whole view");
+    status(s ? `step <b>${S.step}</b> — ${titleOf(s)}${o && !visible(o) ? ` · <b>${o.id}</b> is not in this step — ☐ in step adds it` : ""}` : "the whole view");
   }
   $("stepenter").onclick = () => setStep(S.lastStep != null ? S.lastStep : 0);
   function editCaption(body, s) {   // FR137: a double-click on the caption edits it in place — Enter (or clicking away) keeps it, Esc drops it
@@ -2361,7 +2373,7 @@
     // its rows = Reach × Name — the same toggles); other diagrams link to the whole matrix.
     const ml = $("matrixlink");
     const mv = (t) => (t.kind === "select" && ((t.options || []).find((o) => o.value === S.toggle[t.id]) || {}).group) || S.toggle[t.id];   // FR156: a provider → its level
-    if (ml) ml.href = "index.html" + (S.id === "setup-map" ? "#" + toggles().filter((t) => S.toggle[t.id] != null).map((t) => `${t.id}=${mv(t)}`).join(";") : "");
+    if (ml) ml.href = "index.html" + (S.id === "setup-map" ? "#" + toggles().filter((t) => S.toggle[t.id] != null && t.inKey !== false).map((t) => `${t.id}=${mv(t)}`).join(";") : "");
     if (S.step != null && stepsNow().length) h += `;step=${S.step}` + (S.play ? "" : ";play=0");   // FR124 / FR125: the step (and a pause) are part of the link
     else if (S.whole && stepsNow().length) h += ";step=all";   // FR148: the whole view of a story (without a step a link opens at its last step)
     history.replaceState(null, "", h);
@@ -2763,7 +2775,7 @@
                    cdx0: typeof n.cdx === "number" ? n.cdx : 16, cdy0: typeof n.cdy === "number" ? n.cdy : 56 };
       if (isPictogram(n)) {   // FR99: the handles sit on the icon → resize scales the icon itself (see pointermove)
         const b = rbox(n), lines = labelOf(n).split("\n").filter((l) => l), lh = lines.length * 15;
-        S.resize.picto = { g0: anchorBox(n, b), bb: ICON_BOX[n.icon] || [0, 0, 24, 24], lh: lh + (lh ? 6 : 0), off: { x: b.x - n.x, y: b.y - n.y } };
+        S.resize.picto = { g0: anchorBox(n, b), bb: ICON_BOX[iconOf(n)] || [0, 0, 24, 24], lh: lh + (lh ? 6 : 0), off: { x: b.x - n.x, y: b.y - n.y } };
         if (S.resize.contained) S.resize.picto.off = { x: b.x - S.resize.cdx0, y: b.y - S.resize.cdy0 };
       }
       S.mode = "resize"; svg.setPointerCapture(ev.pointerId); return;

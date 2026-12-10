@@ -30,6 +30,10 @@ VIEWS += [("cable", "0a", "ipv6", "duckdns", i, "first", "v6-mullvad") for i in 
        + [("usb", "0a", "portfwd", "duckdns", i, None, "pf-ovpn") for i in (2, 3, 4, 6)] + [("cable", "0a", "portfwd", "buy", i, None, "v6pf-hoppy") for i in (3, 4, 6)] + [("usb", "0a", "portfwd", "duckdns", 4, None, "pf-getastatic")] \
        + [("cable", "0a", "ipv6", "duckdns", i, "first", "v6pf-netcup") for i in (2, 3, 6)] + [("usb", "0a", "portfwd", "buy", 2, None, "v6pf-linode")] \
        + [("cable", "0a", "ipv6", "duckdns", 5, "first", "off"), ("wifi", "0d", "portfwd", "duckdns", 5, None, "off"), ("cable", "0a", "ipv6", "duckdns", 6, "first", "v6")]   # FR153 / FR156 / FR157: a provider of every role (and your own VPS) (the friend's VPN: Mullvad with its mole, another company's box; the server's tunnel: IPv6 in, IPv4 in, both), a view named without vpn= (no VPN), and an old level link (vpn=v6 → Mullvad, on both sides)
+VIEWS += [("cable", "0a", "tailscale", None, i, "restore", None, "b2") for i in range(3)] + [("usb", "0c", "tailscale", None, 0, "restore", None, "own")] \
+       + [("cable", "0a", "ipv6", nm, i, "restore", None, "b2") for nm in ("duckdns", "buy") for i in (0, 2)] + [("vm", None, "ipv6", "duckdns", 0, "restore", None, "b2")] \
+       + [("cable", "0a", "cloudflare", nm, i, "restore", None, "b2") for nm in ("buy", "trycf") for i in (0, 2)] \
+       + [("cable", "0a", "ipv6", "duckdns", i, "restore", "v6-route64", "b2") for i in (0, 3)]   # FR167: where the backups go — Backblaze's look and words (and "own" named outright)
 nums = lambda s: [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", s or "")]
 def close(a, b, tol): return len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
 ATTRS = ("attributeName", "path", "keyPoints", "keyTimes", "values", "dur", "type", "repeatCount", "fill", "begin")   # FR131: begin compared from the step's start
@@ -58,9 +62,10 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.route("**/save**", lambda r: (errs.append("SAVE " + r.request.url), r.abort()))
     for V in VIEWS:   # FR139: (method, net, reach, name, step[, scenario[, vpn]]) — a Tailscale view is in a scenario (first by default)
         m_, n, r, nm, step = V[:5]; scn = V[5] if len(V) > 5 else ("first" if r in ("tailscale", "ipv6", "cloudflare") else None)   # (FR143 / FR145: an IPv6 or Cloudflare view is in a scenario too)
+        bk = V[7] if len(V) > 7 else None   # FR167: the Backup toggle (left out: its default, your own device)
         vpn = V[6] if len(V) > 6 else None   # FR153: a view named without vpn= is completed the way a link is (the default: no VPN) — by the editor and by G.full_state alike
-        st = {"method": m_, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), **({"vpn": vpn} if vpn else {}), "step": step}
-        h = f"setup-map;method={m_}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "") + (f";vpn={vpn}" if vpn else "") + f";step={step}"
+        st = {"method": m_, "net": n, "reach": r, "name": nm, **({"scenario": scn} if scn else {}), **({"vpn": vpn} if vpn else {}), **({"backup": bk} if bk else {}), "step": step}
+        h = f"setup-map;method={m_}" + (f";net={n}" if n else "") + f";reach={r}" + (f";name={nm}" if nm else "") + (f";scenario={scn}" if scn else "") + (f";backup={bk}" if bk else "") + (f";vpn={vpn}" if vpn else "") + f";step={step}"
         pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#{h}", wait_until="networkidle"); pg.wait_for_timeout(300)
         js = pg.evaluate("""() => { const A = document.querySelector('.actor'), cap = document.getElementById('stepcap');
           return { nodes: [...document.querySelectorAll('#nodes > .node[data-id]')].map(g => g.getAttribute('data-id')).sort(),
@@ -90,7 +95,8 @@ with sync_playwright() as p:
                or not close(nums(a[3]), nums(q[3]), 0.0011) or not close(nums(a[4]), nums(q[4]), 0.0011) or not close(nums(a[5]), nums(q[5]), 0.06) \
                or (a[10] != q[10] and abs((float(a[10].rstrip("s")) - (js["t0"] or 0) if a[10] else 0.0) - (float(q[10].rstrip("s")) if q[10] else 0.0)) > 0.002):   # (the same, or the editor's counted from the page's start)
                 mism.append((i, a[:2], q[:2]))
-        ok_cap = (js["cap"] or "") == (s_.get("caption") or "") and (" ".join(G.caption_lines(s_)) == (s_.get("caption") or ""))
+        want_cap = G.reword(s_.get("caption"), tog)   # FR167: as this view's choices word it
+        ok_cap = (js["cap"] or "") == want_cap and (" ".join(G.caption_lines(s_, tog)) == want_cap)
         ok_hash = js["hash"].endswith(f";step={step}")
         pc = [html.unescape(t) for t in re.findall(r'<g class="stepcmd"><title>(.*?)</title>', svg)]   # FR152: the SVG's command lines carry the full command in a title
         want_c = G.cmds_of(s_, tog)

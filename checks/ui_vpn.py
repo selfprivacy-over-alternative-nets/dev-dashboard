@@ -133,7 +133,7 @@ with sync_playwright() as p:
           f"netcup: the server's tunnel, its box 'your own VPS', level v6pf on ◧ ({drawn()}, '{text_of('vpnsrv')}')")
     go(V6 + ";vpn=v6pf-hoppy;step=all")
     pg.locator("#togglebar .tg", has_text="Scenario").locator("button", has_text="Restore a backup").click(); pg.wait_for_timeout(300)
-    check(";scenario=restore;vpn=v6pf-hoppy" in hsh() and has("vpnsrv"), f"another scenario keeps the provider ({hsh()})")
+    check(";scenario=restore;backup=own;vpn=v6pf-hoppy" in hsh() and has("vpnsrv"), f"another scenario keeps the provider ({hsh()})")   # (FR167: a restore link names where the backups go)
     pg.locator("#stepenter").click(); pg.wait_for_timeout(300)
     check("through the tunnel" in pg.locator("#stepcap .sc-body").text_content(), "the restore story's backup goes out through the tunnel")
     for _ in range(3): pg.locator("#stepcap button", has_text="⏭").click(); pg.wait_for_timeout(150)

@@ -1515,6 +1515,121 @@
         ]
       },
       {
+        "default": "own",
+        "id": "backup",
+        "inKey": false,
+        "label": "Backup",
+        "naWhy": {
+          "scenario": {
+            "first": "Not applicable: only the Restore a backup story keeps backups — choose Scenario › Restore a backup to pick where they go.",
+            "reinstall": "Not applicable: only the Restore a backup story keeps backups — choose Scenario › Restore a backup to pick where they go."
+          },
+          "text": "Not applicable: this route has no restore story yet, so there is no backup to keep."
+        },
+        "options": [
+          {
+            "help": "Backblaze B2: cloud storage at a company — where SelfPrivacy backs up to today. dash sets it up from your Backblaze master application key (./dash run install … --backup backblaze --keepass <FILE.kdbx>, or ./dash run backup.backblaze for a server that is installed; req 205; the key is kept in that KeePass database): the server's own bucket, a key for that bucket only, a backup every day. The copies are encrypted on your server before they leave, so Backblaze keeps them but cannot read them; you pay per stored terabyte each month.",
+            "label": "Backblaze",
+            "looks": {
+              "backupdev": {
+                "color": "orange",
+                "icon": "b2",
+                "label": "Backblaze B2\n(a company)"
+              },
+              "backupdev6": {
+                "color": "orange",
+                "icon": "b2",
+                "label": "Backblaze B2\n(a company)"
+              }
+            },
+            "says": [
+              [
+                "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come out of its vault and go back the same way, to where the server stood.",
+                "You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00 comes out of the vault and back over the internet, to where the server stood."
+              ],
+              [
+                "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault inside, come back over the internet to where the server stood.",
+                "You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00, with the KeePass vault inside, comes back over the internet to where the server stood."
+              ],
+              [
+                "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault inside, come back over the internet and down the tunnel to where the server stood.",
+                "You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00, with the KeePass vault inside, comes back over the internet and down the tunnel to where the server stood."
+              ],
+              [
+                "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come back over the internet to where the server stood.",
+                "You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00 comes back over the internet to where the server stood."
+              ],
+              [
+                "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come back over the internet and down the tunnel to where the server stood.",
+                "You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00 comes back over the internet and down the tunnel to where the server stood."
+              ],
+              [
+                "You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault inside, come back the same way.",
+                "You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00, with the KeePass vault inside, comes back over the internet."
+              ],
+              [
+                "You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come back the same way, the server is built up again and gets its state back.",
+                "You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00 comes back over the internet, and the server gets its state back."
+              ],
+              [
+                "The copy goes through Tailscale over the internet into",
+                "The copy goes over the internet into"
+              ],
+              [
+                "It goes through the tunnel and Cloudflare over the internet into",
+                "It goes over the internet into"
+              ],
+              [
+                "It goes through the quick tunnel and Cloudflare over the internet into",
+                "It goes over the internet into"
+              ],
+              [
+                "your SelfPrivacy backup device, which keeps the last three",
+                "your storage at Backblaze B2 (a company you pay per stored terabyte; the copy is encrypted on your server before it leaves, so Backblaze cannot read it), which keeps the newest ones — 7 daily, 4 weekly, 12 monthly and 2 yearly as dash sets it up (the app can change that)"
+              ],
+              [
+                "Back up to your backup device",
+                "Back up to Backblaze B2"
+              ],
+              [
+                "only on your backup device",
+                "only at Backblaze B2"
+              ],
+              [
+                "from the backup device",
+                "from Backblaze B2"
+              ],
+              [
+                "your backup device",
+                "Backblaze B2"
+              ],
+              [
+                "the backup device",
+                "Backblaze B2"
+              ],
+              [
+                "SelfPrivacy backup device",
+                "Backblaze B2"
+              ]
+            ],
+            "value": "b2"
+          },
+          {
+            "help": "Your own device: a second SelfPrivacy device in your own hands (at a friend's or your family's home) — free, and nobody else holds your copies. Not in SelfPrivacy yet: its API backs up to Backblaze only, so this one is a plan.",
+            "label": "Own device",
+            "value": "own"
+          }
+        ],
+        "optionsWhen": {
+          "scenario": {
+            "restore": [
+              "b2",
+              "own"
+            ]
+          }
+        }
+      },
+      {
         "aliases": {
           "mullvad": "v6-mullvad",
           "pf": "pf-ovpn",

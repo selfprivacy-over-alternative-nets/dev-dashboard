@@ -10,7 +10,7 @@ Two things live here:
    *Changed since* lines).
 
 ## The story steps (setup-map: Tailscale, Direct IPv6 with DuckDNS or a bought domain, Cloudflare with a bought domain or the quick tunnel, Port-forward with DuckDNS or a bought domain — the two direct routes also at each VPN level)
-They are written by scripts, run from this folder in this order (all six, always — each one moves its own steps to the end, and a
+They are written by scripts, run from this folder in this order (all seven, always — each one moves its own steps to the end, and a
 later one conditions what an earlier one wrote):
 
 ```
@@ -20,6 +20,7 @@ python3 checks/fr141_ipv6_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr145_cloudflare_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr152_portfwd_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr153_vpn_steps_apply.py docs/diagrams/setup-map.json
+python3 checks/fr167_backup_apply.py docs/diagrams/setup-map.json
 ```
 They keep the layout of items that already exist (`checks/keep_layout.py`), so a re-run never undoes an editor change.
 A link without `;step=` opens a story at its last step; `;step=all` is the whole view (FR148).
@@ -113,13 +114,19 @@ the VPN boxes and pipes (the server's tunnel `vpnsrv` / `e_vpn_up` / `e_vpn_run`
 and each provider's steps, slotted among the other scripts' steps (its `--check` is run by `./dash setups --check` too). A view's key and
 link list the toggles in their order (`…;scenario=first;vpn=off`); a state or link that leaves one out means its default
 (`gen_flow_svg.full_state`, as the editor does); a `showWhen` list may hold `null` = "the toggle reads n/a here" (the VM views).
+The **Backup** toggle (FR167, the seventh script) is only in the restore stories (left out of the bar elsewhere): *Backblaze* · *Own device*
+(the default). It only changes how a view LOOKS (`"inKey": false`: not in a view's key, a new item's `showWhen` or the matrix link): the
+chosen option's `looks` redraw the backup device (`ic-b2`, orange, *Backblaze B2 (a company)*, the vault with its dated copies in its front)
+and its `says` reword the steps' titles and captions — in both renderers (`iconOf` / `colorOf` / `labelOf` / `reword`, mirrored in
+`gen_flow_svg.py`). A step script that changes a restore caption's words about the backup device needs a new `says` pair: the script and
+its `--check` refuse while a restore step still says *backup device* (or the *install light*) with Backblaze chosen.
 Its matrix twin is per LEVEL: the `--vpn off|v6|pf|v6pf` flag of `dash` (requirements.md req 191): dash checks the Mullvad app on this computer, this computer's IPv6 way out and a WireGuard tunnel on
 the box, and never records an address.
 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
 `parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
-`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py` (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
+`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py`, `ui_backup.py` (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
 server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json` and `python3 tools/test_record_howto.py`. Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.
 Without a stick or a box (req 190): `python3 tools/test_install_args.py ./dash` (the install flags: `--to-usb`, `--domain`, `--wifi`,

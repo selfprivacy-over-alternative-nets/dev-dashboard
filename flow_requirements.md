@@ -2137,6 +2137,54 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (log in, the same two token rows; only when the token in KeePass has run out) — `ts-auth-key` and its picture are gone. `tsr1` needs no
   how-to: dash deletes the old machine once you say yes. The `tswarn` line *switch Funnel on once, in your browser* is now *Funnel: still
   beta; dash switches it on*. Both pictures redrawn (v1, 2026-12-09: never published before this change).
+- **FR167. Where the backups go: Backblaze or your own device, a choice in the top bar of the restore stories.** (User, 2026-12-10, on
+  `setup-map;method=usb;net=0a;reach=tailscale;scenario=restore;step=0`: *In the top bar show 2 options for the backups: blackblaze and
+  (selfhosted-selfprivacy-devices). Depending on that choice change the green laptop icon to be the blackblaze icon (ideally still with
+  dates etc.) or your own laptop icon.*) **The toggle** (`checks/fr167_backup_apply.py`, run SEVENTH, after the six step scripts; its
+  `--check` is in `./dash setups --check`): `backup`, labelled *Backup*, right after *Scenario* — **Backblaze** (`b2`) · **Own device**
+  (`own`, the default: every existing link and the story as FR140 / FR161 drew it). Offered only where a restore story is told
+  (`optionsWhen` scenario → restore: Tailscale, Cloudflare buy / quick tunnel, Direct IPv6 DuckDNS / bought, the VPN copies); elsewhere it
+  is **left out of the bar** — it would change nothing there, and its *— n/a* pushed *VPN* onto a second row in every view (its `naWhy`
+  is kept for whoever reads the JSON). Hovering a choice says what it means (`o.help`, a new thing for the segment buttons): Backblaze B2
+  is cloud storage at a company, where SelfPrivacy backs up to today — set up by dash from your Backblaze master application key
+  (`./dash run install … --backup backblaze --keepass <FILE.kdbx>`, or `./dash run backup.backblaze` for a server that is installed:
+  requirements.md req 205, landed the same day by another chat; the key is kept in that KeePass database); the copies are encrypted on your server first, so Backblaze cannot read them; you pay per stored
+  terabyte); your own device is a second
+  SelfPrivacy device in your own hands — free, nobody else holds your copies, and NOT in SelfPrivacy yet (its API backs up to Backblaze
+  only: `selfprivacy_api/backup/providers/` has backblaze, plus none / memory / local file for tests).
+  **A toggle that only changes how a view looks** (`"inKey": false`): not part of a view's key (FR113 — no hidden-in list, layout or
+  new item's `showWhen` changes; a box hidden in a restore view stays hidden with either choice), nor of the matrix link (◧). Its chosen
+  option carries **`looks`** = {box id: {icon, color, label}} and **`says`** = [[words, instead], …]: the editor and the static renderer
+  draw a box with the look's icon, colour and label (`iconOf` / `colorOf` / `labelOf` in `flow.js`, `icon_of` / `color_of` / `label_of`
+  in `docs/gen_flow_svg.py`) and show every step's title and caption with the words replaced (`reword`, `captionOf` / `titleOf`;
+  `caption_lines(s, state)`). So the six step scripts' output is untouched and their `--check` answers stay the same. A caption a choice
+  rewords is not edited in place (double-click) — edit it where it reads as written.
+  **Backblaze's look:** `backupdev` and `backupdev6` are drawn as **`ic-b2`** (`docs/icons.svg`, in the icons' own style after the
+  company's flame mark: a red flame on an orange storage pod, two drive bays and *B2* below), orange (*at a company you depend on*),
+  labelled *Backblaze B2 (a company)*; the icon has a `data-screen` like the laptop's, so the **vault with its dated copies, the slots
+  and the fire bowl** (FR161) is drawn in its front exactly as in the laptop, and the plays (`put snap in backupdev`, `get snap from
+  backupdev`) are the same. **Its words:** *Back up to Backblaze B2*; *into the vault of your storage at Backblaze B2 (a company you pay
+  per stored terabyte; the copy is encrypted on your server before it leaves, so Backblaze cannot read it), which keeps the newest ones —
+  7 daily, 4 weekly, 12 monthly and 2 yearly as dash sets it up (the app can change that)* (req 205's quotas, not the own device's last
+  three); *only at Backblaze B2*; *from Backblaze B2*; an upload to Backblaze leaves the server straight over the internet — *The copy
+  goes over the internet into …* instead of *through Tailscale over the internet* / *through the (quick) tunnel and Cloudflare* (those
+  carry what comes IN); and **the way back** as req 205 does it — no *install light* out of the storage (the installer is your own
+  stick): *You install again from a new stick — the same install line, Backblaze switched on in it: dash finds the server's bucket at
+  Backblaze B2 and the backups' encryption key in your KeePass database, and the new server joins those backups. Then in the app (Backups
+  ▸ the newest backup ▸ Restore) the copy of Dec 2 03:00 comes back over the internet …* (one pair for each of the seven ways the restore
+  steps word it; no flag in a caption — the browser breaks a line after its hyphen; the choice's hover gives the lines). Not changed: the runner still takes the route's line to the internet (the picture has no other way out of the home
+  network in those views). The script refuses to write (and `--check` fails) when a restore step would still name *backup device* or the
+  *install light* with Backblaze chosen — a step script that rewords a caption must be met by a new `says` pair.
+  **Checks:** the new `checks/ui_backup.py` — no *Backup* in the bar and none in the link outside the restore stories (first install,
+  reinstall, port-forward, .onion); in a restore view the group is there, right after Scenario, *Backblaze* then *Own device*, the
+  default *Own device* (`;backup=own` in the link), each choice's hover text, the matrix link without it; for all five restore stories ×
+  both choices: the box's icon and label, the vault's stamps, every step's title + caption (Backblaze named, *backup device* never, the
+  copy not said to go through the route's relay; your own device as written); the boxes hidden in the Tailscale restore view stay hidden
+  with Backblaze; the static SVG draws and words both. `parity_steps.py` gained 15 Backblaze / own views (171 views, 0 problems: boxes,
+  lines, every runner animation and the reworded caption alike in both renderers). `ui_scenarios.py` and `ui_vpn.py`: a restore view's
+  link now names `backup=own`. The rest of the suite unchanged; `overlap_scan.py`: 1382 toggle states, no overlap. Looked at: the
+  Tailscale and Direct IPv6 restore views with Backblaze (editor, step 0, whole and zoomed; step 2, the copy out of the vault and its
+  caption) and the static SVG; your own device's view is the picture it was.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 
