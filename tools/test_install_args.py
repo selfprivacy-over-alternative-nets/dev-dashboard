@@ -159,7 +159,7 @@ check("a wrong drive name re-asks, the right one confirms", prep is not None and
 env = dict(kv.split("=", 1) for kv in prep["env"])
 check("the chain gets the drive, the confirmation, the domain, the transport, the key and the flakes from git",
       env.get("USB_DEV") == "/dev/mmcblk0" and env.get("USB_CONFIRMED") == "/dev/mmcblk0" and env.get("DOMAIN") == "yourname.duckdns.org"
-      and env.get("TRANSPORT") == "https" and env.get("KEY") == kp and env.get("ISO_FLAKE", "").startswith("github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor")
+      and env.get("TRANSPORT") == "https" and env.get("KEY") == kp and env.get("ISO_FLAKE", "").startswith("github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets")
       and env.get("FLAKE", "").startswith("github:"), str(env))
 check("a fresh key was generated for this install", calls == [kp], str(calls))
 check("the run is filed under usb-0a and runs install.usb-0a", prep["on"] == "usb-0a" and prep["ids"] == ["install.usb-0a"], str((prep["on"], prep["ids"])))

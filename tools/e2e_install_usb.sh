@@ -38,7 +38,7 @@ USB_DEV=${USB_DEV:-}
 DOMAIN=${DOMAIN,,}
 KEY=${KEY/#\~/$HOME}
 PUBKEY=${PUBKEY:-$KEY.pub}
-ISO_FLAKE=${ISO_FLAKE:-github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default}
+ISO_FLAKE=${ISO_FLAKE:-github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.default}
 FLAKE=${FLAKE:-${ISO_FLAKE%%#*}}                       # the stamp's pins: the image's own flake, from git
 ISO=${ISO:-}                                           # a prebuilt installer .iso; else built/fetched from ISO_FLAKE
 IP=${IP:-}; MAC=${MAC:-}                               # optional: IP is tried first; else the box is discovered by the key

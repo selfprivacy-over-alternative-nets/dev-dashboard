@@ -175,8 +175,8 @@ records; pass any of them to skip its question):
 ```sh
 ./dash run install.usb-0a --on usb-0a --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> \
   --env TRANSPORT=https --env USB_DEV=/dev/sdX --env USB_CONFIRMED=/dev/sdX \
-  --env ISO_FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default \
-  --env FLAKE=github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend
+  --env ISO_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.default \
+  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend
 ```
 
 ### Reach — make the installed box reachable (one route; `--on` = the setup you installed)

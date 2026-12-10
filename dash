@@ -279,7 +279,7 @@ def setup_preflight(method):
 #    for; the rest is derived (the setup, the transport), offered (which drive, shown with the other removable drives and confirmed
 #    by name), made fresh (a key pair per install) or fetched from the public repo (the installer image) — and every value is
 #    printed and recorded (cmd_full), so the written command stays the whole truth (reqs 1, 2, 6). ─────────────────────────────
-ISO_FLAKE_URL = "github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend"   # the installer image: the public repo, never a checkout on this computer
+ISO_FLAKE_URL = "github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend"   # the installer image: the public repo, never a checkout on this computer
 ISO_FLAKE_ATTR = "#packages.x86_64-linux.default"
 USB_PROTECTED_MOUNTS = ("/", "/boot", "/boot/efi", "/efi", "/home", "/nix", "/var", "/usr")
 _DOMAIN_RE = re.compile(r"^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$")   # the same rule as tools/prompt_lib.sh is_domain

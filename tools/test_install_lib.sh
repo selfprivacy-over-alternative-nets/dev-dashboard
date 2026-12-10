@@ -46,7 +46,7 @@ hit=$(PATH="$T/bin:$PATH" SP_SWEEP=0 SP_NEIGH_CMD="$NB" sp_sweep_by_key "$T/key"
 # 4. the pins for the stamp
 p=$(sp_pins_from_flake "$HERE/../../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend")
 if echo "$p" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert set(d["pins"])=={"selfprivacy-api","nixpkgs"} and all(len(v)>=12 for v in d["pins"].values())' 2>/dev/null; then ok "pins from a directory's flake.lock"; else fail "pins dir: $p"; fi
-p=$(sp_pins_from_flake "github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default")
+p=$(sp_pins_from_flake "github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.default")
 if echo "$p" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["revision"] and set(d["pins"])=={"selfprivacy-api","nixpkgs"}' 2>/dev/null; then ok "pins from the public repo (git), with its revision"; else fail "pins git: $p"; fi
 # the stick to write is still opened on this computer: unmounted the desktop's way first; what holds it is named and waited for
 U="$T/um"; mkdir -p "$U/bin"

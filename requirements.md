@@ -807,7 +807,7 @@
    image (xorriso, `/sp/authorized_keys`), and the backend's `nixos/sp-install-key.nix` makes the live installer and the installed
    server trust that key only — no password or empty-password login over SSH any more (the plain ISO's root-without-password
    stays for the console). The image and the pins the box is stamped with come from the PUBLIC repo (`ISO_FLAKE` =
-   `github:selfprivacy-over-tor/Manager-Ubuntu-SelfPrivacy-Over-Tor?dir=backend#packages.x86_64-linux.default`; the lock is read
+   `github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.default`; the lock is read
    with `nix flake metadata`), never from a checkout on this computer. The box's IP and MAC are no longer typed: after the boot
    the chain finds the one host on the LAN that accepts this install's key and reports `[dash-found] IP=… MAC=…`, which dash
    records (`found`). Before anything runs, dash prints the command with every value written out (`ran as …`) and stores it with
