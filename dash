@@ -647,6 +647,17 @@ SECRET_ENV = ("API_TOKEN", "CF_TUNNEL_TOKEN", "CF_API_TOKEN", "WIFI_PSK", "TAILS
               "B2_APP_KEY", "B2_SERVER_KEY", "SP_BACKUP_SECRET")   # never printed, logged or recorded
 
 
+def git_checkout_of(path):
+    """The git checkout `path` lies in (a checkout holds .git — a folder, or a file in a worktree), or None."""
+    here = os.path.abspath(path)
+    while True:
+        if os.path.exists(os.path.join(here, ".git")):
+            return here
+        if os.path.dirname(here) == here:
+            return None
+        here = os.path.dirname(here)
+
+
 class KeePass:
     """Your KeePass database (`--keepass <file.kdbx>`, req 193): the ONE password you type. dash asks it once, hidden, opens the
     database with keepassxc-cli (the password goes to it on its stdin — never a command line, never a file) and reads the
@@ -655,11 +666,22 @@ class KeePass:
     Backblaze accepted it, and the encryption key of the server's backups, each as a NEW entry (add; an entry that is there is
     never changed); and makes the database when the backups' line names one that is not there yet (create). SP_KEEPASS_PASSWORD in the environment answers the question (automation;
     tools/make_keepass_db.sh takes the same). The parameters after `path` exist so the test can stand in for the terminal and
-    for keepassxc-cli."""
+    for keepassxc-cli.
+    req 210 (asked 2026-12-10: several servers, each with its own credentials; see what the latest run left and an old value of
+    an earlier run): ONE DATABASE PER SERVER, e.g. ~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx. `server` is the run's domain: a
+    database dash makes or writes to says whose it is (the entry "SelfPrivacy server", its user name the domain), and a run for
+    another server stops at open() — its keys are never read for, or written next to, another server's. After every write a
+    run makes, the database as the run left it is copied to <name>-runs/<name>-<the run's start>.kdbx next to it (`stamp`):
+    the newest copy is the latest run, and an earlier run's values stay readable there, whatever happens to the database."""
 
-    def __init__(self, path, ask_secret=None, isatty=None, cli=None):
+    SERVER_TITLE = "SelfPrivacy server"   # req 210: the entry that names the database's server (user name = its domain)
+
+    def __init__(self, path, ask_secret=None, isatty=None, cli=None, server=None, stamp=None):
         self.path = os.path.expanduser(path)
         self._pw, self._paths, self._cli_fn = None, None, cli
+        self.server = server
+        self.stamp = stamp or datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        self._copy = None   # the run's copy, once a write made it
         isatty = sys.stdin.isatty() if isatty is None else isatty
         if ask_secret is None and isatty:
             import getpass
@@ -701,7 +723,16 @@ class KeePass:
             code, out = self._cli(["ls", "-q", "-R", "-f", self.path])
             if code == 0:
                 self._paths = [l for l in out.splitlines() if l.strip() and not l.endswith("/")]
-                print(f"     KeePass database {name}: open ✓ ({len(self._paths)} entries; read only, its password stays in this run's memory)")
+                owner = self.server_of()
+                if owner and self.server and owner.lower() != self.server.lower():   # req 210: one database per server
+                    self._paths, self._pw = None, None
+                    print(f"{RED}keepass{OFF}  {self.path} is the database of the server {owner}; this run is for {self.server}. One "
+                          f"database per server, so that neither reads or overwrites the other's keys: --keepass "
+                          f"{os.path.join(os.path.dirname(self.path), 'selfprivacy-' + self.server + '.kdbx')} (dash makes it when it is "
+                          "not there yet).")
+                    return False
+                print(f"     KeePass database {name}: open ✓ ({len(self._paths)} entries"
+                      + (f"; the server {owner}" if owner else "") + "; its password stays in this run's memory)")
                 return True
             if given:
                 print(f"{RED}keepass{OFF}  SP_KEEPASS_PASSWORD does not open {name}")
@@ -722,19 +753,12 @@ class KeePass:
         if not os.path.isdir(parent):
             print(f"{RED}keepass{OFF}  --keepass {self.path}: there is no folder {parent}")
             return False
-        repo, here = None, os.path.abspath(parent)
-        while True:   # (a git checkout holds .git — a folder, or a file in a worktree)
-            if os.path.exists(os.path.join(here, ".git")):
-                repo = here
-                break
-            if os.path.dirname(here) == here:
-                break
-            here = os.path.dirname(here)
+        repo = git_checkout_of(parent)
         if repo:   # checkouts are thrown away and cloned again — and a file in one can end up in a commit of a public repo
             print(f"{RED}keepass{OFF}  --keepass {self.path}: that is inside the git checkout {repo}. A checkout is thrown away and cloned "
                   "again, and a file in it can end up in a commit — with it would go the only key that opens the server's backups. "
-                  "Name a place outside any checkout, e.g. --keepass ~/Documents/selfprivacy.kdbx (and keep a copy of it, as of any "
-                  "password database).")
+                  "Name a place outside any checkout, one database per server, e.g. --keepass "
+                  f"~/Documents/selfprivacy-{self.server or '<YOUR_DOMAIN>'}.kdbx (and keep a copy of it, as of any password database).")
             return False
         if not self._cli_fn and not shutil.which("keepassxc-cli"):
             print(f"{RED}keepass{OFF}  --keepass needs keepassxc-cli to make the database (Ubuntu: sudo apt install keepassxc)")
@@ -766,8 +790,57 @@ class KeePass:
                 return False
             os.chmod(self.path, 0o600)
             self._paths = []
-            print(f"     KeePass database {os.path.basename(self.path)}: made ✓ (empty; dash puts in it what this run asks and makes)")
+            print(f"     KeePass database {os.path.basename(self.path)}: made ✓ (dash puts in it what this run asks and makes"
+                  + (f"; the server {self.server}'s only" if self.server else "") + ")")
+            self._mark()
+            self._keep_copy()
             return True
+
+    def server_of(self):
+        """req 210: the domain of the server the database is for (its entry "SelfPrivacy server"), or None (none says so yet)."""
+        hits = [e for e in self._paths or [] if e.rsplit("/", 1)[-1].lower() == self.SERVER_TITLE.lower()
+                and not e.lower().startswith(("recycle bin/", "prullenbak/"))]
+        if not hits:
+            return None
+        code, out = self._cli(["show", "-q", "-a", "UserName", self.path, hits[0]])
+        return (out.strip() or None) if code == 0 else None
+
+    def _mark(self):
+        """req 210: the database names its server, once — before dash writes the first key of it there."""
+        if not self.server or self.server_of():
+            return
+        notes = (f"This KeePass database holds the keys of the SelfPrivacy server {self.server}, and only of it: dash refuses a run "
+                 "for another server with it. Made or first written by dash on " + datetime.date.today().isoformat() + ".")
+        code, _ = self._cli(["add", "-q", "-u", self.server, "--notes", notes, self.path, self.SERVER_TITLE])
+        if code == 0:
+            self._paths = list(self._paths or []) + [self.SERVER_TITLE]
+
+    def copy_path(self):
+        """req 210: where this run's copy of the database goes: <folder>/<name>-runs/<name>-<the run's start>.kdbx."""
+        stem = os.path.basename(self.path)[:-len(".kdbx")] if self.path.endswith(".kdbx") else os.path.basename(self.path)
+        return os.path.join(os.path.dirname(self.path), f"{stem}-runs", f"{stem}-{self.stamp}.kdbx")
+
+    def _keep_copy(self):
+        """req 210: the database as this run has left it so far, copied next to it (one copy per run: a later write of the same
+        run replaces it). Never inside a git checkout: a file there can end up in a commit."""
+        dst = self.copy_path()
+        repo = git_checkout_of(os.path.dirname(dst))
+        if repo:
+            if self._copy is None:
+                print(f"{AMBER}     no copy of this run's database made: {os.path.dirname(dst)} is inside the git checkout {repo}{OFF}")
+                self._copy = ""
+            return
+        try:
+            os.makedirs(os.path.dirname(dst), mode=0o700, exist_ok=True)
+            shutil.copyfile(self.path, dst + ".part")
+            os.chmod(dst + ".part", 0o600)
+            os.replace(dst + ".part", dst)
+        except OSError as e:
+            print(f"{AMBER}     the copy of this run's database could not be made ({e.strerror}): {dst}{OFF}")
+            return
+        if not self._copy:
+            print(f"     a copy of the database as this run leaves it: {dst} (same password; the newest copy is the latest run)")
+        self._copy = dst
 
     def add(self, title, value, username="", notes=""):
         """req 205: a NEW entry at the top of the database — (True, None), or (False, why). Never a change: a title that is there
@@ -777,6 +850,8 @@ class KeePass:
             return False, "the database did not open"
         if any(e.rsplit("/", 1)[-1].lower() == title.lower() for e in self._paths or []):
             return False, f'an entry titled "{title}" is there already (dash never changes one)'
+        self._mark()
+        notes = (notes + " " if notes else "") + f"Written by dash in the run of {self.stamp}" + (f" for the server {self.server}." if self.server else ".")
         argv = ["add", "-q", "-p"] + (["-u", username] if username else []) + (["--notes", notes] if notes else []) + [self.path, title]
         code, _ = self._cli(argv, value + "\n")
         if code != 0:
@@ -785,6 +860,7 @@ class KeePass:
         got, _ = self.get(title)
         if got != value:
             return False, f'the entry "{title}" was added, but does not read back the same'
+        self._keep_copy()
         return True, None
 
     def get(self, title):
@@ -3570,7 +3646,9 @@ def cmd_run(args):
     # dash makes it when it is not there yet
     _wants_backup = bool(getattr(args, "backup", None)) or any(e.get("category") == "backup" for e, _ in run_plan(args, load_catalog()))
     if _wants_backup and not getattr(args, "keepass", None):
-        sys.exit(f"{RED}backup{OFF}  the backups need your KeePass database: add --keepass <FILE.kdbx>. dash keeps your Backblaze key and the "
+        _dom = getattr(args, "domain", None) or _env_get(getattr(args, "env", None), "DOMAIN") or "<YOUR_DOMAIN>"
+        sys.exit(f"{RED}backup{OFF}  the backups need your KeePass database: add --keepass <FILE.kdbx> — one per server (req 210), e.g. "
+                 f"--keepass ~/Documents/selfprivacy-{_dom}.kdbx. dash keeps your Backblaze key and the "
                  "backups' encryption key there (a new server needs that key to read them); a file that is not there yet is made — its "
                  "password asked twice, hidden.")
     if not backblaze_first(args, load_catalog()):   # req 205: … and, for backups to Backblaze, whether its API answers from here
@@ -3578,7 +3656,7 @@ def cmd_run(args):
     _prep = None
     _kp = None
     if getattr(args, "keepass", None):   # req 193: the one password you type opens the database the run's secrets are read from
-        _kp = KeePass(args.keepass)
+        _kp = KeePass(args.keepass, server=getattr(args, "domain", None) or _env_get(getattr(args, "env", None), "DOMAIN"))   # req 210
         if _wants_backup and not os.path.exists(_kp.path):   # req 205: … made here when the backups' line names a new one
             if not _kp.create():
                 sys.exit(1)

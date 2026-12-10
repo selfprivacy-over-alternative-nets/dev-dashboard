@@ -93,7 +93,9 @@ never leaves this computer. Any ✗ = nothing written. The USB line is `… --do
 (`PLACEHOLDER_DOMAIN`: the route names the server).
 **The server's backups to Backblaze B2 (req 205):** `--backup backblaze` on a USB install line (last step), or `./dash run
 backup.backblaze --on <SETUP> --ip … --key … --env DOMAIN=…` on an installed server. By hand only: the account and its MASTER application
-key (how-to `b2-master-key`). `--keepass <FILE.kdbx>` is required with backups and made if missing (`KeePass.create`; never inside a git checkout); the master
+key (how-to `b2-master-key`). `--keepass <FILE.kdbx>` is required with backups and made if missing (`KeePass.create`; never inside a git checkout) —
+one per server (req 210): `~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx`; the entry *SelfPrivacy server* names its domain and a run for another
+server stops at open; after every write a run makes, a copy goes to `<name>-runs/<name>-<run start>.kdbx` next to it; the master
 key is read from it (*Backblaze keyID* / *Backblaze applicationKey*) or asked hidden and saved there once Backblaze accepts it
 (`b2_keep_master`, asks items `"keep": true`; `"stick": false`).
 `backblaze_first` runs `tools/b2_api.py look` before any question; `backblaze_setup` runs `b2_api.py setup --domain` (the key a master

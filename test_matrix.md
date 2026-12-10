@@ -165,7 +165,9 @@ then dash checks the route on the server it found, with this install's key (reco
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy
 ```
-Its backups too, at the very end of the same run: add `--backup backblaze --keepass <FILE.kdbx>` (req 205, below).
+Its backups too, at the very end of the same run: add `--backup backblaze --keepass <FILE.kdbx>` (req 205, below) — one database per
+server, e.g. `~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx` (req 210: a run for another server is refused with it; each run that writes
+to it leaves a dated copy in `selfprivacy-<YOUR_DOMAIN>-runs/`).
 usb-0d (the server on wifi afterwards): add `--wifi <SSID>` (checked in range; its password is asked hidden and goes onto the stick);
 usb-0c (cable + another wifi): `--on usb-0c --wifi <SSID>`. Which of the server's disks the stick erases: `--disk only` (the default:
 its one internal disk, shown on its screen for 30 s first) | `ask` (you type which, on this computer) | `<its serial number>` (that
@@ -200,8 +202,8 @@ server, the server joined over SSH (every day; a first backup), the snapshot see
 encryption key into KeePass as *SelfPrivacy backups <bucket>*. A new server for the same domain joins the backups that are there
 (their key from KeePass) — restore them in the app.
 ```sh
-./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy --backup backblaze --keepass <FILE.kdbx>
-./dash run backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>   # a server that is installed
+./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy --backup backblaze --keepass ~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx
+./dash run backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass ~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx   # a server that is installed
 ```
 
 ### D1 — read-only suite on that box (order-free) [🟢]

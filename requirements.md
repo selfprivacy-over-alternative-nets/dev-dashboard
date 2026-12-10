@@ -1939,3 +1939,38 @@
    stand-in server, Tor network and Tor here: every case above, the address and the token never shown), `python3
    tools/test_app_at_end.py ./dash` (section 6), `bash tools/test_usb_vm.sh …` (the chain's step 10 through the real Tor network;
    Tor on the installed server; the same address answering through Tor after a power cycle).
+
+210. **One KeePass database per server, and a dated copy of it after every run that writes to it.**
+   - **Asked 2026-12-10** (~14:30), on `… --backup backblaze --keepass ~/Documents/selfprivacy.kdbx`: "Can you add a timestamp to
+     the selfprivacy.kdbx filename? (… when I do multiple runs … I want to be able to see what the latest was, and if I make a
+     mistake and actually need an old password from a previous run …, I want to be able to inspect that). Also, at some point I
+     want to be able to set up multiple different selfprivacy devices with different credentials, and then if I rerun the install
+     command I would lose the credentials given to a different older setup. If you think it is better I name the databases based on
+     the target device name I type, do that. (If you have a better suggestion share it with me)."
+   - **Decided (Claude, said to the user):** the database is named per SERVER — `--keepass ~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx`,
+     typed by the user as every target is (the explicit-commands rule) — and the timestamp goes on COPIES, not on the database a run
+     uses. A new file per run would lose what the next run of the same server needs: the backups' encryption key (a new server
+     JOINS its backups with it, req 205) and the account keys; a shared file mixes servers: the entries *Backblaze keyID* /
+     *applicationKey*, *Cloudflare API token*, *Tailscale API access token* have one title each, so a second server would read the
+     first one's keys, and its own could not be kept (dash never changes an entry).
+   - **Built (dash `KeePass`):**
+     - a database dash makes, or first writes to, names its server: the entry *SelfPrivacy server*, its user name the run's domain
+       (`--domain`, or `--env DOMAIN=`), its notes saying so. A run for another server stops when it opens the database — before
+       anything is read or written — and says the file to use (`selfprivacy-<that domain>.kdbx` in the same folder; made when it is
+       not there). A database from before names nobody: the first write names that run's server.
+     - after every write of a run (the database made, an entry added) the database as the run left it is copied to
+       `<folder>/<name>-runs/<name>-<the run's start, YYYY-MM-DD_HH-MM-SS>.kdbx` (0600, the same password; one copy per run, said
+       once): the newest copy is the latest run, and an earlier run's values stay readable in its copy whatever happens to the
+       database later. A run that only reads makes no copy; a database inside a git checkout gets none (said).
+     - every entry dash writes says, in its notes, the run (its start) and the server.
+     - unchanged: entries are only ever added, never changed or deleted (an old value stays in the database too); the backups' line
+       still requires `--keepass` and makes the file when it is not there — its message now names the per-server file.
+   - **Verified 2026-12-10:** `python3 tools/test_backup.py ./dash` section 16b with the real keepassxc-cli (the server named, the
+     copy and its contents, the notes, another server refused with nothing read or written, the same server's next run, a read-only
+     run without a copy, a second writing run's own copy beside the first, a database from before, a database in a checkout);
+     `tools/test_install_args.py`, `tools/test_app_at_end.py`, `tools/test_ts_api.py`, `tools/test_cf_api.py` unchanged and passing.
+     Not tried: a real install line with it.
+   - **Limit:** the Tailscale and Tor-only routes use the placeholder `selfprivacy.box` as their domain, so two such servers would
+     share one name — as they would share the machine name `selfprivacy` in one tailnet today.
+   Code: dev-dashboard `dash` (`KeePass`: `server`, `stamp`, `server_of`, `_mark`, `copy_path`, `_keep_copy`; `git_checkout_of`;
+   `cmd_run`). Tests: `tools/test_backup.py` (section 16b).

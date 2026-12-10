@@ -506,7 +506,7 @@ with contextlib.redirect_stdout(o):
     nok3 = d.KeePass(os.path.join(TMP, "checkout", "state", "keys.kdbx"), ask_secret=lambda q: "x" * 20).create()
 check("…nor inside a git checkout (thrown away and cloned again; a file there can end up in a commit) — said where instead",
       nok3 is False and not os.path.exists(os.path.join(TMP, "checkout", "state", "keys.kdbx")) and "inside the git checkout" in o.getvalue()
-      and "~/Documents/selfprivacy.kdbx" in o.getvalue(), o.getvalue())
+      and "~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx" in o.getvalue(), o.getvalue())
 
 print("== 16. the real keepassxc-cli: the database made when there is none; the key added as a new entry, read back; one that is there never changed")
 if shutil.which("keepassxc-cli"):
@@ -552,6 +552,66 @@ if shutil.which("keepassxc-cli"):
         envr2 = d.ask_secrets(e, ["DOMAIN=real.example.org"], ask_secret=lambda q: asked2.append(q), isatty=True, kp=d.KeePass(db), fresh=True)
     check("…and the next run reads it from there: nothing asked", asked2 == [] and envr2 and f"B2_APP_KEY={M['key']}" in envr2, asked2)
     d._B2_RUNS.clear(); d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=SAID.append)
+
+    print("== 16b. req 210: one database per server, and a dated copy of it after every run that writes to it")
+    docs = os.path.join(TMP, "Documents"); os.makedirs(docs)
+    dba = os.path.join(docs, "selfprivacy-a.example.org.kdbx")
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        ka = d.KeePass(dba, server="a.example.org", stamp="2026-12-10_14-37-05")
+        made_a = ka.create()
+        add_a = ka.add("SelfPrivacy backups sp-a-example-org-0a1b2c3d", SECRET, notes="what it opens")
+    copy_a = os.path.join(docs, "selfprivacy-a.example.org-runs", "selfprivacy-a.example.org-2026-12-10_14-37-05.kdbx")
+    marker = kx(["show", "-q", "-a", "UserName", dba, "SelfPrivacy server"], pw + "\n").stdout.strip()
+    check("a new database names its server (the entry 'SelfPrivacy server', its user name the domain)",
+          made_a is True and add_a == (True, None) and marker == "a.example.org", (made_a, add_a, marker, o.getvalue()))
+    check("…and the database as the run left it is copied to <name>-runs/<name>-<the run's start>.kdbx — yours only, said once",
+          os.path.isfile(copy_a) and stat.S_IMODE(os.stat(copy_a).st_mode) == 0o600 and o.getvalue().count(copy_a) == 1, o.getvalue())
+    cps = lambda t: kx(["show", "-q", "-s", "-a", "Password", copy_a, t], pw + "\n").stdout.strip()
+    check("…holding what the run wrote last (the copy follows every write of the run), with the same password",
+          cps("SelfPrivacy backups sp-a-example-org-0a1b2c3d") == SECRET, cps("SelfPrivacy backups sp-a-example-org-0a1b2c3d"))
+    notes = kx(["show", "-q", "-a", "Notes", dba, "SelfPrivacy backups sp-a-example-org-0a1b2c3d"], pw + "\n").stdout
+    check("an entry dash writes says the run and the server", "what it opens" in notes and "2026-12-10_14-37-05" in notes
+          and "a.example.org" in notes, notes)
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        kb = d.KeePass(dba, server="b.example.org", stamp="2026-12-10_15-00-00")
+        opened_b = kb.open()
+        add_b = kb.add("Backblaze keyID", "x" * 25)
+    check("another server's run with it: refused at open, nothing read or written, the database to use said",
+          opened_b is False and add_b[0] is False and "the database of the server a.example.org" in o.getvalue()
+          and "selfprivacy-b.example.org.kdbx" in o.getvalue()
+          and not os.path.exists(os.path.join(docs, "selfprivacy-a.example.org-runs", "selfprivacy-a.example.org-2026-12-10_15-00-00.kdbx"))
+          and kx(["show", "-q", dba, "Backblaze keyID"], pw + "\n").returncode != 0, o.getvalue())
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        ka2 = d.KeePass(dba, server="A.example.org", stamp="2026-12-10_16-00-00")
+        read_a2 = ka2.open() and ka2.get("SelfPrivacy backups sp-a-example-org-0a1b2c3d")[0]
+    check("the same server's next run: opens (upper/lower case alike); a run that only reads makes no copy",
+          read_a2 == SECRET and "the server a.example.org" in o.getvalue()
+          and sorted(os.listdir(os.path.join(docs, "selfprivacy-a.example.org-runs"))) == ["selfprivacy-a.example.org-2026-12-10_14-37-05.kdbx"],
+          o.getvalue())
+    with contextlib.redirect_stdout(io.StringIO()):
+        ka3 = d.KeePass(dba, server="a.example.org", stamp="2026-12-10_17-00-00")
+        ka3.add("Backblaze keyID", "k" * 25)
+    check("a later run that writes: its own copy next to the earlier one, which stays as that run left it",
+          sorted(os.listdir(os.path.join(docs, "selfprivacy-a.example.org-runs"))) == [
+              "selfprivacy-a.example.org-2026-12-10_14-37-05.kdbx", "selfprivacy-a.example.org-2026-12-10_17-00-00.kdbx"]
+          and kx(["show", "-q", copy_a, "Backblaze keyID"], pw + "\n").returncode != 0, os.listdir(os.path.join(docs, "selfprivacy-a.example.org-runs")))
+    with contextlib.redirect_stdout(io.StringIO()):
+        old = d.KeePass(db, server="real.example.org", stamp="2026-12-10_18-00-00")   # made above without a server (before req 210)
+        add_old = old.add("SelfPrivacy backups sp-real-example-org-99887766", SECRET)
+    check("a database from before (no server named): the first write names this run's server",
+          add_old == (True, None) and kx(["show", "-q", "-a", "UserName", db, "SelfPrivacy server"], pw + "\n").stdout.strip() == "real.example.org",
+          add_old)
+    gitdb = os.path.join(TMP, "checkout", "state", "old.kdbx")
+    shutil.copyfile(dba, gitdb)
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        kg = d.KeePass(gitdb, server="a.example.org", stamp="2026-12-10_19-00-00")
+        kg.add("Tailscale API access token", "t" * 30)
+    check("a database inside a git checkout (an old one): no copy made there, and said why",
+          not os.path.exists(os.path.join(TMP, "checkout", "state", "old-runs")) and "inside the git checkout" in o.getvalue(), o.getvalue())
     os.environ.pop("SP_KEEPASS_PASSWORD")
 else:
     print("skip  the real keepassxc-cli (not installed)")
