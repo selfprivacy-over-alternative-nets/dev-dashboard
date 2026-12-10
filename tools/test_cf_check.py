@@ -481,6 +481,30 @@ except c.CannotCheck as e:
     check("no way to any nameserver: it says it could not look", "answers from this network" in str(e))
 
 # ── 3. after the install ─────────────────────────────────────────────────────────────────────────────────────────────────
+print("== 2b. req 206: --api — the names are made through Cloudflare's API right after the look")
+def look_api(wd, **kw):
+    f = c.gather("example.org", c.NAMES, dns=wd, http=wd.get, roots=[ROOT], addrs=wd.addrs, resolvers=RES, rdap=wd.rdap)
+    found = c.judge(f, now=NOW, api=True, **kw)
+    return f, found, c.verdict(found)
+f, found, v = look_api(World(names={n: ("missing",) for n in c.NAMES}))
+check("no route yet for the five names: a note that dash makes them next — nothing to put right by hand (exit 0)",
+      v == 0 and not lv(found, "bad") and has(found, "note", "no route yet for api, cloud, git, matrix, meet", c.API_NEXT)
+      and not any("Published application" in "\n".join(x["fix"]) for x in found), str(found))
+o = io.StringIO()
+c.render(found, "example.org", out=o, api=True)
+check("…and the closing line says the rest is dash's, through the API", "nothing to put right by hand — the rest is dash's, through Cloudflare's API, next." in o.getvalue(), o.getvalue())
+f, found, v = look_api(World(names={"api": ("plain", "203.0.113.7")}), )
+check("a record of an earlier provider in a name's way: a note that dash replaces it once you say yes (exit 0)",
+      v == 0 and has(found, "note", "in the way", "once you say yes"), str(found))
+f, found, v = look_api(World(names=raw, edge_cert=True))
+check("names \"DNS only\": a note that dash sets them to Proxied (exit 0)", v == 0 and has(found, "note", "DNS only", "sets them to Proxied"), str(found))
+f, found, v = look_api(World(names=raw, edge_cert=False))
+check("still Pending at Cloudflare: still a point to put right — no API makes a domain active (exit 1)", v == 1 and has(found, "bad", "Pending Nameserver Update"), str(found))
+f, found, v = look_api(World(ns=["ns1.registrar.example.", "ns2.registrar.example."], names={n: ("missing",) for n in c.NAMES}))
+check("the registrar's points stay points: the API cannot set a registrar (exit 1)", v == 1 and any(x["part"] != "cloudflare" for x in found if x["level"] == "bad"), str(found))
+f, found, v = look(World(names={n: ("missing",) for n in c.NAMES}))
+check("without --api (after the set-up, the look again; or the step by hand): no route = a point with the fields, as before", v == 1 and has(found, "bad", "no route yet"), str(found))
+
 print("== 3. after the install: the server on the tunnel, and the routes Cloudflare sent it")
 LINE = ('2026-12-08T18:54:40Z INF Updated to new configuration config="{\\"ingress\\":[' + ",".join(
     '{\\"hostname\\":\\"%s.example.org\\",\\"originRequest\\":{\\"noTLSVerify\\":true},\\"service\\":\\"https://localhost:443\\"}' % n for n in c.NAMES)
@@ -601,8 +625,9 @@ else:
         return _run
 
     seen, o = [], []
-    check("an install with --reach cloudflare --name buy: the domain is looked at, by cf_check.py with that domain, before anything else",
-          d.cloudflare_first(args(), cat, run=run(0, seen), out=o.append) is True and len(seen) == 1 and seen[0][2:] == ["--domain", "example.org"]
+    check("an install with --reach cloudflare --name buy: the domain is looked at, by cf_check.py with that domain, before anything else — "
+          "with --api: the names are made through Cloudflare's API right after (req 206)",
+          d.cloudflare_first(args(), cat, run=run(0, seen), out=o.append) is True and len(seen) == 1 and seen[0][2:] == ["--domain", "example.org", "--api"]
           and seen[0][1].endswith("tools/cf_check.py") and os.path.isfile(seen[0][1]) and not o, str(seen) + str(o))
     seen, o = [], []
     line = ["run", "install", "--to-usb", "/dev/sdz", "--domain", "example.org", "--wifi", "Home Wifi", "--reach", "cloudflare", "--name=buy"]
@@ -631,7 +656,7 @@ else:
     seen = []
     check("the make-reachable step alone (./dash run reach.cloudflare-buy --env DOMAIN=…): the same look, with its domain",
           d.cloudflare_first(args(to_usb=None, domain=None, reach=None, name=None, ids=["reach.cloudflare-buy"], env=["DOMAIN=example.net"]), cat, run=run(0, seen), out=o.append) is True
-          and seen and seen[0][-1] == "example.net", str(seen))
+          and seen and seen[0][2:] == ["--domain", "example.net", "--api"], str(seen))
     seen = []
     check("the quick tunnel (--name trycf) has no domain of yours: nothing is looked at",
           d.cloudflare_first(args(name="trycf"), cat, run=run(1, seen), out=o.append) is True and not seen, str(seen))

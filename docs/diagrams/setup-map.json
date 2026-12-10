@@ -765,7 +765,7 @@
       "from": "you",
       "id": "e_cf_you",
       "kind": "plain",
-      "label": "account + tunnel → copy its token",
+      "label": "account + one API token",
       "lw": 5,
       "mo": -129,
       "role": "action",
@@ -778,7 +778,7 @@
       "from": "cftoken",
       "id": "e_cf_tok",
       "kind": "plain",
-      "label": "pasted into the install",
+      "label": "dash makes the tunnel; its token goes on the stick",
       "lw": 5,
       "mo": 91.7,
       "role": "info",
@@ -3043,7 +3043,7 @@
       "h": 80,
       "icon": "key",
       "id": "cftoken",
-      "label": "Tunnel token\n(from your Cloudflare account)",
+      "label": "API token\n(from your Cloudflare account)",
       "nodeType": "info",
       "showWhen": {
         "name": [
@@ -3294,7 +3294,7 @@
       "color": "red",
       "h": 262,
       "id": "cfwarn",
-      "label": "Free Cloudflare Tunnel = at a company\n• needs a Cloudflare account + a domain (€/yr)\n• the domain's nameservers move to Cloudflare:\n  its phonebook lives there from then on\n• Cloudflare ends the encryption: it can read\n  everything that passes\n• free plan: uploads max 100 MB; a request\n  is cut off after 125 s (error 524)\n• HTTPS only, no UDP: Jitsi's audio/video can't\n  go through the tunnel, only its web page\n• mostly video / big files: Cloudflare may limit\n  such a site (its terms)\n• a leaked token lets someone else run your\n  tunnel: refresh it on the tunnel's page",
+      "label": "Free Cloudflare Tunnel = at a company\n• needs a Cloudflare account + a domain (€/yr)\n• the domain's nameservers move to Cloudflare:\n  its phonebook lives there from then on\n• Cloudflare ends the encryption: it can read\n  everything that passes\n• free plan: uploads max 100 MB; a request\n  is cut off after 125 s (error 524)\n• HTTPS only, no UDP: Jitsi's audio/video can't\n  go through the tunnel, only its web page\n• mostly video / big files: Cloudflare may limit\n  such a site (its terms)\n• a leaked API token can change your names:\n  delete it on Cloudflare's API Tokens page",
       "nodeType": "info",
       "showWhen": {
         "name": [
@@ -13883,7 +13883,7 @@
       "title": "Open the fire wall again"
     },
     {
-      "caption": "First you buy a domain at a registrar (€/yr). Then, once by hand, you point it to Cloudflare's phonebook: make a free Cloudflare account, add the domain, and at the registrar replace its nameservers with Cloudflare's two. From then on Cloudflare's phonebook answers for your domain (the switch can take up to a day).",
+      "caption": "First you buy a domain at a registrar (€/yr). Then, once by hand, you point it to Cloudflare's phonebook: make a free Cloudflare account, add the domain, and at the registrar replace its nameservers with Cloudflare's two. From then on Cloudflare's phonebook answers for your domain (the switch can take up to a day). Bought at Cloudflare itself, a domain points there from the start.",
       "id": "cf0",
       "label": "domain",
       "play": [
@@ -13940,13 +13940,14 @@
       },
       "texts": {
         "domain": "yourdomain.org",
-        "token": "tunnel token"
+        "key": "tunnel token",
+        "token": "API token"
       },
       "title": "Buy a domain, point it to Cloudflare"
     },
     {
-      "caption": "On Cloudflare's Tunnels page (in your account) you make a tunnel. Cloudflare keeps it, with your domain, and hands you its token (eyJ…). Unlike a Tailscale key it is not used up, so you keep it in KeePass on your computer.",
-      "howto": "cf-tunnel-create",
+      "caption": "In your Cloudflare account you make ONE API token, for your domain only, with three permissions: Cloudflare Tunnel, DNS, and reading the domain. Cloudflare shows it once (cfut_…): you keep it in KeePass on your computer. That is the last click at Cloudflare: dash makes the rest with it.",
+      "howto": "cf-api-token",
       "id": "cf1",
       "label": "token",
       "play": [
@@ -13970,7 +13971,7 @@
         },
         {
           "at": "A",
-          "pop": "tunnel made ✓"
+          "pop": "API token made ✓"
         },
         {
           "open": "A"
@@ -14031,10 +14032,10 @@
           "first"
         ]
       },
-      "title": "Make a tunnel, keep its token"
+      "title": "Make one API token, keep it"
     },
     {
-      "caption": "dash asks for the token first (hidden: paste it from KeePass), then bakes the domain into the install (the web server is built for api., cloud., … of exactly that name) and builds SelfPrivacy. Once your server is up it gets the token, installs cloudflared and dials out to Cloudflare, four connections it keeps open. Nothing on your router opens.",
+      "caption": "You run ONE line. dash asks for the API token first (hidden: paste it from KeePass) and makes the clicks with it through Cloudflare's API, before the stick is written: a tunnel for your server, its five routes (api, cloud, git, matrix and meet, each to the server) and the five names, which Cloudflare's helper writes in its phonebook. The entries point to Cloudflare's relay, not to your server, so your home IP address never appears in public DNS. Then dash fetches the tunnel's own token. Something in the way (an earlier provider's record, an earlier server still connected) is changed only after your yes.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -14089,81 +14090,22 @@
         }
       },
       "id": "cf2",
-      "label": "install",
+      "label": "clicks",
       "play": [
-        {
-          "get": "light"
-        },
         {
           "from": "you",
           "get": "token"
         },
         {
-          "run": [
-            "e_cable",
-            "e_usb"
-          ]
+          "run": "e4cf"
         },
         {
-          "at": "server",
-          "hammer": 3
+          "dur": 1.2,
+          "pop": "API token ✓ — dash makes the clicks"
         },
-        {
-          "in": "server",
-          "put": "domain"
-        },
-        {
-          "copy": true,
-          "in": "server",
-          "put": "token"
-        },
-        {
-          "run": "e_cf_up"
-        },
-        {
-          "in": "relayCF",
-          "put": "token"
-        },
-        {
-          "pop": "tunnel connected ✓ (4 connections out)"
-        },
-        {
-          "wait": 0.4
-        }
-      ],
-      "show": [
-        "server",
-        "router",
-        "e_cable",
-        "e_usb",
-        "e_wifi",
-        "e_scable",
-        "relayCF",
-        "e_cf_up",
-        "inet",
-        "e_cf_run"
-      ],
-      "showWhen": {
-        "name": [
-          "buy"
-        ],
-        "reach": [
-          "cloudflare"
-        ],
-        "scenario": [
-          "first"
-        ]
-      },
-      "title": "Install, then the tunnel dials out"
-    },
-    {
-      "caption": "In the tunnel's settings you add the five names by hand (api, cloud, git, matrix and meet, each pointing to the server, with No TLS Verify). Cloudflare's helper then writes them in its phonebook by itself. The entries point to Cloudflare's relay, not to your server, so your home IP address never appears in public DNS.",
-      "id": "cf3",
-      "label": "names",
-      "play": [
         {
           "dur": 1.6,
-          "pop": "×5 names, by hand: api · cloud · git · matrix · meet"
+          "pop": "tunnel + 5 routes ✓ — api · cloud · git · matrix · meet"
         },
         {
           "get": "domain"
@@ -14194,8 +14136,12 @@
           "who": "yoshi"
         },
         {
+          "from": "relayCF",
+          "get": "key"
+        },
+        {
           "back": true,
-          "run": "e_cf_up"
+          "run": "e4cf"
         },
         {
           "wait": 0.4
@@ -14215,7 +14161,77 @@
           "first"
         ]
       },
-      "title": "Add the five names; Cloudflare writes them"
+      "title": "One line: dash makes the tunnel and the names"
+    },
+    {
+      "caption": "The same line goes on: it bakes the domain into the install (the web server is built for api., cloud., … of exactly that name), puts the tunnel's token on the stick (your API token stays on your computer) and builds SelfPrivacy. Once your server is up it starts cloudflared with that token and dials out to Cloudflare, four connections it keeps open: the five names reach it at once. Nothing on your router opens.",
+      "id": "cf3",
+      "label": "install",
+      "play": [
+        {
+          "get": "light"
+        },
+        {
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "at": "server",
+          "hammer": 3
+        },
+        {
+          "in": "server",
+          "put": "domain"
+        },
+        {
+          "copy": true,
+          "in": "server",
+          "put": "key"
+        },
+        {
+          "run": "e_cf_up"
+        },
+        {
+          "in": "relayCF",
+          "put": "key"
+        },
+        {
+          "pop": "tunnel connected ✓ (4 connections out)"
+        },
+        {
+          "back": true,
+          "run": "e_cf_up"
+        },
+        {
+          "wait": 0.4
+        }
+      ],
+      "show": [
+        "server",
+        "router",
+        "e_cable",
+        "e_usb",
+        "e_wifi",
+        "e_scable",
+        "relayCF",
+        "e_cf_up",
+        "inet",
+        "e_cf_run"
+      ],
+      "showWhen": {
+        "name": [
+          "buy"
+        ],
+        "reach": [
+          "cloudflare"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "The same line installs; the tunnel dials out"
     },
     {
       "caption": "You send your friend the link, for example in a chat message.",
@@ -14276,7 +14292,7 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook and connects to the nearest Cloudflare data center, which ends the encryption with Cloudflare's own certificate, so Cloudflare can read everything that passes. It sends the request through a connection your server keeps open; nothing on your router opens. Gaps today: after a reboot the tunnel is gone until you run its make-reachable command again (reach.cloudflare-buy); requests over 100 MB are refused.",
+      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook and connects to the nearest Cloudflare data center, which ends the encryption with Cloudflare's own certificate, so Cloudflare can read everything that passes. It sends the request through a connection your server keeps open; nothing on your router opens. The tunnel is a service of the server: after a restart it dials out again by itself. Gap today: requests over 100 MB are refused.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -14424,7 +14440,7 @@
       "visitors": true
     },
     {
-      "caption": "You install again. The token is still valid, and the tunnel, its five names and the phonebook records all stay in your Cloudflare account: the token comes out of KeePass on your computer.",
+      "caption": "You install again. Your domain stays in your Cloudflare account, and the API token comes out of KeePass on your computer (has it run out? Make a new one, as the first time: a minute).",
       "id": "cfr0",
       "label": "token",
       "play": [
@@ -14433,7 +14449,7 @@
           "foot": true
         },
         {
-          "pop": "same token, same tunnel, same names"
+          "pop": "same domain, same API token"
         },
         {
           "from": "you",
@@ -14472,12 +14488,13 @@
       ],
       "texts": {
         "domain": "yourdomain.org",
-        "token": "tunnel token"
+        "key": "tunnel token",
+        "token": "API token"
       },
-      "title": "The token, the tunnel and the names are still yours"
+      "title": "Your domain and the API token are still yours"
     },
     {
-      "caption": "The same command: dash asks for the token again and you paste the same one, so the server joins the same tunnel, the addresses stay the same and old links keep working. (A leaked token lets someone else run your tunnel: refresh it on the tunnel's page and give the server the new one: ./dash run reach.cloudflare-buy asks for it.)",
+      "caption": "The same command. dash makes a NEW tunnel through the API and points the five names at it; the old tunnel is deleted, so its token (on an old stick, a lost server) no longer works — if the old server is still switched on, dash asks first. The addresses stay the same and old links keep working; the stick carries the new tunnel token to the server.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -14535,6 +14552,29 @@
       "label": "install again",
       "play": [
         {
+          "from": "you",
+          "get": "token"
+        },
+        {
+          "run": "e4cf"
+        },
+        {
+          "dur": 1.2,
+          "pop": "API token ✓ — dash makes the clicks"
+        },
+        {
+          "dur": 1.6,
+          "pop": "a new tunnel, the same five names ✓"
+        },
+        {
+          "from": "relayCF",
+          "get": "key"
+        },
+        {
+          "back": true,
+          "run": "e4cf"
+        },
+        {
           "get": "light"
         },
         {
@@ -14554,17 +14594,17 @@
         {
           "copy": true,
           "in": "server",
-          "put": "token"
+          "put": "key"
         },
         {
           "run": "e_cf_up"
         },
         {
           "in": "relayCF",
-          "put": "token"
+          "put": "key"
         },
         {
-          "pop": "same tunnel ✓ — the same addresses"
+          "pop": "the same addresses ✓"
         },
         {
           "back": true,
@@ -14597,7 +14637,7 @@
           "reinstall"
         ]
       },
-      "title": "Install again, the same addresses"
+      "title": "Install again: a new tunnel, the same addresses"
     },
     {
       "archive": {
@@ -14609,7 +14649,7 @@
           "Dec 1 03:00"
         ]
       },
-      "caption": "Every night your server makes a stamped copy of its state, and your KeePass vault of that moment, with the tunnel token, goes in with it. It goes through the tunnel and Cloudflare over the internet into the vault of your SelfPrivacy backup device, which keeps the last three: the oldest goes into the fire.",
+      "caption": "Every night your server makes a stamped copy of its state, and your KeePass vault of that moment, with the API token, goes in with it. It goes through the tunnel and Cloudflare over the internet into the vault of your SelfPrivacy backup device, which keeps the last three: the oldest goes into the fire.",
       "id": "cfs0",
       "label": "backup",
       "play": [
@@ -14691,8 +14731,9 @@
       ],
       "texts": {
         "domain": "yourdomain.org",
+        "key": "tunnel token",
         "snap": "Dec 2 03:00",
-        "token": "tunnel token"
+        "token": "API token"
       },
       "title": "Back up to your backup device"
     },
@@ -14723,7 +14764,7 @@
       "title": "Your server is lost"
     },
     {
-      "caption": "You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault inside, come back the same way. The server is built up again, gets its state back and joins the same tunnel with the token out of that vault: the same addresses, nothing to change.",
+      "caption": "You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault inside, come back the same way. The server is built up again and gets its state back; the install line takes the API token from KeePass, makes a new tunnel with it and points the five names there: the same addresses, nothing to change.",
       "id": "cfs2",
       "label": "restore",
       "play": [
@@ -14766,22 +14807,50 @@
           "take": "token"
         },
         {
-          "copy": true,
-          "in": "server",
-          "put": "token"
+          "close": "vault"
         },
         {
-          "close": "vault"
+          "back": true,
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "run": "e4cf"
+        },
+        {
+          "dur": 1.6,
+          "pop": "API token ✓ — a new tunnel, the same five names"
+        },
+        {
+          "from": "relayCF",
+          "get": "key"
+        },
+        {
+          "back": true,
+          "run": "e4cf"
+        },
+        {
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "copy": true,
+          "in": "server",
+          "put": "key"
         },
         {
           "run": "e_cf_up"
         },
         {
           "in": "relayCF",
-          "put": "token"
+          "put": "key"
         },
         {
-          "pop": "same tunnel ✓ — the same addresses"
+          "pop": "the same addresses ✓"
         },
         {
           "back": true,
@@ -14803,7 +14872,7 @@
           "restore"
         ]
       },
-      "title": "Restore from the backup, the same tunnel"
+      "title": "Restore from the backup: a new tunnel, the same addresses"
     },
     {
       "caption": "Nothing to make beforehand: no account, no domain, no key. The install command names Cloudflare's free quick tunnel (--reach cloudflare --name trycf) and builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name doesn't exist yet.",

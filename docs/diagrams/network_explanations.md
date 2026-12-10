@@ -110,22 +110,24 @@ The domain costs money every year; Cloudflare itself is free. Diagram:
    plan). Cloudflare shows two nameservers (`….ns.cloudflare.com`). On the registrar's website, replace the
    registrar's nameservers with those two (if DNSSEC is switched on there, switch it off first). From then on
    Cloudflare's phonebook answers for your domain. The switch can take up to a day.
-3. **Make a tunnel and copy its token:** on Cloudflare's Tunnels page (Zero Trust ▸ Networks ▸ Tunnels ▸ Create a
-   tunnel ▸ Cloudflared), give it a name. Cloudflare shows an install command with a long token (`eyJ…`) in it:
-   copy just the token. Unlike a Tailscale key it is not used up, so keep it in your password manager.
-4. **The installer bakes the domain in first.** At the start you choose Cloudflare ▸ custom domain and type the
-   domain. The server's web server is built for `api.`, `cloud.`, … of exactly that name, so changing it later means
-   reinstalling. Then the installer installs SelfPrivacy (NixOS).
-5. **At the end, the installer asks you to paste the token** on your computer and sends it over the cable to the
-   new server. It installs `cloudflared` there and runs `cloudflared tunnel run --token …`. This connector dials
-   *out* to Cloudflare (four connections to at least two Cloudflare data centers) and keeps them open, so the
-   router's gates stay shut.
-6. **Add the five names to the tunnel, by hand.** In the tunnel's settings, add a public hostname (newer dashboards
-   call it a *published application*) for each of `api`, `cloud`, `git`, `matrix` and `meet`. Point each one to
-   `https://localhost:443` and switch on *TLS ▸ No TLS Verify*. The installer prints the list.
-7. **Cloudflare writes the names in its phonebook by itself:** each hostname you add becomes a record pointing to
-   your tunnel. The phonebook answers with **Cloudflare's relay addresses**, not your server's, so your home IP
-   address never appears in public DNS.
+3. **Make one API token and keep it:** in your Cloudflare account, *My Profile ▸ API Tokens ▸ Create token ▸ Start
+   from scratch*: an Account policy with *Cloudflare Tunnel · Edit* and a Zone policy for your domain only with *DNS ·
+   Edit* and *Zone · Read*. Cloudflare shows it once (`cfut_…`): keep it in your password manager. It is the last
+   thing you do at Cloudflare's website.
+4. **One line does the rest** (`./dash run install --to-usb … --domain … --reach cloudflare --name buy`). It asks
+   the API token (hidden), and before the stick is written it makes, through Cloudflare's API, what you would
+   otherwise click: a tunnel for the server, its five routes (`api`, `cloud`, `git`, `matrix` and `meet`, each to
+   `https://localhost:443` with certificate verification off — the server's certificate is its own) and the five
+   names. Cloudflare's phonebook answers them with **Cloudflare's relay addresses**, not your server's, so your home
+   IP address never appears in public DNS. Then dash fetches the tunnel's own token (`eyJ…`).
+5. **The installer bakes the domain in.** The server's web server is built for `api.`, `cloud.`, … of exactly that
+   name, so changing it later means reinstalling. The stick carries the tunnel token (never the API token) to the
+   new server, which starts `cloudflared` with it as a service of its own. This connector dials *out* to Cloudflare
+   (four connections to at least two Cloudflare data centers) and keeps them open, so the router's gates stay shut;
+   after a restart it dials out again by itself.
+6. **Every install makes a new tunnel** for the same five names: the addresses stay, and an old stick's tunnel
+   token stops working. If an earlier server is still connected, or something of an earlier provider stands in the
+   way of a name, dash asks before it changes that.
 
 ### When a friend opens the link
 Your friend's phone asks the phonebook and gets a Cloudflare address. It connects to the nearest Cloudflare data
@@ -138,21 +140,24 @@ Nothing on your router is opened. Cloudflare's free plan refuses any single requ
 let it limit sites that mostly serve video or other large files.
 
 ### Reboot, new home IP, reinstall, expiry
-- **Reboot or a new home IP:** the tunnel belongs to the token, not to your address, and the phonebook points to
-  Cloudflare, so nothing in the phonebook changes. The connector simply dials out again.
-  - **Gap in this project today:** as with Tailscale, the installer writes the `cloudflared` service to `/run`,
-    which is cleared on reboot (`install_service` in `tools/add-cloudflare.sh`). After a reboot the site stays
-    offline until you run the finish step again and paste the same token.
-- **Reinstall:** the token is still valid. The tunnel, its five names and the phonebook records all stay in your
-  Cloudflare account. Paste the same token at the end: the addresses stay the same and old links keep working.
-- **A leaked token** lets someone else run your tunnel and serve pages under your names. Refresh the token on the
-  tunnel's page (the old one can then no longer connect) and run the finish step with the new one.
+- **Reboot or a new home IP:** the tunnel belongs to its token, not to your address, and the phonebook points to
+  Cloudflare, so nothing in the phonebook changes. The connector is a service of the server's own system: after a
+  restart it dials out again by itself.
+- **Reinstall:** the same line with the same API token (from your password manager; if it has run out, make a new
+  one: a minute). dash makes a new tunnel, points the same five names at it and deletes the old one: the addresses
+  stay the same and old links keep working, while the old tunnel's token (on an old stick, a lost server) no longer
+  connects.
+- **A leaked API token** lets someone change your domain's names and tunnels: delete it on Cloudflare's API Tokens
+  page and make a new one. A leaked tunnel token lets someone else run your tunnel: install again (a new tunnel,
+  the old one deleted), or refresh its token on the tunnel's page.
 - **Expiry:** renew the domain every year at the registrar, or it lapses and someone else can buy it. Cloudflare
   renews its certificate by itself.
 
 Sources: Cloudflare docs: [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/),
 [Tunnel configuration](https://developers.cloudflare.com/tunnel/configuration/) (four connections),
 [Tunnel tokens](https://developers.cloudflare.com/tunnel/reference/tunnel-tokens/),
+[Create an API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/),
+[Create a tunnel (API)](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/),
 [Tunnel DNS records](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/dns/),
 [Change your nameservers](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/),
 [Universal SSL](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/),

@@ -273,5 +273,120 @@
       "imageKind": "schematic",
       "notes": "Once, for the server's backups (req 205). Make no bucket and no other key by hand: dash makes the server's bucket (private, named sp-<your domain>-…) and a key for that bucket only, with this master key, which never leaves your computer. dash saves the master key in your KeePass database (entries \"Backblaze keyID\" and \"Backblaze applicationKey\") once Backblaze accepts it. A new master key makes the old one invalid: if you generate one again, delete those two entries — dash then asks for the new key and saves it."
     }
+  ],
+  "cf-api-token": [
+    {
+      "v": 1,
+      "checked": "2026-12-10",
+      "site": "Cloudflare",
+      "title": "Make one Cloudflare API token for your domain",
+      "source": "https://developers.cloudflare.com/fundamentals/api/get-started/create-token/",
+      "expect": [
+        "go to **My Profile** > **API Tokens** for user tokens",
+        "Select **Create token**.",
+        "select **Start from scratch**",
+        "select **Start with an Account policy**, **Start with a Zone policy**",
+        "Under **Token expiration**",
+        "Select **Continue to summary**.",
+        "Select **Create token** to generate the token's secret.",
+        "The token is only shown once. User API tokens start with `cfut_`."
+      ],
+      "also": [
+        {
+          "source": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/",
+          "expect": [
+            "| Account | Cloudflare Tunnel | Edit |",
+            "| Zone | DNS | Edit |"
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "say": "Log in at dash.cloudflare.com — the account your domain is in",
+          "href": "https://dash.cloudflare.com/login"
+        },
+        {
+          "say": "Go to My Profile › API Tokens › Create token",
+          "href": "https://dash.cloudflare.com/profile/api-tokens",
+          "menu": [
+            "My Profile",
+            "API Tokens"
+          ],
+          "act": [
+            {
+              "open": "https://dash.cloudflare.com/profile/api-tokens"
+            },
+            {
+              "click": "Create token"
+            }
+          ]
+        },
+        {
+          "say": "Token name: selfprivacy › Start from scratch",
+          "act": [
+            {
+              "type": "selfprivacy",
+              "field": "Token name"
+            },
+            {
+              "click": "Start from scratch"
+            }
+          ]
+        },
+        {
+          "say": "Start with an Account policy › Include: your account › permission Cloudflare Tunnel: Edit",
+          "act": [
+            {
+              "click": "Start with an Account policy"
+            },
+            {
+              "type": "Cloudflare Tunnel · Edit",
+              "field": "Permissions",
+              "say": "Account policy — Include: your account — Cloudflare Tunnel · Edit"
+            }
+          ]
+        },
+        {
+          "say": "A Zone policy too › Include: your domain (only that one) › permissions DNS: Edit and Zone: Read",
+          "act": [
+            {
+              "click": "Start with a Zone policy"
+            },
+            {
+              "type": "DNS · Edit   Zone · Read",
+              "field": "Permissions",
+              "say": "Zone policy — Include: your domain — DNS · Edit and Zone · Read"
+            }
+          ]
+        },
+        {
+          "say": "Token expiration: as you like (dash uses it only while it installs; a new one takes a minute) › Continue to summary › Create token",
+          "act": [
+            {
+              "click": "Continue to summary"
+            },
+            {
+              "click": "Create token"
+            }
+          ]
+        },
+        {
+          "say": "Copy the token (cfut_…) into KeePass now, as the password of an entry titled Cloudflare API token: it is shown only once. dash asks for it; with it, dash makes the tunnel, its routes and the five names",
+          "act": [
+            {
+              "point": "cfut_",
+              "secret": true,
+              "before": "",
+              "tail": "••••••••••••••••••••",
+              "label": "↑ your API token: copy it now",
+              "say": "copy the whole token — it starts with  cfut_"
+            }
+          ]
+        }
+      ],
+      "image": "docs/howto/cf-api-token/cf-api-token.v1.2026-12-10.gif",
+      "imageKind": "schematic",
+      "notes": "req 206: this token replaces the tunnel, its routes and its token made by hand (cf-tunnel-create): dash makes those through Cloudflare's API. Cloudflare's tunnel-API page lists Cloudflare Tunnel · Edit and DNS · Edit; Zone · Read is for dash to find the domain by its name (its example already knows the zone's ID). The page names the policies' start buttons, not the one that adds the second policy, so row 5 says only 'a Zone policy too'. An Account API token (cfat_, Manage account › Account API tokens) with the same permissions works the same."
+    }
   ]
 }

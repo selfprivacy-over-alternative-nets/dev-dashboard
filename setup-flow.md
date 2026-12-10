@@ -79,7 +79,7 @@ back-navigation past A8.
 | 2 | box LAN IP | **[192.168.x.x]** from `hostname -I` on its console |
 | 3 / 4 / 4b | confirm booted · verify internet · auto-detect public IPv6 | — |
 | 5-7 | **only if the method needs DNS** (router / plain): read IPs → add 5 A-records → **[added? y/N]** then verify they resolve | **[y/N]** |
-| 8 | apply public access over SSH (nothing typed on the box) | method secret: tailscale **[auth key]** · cloudflare-named **[tunnel token]** · ngrok **[token]** · pinggy **[token?]** |
+| 8 | apply public access over SSH (nothing typed on the box) | the method's own (tailscale **[auth key]** · cloudflare-named **[API token → dash makes the tunnel token, req 206]** · ngrok **[token]** · pinggy **[token?]**) |
 
 Tunnel/funnel/ipv6 methods **skip 5-7** entirely — the provider supplies the public name, so there are
 no A-records to add.

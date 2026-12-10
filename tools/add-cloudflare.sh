@@ -431,6 +431,7 @@ case "$METHOD" in
       # the tunnel once in the Cloudflare Zero Trust dashboard (on your laptop) and paste its connector
       # TOKEN here; we install cloudflared on the box and run it with that token, all over SSH.
       if [ -z "$CF_TUNNEL_TOKEN" ] && [ "$INTERACTIVE" = 1 ]; then   # asked hidden (req 192), re-asked until given (req 142)
+        msg "${GR}(run through dash, this step makes the tunnel, its routes and its token itself, with ONE Cloudflare API token: req 206)${X}"
         while :; do CF_TUNNEL_TOKEN=$(ask_secret "Cloudflare tunnel token (dash.cloudflare.com ▸ Networking ▸ Tunnels ▸ Create a tunnel ▸ the install command's eyJ… part; hidden): ")
           [ -n "$CF_TUNNEL_TOKEN" ] && break; msg "${Y}  this can't be empty — paste the token (Ctrl-C aborts)${X}"; done
       fi

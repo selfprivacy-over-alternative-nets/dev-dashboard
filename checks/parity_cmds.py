@@ -50,6 +50,8 @@ with sync_playwright() as p:
     for s in cat["setups"]:
         for nm in ("buy", "trycf"):
             for sc, ins_lbl, friend_lbl in (("first", "install", "friend"), ("reinstall", "install again", None)):
+                if nm == "buy" and sc == "first":
+                    ins_lbl = "clicks"   # req 206: the line is run at step 2 — it makes the tunnel and names through the API, then installs (step 3)
                 st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "cloudflare", "name": nm, "scenario": sc})
                 steps = [x for x in d["steps"] if G.when_ok(x.get("showWhen"), st)]
                 view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=cloudflare;name={nm};scenario={sc}"

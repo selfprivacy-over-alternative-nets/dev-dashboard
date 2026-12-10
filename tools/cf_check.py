@@ -51,6 +51,7 @@ OVERVIEW = "https://dash.cloudflare.com/?to=/:account/:zone"
 PENDING = "Pending Nameserver Update"
 EDGE_NAME = "cloudflare.com"     # any address of Cloudflare's edge hands out the certificate of any domain active there
 SERVICE = "https://localhost:443"
+API_NEXT = "dash makes it through Cloudflare's API right after this look"   # req 206 (--api)
 
 
 def https_get(ip, host, path="/", timeout=10):
@@ -192,15 +193,24 @@ def route_help(domain, labels, zone=None):
             "   (Cloudflare then writes the name's record in its DNS by itself.)"]
 
 
-def judge(f, server=False, routes="absent", tunnel=None, now=None):
+def judge(f, server=False, routes="absent", tunnel=None, now=None, api=False):
     """The facts → [{"level": ok|bad|wait|note, "text", "fix": [lines], "part"}], in the order a person puts things right: the
     registrar first (parts registered · nameservers · dnssec · world: tools/registrar_check.py decides those, req 197), then
     Cloudflare (part cloudflare). `routes`: "absent" = not looked at; None = the tunnel's log holds none; else
-    routes_from_log()'s result. `server`: a server is connected to the tunnel (after the install)."""
+    routes_from_log()'s result. `server`: a server is connected to the tunnel (after the install). `api` (req 206): dash makes the
+    tunnel, its routes and the names' records through Cloudflare's API right after this look — what that puts right (a name
+    without its record, a record in the way, a record "DNS only") is a note then, not a point for you."""
     out = []
 
     def add(level, text, *fix):
         out.append({"level": level, "text": text, "fix": list(fix), "part": "cloudflare"})
+
+    def by_api(text, *fix, then=API_NEXT):
+        """A point the API puts right: a note under `api`, else a point to put right by hand."""
+        if api:
+            add("note", f"{text} — {then}")
+        else:
+            add("bad", text, *fix)
 
     dom, zone = f["domain"].rstrip("."), f["zone"].rstrip(".")
     names = f.get("names") or {}
@@ -238,10 +248,10 @@ def judge(f, server=False, routes="absent", tunnel=None, now=None):
         add("ok", f"Cloudflare: {', '.join(proxied)} — proxied")
     if plain:
         where = "; ".join(f"{n} → {', '.join(names[n].get('addrs') or [names[n].get('target', '?').rstrip('.')])}" for n in plain)
-        add("bad", f"Cloudflare: a record that is not the tunnel's is in the way — {where} (left from an earlier provider?)",
-            f"Delete those records:  {RECORDS}", *route_help(dom, plain, zone))
+        by_api(f"Cloudflare: a record that is not the tunnel's is in the way — {where} (left from an earlier provider?)",
+               f"Delete those records:  {RECORDS}", *route_help(dom, plain, zone), then="dash replaces it through Cloudflare's API once you say yes")
     if missing:
-        add("bad", f"Cloudflare: no route yet for {', '.join(missing)}", *route_help(dom, missing, zone))
+        by_api(f"Cloudflare: no route yet for {', '.join(missing)}", *route_help(dom, missing, zone))
     if raw:
         ids = sorted({names[n]["tunnel"] for n in raw})
         if tunnel and any(i != tunnel for i in ids):
@@ -264,20 +274,20 @@ def judge(f, server=False, routes="absent", tunnel=None, now=None):
                 "   (Cloudflare allows that only now and then).",
                 "Nothing to change in the DNS records. " + txt)
         elif f.get("edge_cert"):
-            add("bad", f"Cloudflare: {said} are set to \"DNS only\" — Cloudflare gives out the tunnel's own name instead of its "
+            by_api(f"Cloudflare: {said} are set to \"DNS only\" — Cloudflare gives out the tunnel's own name instead of its "
                        "addresses, and that name leads nowhere",
                 f"Switch {'each of them' if len(raw) > 1 else 'it'} to Proxied:  {RECORDS}",
                 "   the record ▸ Edit ▸ Proxy status: Proxied ▸ Save",
-                "   " + txt.replace("(A TXT", "(Only these. A TXT"))
+                "   " + txt.replace("(A TXT", "(Only these. A TXT"), then="dash sets them to Proxied through Cloudflare's API right after this look")
         else:
-            add("bad", f"Cloudflare: for {said} it answers with the tunnel's own name, not with its addresses — Cloudflare is "
+            by_api(f"Cloudflare: for {said} it answers with the tunnel's own name, not with its addresses — Cloudflare is "
                        f"not proxying {zone}",
                 f"Look at the domain's Overview page:  {OVERVIEW}",
                 f"   it says \"{PENDING}\" → Cloudflare has not activated the domain yet: the button there checks the",
                 "     nameservers now (or wait: at most a day, Cloudflare sends an email when it is done) — nothing to change",
                 f"   it says Active → the records are \"DNS only\": switch {said} to Proxied —  {RECORDS}",
                 "     the record ▸ Edit ▸ Proxy status: Proxied ▸ Save",
-                "   " + txt)
+                "   " + txt, then="dash asks Cloudflare's API right after this look: it says which, and sets the records to Proxied")
     if not names and reg_ok:
         add("bad", f"Cloudflare's nameservers gave no answer about the names of {dom}")
     # 5. the way in, over HTTPS at Cloudflare
@@ -296,7 +306,7 @@ def judge(f, server=False, routes="absent", tunnel=None, now=None):
         add("note", "the way in: Cloudflare refused this look's own question — " + "; ".join(f"{n}.{dom} → error {h['code']}" for n, h in refused.items())
                     + " (a firewall or rate rule of the domain at Cloudflare; the route itself is not seen through it)")
     if other_err:
-        add("bad", "Cloudflare answers with an error of its own: " + "; ".join(f"{n}.{dom} → error {h['code']}" for n, h in other_err.items()),
+        by_api("Cloudflare answers with an error of its own: " + "; ".join(f"{n}.{dom} → error {h['code']}" for n, h in other_err.items()),
             f"The record of that name does not lead to your tunnel. Delete it ({RECORDS}) and add the name's route again:", *route_help(dom, sorted(other_err), zone))
     if not server:
         if no_server:
@@ -356,7 +366,7 @@ def verdict(findings):
     return 1 if "bad" in levels else 2 if "wait" in levels else 0
 
 
-def render(findings, domain, server=False, color=False, out=None):
+def render(findings, domain, server=False, color=False, out=None, api=False):
     """Two parts, each under its own heading: your registrar (tools/registrar_check.py shows it), then Cloudflare."""
     out = out or sys.stdout
     c = {"ok": "\033[32m", "bad": "\033[1;31m", "wait": "\033[33m", "note": "\033[90m", "b": "\033[1;36m", "0": "\033[0m"} if color else {}
@@ -382,6 +392,8 @@ def render(findings, domain, server=False, color=False, out=None):
               f"{'s' if n_reg != 1 else ''} at your registrar, above.", file=out)
     elif v == 2:
         print(f"   {c.get('wait', '')}everything is set right; it has not reached everywhere yet.{c.get('0', '')}", file=out)
+    elif api and any(x["level"] == "note" and "Cloudflare's API" in x["text"] for x in mine):
+        print(f"   {c.get('ok', '')}nothing to put right by hand — the rest is dash's, through Cloudflare's API, next.{c.get('0', '')}", file=out)
     else:
         print(f"   {c.get('ok', '')}everything is in place"
               + (" — the server answers from the internet." if server else " — the server can be installed.") + c.get("0", ""), file=out)
@@ -395,6 +407,7 @@ def main(argv=None):
     ap.add_argument("--server", action="store_true", help="a server is connected to the tunnel (after the install)")
     ap.add_argument("--config", metavar="FILE|-", help="the server's cloudflared log lines: the routes Cloudflare sent the tunnel")
     ap.add_argument("--token-env", metavar="NAME", help="the NAME of the environment variable that holds the tunnel token")
+    ap.add_argument("--api", action="store_true", help="req 206: dash makes the routes and records through Cloudflare's API right after this look")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     names = [n for n in a.names.split(",") if n]
@@ -405,7 +418,7 @@ def main(argv=None):
     color = os.environ.get("SP_COLOR") == "1" or (os.environ.get("SP_COLOR") != "0" and not os.environ.get("NO_COLOR") and sys.stdout.isatty())
     try:
         facts = gather(a.domain, names, server=a.server)
-        findings = judge(facts, server=a.server, routes=routes, tunnel=tunnel)
+        findings = judge(facts, server=a.server, routes=routes, tunnel=tunnel, api=a.api)
     except Exception as e:      # CannotCheck, and any fault of this look itself: neither says anything about the settings
         why = str(e) if isinstance(e, CannotCheck) else f"the look itself broke off ({type(e).__name__}: {e})"
         if a.json:
@@ -417,7 +430,7 @@ def main(argv=None):
     if a.json:
         print(json.dumps({"facts": facts, "findings": findings, "verdict": verdict(findings)}, indent=1))
         return verdict(findings)
-    return render(findings, a.domain.rstrip("."), server=a.server, color=color)
+    return render(findings, a.domain.rstrip("."), server=a.server, color=color, api=a.api)
 
 
 if __name__ == "__main__":

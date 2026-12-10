@@ -882,7 +882,8 @@
    `cf_tunnel_token` (base64 of a JSON object with the account, the tunnel and its secret — `a`, `t`, `s`; the whole install command
    Cloudflare shows is cut down to its `eyJ…` word; a JWT with dots, a cut-off paste and other JSON are refused). Its content is never
    printed: `a` is the Cloudflare account's ID. The catalog's command and template no longer carry the token (`tools/add-cloudflare.sh`
-   reads `CF_TUNNEL_TOKEN` from its environment, and asks it hidden when run by hand).
+   reads `CF_TUNNEL_TOKEN` from its environment, and asks it hidden when run by hand). *(Changed by req 206: what is asked is ONE
+   Cloudflare API token, `CF_API_TOKEN`, checked by `cf_apitoken`; dash makes the tunnel and fetches its token through the API.)*
    **`--reach R [--name N]` on a USB-stick install** (`./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach
    cloudflare --name buy`): the route's secrets are asked right after the drive is confirmed — before the stick is written — and once the
    install passed and the chain reported the server's address (`[dash-found] IP=…`, the one host that accepts this install's key, on its
@@ -899,7 +900,8 @@
    into the install (a server built for another name fails: *the domain did not reach the install*) — and accepts its API token. Right after
    an install nothing public exists yet: proving the way in from the internet is the route's make-reachable step (req 130's `prove_public`).
    It was the public check before, which could not pass before any route existed.
-   **Which secrets a setup needs** (Cloudflare + a bought domain, USB, cable into your router): only the tunnel token. The domain is on the
+   **Which secrets a setup needs** (Cloudflare + a bought domain, USB, cable into your router): only the tunnel token *(req 206: only
+   a Cloudflare API token — the tunnel token is made from it)*. The domain is on the
    line (not secret); the SSH key is made fresh (req 190); the server makes its own API token and its own self-signed certificate
    (Cloudflare reaches it with *No TLS Verify*), so no certificate or DNS-API credential is needed; the Cloudflare account is used in the
    browser (FR162), never by dash. A server on wifi would also need the wifi password — the USB chain does not ask it yet (see below) *(req 193: asked, or read from KeePass)*.
@@ -1246,7 +1248,10 @@
      the line that installs without the route, written out, and the line that makes the server reachable later.
      Exit 2 and 3 let the run go on, with a note. `SP_CF_CHECK=0` in front of the line skips the look.
      *Changed by this: the routes are wanted BEFORE the install* (the setup-map story still shows them after it, as step cf3 —
-     with them in place the server answers from the internet the moment its tunnel connects).
+     with them in place the server answers from the internet the moment its tunnel connects). *(Changed by req 206: on a line that
+     sets Cloudflare up through its API (`api_setup`), dash makes the look with `--api`: what dash makes next — no route, a name
+     still "DNS only", a record of an earlier provider in the way, another Cloudflare answer — is a note, not a stop; what only you
+     can put right (the registrar, DNSSEC, a Pending domain) still stops the run.)*
    - **After the install, the same look instead of a blind wait.** `tools/add-cloudflare.sh` (named tunnel), once the server's
      tunnel is connected, reads the routes from the server (`tools/cf_lib.sh`: the newest "Updated to new configuration" line of
      this run of the tunnel's service; when the server's log no longer reaches back to that service's start, the routes are left
@@ -1689,6 +1694,79 @@
    with autobackup off; the first server's key pruned; a file the first server backed up restored on the second). **NOT verified:** a
    run against a real Backblaze account (none yet; only `b2_api.py look` was run against Backblaze), the app's restore screen (the
    VM test restores through the API the app calls), and a real install with the new image (the backend must be on the public `main`).
+206. **The Cloudflare route with ONE thing from you at Cloudflare — an API token: the install line makes the tunnel, its routes and the five names itself.**
+   - **Asked 2026-12-10**, step 5 of the user's answers (`selfprivacy-private/feedback/answers1.md`): "Let the install line do the
+     Cloudflare clicks, with an API token." Until then a new user made the tunnel on Cloudflare's Tunnels page, added its five
+     routes (*Routes ▸ Add route ▸ Published application*, ten fields and a TLS switch each) and pasted the tunnel's `eyJ…` token
+     into dash (reqs 192, 196).
+   - **What stays by hand:** the Cloudflare account; the domain at Cloudflare (bought there, or added there with its nameservers set
+     at the registrar — req 196/197 look at that); and, once, ONE **API token** — dash.cloudflare.com/profile/api-tokens ▸ *Create
+     token* ▸ *Start from scratch* (name *selfprivacy*), an Account policy with *Cloudflare Tunnel · Edit* and a Zone policy for
+     your one domain with *DNS · Edit* and *Zone · Read*. It starts with `cfut_` (an account token, `cfat_`, made under *Manage
+     account ▸ Account API tokens*, works too; older tokens are 40 characters without a prefix) and is kept in KeePass, entry
+     *Cloudflare API token*. The how-to says so: `cf-api-token` v1 (new, checked 2026-12-10 against Cloudflare's docs, a schematic
+     of 12 frames); `cf-tunnel-create` stays in the manifest as the old version of the step.
+   - **The line is the same:** `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy`
+     (and the step alone, `./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env
+     DOMAIN=<YOUR_DOMAIN>`). What dash asks is the API token (the catalog's `asks`: `CF_API_TOKEN`, check `cf_apitoken`, `"stick":
+     false`, KeePass title *Cloudflare API token*). A tunnel token pasted there is refused with "dash makes the tunnel and its token
+     itself now"; a Global API Key (`cfk_…`, or 37–45 hex characters) and an Origin CA key (`v1.0-…`) are refused by name; two
+     tokens in one paste, or none whole, are refused. `cfut_` / `cfat_` / `cfk_` words are redacted from every record, log and
+     recorded command, like `eyJ…`.
+   - **Before the stick is written**, after the checkouts (req 195) and the look at the registrar and Cloudflare's public DNS (req
+     196, now with `--api`: what dash is about to make is a note there, not a ✗), dash (`cloudflare_setup`, through
+     `route_api_setup`) runs the entry's `api_setup` tool, `tools/cf_api.py setup --domain <YOUR_DOMAIN> --fresh`, with the token in
+     its environment only:
+     1. *the token:* accepted (else ✗: mistyped, cut off, run out, deleted), active; *the domain:* among the zones the token may see
+        (else ✗ with the token page), the zone is exactly the domain (a name inside a bigger zone is refused: its names would be two
+        levels down), active at Cloudflare (Pending ✗ with its nameservers and the Overview page; paused ✗). The token may read the
+        records and the tunnels (else ✗ naming the permission). Any ✗ here: nothing is changed.
+     2. *one question*, only where something would be lost: a server connected right now to a tunnel that has to go (it would lose
+        its way in), a tunnel dash did not make (made by hand) to be deleted, a record of an earlier provider in a name's way. All of
+        it is listed and asked ONCE (`SP_CF_REPLACE_OLD=yes|no` where there is no terminal; no terminal and no answer = no). No = ✗,
+        nothing changed.
+     3. *a NEW tunnel* on every install, named `selfprivacy-<your domain>-<date>-<time>` and managed by Cloudflare (`config_src`
+        cloudflare): an earlier install's tunnel token stops working, as an install makes a fresh SSH key (req 190). On the step
+        alone the tunnel the names point at is kept, so the server's token stays good.
+     4. *its five routes:* api cloud git matrix meet `.<domain>` → `https://localhost:443`, certificate verification off (the
+        server's certificate is its own), then `http_status:404`; routes the tunnel has for other names are kept; nothing is
+        written when they are right already. (The check stays off on purpose: with it on, the tunnel would stop when the
+        server's self-signed certificate runs out after 397 days, and the server does not make a new one yet — that comes
+        first; then the API can set *Origin Server Name* and *CA Pool* on these same routes.)
+     5. *the five names:* `CNAME <name> → <tunnel id>.cfargotunnel.com`, Proxied, with the comment *SelfPrivacy server: made by dash
+        (req 206)* — a record of another tunnel changed in place, a record in the way deleted (after the yes).
+     6. *earlier tunnels:* an earlier install's tunnel is deleted; one that also routes names that are not the server's only loses
+        the server's names. A tunnel with a server still connected first gets a new secret (its server can no longer reconnect),
+        then its connections are dropped, then it is deleted.
+     Then `cf_api.py token` fetches the token of the tunnel all five names point at; it takes the API token's place in the run's
+     environment (`CF_TUNNEL_TOKEN`) and the stick carries it to the server as before (req 193). **The API token never leaves this
+     computer** and is never on the stick. Then the look of req 196 once more, on the new tunnel (up to four looks, 10, 20 and 30 s
+     apart, while Cloudflare publishes). Exit 1 from the setup stops the run with "(set up first: <stick> not written, no disk erased)" and the
+     same line to run again; exit 3 (the API not reached) stops it as well — the server would have no tunnel.
+   - **On the server, nothing new:** `tools/add-cloudflare.sh` gets the tunnel token from the stick (or over SSH on the step alone)
+     and keeps every check of req 196 after the tunnel connects (the routes it was sent, the way in). Run by hand without dash it
+     still asks a tunnel token, and says that dash makes it with an API token.
+   - **The story** (setup-map, Cloudflare ▸ bought domain): cf1 *Make one API token, keep it* (the how-to `cf-api-token`), cf2 *One
+     line: dash makes the tunnel and the names* (it carries the command), cf3 *The same line installs; the tunnel dials out*;
+     reinstall and restore make a new tunnel and keep the addresses. The item the user keeps is labelled *API token*, the one on the
+     server *tunnel token*. cf5's gap "after a reboot the tunnel is gone" was out of date (the tunnel is a service of the server
+     since req 193) and is gone.
+   - *Changed by this:* req 192 (the asked secret), req 196 (`--api`: notes for what dash makes; the routes now come before the
+     install), FR162's `cf-tunnel-create` (superseded by `cf-api-token`).
+   Code: `tools/cf_api.py` (new: `look` / `setup` / `token`), `dash` (`cf_apitoken`, `cloudflare_setup`, `route_api_setup`,
+   `CF_API_TOKEN` in `SECRET_ENV`, the `cfut_`/`cfat_`/`cfk_` redaction, `api_makes` on the stick), `catalog.json`
+   (`reach.cloudflare-buy`: `asks`, `api_setup`, `api_makes`), `tools/cf_check.py` (`--api`), `tools/add-cloudflare.sh` (one line),
+   `docs/howto/howto.json` + picture, `checks/fr145_cloudflare_steps_apply.py`, `checks/ui_howto.py`, `checks/howto_check.py` (a
+   profile page has no account in its address). Tests, without the internet, a Cloudflare account or a server: `python3
+   tools/test_cf_api.py ./dash` (a stand-in Cloudflare API: a new account set up; a hand-made tunnel with a server connected —
+   no / yes; another name's route kept; an earlier provider's record — no / yes; a reinstall with the old server off and on; the
+   step alone; the token kinds; Pending, not visible, inside a bigger zone; the command line; and dash's own `cloudflare_setup`
+   against it), `python3 tools/test_cf_check.py ./dash` (`--api`), `python3 tools/test_install_args.py ./dash` (the ask, the shapes,
+   a whole run: the setup once before anything, the chain gets the tunnel token and never the API token, a failing setup stops
+   it), `python3 tools/test_app_at_end.py ./dash`, `python3 tools/test_ts_check.py ./dash`, `bash tools/test_cf_reach.sh`.
+   **NOT verified:** anything against Cloudflare's real API — no API token was made or used for this requirement; the stand-in's
+   answers are written after Cloudflare's OpenAPI schema and docs (read 2026-12-10), not recorded. The first real run is the
+   user's next install (req 159): its hand-made tunnel is then replaced by a new one, after a yes.
 
 208. **What a USB install line prints, tidied: the busy stick's "close it" line red, the placeholder name not looked up, the
    installer image built as ONE progress bar, both commands named, no ZFS warning.**

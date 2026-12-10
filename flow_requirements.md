@@ -2185,6 +2185,28 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   link now names `backup=own`. The rest of the suite unchanged; `overlap_scan.py`: 1382 toggle states, no overlap. Looked at: the
   Tailscale and Direct IPv6 restore views with Backblaze (editor, step 0, whole and zoomed; step 2, the copy out of the vault and its
   caption) and the static SVG; your own device's view is the picture it was.
+- **FR168. The Cloudflare story's by-hand step is ONE API token; dash's line makes the tunnel, its routes and the names.** (User,
+  2026-12-10: *Let the install line do the Cloudflare clicks, with an API token.* — requirements.md req 206.) The bought-domain story
+  (`reach=cloudflare;name=buy`), written by `checks/fr145_cloudflare_steps_apply.py`, step ids unchanged: **cf1** *Make one API token,
+  keep it* names the how-to **`cf-api-token`** (FR162; v1 checked 2026-12-10 against Cloudflare's *Create API token* page and the
+  tunnel-API page's permission table): 1. Log in at dash.cloudflare.com · 2. My Profile › API Tokens › Create token (the link
+  `https://dash.cloudflare.com/profile/api-tokens` — a profile page, no account in its address) · 3. Token name: selfprivacy › Start from
+  scratch · 4. an Account policy: Cloudflare Tunnel · Edit · 5. a Zone policy for your domain only: DNS · Edit and Zone · Read · 6. Token
+  expiration as you like › Continue to summary › Create token · 7. copy the `cfut_…` token into KeePass (entry *Cloudflare API token*:
+  the title dash's `--keepass` reads). A schematic of 12 frames; the token's characters are never drawn. **cf2** *One line: dash makes
+  the tunnel and the names* carries the install line (FR163): the runner takes the API token from your computer up your line to
+  Cloudflare (*API token ✓ — dash makes the clicks*, *tunnel + 5 routes ✓*), Cloudflare's helper writes the five names in its phonebook
+  (FR129) and the runner brings the TUNNEL token home. **cf3** *The same line installs; the tunnel dials out*: the stick carries the
+  tunnel token, the server dials out with it. The by-hand *add the five names* step is gone. Two tokens, two items: the one you keep is
+  labelled *API token* (`token`), the one the server gets *tunnel token* (`key`, the step texts of `T_BUY`). **Reinstall** (`cfr0`,
+  `cfr1`): the domain and the API token are still yours; the same line makes a NEW tunnel and points the same five names at it — the
+  addresses stay, the old tunnel's token stops working (dash asks first if its server is still on). **Restore** (`cfs2`): the API token
+  comes out of the vault in the backup, the line makes a new tunnel, the same addresses. `cfwarn`'s last line: *a leaked API token can
+  change your names: delete it on Cloudflare's API Tokens page*. cf5's caption no longer says the tunnel is gone after a restart (a
+  service of the server since req 193). `cf-tunnel-create` v1 stays in the manifest (versions are never deleted). **Checks:**
+  `checks/ui_howto.py` — step 1's block is `cf-api-token`'s newest version in the editor and the static SVG (USB stick, LAN cable, wifi,
+  VM), the deep link is the profile page, hover shows its picture; `checks/howto_check.py` takes a `/profile/` link without `:account`;
+  `python3 tools/howto_docs_check.py` — every text the rows rest on is on Cloudflare's live pages.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

@@ -72,15 +72,15 @@ node("cfbook", **BOOK, color="orange", badge="bolt", label="Cloudflare",
      entry="https://yourdomain.org\n" + RELAY.format("Cloudflare"),
      lights=dict(chain("e_cf_net"), update="e1"), showWhen={"name": ["buy"], "reach": ["cloudflare"]})
 node("cftoken", nodeType="info", color="orange", icon="key", x=395, y=-230, w=220, h=80,
-     label="Tunnel token\n(from your Cloudflare account)", showWhen={"name": ["buy"], "reach": ["cloudflare"]})
+     label="API token\n(from your Cloudflare account)", showWhen={"name": ["buy"], "reach": ["cloudflare"]})
 N["buy"].update(x=700, y=-360, w=240, h=100, label="Buy a domain\n(registrar, €/yr)\nthen once, by hand: point it\nto Cloudflare's phonebook")
 edge("e1", kind="plain", role="info", cost="central", dir="to", **{"from": "relayCF"}, to="cfbook",
      label="Cloudflare writes your name")
 edge("e_cf_move", kind="plain", role="action", cost="central", dir="to", **{"from": "buy"}, to="cfbook", lw=5)
 edge("e_cf_you", kind="plain", role="action", cost="central", dir="to", **{"from": "you"}, to="cftoken", lw=5,
-     label="account + tunnel → copy its token")
+     label="account + one API token")   # req 206 (these three labels changed in the JSON too)
 edge("e_cf_tok", kind="plain", role="info", cost="central", dir="to", **{"from": "cftoken"}, to="server", lw=5,
-     label="pasted into the install")
+     label="dash makes the tunnel; its token goes on the stick")
 edge("e_cf_net", **LOOKUP, cost="central", **{"from": "cfbook"})
 for k in ROUTE:   # you → buy and buy → server keep their meaning, new places
     E["e8"].pop(k, None)

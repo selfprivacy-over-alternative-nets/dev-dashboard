@@ -54,7 +54,7 @@ with sync_playwright() as p:
             check(t == cap and ";step=0" in pg.evaluate("location.hash"), f"ipv6/{nm} {label}: step by step starts with '{t}'")
             pg.locator("#stepcap button", has_text="✕").click(); pg.wait_for_timeout(200)
     # FR145 / FR146: the Cloudflare views (both names) have the three scenarios too
-    for nm, caps in (("buy", ("Buy a domain, point it to Cloudflare", "The token, the tunnel and the names are still yours", "Back up to your backup device")),
+    for nm, caps in (("buy", ("Buy a domain, point it to Cloudflare", "Your domain and the API token are still yours", "Back up to your backup device")),
                      ("trycf", ("Install, with a placeholder name", "Install again", "Back up to your backup device"))):
         go(f"setup-map;method=cable;net=0a;reach=cloudflare;name={nm};step=all")
         g7 = pg.locator("#togglebar .tg", has_text="Scenario")

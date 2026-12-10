@@ -466,13 +466,14 @@ def ensure_fresh_key(path):
 
 _EYJ_RE = re.compile(r"\beyJ[A-Za-z0-9+/_=-]{20,}")   # a Cloudflare tunnel token (base64 of {"a":…,"t":…,"s":…}), or any JWT part
 _TSKEY_RE = re.compile(r"\btskey-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")   # any key Tailscale hands out (auth key, API token, client secret)
+_CFKEY_RE = re.compile(r"\bcf(?:ut|at|k)_[A-Za-z0-9_-]{20,}")     # req 206: Cloudflare's API tokens (user, account) and Global API Key since 2026
 
 
 def redact_cmdline(s):
     """A command line safe to print and store: no API token, no tunnel token, no Tailscale key, no wifi password."""
     s = re.sub(r"(--token|--cf-tunnel-token)\s+\S+", r"\1 <redacted>", s)
     s = re.sub(r"((?:WIFI_PSK|PSK|PASSWORD|PASS|TOKEN|AUTHKEY)=)\S+", r"\1<redacted>", s)
-    return _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", s))
+    return _CFKEY_RE.sub("<redacted-cf>", _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", s)))
 
 
 # ── A run's secrets are ASKED, never typed on a command line (req 192): a catalog entry lists what it needs in `asks`
@@ -611,12 +612,38 @@ def backup_secret(v):
     return v, None
 
 
+def cf_apitoken(v):
+    """(token, None) or (None, why): what was pasted, reduced to a Cloudflare API token (req 206: with it dash makes the tunnel, its
+    routes and the five records itself — tools/cf_api.py). Since 2026 a user's token starts with cfut_ and an account's with cfat_
+    (40 characters and a checksum after it); one made before is one word of 40 letters and digits. A pasted `Authorization: Bearer …`
+    or curl line is fine: its token is kept. Whether Cloudflare takes it, the set-up that follows asks Cloudflare. A refusal never
+    repeats what was pasted."""
+    v = (v or "").strip()
+    if not v:
+        return None, "nothing was given: an API token starts with cfut_ (made before 2026: 40 letters and digits)"
+    words = [w.strip("'\"") for w in re.split(r"\s+", v)]
+    if any(w.startswith("eyJ") for w in words):
+        return None, ("that is a tunnel token (eyJ…), not an API token — dash makes the tunnel and its token itself now: "
+                      "dash.cloudflare.com/profile/api-tokens ▸ Create token gives an API token (it starts with cfut_)")
+    if any(re.fullmatch(r"cfk_\S+|[0-9a-f]{37,45}", w) for w in words):
+        return None, ("that is your Global API Key: it can do everything in your Cloudflare account — make an API token with only the "
+                      "three permissions instead (dash.cloudflare.com/profile/api-tokens ▸ Create token)")
+    if any(w.startswith("v1.0-") for w in words):
+        return None, "that is an Origin CA key, not an API token (dash.cloudflare.com/profile/api-tokens ▸ Create token)"
+    hits = [w for w in words if re.fullmatch(r"cf(?:ut|at)_[A-Za-z0-9_-]{40,80}|[A-Za-z0-9_-]{40}", w)]
+    if len(hits) != 1:
+        return None, ("that is not one whole API token (cfut_ or cfat_ and some 45 letters and digits; made before 2026: 40 of them) — "
+                      "cut off, or more than the token, while copying?")
+    return hits[0], None
+
+
 ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token, "wpa_psk": wpa_psk, "ts_authkey": ts_authkey, "ts_apitoken": ts_apitoken,
-              "b2_key_id": b2_key_id, "b2_app_key": b2_app_key, "backup_secret": backup_secret}
+              "b2_key_id": b2_key_id, "b2_app_key": b2_app_key, "backup_secret": backup_secret,
+              "cf_apitoken": cf_apitoken}
 # a disk's NAME as Linux gives it at a start (the same check as tools/prompt_lib.sh is_disk_name): never a way to say which of the
 # server's disks a stick erases — it can be another disk at the next start; a serial number cannot (req 193)
 DISK_NAME = re.compile(r"(/dev/)?(sd[a-z]+|hd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)")
-SECRET_ENV = ("API_TOKEN", "CF_TUNNEL_TOKEN", "WIFI_PSK", "TAILSCALE_AUTHKEY", "TAILSCALE_API_TOKEN", "DUCKDNS_TOKEN", "SP_KEEPASS_PASSWORD",
+SECRET_ENV = ("API_TOKEN", "CF_TUNNEL_TOKEN", "CF_API_TOKEN", "WIFI_PSK", "TAILSCALE_AUTHKEY", "TAILSCALE_API_TOKEN", "DUCKDNS_TOKEN", "SP_KEEPASS_PASSWORD",
               "B2_APP_KEY", "B2_SERVER_KEY", "SP_BACKUP_SECRET")   # never printed, logged or recorded
 
 
@@ -1682,7 +1709,7 @@ def cloudflare_first(args, cat, run=None, out=None, argv=None):
             rc = 3
             out(f"{AMBER}  {tool} is not in this checkout{OFF}")
         else:
-            rc = (run or subprocess.call)([sys.executable, path, "--domain", domain])
+            rc = (run or subprocess.call)([sys.executable, path, "--domain", domain] + (["--api"] if e.get("api_setup") else []))
         if rc == 0:
             continue
         if rc == 1:
@@ -2072,6 +2099,70 @@ def backup_cmd_full(eid, on, ip, env, keepass=None):
     return redact_cmdline(" ".join(["./dash", "run", eid, "--on", on, "--ip", ip] + (["--key", key] if key else [])
                                    + ["--env", f"DOMAIN={_env_get(env, 'DOMAIN')}"]
                                    + ["--keepass", sh_word(keepass or "<FILE.kdbx>")]))
+
+
+def cloudflare_setup(args, entry, env, fresh, run=None, fetch=None, look=None, out=None, argv=None, waits=(0, 10, 20, 30)):
+    """req 206: the Cloudflare route with your API token (asked hidden, or from KeePass: CF_API_TOKEN). Before anything is written —
+    the stick, the server — the entry's `api_setup` tool (tools/cf_api.py, see its head) makes the clicks with it: the server's
+    tunnel (`fresh`, an install line: a NEW one, so an earlier install's token stops working), its five routes and the five DNS
+    records; what would cut off a server that is connected now, or delete what dash did not make, only after your yes. Then it
+    fetches the tunnel's token, which takes the API token's place in the env: the stick carries it to the server (req 193) as it
+    carried the token you pasted before; the API token never leaves this computer. Last, the look of req 196 once more, now that
+    the names are there (`tools/cf_check.py --token-env CF_TUNNEL_TOKEN`: Cloudflare answers for each name, at its edge too, with
+    the tunnel's name behind it): a ✗ there, looked at again for a minute, stops the run as well. Returns that env, or None after
+    a printed reason (nothing written to the stick). `run(argv, env)` / `fetch(argv, env)` / `look(argv, env)` stand in for the
+    tools in the test."""
+    tool = entry.get("api_setup")
+    if not tool:
+        return env
+    out = out or print
+    token = _env_get(env, "CF_API_TOKEN")
+    domain = getattr(args, "domain", None) or _env_get(env, "DOMAIN")
+    if not token or not domain:
+        out(f"{RED}cloudflare{OFF}  {entry['id']} needs your Cloudflare API token and the domain, and " + ("none was given" if not token else "no domain was given"))
+        return None
+    line = sys.argv[1:] if argv is None else argv
+    usb = getattr(args, "to_usb", None)
+    not_done = f"{GREY}  (set up first: " + (f"{usb} not written, no disk erased" if usb else "nothing sent to the server") + f"){OFF}"
+    path, child = os.path.join(ROOT, tool), dict(os.environ, CF_API_TOKEN=token)
+    rc = (run or (lambda a, e: subprocess.call(a, env=e)))([sys.executable, path, "setup", "--domain", domain] + (["--fresh"] if fresh else []), child)
+    if rc != 0:
+        out(not_done)
+        out(f"  Once the ✗ above is done, run this same line again:\n    ./dash {shlex.join(line)}")
+        return None
+    r = (fetch or (lambda a, e: subprocess.run(a, env=e, capture_output=True, text=True)))([sys.executable, path, "token", "--domain", domain], child)
+    tun, why = cf_tunnel_token((r.stdout or "").strip()) if r.returncode == 0 else (None, (r.stderr or "").strip() or "no token")
+    if not tun:
+        out(f"{RED}cloudflare{OFF}  the tunnel's token could not be fetched through the API ({why}) — nothing written; run the same line again")
+        return None
+    out(f"     the tunnel's token: fetched just now through the API — the stick carries it to the server; your API token stays here")
+    env = [kv for kv in env if kv.split("=", 1)[0] not in ("CF_API_TOKEN", "CF_TUNNEL_TOKEN")] + [f"CF_TUNNEL_TOKEN={tun}"]
+    lf = entry.get("look_first")
+    if lf and os.environ.get("SP_CF_CHECK") != "0":   # (the look of req 196 again: what was made, seen from the internet)
+        lpath = os.path.join(ROOT, lf)
+        for i, w in enumerate(waits):
+            if w:
+                out(f"{GREY}  (Cloudflare's nameservers do not show every change yet — looked at again in {w} s){OFF}")
+                time.sleep(w)
+            rc = (look or (lambda a, e: subprocess.call(a, env=e)))([sys.executable, lpath, "--domain", domain, "--token-env", "CF_TUNNEL_TOKEN"],
+                                                                    dict(os.environ, CF_TUNNEL_TOKEN=tun))
+            if rc != 1:
+                break
+        if rc == 1:
+            out(not_done)
+            out(f"  Once the ✗ above is done, run this same line again:\n    ./dash {shlex.join(line)}")
+            return None
+    return env
+
+
+def route_api_setup(args, entry, env, fresh):
+    """The route's own set-up through its company's API (the entry's `api_setup`): Cloudflare's (req 206) or Tailscale's (req 202)."""
+    if not entry.get("api_setup"):
+        return env
+    setup = {"tools/cf_api.py": cloudflare_setup, "tools/ts_api.py": tailscale_setup}.get(entry["api_setup"])
+    if setup is None:
+        raise SystemExit(f"{entry['id']}: api_setup {entry['api_setup']} is not a route's (dash knows tools/cf_api.py and tools/ts_api.py)")
+    return setup(args, entry, env, fresh=fresh)
 
 
 def needs_box(entry):
@@ -3221,7 +3312,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     def _redact(text):
         for v in _secret_vals:
             text = text.replace(v, "<redacted>")
-        return _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", _HEX64_RE.sub("<redacted-64hex>", text)))
+        return _CFKEY_RE.sub("<redacted-cf>", _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", _HEX64_RE.sub("<redacted-64hex>", text))))
 
     print(f"{BOLD}▶ {entry['id']}{OFF} {tags}  {GREY}{_redact(cmd)}{OFF}")
     rec_handle = start_recording(run_id) if record else None
@@ -3491,7 +3582,7 @@ def cmd_run(args):
         _then = install_reach_prep(args, _prep, load_catalog(), kp=_kp)
         if not _then:
             sys.exit(1)
-        _then["env"] = tailscale_setup(args, _then["entry"], _then["env"], fresh=True)   # req 202: your tailnet set up, the server's key made
+        _then["env"] = route_api_setup(args, _then["entry"], _then["env"], fresh=True)   # req 202 / req 206: set up through the company's API
         if _then["env"] is None:
             sys.exit(1)
         # req 193: nothing is typed on the server, so the STICK carries the route's secrets to it (the chain writes them into the
@@ -3500,6 +3591,7 @@ def cmd_run(args):
         # the install, over SSH, where the step sees the name it got and Funnel come up) — that one stays in this run's memory.
         _asked = {a["env"] for a in _then["entry"].get("asks") or []}
         _stick = {a["env"] for a in _then["entry"].get("asks") or [] if a.get("stick", True)}
+        _stick |= {m["env"] for m in _then["entry"].get("api_makes") or [] if m.get("stick")}   # req 206: the tunnel's token dash fetched
         args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked] + [kv for kv in _then["env"] if kv.split("=", 1)[0] in _stick]
         # req 203: what the route needs from the installed system (the Tailscale route: its service, which starts with the server)
         # — the chain looks for it in the image before it writes the stick, instead of the route failing after the install
@@ -3543,8 +3635,8 @@ def cmd_run(args):
             args.env = backblaze_setup(args, e, list(args.env or []), kp=_kp)
             if args.env is None:
                 sys.exit(1)
-        elif e.get("api_setup"):   # req 202: the make-reachable step on its own — your tailnet set up, the server's key made
-            args.env = tailscale_setup(args, e, list(args.env or []), fresh=False)
+        elif e.get("api_setup"):   # req 202 / req 206: the make-reachable step on its own — set up through the company's API
+            args.env = route_api_setup(args, e, list(args.env or []), fresh=False)
             if args.env is None:
                 sys.exit(1)
     # Fold the dedicated box args into the env channel the gates/dispatch already read (KEY for the

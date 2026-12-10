@@ -210,31 +210,47 @@ for bad_in, why in (("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln", "dots"), ("hel
     v, msg = d.cf_tunnel_token(bad_in)
     check(f"refused ({why}): {bad_in[:24]}…", v is None and why in (msg or ""), str(msg))
 check("no word of a refusal repeats the pasted token", all(FAKE[:30] not in (d.cf_tunnel_token(FAKE[:60])[1] or "") for _ in [0]))
+# ---- req 206: the Cloudflare API token's shape (dash makes the tunnel and fetches its token itself) ----
+APITOK = "cfut_" + "TESTtokenAbCdEfGhIjKlMnOpQrStUvWxYz012345" + "a1B2c3"   # made up; in halves, so the scan stays quiet
+LEGACY = "TESTlegacy" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123"
+check("an API token (cfut_…, cfat_…) is taken as it is; so is one of the kind made before 2026 (40 characters)",
+      d.cf_apitoken(APITOK) == (APITOK, None) and d.cf_apitoken("cfat_" + APITOK[5:]) == ("cfat_" + APITOK[5:], None) and d.cf_apitoken(LEGACY) == (LEGACY, None))
+check("…a pasted Authorization line or curl command is cut down to it", d.cf_apitoken(f'curl -H "Authorization: Bearer {APITOK}"') == (APITOK, None))
+for bad_in, why in ((FAKE, "a tunnel token"), ("cfk_" + APITOK[5:], "Global API Key"), ("0123456789abcdef" * 2 + "0123456", "Global API Key"),
+                    ("v1.0-" + "ab" * 20, "Origin CA key"), (APITOK[:30], "not one whole API token"), (f"{APITOK} {LEGACY}", "not one whole API token"), ("", "nothing was given")):
+    v, msg = d.cf_apitoken(bad_in)
+    check(f"refused ({why}): {bad_in[:14]}…", v is None and why in (msg or "") and (not bad_in or bad_in[:20] not in msg), str(msg))
 # ---- asked hidden: a wrong paste re-asks, blank aborts, nothing printed but its length ----
 cat = d.load_catalog()
 CFB = d.entry_by_id(cat, "reach.cloudflare-buy")
-check("the catalog's reach.cloudflare-buy asks for CF_TUNNEL_TOKEN, checked as a tunnel token", [(a["env"], a["check"]) for a in CFB.get("asks") or []] == [("CF_TUNNEL_TOKEN", "cf_tunnel_token")])
+check("req 206: the catalog's reach.cloudflare-buy asks for CF_API_TOKEN, checked as an API token, never put on the stick",
+      [(a["env"], a["check"], a.get("stick")) for a in CFB.get("asks") or []] == [("CF_API_TOKEN", "cf_apitoken", False)], str(CFB.get("asks")))
+check("…its api_setup is tools/cf_api.py, and what that makes — the tunnel's token — rides on the stick",
+      CFB.get("api_setup") == "tools/cf_api.py" and [(m["env"], m["stick"]) for m in CFB.get("api_makes") or []] == [("CF_TUNNEL_TOKEN", True)])
+# the asking itself (a wrong paste, blank, --env, KeePass) on an entry that asks the tunnel token, as reach.cloudflare-buy did before req 206
+CFT = {"id": "test.tunnel-token", "asks": [{"env": "CF_TUNNEL_TOKEN", "what": "the Cloudflare tunnel token", "check": "cf_tunnel_token",
+                                            "prompt": "Cloudflare tunnel token (eyJ…, hidden): ", "keepass": "Cloudflare tunnel token"}]}
 check("…and its command never puts the token on a command line", "CF_TUNNEL_TOKEN" not in CFB["cmd"] and "--cf-tunnel-token" not in CFB["cmd"] and "TOKEN" not in CFB["cmd_template"], CFB["cmd"])
 answers = ["not a token", FAKE]
 out = io.StringIO()
 with contextlib.redirect_stdout(out):
-    env = d.ask_secrets(CFB, ["DOMAIN=x.org"], ask_secret=lambda p: answers.pop(0), isatty=True)
+    env = d.ask_secrets(CFT, ["DOMAIN=x.org"], ask_secret=lambda p: answers.pop(0), isatty=True)
 check("a wrong paste re-asks, the right one is kept for the chain's env", env == ["DOMAIN=x.org", f"CF_TUNNEL_TOKEN={FAKE}"] and answers == [], str(env))
 check("…and the terminal shows its length, never the token", FAKE not in out.getvalue() and f"{len(FAKE)} characters" in out.getvalue(), out.getvalue())
 with contextlib.redirect_stdout(io.StringIO()):
-    check("a blank answer aborts", d.ask_secrets(CFB, [], ask_secret=lambda p: "", isatty=True) is None)
-    check("no terminal and not given → refused (it is never taken from a prompt that cannot show)", d.ask_secrets(CFB, [], isatty=False) is None)
-    check("given with --env CF_TUNNEL_TOKEN=… (automation): checked, not asked", d.ask_secrets(CFB, [f"CF_TUNNEL_TOKEN={FAKE}"], isatty=False) == [f"CF_TUNNEL_TOKEN={FAKE}"])
-    check("…and refused when it is not a tunnel token", d.ask_secrets(CFB, ["CF_TUNNEL_TOKEN=abc"], isatty=False) is None)
+    check("a blank answer aborts", d.ask_secrets(CFT, [], ask_secret=lambda p: "", isatty=True) is None)
+    check("no terminal and not given → refused (it is never taken from a prompt that cannot show)", d.ask_secrets(CFT, [], isatty=False) is None)
+    check("given with --env CF_TUNNEL_TOKEN=… (automation): checked, not asked", d.ask_secrets(CFT, [f"CF_TUNNEL_TOKEN={FAKE}"], isatty=False) == [f"CF_TUNNEL_TOKEN={FAKE}"])
+    check("…and refused when it is not a tunnel token", d.ask_secrets(CFT, ["CF_TUNNEL_TOKEN=abc"], isatty=False) is None)
 # ---- --reach on an install ----
 class R: pass
 def reach_args(reach, name, env=()):
     x = R(); x.reach, x.name, x.env = reach, name, list(env); return x
 prep = {"ids": ["install.usb-0a"], "on": "usb-0a", "env": ["USB_DEV=/dev/sdb", "USB_CONFIRMED=/dev/sdb", "DOMAIN=example.org", "TRANSPORT=https", f"KEY={kp}", "ISO_FLAKE=x", "FLAKE=y"], "cmd_full": "…"}
 with contextlib.redirect_stdout(io.StringIO()):
-    t = d.install_reach_prep(reach_args("cloudflare", "buy"), prep, cat, ask_secret=lambda p: FAKE, isatty=True)
-check("--reach cloudflare --name buy on a USB install → reach.cloudflare-buy with the install's key and domain, and the token",
-      t and t["entry"]["id"] == "reach.cloudflare-buy" and sorted(t["env"]) == sorted([f"KEY={kp}", "DOMAIN=example.org", f"CF_TUNNEL_TOKEN={FAKE}"]), str(t and t["env"]))
+    t = d.install_reach_prep(reach_args("cloudflare", "buy"), prep, cat, ask_secret=lambda p: APITOK, isatty=True)
+check("--reach cloudflare --name buy on a USB install → reach.cloudflare-buy with the install's key and domain, and the API token",
+      t and t["entry"]["id"] == "reach.cloudflare-buy" and sorted(t["env"]) == sorted([f"KEY={kp}", "DOMAIN=example.org", f"CF_API_TOKEN={APITOK}"]), str(t and t["env"]))
 with contextlib.redirect_stdout(io.StringIO()):
     t2 = d.install_reach_prep(reach_args("cloudflare", "trycf"), prep, cat, isatty=False)
 check("--reach cloudflare --name trycf: nothing to ask, the key and the domain only", t2 and t2["entry"]["id"] == "reach.cloudflare-trycf" and sorted(t2["env"]) == sorted([f"KEY={kp}", "DOMAIN=example.org"]), str(t2 and t2["env"]))
@@ -243,11 +259,13 @@ for rr, nn, setup, why in (("cloudflare", "nope", "usb-0a", "no make-reachable e
     with contextlib.redirect_stdout(o):
         t3 = d.install_reach_prep(reach_args(rr, nn), {**prep, "on": setup}, cat, ask_secret=lambda p: FAKE, isatty=True)
     check(f"--reach {rr} --name {nn} on {setup} is refused ({why})", t3 is None and why in o.getvalue(), o.getvalue())
-full = d.reach_cmd_full("reach.cloudflare-buy", "usb-0a", "198.51.100.7", [f"KEY={kp}", "DOMAIN=example.org", f"CF_TUNNEL_TOKEN={FAKE}"])
+full = d.reach_cmd_full("reach.cloudflare-buy", "usb-0a", "198.51.100.7", [f"KEY={kp}", "DOMAIN=example.org", f"CF_TUNNEL_TOKEN={FAKE}", f"CF_API_TOKEN={APITOK}"])
 check("the make-reachable run's written-out command: its setup, the found address, the key, the domain — never the token",
       full == f"./dash run reach.cloudflare-buy --on usb-0a --ip 198.51.100.7 --key {kp} --env DOMAIN=example.org", full)
 red = d.redact_cmdline(f"x --cf-tunnel-token {FAKE} --env CF_TUNNEL_TOKEN={FAKE} {FAKE}")
 check("a tunnel token is redacted wherever it shows (flag, env, bare)", FAKE not in red and FAKE[:20] not in red, red)
+red = d.redact_cmdline(f"x --env CF_API_TOKEN={APITOK} {APITOK}")
+check("…and so is a Cloudflare API token (env, bare)", APITOK not in red and APITOK[:12] not in red, red)
 # ---- the whole run: the install (no guided finish, the route's secret kept from its chain), then the route on the found server ----
 calls_run = []
 def fake_run_entry(e, *a, **k):
@@ -257,7 +275,14 @@ def fake_run_entry(e, *a, **k):
     return {"status": "pass"}
 class TTY(io.StringIO):
     def isatty(self): return True
-saved = (d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first)
+saved = (d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first, d.cloudflare_setup)
+CF_SETUPS, CF_SETUP_OK = [], True   # req 206: the clicks through Cloudflare's API — the real ones in tools/test_cf_api.py; here a stand-in
+def fake_cloudflare_setup(args, entry, env, fresh, **k):
+    CF_SETUPS.append((list(calls_run), fresh, d._env_get(env, "CF_API_TOKEN")))
+    if not CF_SETUP_OK:
+        return None
+    return [kv for kv in env if not kv.startswith("CF_API_TOKEN=")] + [f"CF_TUNNEL_TOKEN={FAKE}"]
+d.cloudflare_setup = fake_cloudflare_setup
 d.run_entry, d.install_run_prep, d.alignment_gate = fake_run_entry, lambda args, cat: dict(prep, env=list(prep["env"])), lambda: None
 CF_LOOKS, CF_READY = [], True      # req 196: the look at Cloudflare and the registrar is its own test (tools/test_cf_check.py); here a stand-in
 def fake_cloudflare_first(args, cat):
@@ -267,7 +292,7 @@ d.cloudflare_first = fake_cloudflare_first
 getpass_calls = [0]
 def counted_getpass(p=""):
     getpass_calls[0] += 1
-    return FAKE
+    return APITOK
 getpass.getpass, sys.stdin = counted_getpass, TTY()
 def run(**over):
     global INSTALL_STATUS, FOUND
@@ -288,19 +313,29 @@ try:
     (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
     check("one command runs the install, then reach.cloudflare-buy", (i_id, r_id) == ("install.usb-0a", "reach.cloudflare-buy"), str([c[0] for c in calls_run]))
     check("…the install without --reach (it is the next run's) and without the guided finish (the route does its part)", i_k.get("reach") is None and i_k.get("finish") is False, str(i_k))
-    check("…the install's chain gets the tunnel token: the stick carries it to the server (req 193)", f"CF_TUNNEL_TOKEN={FAKE}" in (i_k.get("extra_env") or []), str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
+    check("req 206: the API set-up ran once, as an install (a new tunnel), with the asked API token, before anything ran",
+          CF_SETUPS == [([], True, APITOK)], str([(c[0], c[1]) for c in CF_SETUPS]))
+    check("…the install's chain gets the tunnel token it fetched: the stick carries it to the server (req 193) — the API token it does not",
+          f"CF_TUNNEL_TOKEN={FAKE}" in (i_k.get("extra_env") or []) and not any(kv.startswith("CF_API_TOKEN=") for kv in i_k.get("extra_env") or []),
+          str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
     check("…and no list of what the image must carry: this route needs nothing of the installed system (req 203)",
           not any(kv.startswith("SP_IMAGE_NEEDS") for kv in i_k.get("extra_env") or []), str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
     check("…and dash says so, without the token", "the stick carries CF_TUNNEL_TOKEN to the server" in o, o[:400])
     check("…the route runs on the server the chain found, with the install's key, the domain and the token",
           r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and f"CF_TUNNEL_TOKEN={FAKE}" in r_k.get("extra_env", []), str(r_k))
     check("…recorded with its written-out command, without the token", r_k.get("cmd_full", "").startswith("./dash run reach.cloudflare-buy --on usb-0a --ip 198.51.100.7") and FAKE not in r_k.get("cmd_full", ""), r_k.get("cmd_full"))
-    check("…and the token is nowhere in what dash printed", FAKE not in o and FAKE[:20] not in o)
+    check("…and neither token is anywhere in what dash printed", FAKE not in o and FAKE[:20] not in o and APITOK not in o and APITOK[:12] not in o)
+    check("…nor the API token in what the route got", not any(kv.startswith("CF_API_TOKEN=") for kv in r_k.get("extra_env", [])), str(r_k.get("extra_env")))
     check("…and before anything was asked or run, the settings at Cloudflare and the registrar were looked at (req 196)", CF_LOOKS == [("example.org", [], 0)], str(CF_LOOKS))
     CF_READY = False
     o = run()
     check("…a look that finds something to put right stops the run: nothing asked, nothing run", calls_run == [] and CF_LOOKS[-1] == ("example.org", [], CF_LOOKS[-1][2]) and getpass_calls[0] == CF_LOOKS[-1][2], str((calls_run, CF_LOOKS, getpass_calls)))
     CF_READY = True
+    CF_SETUP_OK = False
+    n_setups = len(CF_SETUPS)
+    o = run()
+    check("req 206: a set-up that stops (a ✗, or a no) stops the run: nothing run, the stick not written", calls_run == [] and len(CF_SETUPS) == n_setups + 1, str(calls_run))
+    CF_SETUP_OK = True
     o = run(status="fail")
     check("a failed install runs no route, and says the command to run once it is installed", [c[0] for c in calls_run] == ["install.usb-0a"] and "./dash run reach.cloudflare-buy --on usb-0a --ip <BOX_LAN_IP>" in o, o[-300:])
     o = run(found=False)
@@ -308,7 +343,7 @@ try:
     # req 193: with a wifi, its password is asked too (hidden) and goes to the install's chain; neither secret is printed
     prep_plain = prep
     prep = dict(prep_plain, ids=["install.usb-0d"], on="usb-0d", env=prep_plain["env"] + ["WIFI_SSID=HomeWifi", "TARGET_DISK=only"])
-    getpass.getpass = lambda p="": "wifi-pass-123" if "wifi" in p.lower() else FAKE
+    getpass.getpass = lambda p="": "wifi-pass-123" if "wifi" in p.lower() else APITOK
     o = run()
     (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
     ie = i_k.get("extra_env") or []
@@ -318,7 +353,7 @@ try:
     check("…and neither secret is in what dash printed", "wifi-pass-123" not in o and FAKE not in o, o[-300:])
     prep = prep_plain
 finally:
-    d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first = saved
+    d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first, d.cloudflare_setup = saved
 
 # ==== req 193: the stick carries the credentials; one password (the KeePass database's) instead of a question per secret ====
 import tempfile, shutil as _sh, subprocess as _sp
@@ -327,7 +362,7 @@ check("…refused: 7 characters, 64 that are not hex, a letter WPA does not take
 IU = d.entry_by_id(cat, "install.usb-0d")
 check("the catalog's USB install asks the wifi's password — only with a wifi — and knows its KeePass entry",
       [(x["env"], x.get("when"), x["check"], x.get("keepass")) for x in IU.get("asks") or []] == [("WIFI_PSK", "WIFI_SSID", "wpa_psk", "Wifi {WIFI_SSID}")], str(IU.get("asks")))
-check("…and the Cloudflare route knows the token's KeePass entry", CFB["asks"][0].get("keepass") == "Cloudflare tunnel token")
+check("…and the Cloudflare route knows its token's KeePass entry", CFB["asks"][0].get("keepass") == "Cloudflare API token")
 def never(p): raise AssertionError("asked: " + p)
 with contextlib.redirect_stdout(io.StringIO()):
     check("no wifi → the wifi's password is not asked", d.ask_secrets(IU, ["DOMAIN=x.org"], ask_secret=never, isatty=True) == ["DOMAIN=x.org"])
@@ -360,7 +395,7 @@ check("a database file that is there, with the program to read it: usable", kpx.
 check("no such file → said before anything is asked", "no such file" in (d.KeePass("/nowhere/x.kdbx", cli=fake_cli).problem() or ""))
 out = io.StringIO()
 with contextlib.redirect_stdout(out):
-    env = d.ask_secrets(CFB, ["DOMAIN=x.org"], ask_secret=never, isatty=True, kp=kpx)
+    env = d.ask_secrets(CFT, ["DOMAIN=x.org"], ask_secret=never, isatty=True, kp=kpx)
     env = env and d.ask_secrets(IU, env + ["WIFI_SSID=HomeWifi"], ask_secret=never, isatty=True, kp=kpx)
 check("--keepass: the token and the wifi's password come from the database, by their entry's title (any group, any case)",
       env == ["DOMAIN=x.org", f"CF_TUNNEL_TOKEN={FAKE}", "WIFI_SSID=HomeWifi", "WIFI_PSK=wifi-pass-123"], str(env and [kv.split("=")[0] for kv in env]))
@@ -375,14 +410,14 @@ for ssid, why, what in (("Nope", 'no entry titled "Wifi Nope"', "an entry that i
     check(f"--keepass, {what}: said, and asked instead", env == [f"WIFI_SSID={ssid}", "WIFI_PSK=typed-pass-1"] and why in out.getvalue() and "asked instead" in out.getvalue(), out.getvalue())
 check("…the database's password was still asked only that once", len(pw_asked) == 2, str(len(pw_asked)))
 with contextlib.redirect_stdout(io.StringIO()):
-    check("a blank database password aborts", d.ask_secrets(CFB, [], ask_secret=never, isatty=True, kp=d.KeePass(os.path.abspath(path), ask_secret=lambda p: "", isatty=True, cli=fake_cli)) is None)
-    check("no terminal to ask the database's password on → refused", d.ask_secrets(CFB, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) is None)
+    check("a blank database password aborts", d.ask_secrets(CFT, [], ask_secret=never, isatty=True, kp=d.KeePass(os.path.abspath(path), ask_secret=lambda p: "", isatty=True, cli=fake_cli)) is None)
+    check("no terminal to ask the database's password on → refused", d.ask_secrets(CFT, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) is None)
     os.environ["SP_KEEPASS_PASSWORD"] = "db-password"
-    check("SP_KEEPASS_PASSWORD answers it (automation)", d.ask_secrets(CFB, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) == [f"CF_TUNNEL_TOKEN={FAKE}"])
+    check("SP_KEEPASS_PASSWORD answers it (automation)", d.ask_secrets(CFT, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) == [f"CF_TUNNEL_TOKEN={FAKE}"])
     os.environ["SP_KEEPASS_PASSWORD"] = "wrong"
-    check("…a wrong one is refused, not asked again forever", d.ask_secrets(CFB, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) is None)
+    check("…a wrong one is refused, not asked again forever", d.ask_secrets(CFT, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) is None)
     os.environ.pop("SP_KEEPASS_PASSWORD")
-check("a value given with --env wins over the database (it is not even opened)", d.ask_secrets(CFB, [f"CF_TUNNEL_TOKEN={FAKE}"], isatty=False, kp=d.KeePass(os.path.abspath(path), ask_secret=never, isatty=True, cli=fake_cli)) == [f"CF_TUNNEL_TOKEN={FAKE}"])
+check("a value given with --env wins over the database (it is not even opened)", d.ask_secrets(CFT, [f"CF_TUNNEL_TOKEN={FAKE}"], isatty=False, kp=d.KeePass(os.path.abspath(path), ask_secret=never, isatty=True, cli=fake_cli)) == [f"CF_TUNNEL_TOKEN={FAKE}"])
 if _sh.which("keepassxc-cli"):   # the real program, on a throwaway database
     tmp = tempfile.mkdtemp(prefix="sp-keepass-test.")
     try:
@@ -392,7 +427,7 @@ if _sh.which("keepassxc-cli"):   # the real program, on a throwaway database
         kx(["add", "-q", "-p", db, "SelfPrivacy/Cloudflare tunnel token"], f"db-password\n{FAKE}\n"); kx(["add", "-q", "-p", db, "Wifi Home Net"], "db-password\nwifi pass with spaces\n")
         real = d.KeePass(db, ask_secret=ask_db(["nope", "db-password"]), isatty=True)
         with contextlib.redirect_stdout(io.StringIO()):
-            env = d.ask_secrets(CFB, [], ask_secret=never, isatty=True, kp=real)
+            env = d.ask_secrets(CFT, [], ask_secret=never, isatty=True, kp=real)
             env = env and d.ask_secrets(IU, env + ["WIFI_SSID=Home Net"], ask_secret=never, isatty=True, kp=real)
         check("the real keepassxc-cli: a wrong password re-asks, then the token and the wifi's password are read (a title with spaces, in a group)",
               env == [f"CF_TUNNEL_TOKEN={FAKE}", "WIFI_SSID=Home Net", "WIFI_PSK=wifi pass with spaces"], str(env and [kv.split("=")[0] for kv in env]))
@@ -440,12 +475,12 @@ check("sh_word: a placeholder and plain values stay, what a shell would change i
       d.sh_word("<BOX_LAN_IP>") == "<BOX_LAN_IP>" and d.sh_word("DOMAIN=example.org") == "DOMAIN=example.org" and d.sh_word("a b") == "'a b'"
       and d.sh_word("x$y") == "'x$y'" and d.sh_word("it's") == "'it'\"'\"'s'")
 # ---- the written-out command: the route and the database are on it, a secret never ----
-r, o = prep_with(wifi="HomeWifi", reach="cloudflare", name="buy", keepass="/home/me/secrets.kdbx", env=["USB_CONFIRMED=/dev/mmcblk0", "WIFI_PSK=wifi-pass-123", f"CF_TUNNEL_TOKEN={FAKE}"])
+r, o = prep_with(wifi="HomeWifi", reach="cloudflare", name="buy", keepass="/home/me/secrets.kdbx", env=["USB_CONFIRMED=/dev/mmcblk0", "WIFI_PSK=wifi-pass-123", f"CF_TUNNEL_TOKEN={FAKE}", f"CF_API_TOKEN={APITOK}"])
 full = r["cmd_full"] if r else ""
 check("the full command of a USB install names the wifi, the disk, the database and the route",
       all(t in full for t in ("--wifi HomeWifi", "--disk only", "--keepass /home/me/secrets.kdbx", "--reach cloudflare --name buy")), full)
-check("…and no secret: not the wifi's password, not the token, not even their names", all(t not in full for t in ("wifi-pass-123", FAKE, "WIFI_PSK", "CF_TUNNEL_TOKEN", "redacted")), full)
-check("the secrets dash never prints, logs or records are named in one place", {"CF_TUNNEL_TOKEN", "WIFI_PSK", "API_TOKEN", "SP_KEEPASS_PASSWORD"} <= set(d.SECRET_ENV))
+check("…and no secret: not the wifi's password, not the token, not even their names", all(t not in full for t in ("wifi-pass-123", FAKE, APITOK, "WIFI_PSK", "CF_TUNNEL_TOKEN", "CF_API_TOKEN", "redacted")), full)
+check("the secrets dash never prints, logs or records are named in one place", {"CF_TUNNEL_TOKEN", "CF_API_TOKEN", "WIFI_PSK", "API_TOKEN", "SP_KEEPASS_PASSWORD"} <= set(d.SECRET_ENV))
 check("usb-0c's line names its setup (the default with --wifi is usb-0d)", (d.entry_by_id(cat, "install.usb").get("wifi_args_by_setup") or {}).get("usb-0c") == " --on usb-0c --wifi <SSID>")
 # ---- a long step's progress: one bar on a terminal, a line at every tenth elsewhere and in the log ----
 class Out(io.StringIO):
@@ -649,7 +684,50 @@ check("the step on its own: set up without --fresh (a machine named selfprivacy 
       d.tailscale_setup(types.SimpleNamespace(to_usb=None), TSE, [f"TAILSCALE_API_TOKEN={TOK}"], fresh=False, run=ts_run(0), mint=ts_mint(0, TSK), out=lambda x: None) is not None
       and TSRUN[0][0][2:] == ["setup"], str(TSRUN))
 d._TS_MINTED.clear()
-check("an entry without api_setup: its env as it was", d.tailscale_setup(ua, d.entry_by_id(cat, "reach.cloudflare-buy"), ["X=1"], fresh=True, run=never, mint=never) == ["X=1"])
+check("an entry without api_setup: its env as it was", d.tailscale_setup(ua, d.entry_by_id(cat, "reach.cloudflare-trycf"), ["X=1"], fresh=True, run=never, mint=never) == ["X=1"])
+# ---- req 206: one door for the route's company's API; dash's cloudflare_setup with its tool stood in for ----
+_seen = []
+_saved_api = (d.cloudflare_setup, d.tailscale_setup)
+d.cloudflare_setup = lambda a, e, env, fresh, **k: _seen.append(("cloudflare", e["id"], fresh)) or env
+d.tailscale_setup = lambda a, e, env, fresh, **k: _seen.append(("tailscale", e["id"], fresh)) or env
+d.route_api_setup(ua, d.entry_by_id(cat, "reach.cloudflare-buy"), [], fresh=True); d.route_api_setup(ua, d.entry_by_id(cat, "reach.tailscale"), [], fresh=False)
+d.route_api_setup(ua, d.entry_by_id(cat, "reach.cloudflare-trycf"), [], fresh=True)
+d.cloudflare_setup, d.tailscale_setup = _saved_api
+check("route_api_setup: the Cloudflare route to Cloudflare's, the Tailscale route to Tailscale's; the quick tunnel to none",
+      _seen == [("cloudflare", "reach.cloudflare-buy", True), ("tailscale", "reach.tailscale", False)], str(_seen))
+CFE = d.entry_by_id(cat, "reach.cloudflare-buy")
+def cf_tools(setup_rc, tok_rc, tok_out, look_rcs=()):
+    calls, looks = [], list(look_rcs)
+    run_ = lambda a, e: calls.append(("setup", a[2:], e.get("CF_API_TOKEN"))) or setup_rc
+    fetch = lambda a, e: calls.append(("token", a[2:], e.get("CF_API_TOKEN"))) or types.SimpleNamespace(returncode=tok_rc, stdout=tok_out, stderr="HTTP 403 — 10000: Authentication error")
+    look_ = lambda a, e: calls.append(("look", a[2:], e.get("CF_TUNNEL_TOKEN"))) or (looks.pop(0) if looks else 0)
+    return calls, run_, fetch, look_
+_cf_check = os.environ.pop("SP_CF_CHECK", None)
+calls, run_, fetch, look_ = cf_tools(0, 0, FAKE + "\n", (1, 0))
+o = []
+r = d.cloudflare_setup(types.SimpleNamespace(to_usb="/dev/sdz", domain="example.org"), CFE, [f"KEY={kp}", "DOMAIN=example.org", f"CF_API_TOKEN={APITOK}"], fresh=True,
+                       run=run_, fetch=fetch, look=look_, out=o.append, waits=(0, 0))
+check("cloudflare_setup: setup --fresh, then the tunnel's token, then the look of req 196 with it — the API token only in the tools' environment",
+      [c[0] for c in calls] == ["setup", "token", "look", "look"] and calls[0][1] == ["setup", "--domain", "example.org", "--fresh"]
+      and calls[0][2] == APITOK and calls[2][1] == ["--domain", "example.org", "--token-env", "CF_TUNNEL_TOKEN"] and calls[2][2] == FAKE, str(calls))
+check("…the look that still finds a ✗ is made again (Cloudflare's nameservers a moment behind); it passed: the tunnel token in the API token's place",
+      r == [f"KEY={kp}", "DOMAIN=example.org", f"CF_TUNNEL_TOKEN={FAKE}"], str(r))
+check("…said without the token", "fetched just now through the API" in "\n".join(o) and FAKE not in "\n".join(o) and APITOK not in "\n".join(o), "\n".join(o))
+for what, args_ in (("setup says ✗ (or you said no)", (1, 0, FAKE, ())), ("no tunnel token", (0, 1, "", ())), ("a token that is none", (0, 0, "garbage", ())),
+                    ("the look keeps finding a ✗", (0, 0, FAKE, (1, 1)))):
+    calls, run_, fetch, look_ = cf_tools(*args_)
+    o = []
+    r = d.cloudflare_setup(types.SimpleNamespace(to_usb="/dev/sdz", domain="example.org"), CFE, ["DOMAIN=example.org", f"CF_API_TOKEN={APITOK}"], fresh=True,
+                           run=run_, fetch=fetch, look=look_, out=o.append, waits=(0, 0),
+                           argv=["run", "install", "--to-usb", "/dev/sdz", "--domain", "example.org", "--reach", "cloudflare", "--name", "buy"])
+    txt = d.strip_ansi("\n".join(o))
+    check(f"cloudflare_setup, {what}: None — the run stops before the stick is written", r is None and (("/dev/sdz not written" in txt
+          and "./dash run install --to-usb /dev/sdz --domain example.org --reach cloudflare --name buy" in txt) or "could not be fetched" in txt), txt)
+calls, run_, fetch, look_ = cf_tools(0, 0, FAKE, ())
+d.cloudflare_setup(types.SimpleNamespace(to_usb=None, domain=None), CFE, ["DOMAIN=example.net", f"CF_API_TOKEN={APITOK}"], fresh=False, run=run_, fetch=fetch, look=look_, out=lambda x: None)
+check("the step on its own: setup without --fresh (the server's tunnel is kept), the domain from --env DOMAIN", calls[0][1] == ["setup", "--domain", "example.net"], str(calls))
+if _cf_check is not None:
+    os.environ["SP_CF_CHECK"] = _cf_check
 # ---- --reach tailscale on an install ----
 prep_ts = dict(prep, env=[kv if not kv.startswith("DOMAIN=") else "DOMAIN=selfprivacy.box" for kv in prep["env"]])
 with contextlib.redirect_stdout(io.StringIO()):

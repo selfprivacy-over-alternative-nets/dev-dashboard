@@ -100,13 +100,15 @@ def run_ids(results):
                            domain=None, wifi=None, reach=None, name=None, config=None, net=None, record=False, server_log=None,
                            ip="192.0.2.10", allow_dirty=False, vpn=None, all=False, level=None, category=None, tag=None, keepass=None))
     it = iter(results)
-    keep = {n: getattr(d, n) for n in ("run_entry", "alignment_gate", "checks_first", "cloudflare_first", "tailscale_first", "ask_secrets")
-            if hasattr(d, n)}
+    keep = {n: getattr(d, n) for n in ("run_entry", "alignment_gate", "checks_first", "cloudflare_first", "tailscale_first", "ask_secrets",
+                                       "route_api_setup") if hasattr(d, n)}
     d.run_entry = lambda *x, **k: next(it)
     d.alignment_gate = lambda: None
     for n in ("checks_first", "cloudflare_first", "tailscale_first"):
         if n in keep:
             setattr(d, n, lambda *x, **k: True)
+    if "route_api_setup" in keep:   # req 206: the clicks through Cloudflare's API (tools/test_cf_api.py tests them): the tunnel token comes back
+        d.route_api_setup = lambda args, e, env, fresh: [kv for kv in env if not kv.startswith("CF_API_TOKEN=")] + [f"CF_TUNNEL_TOKEN={CF_FAKE}"]
     o, stdin = io.StringIO(), sys.stdin
     sys.stdin = TTY()   # the route's secret is asked (hidden, stood in for) only on a terminal
     try:
@@ -125,8 +127,9 @@ def run_ids(results):
 import base64, getpass
 CF_FAKE = base64.b64encode(json.dumps({"a": "0" * 32, "t": "00000000-0000-4000-8000-000000000000",   # made up: a tunnel token's shape
                                        "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()
+CF_API = "cfut_" + "TESTtokenAbCdEfGhIjKlMnOpQrStUvWxYz012345" + "a1B2c3"   # made up: an API token's shape (req 206), in halves
 _gp = getpass.getpass
-getpass.getpass = lambda p="": CF_FAKE
+getpass.getpass = lambda p="": CF_API
 try:
     o = run_ids([{"status": "pass", "_app": d.app_marks(MARK)}])
     lines = o.splitlines()
@@ -137,7 +140,7 @@ try:
           None not in (i_done, i_app, i_apk) and i_done < i_app < i_apk and all("./dash" not in x or "dash apk" in x or "dash app" in x
                                                                                    for x in lines[i_app:]), o[-900:])
     check("…the last command is the .apk's (then only the note)", i_apk is not None and all(not x.strip().startswith("./") for x in lines[i_apk + 1:]))
-    check("…and no token in it", TOKEN not in o and CF_FAKE not in o and CF_FAKE[:20] not in o)
+    check("…and no token in it", TOKEN not in o and CF_FAKE not in o and CF_FAKE[:20] not in o and CF_API not in o)
     o = run_ids([{"status": "fail", "_app": d.app_marks(MARK)}])
     check("a route that failed: no app commands", "./dash app --domain" not in o and "Done." in o, o[-300:])
     o = run_ids([{"status": "pass"}])

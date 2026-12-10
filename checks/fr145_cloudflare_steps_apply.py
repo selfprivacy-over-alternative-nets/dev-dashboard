@@ -51,7 +51,7 @@ put(d["nodes"], {"id": "cfwarn", "nodeType": "info", "color": "red", "x": 1295, 
                           "• free plan: uploads max 100 MB; a request\n  is cut off after 125 s (error 524)\n"
                           "• HTTPS only, no UDP: Jitsi's audio/video can't\n  go through the tunnel, only its web page\n"
                           "• mostly video / big files: Cloudflare may limit\n  such a site (its terms)\n"
-                          "• a leaked token lets someone else run your\n  tunnel: refresh it on the tunnel's page"})
+                          "• a leaked API token can change your names:\n  delete it on Cloudflare's API Tokens page"})
 NAME1, NAME2 = "pink-owl-sky.trycloudflare.com", "quiet-river-fog.trycloudflare.com"
 STAMP_NEW = "Dec 2 03:00"   # FR161: tonight's copy, and what the backup device's vault already holds (oldest first)
 ARCHIVE = {"at": "backupdev", "keep": 3, "snaps": ["Nov 29 03:00", "Nov 30 03:00", "Dec 1 03:00"]}
@@ -70,63 +70,73 @@ def jazz_call(book, lookup):   # FR136 / FR148: Jazz (who got the address from M
 def yoshi(book, line, handed):   # FR129: Cloudflare's helper comes out of the cloud, takes the name (from Mario, or its own) up the line and writes the book
     return [{"who": "yoshi", "appear": "relayCF"}] + ([{"give": "domain", "to": "yoshi"}] if handed else [{"who": "yoshi", "get": "domain"}]) + \
            [{"who": "yoshi", "run": line}, {"who": "yoshi", "write": book}, {"who": "yoshi", "run": line, "back": True}, {"who": "yoshi", "vanish": True}]
-TOKEN_UP = [{"run": "e_cf_up"}, {"put": "token", "in": "relayCF"}]   # the connector dials out and shows the token: it identifies the tunnel
+TOKEN_UP = [{"run": "e_cf_up"}, {"put": "key", "in": "relayCF"}]   # the connector dials out and shows the TUNNEL token ("key"): it identifies the tunnel
 INSTALL_PLAY = lambda get, token: [{"get": "light"}] + get + [{"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"put": "domain", "in": "server"}] + \
-    ([{"put": "token", "in": "server", "copy": True}] if token else [])
+    ([{"put": "key", "in": "server", "copy": True}] if token else [])
+# req 206: the clicks through Cloudflare's API — dash, on your computer, shows Cloudflare your API token, gets the tunnel, its routes and the five names
+# made (Cloudflare's helper writes them in its phonebook) and brings the tunnel's token ("key") home; the API token never leaves your computer for the server
+API_CLICKS = lambda say: [{"get": "token", "from": "you"}, {"run": "e4cf"}, {"pop": "API token ✓ — dash makes the clicks", "dur": 1.2}, {"pop": say, "dur": 1.6}]
+KEY_HOME = [{"get": "key", "from": "relayCF"}, {"run": "e4cf", "back": True}]
 steps = []
 W = lambda nm, s: {"reach": ["cloudflare"], "name": [nm], "scenario": [s]}
 def S(nm, s, i, **k):
     steps.append({"id": f"{'cf' if nm == 'buy' else 'tc'}{s}{i}", "showWhen": W(nm, {"": "first", "r": "reinstall", "s": "restore"}[s]), **k})
 # ---------------- a bought domain + a Cloudflare Tunnel (FR145) ----------------
-T_BUY = {"domain": "yourdomain.org", "token": "tunnel token"}
+T_BUY = {"domain": "yourdomain.org", "token": "API token", "key": "tunnel token"}   # req 206: the token you make is the API token; the tunnel's is dash's
 S("buy", "", 0, label="domain", title="Buy a domain, point it to Cloudflare", show=["you", "buy", "e8", "cfbook", "e_cf_move", "cfwarn"], texts=T_BUY,
   caption="First you buy a domain at a registrar (€/yr). Then, once by hand, you point it to Cloudflare's phonebook: make a free Cloudflare "
           "account, add the domain, and at the registrar replace its nameservers with Cloudflare's two. From then on Cloudflare's phonebook "
-          "answers for your domain (the switch can take up to a day).",
+          "answers for your domain (the switch can take up to a day). Bought at Cloudflare itself, a domain points there from the start.",
   play=[{"run": "e8"}, {"pop": "bought ✓ (€/yr)"}, {"run": "e_cf_move"}, {"pop": "nameservers → Cloudflare ✓"}, {"get": "domain"},
         {"put": "domain", "in": "cfbook", "copy": True}, {"run": "e_cf_move", "back": True}, {"run": "e8", "back": True}, {"wait": 0.6}])
-S("buy", "", 1, label="token", title="Make a tunnel, keep its token", show=["relayCF", "inet", "e_cf_run", "e4cf"],
-  howto="cf-tunnel-create",   # FR162: what to do in Cloudflare's dashboard, by hand — docs/howto/howto.json (dated, versioned; the newest shows)
-  caption="On Cloudflare's Tunnels page (in your account) you make a tunnel. Cloudflare keeps it, with your domain, and hands you its token "
-          "(eyJ…). Unlike a Tailscale key it is not used up, so you keep it in KeePass on your computer.",
-  # FR158: at Cloudflare — the ledge: safe A holds the tunnel's token (two copies: one stays, the tunnel exists there), the shelf your domain;
+S("buy", "", 1, label="token", title="Make one API token, keep it", show=["relayCF", "inet", "e_cf_run", "e4cf"],
+  howto="cf-api-token",   # FR162 / req 206: the one thing made by hand at Cloudflare — docs/howto/howto.json (dated, versioned; the newest shows)
+  caption="In your Cloudflare account you make ONE API token, for your domain only, with three permissions: Cloudflare Tunnel, DNS, and "
+          "reading the domain. Cloudflare shows it once (cfut_…): you keep it in KeePass on your computer. That is the last click at "
+          "Cloudflare: dash makes the rest with it.",
+  # FR158: at Cloudflare — the ledge: safe A holds the API token (two copies: Cloudflare keeps a record of it), the shelf your domain;
   # Mario opens A, takes a copy, locks it in the KeePass vault and goes home with the vault; no fire: nothing is used up
-  play=[{"run": "e4cf"}, {"pop": "account ✓"}, {"scene": {"A": ["token", "token"], "S.top": "domain"}}, {"walk": "A"}, {"pop": "tunnel made ✓", "at": "A"},
+  play=[{"run": "e4cf"}, {"pop": "account ✓"}, {"scene": {"A": ["token", "token"], "S.top": "domain"}}, {"walk": "A"}, {"pop": "API token made ✓", "at": "A"},
         {"open": "A"}, {"take": "token", "from": "A"}, {"close": "A"}, {"get": "vault"}, {"open": "vault"}, {"put": "token", "in": "vault"}, {"close": "vault"},
         {"walk": "O"}, {"scene": False}, {"run": "e4cf", "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}])
-S("buy", "", 2, label="install", title="Install, then the tunnel dials out", show=INSTALL + TUN, cmdWhen=CMDS["cf2"],
-  caption="dash asks for the token first (hidden: paste it from KeePass), then bakes the domain into the install (the web server is built for "
-          "api., cloud., … of exactly that name) and builds SelfPrivacy. Once your server is up it gets the token, installs cloudflared and dials "
-          "out to Cloudflare, four connections it keeps open. Nothing on your router opens.",
-  play=INSTALL_PLAY([{"get": "token", "from": "you"}], True) + TOKEN_UP + [{"pop": "tunnel connected ✓ (4 connections out)"}, {"wait": 0.4}])
-S("buy", "", 3, label="names", title="Add the five names; Cloudflare writes them", show=["e1"],
-  caption="In the tunnel's settings you add the five names by hand (api, cloud, git, matrix and meet, each pointing to the server, with No TLS "
-          "Verify). Cloudflare's helper then writes them in its phonebook by itself. The entries point to Cloudflare's relay, not to your "
-          "server, so your home IP address never appears in public DNS.",
-  play=[{"pop": "×5 names, by hand: api · cloud · git · matrix · meet", "dur": 1.6}, {"get": "domain"}] + yoshi("cfbook", "e1", True) + [{"run": "e_cf_up", "back": True}, {"wait": 0.4}])
+S("buy", "", 2, label="clicks", title="One line: dash makes the tunnel and the names", show=["e1"], cmdWhen=CMDS["cf2"],
+  caption="You run ONE line. dash asks for the API token first (hidden: paste it from KeePass) and makes the clicks with it through "
+          "Cloudflare's API, before the stick is written: a tunnel for your server, its five routes (api, cloud, git, matrix and meet, "
+          "each to the server) and the five names, which Cloudflare's helper writes in its phonebook. The entries point to Cloudflare's "
+          "relay, not to your server, so your home IP address never appears in public DNS. Then dash fetches the tunnel's own token. "
+          "Something in the way (an earlier provider's record, an earlier server still connected) is changed only after your yes.",
+  play=API_CLICKS("tunnel + 5 routes ✓ — api · cloud · git · matrix · meet") + [{"get": "domain"}] + yoshi("cfbook", "e1", True) + KEY_HOME + [{"wait": 0.4}])
+S("buy", "", 3, label="install", title="The same line installs; the tunnel dials out", show=INSTALL + TUN,
+  caption="The same line goes on: it bakes the domain into the install (the web server is built for api., cloud., … of exactly that name), "
+          "puts the tunnel's token on the stick (your API token stays on your computer) and builds SelfPrivacy. Once your server is up it "
+          "starts cloudflared with that token and dials out to Cloudflare, four connections it keeps open: the five names reach it at once. "
+          "Nothing on your router opens.",
+  play=INSTALL_PLAY([], True) + TOKEN_UP + [{"pop": "tunnel connected ✓ (4 connections out)"}, {"run": "e_cf_up", "back": True}, {"wait": 0.4}])
 SHARE_PLAY = HOME + [{"get": "domain"}, {"run": SHARE}, {"who": "jazz", "appear": "friend"}, {"give": "domain", "to": "jazz"}, {"run": SHARE, "back": True}, {"wait": 0.4}]   # FR148: the hand-over and the way home
 S("buy", "", 4, label="share", title="Send your friend the link", show=["friend"] + SHARE,
   caption="You send your friend the link, for example in a chat message.", play=SHARE_PLAY)
 S("buy", "", 5, label="friend", title="A friend opens the link", show=["e_friend", "e_cf_net"], visitors=True,
   caption="Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook and connects "
           "to the nearest Cloudflare data center, which ends the encryption with Cloudflare's own certificate, so Cloudflare can read everything "
-          "that passes. It sends the request through a connection your server keeps open; nothing on your router opens. Gaps today: after a "
-          "reboot the tunnel is gone until you run its make-reachable command again (reach.cloudflare-buy); requests over 100 MB are refused.",
+          "that passes. It sends the request through a connection your server keeps open; nothing on your router opens. The tunnel is a "
+          "service of the server: after a restart it dials out again by itself. Gap today: requests over 100 MB are refused.",
   play=jazz_call("cfbook", "e_cf_net"), cmdWhen=CMDS["cf5"])
-S("buy", "r", 0, label="token", title="The token, the tunnel and the names are still yours", show=["you", "cfwarn"], texts=T_BUY,
+S("buy", "r", 0, label="token", title="Your domain and the API token are still yours", show=["you", "cfwarn"], texts=T_BUY,
   stored=[{"id": "vault", "at": "you", "inside": ["token"]}],
-  caption="You install again. The token is still valid, and the tunnel, its five names and the phonebook records all stay in your Cloudflare "
-          "account: the token comes out of KeePass on your computer.",
-  play=[{"appear": "you", "foot": True}, {"pop": "same token, same tunnel, same names"}, {"get": "token", "from": "you"}, {"get": "domain"}, {"wait": 0.4}])
-S("buy", "r", 1, label="install again", title="Install again, the same addresses", show=INSTALL + TUN, cmdWhen=CMDS["cfr1"],
-  caption="The same command: dash asks for the token again and you paste the same one, so the server joins the same tunnel, the addresses stay the same and old links keep working. (A "
-          "leaked token lets someone else run your tunnel: refresh it on the tunnel's page and give the server the new one: ./dash run reach.cloudflare-buy asks for it.)",
-  play=INSTALL_PLAY([], True) + TOKEN_UP + [{"pop": "same tunnel ✓ — the same addresses"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
+  caption="You install again. Your domain stays in your Cloudflare account, and the API token comes out of KeePass on your computer "
+          "(has it run out? Make a new one, as the first time: a minute).",
+  play=[{"appear": "you", "foot": True}, {"pop": "same domain, same API token"}, {"get": "token", "from": "you"}, {"get": "domain"}, {"wait": 0.4}])
+S("buy", "r", 1, label="install again", title="Install again: a new tunnel, the same addresses", show=INSTALL + TUN, cmdWhen=CMDS["cfr1"],
+  caption="The same command. dash makes a NEW tunnel through the API and points the five names at it; the old tunnel is deleted, so its "
+          "token (on an old stick, a lost server) no longer works — if the old server is still switched on, dash asks first. The addresses "
+          "stay the same and old links keep working; the stick carries the new tunnel token to the server.",
+  play=API_CLICKS("a new tunnel, the same five names ✓") + KEY_HOME + INSTALL_PLAY([], True) + TOKEN_UP
+       + [{"pop": "the same addresses ✓"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
 # FR161: a stamped copy of the server's state (a small laptop), with the KeePass vault of that moment (the token in it) on its screen, goes
 # into the vault of the backup device, which keeps the last three and burns the oldest
 S("buy", "s", 0, label="backup", title="Back up to your backup device", texts={**T_BUY, "snap": STAMP_NEW}, stored=[{"id": "vault", "at": "you", "inside": ["token"]}],
   show=["you"] + INSTALL + TUN + ["backupdev", "e_backup", "cfwarn"], archive=ARCHIVE,
-  caption="Every night your server makes a stamped copy of its state, and your KeePass vault of that moment, with the tunnel token, goes in with "
+  caption="Every night your server makes a stamped copy of its state, and your KeePass vault of that moment, with the API token, goes in with "
           "it. It goes through the tunnel and Cloudflare over the internet into the vault of your SelfPrivacy backup device, which keeps the last "
           "three: the oldest goes into the fire.",
   play=[{"appear": "you", "foot": True}, {"get": "vault", "from": "you"}, {"run": ["e_cable", "e_usb"]}, {"get": "snap", "from": "server"}, {"put": "vault", "in": "snap"},
@@ -134,14 +144,16 @@ S("buy", "s", 0, label="backup", title="Back up to your backup device", texts={*
 S("buy", "s", 1, label="fire", title="Your server is lost", show=[],
   caption="Then disaster: your server burns down (or it is stolen, or it breaks). What it held is now only on your backup device.",
   play=[{"burn": "server"}, {"wait": 0.6}])
-S("buy", "s", 2, label="restore", title="Restore from the backup, the same tunnel", show=[],
+S("buy", "s", 2, label="restore", title="Restore from the backup: a new tunnel, the same addresses", show=[],
   caption="You install again from the backup device: the install light and a copy of the newest backup (Dec 2 03:00), with the KeePass vault "
-          "inside, come back the same way. The server is built up again, gets its state back and joins the same tunnel with the token out of "
-          "that vault: the same addresses, nothing to change.",
+          "inside, come back the same way. The server is built up again and gets its state back; the install line takes the API token from "
+          "KeePass, makes a new tunnel with it and points the five names there: the same addresses, nothing to change.",
   play=[{"get": "light", "from": "backupdev"}, {"get": "snap", "from": "backupdev"},
         {"run": "e_backup"}, {"run": "e_cf_run", "back": True}, {"run": "e_cf_up", "back": True}, {"hammer": 3, "at": "server"},
-        {"take": "vault", "from": "snap"}, {"put": "snap", "in": "server"}, {"open": "vault"}, {"take": "token", "from": "vault"},
-        {"put": "token", "in": "server", "copy": True}, {"close": "vault"}] + TOKEN_UP + [{"pop": "same tunnel ✓ — the same addresses"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
+        {"take": "vault", "from": "snap"}, {"put": "snap", "in": "server"}, {"open": "vault"}, {"take": "token", "from": "vault"}, {"close": "vault"}]
+       + HOME + [{"run": "e4cf"}, {"pop": "API token ✓ — a new tunnel, the same five names", "dur": 1.6}] + KEY_HOME
+       + [{"run": ["e_cable", "e_usb"]}, {"put": "key", "in": "server", "copy": True}] + TOKEN_UP
+       + [{"pop": "the same addresses ✓"}, {"run": "e_cf_up", "back": True}, {"wait": 0.6}])
 # ---------------- the free quick tunnel (FR146) ----------------
 T1, T2 = {"domain": NAME1}, {"domain": NAME2}
 S("trycf", "", 0, label="install", title="Install, with a placeholder name", show=["you", "trywarn"] + INSTALL, texts=T1,   # FR160: the quick tunnel's limits in the picture

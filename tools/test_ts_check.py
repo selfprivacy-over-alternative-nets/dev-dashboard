@@ -244,9 +244,11 @@ else:
     body = inspect.getsource(d.cmd_run)
     check("in a run the look comes after the checkouts' check and before every question (the KeePass password, the drive, the secrets)",
           0 < body.index("checks_first(") < body.index("tailscale_first(") < body.index("KeePass(") < body.index("install_run_prep(") < body.index("ask_secrets("))
-    check("req 202: the tailnet is set up after the token's question (install_reach_prep / ask_secrets) and before anything runs (run_entry)",
-          body.index("install_reach_prep(") < body.index("tailscale_setup(") < body.index("run_entry(")
-          and body.index("ask_secrets(") < body.rindex("tailscale_setup(") < body.index("run_entry("))
+    check("req 202: the tailnet is set up after the token's question (install_reach_prep / ask_secrets) and before anything runs (run_entry)"
+          " — through route_api_setup, the one door for a route's company's API (req 206)",
+          body.index("install_reach_prep(") < body.index("route_api_setup(") < body.index("run_entry(")
+          and body.index("ask_secrets(") < body.rindex("route_api_setup(") < body.index("run_entry(")
+          and "tailscale_setup" in inspect.getsource(d.route_api_setup))
 
 print("\nall good" if ok else "\nPROBLEMS")
 sys.exit(0 if ok else 1)

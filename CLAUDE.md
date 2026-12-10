@@ -43,7 +43,8 @@ FR163, via `checks/cf_step_cmds.py`) and the fr124 + fr139 scripts (Tailscale, F
 `catalog.json` the way the matrix does — never edit them by hand: change the catalog,
 re-run the scripts (each one's `--check` says whether the file is current; so does `./dash setups --check`). `catalog.json` is edited by
 hand: `tools/gen_catalog.py` is stale and would throw most of it away. On a USB stick the install step is ONE line that also makes the
-server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the tunnel token, the wifi's password) is in the catalog
+server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the Cloudflare API token — dash makes the tunnel, its
+routes and names and fetches the tunnel token with it, `tools/cf_api.py`, req 206 —, the wifi's password) is in the catalog
 entry's `asks`: dash asks it hidden, or reads it from the user's KeePass database (`--keepass <file.kdbx>`: its password is asked once; an
 ask's `keepass` is the entry's title) — never put one on a command line or in a step's command.
 **The stick installs by itself (req 193): nothing is typed on the server.** `tools/e2e_install_usb.sh` puts the key, the domain, the disk
@@ -130,7 +131,8 @@ Run from this folder with `./dash serve 8099` running; they never press Save.
 server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json` and `python3 tools/test_record_howto.py`. Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.
 Without a stick or a box (req 190): `python3 tools/test_install_args.py ./dash` (the install flags: `--to-usb`, `--domain`, `--wifi`,
-the drive overview + confirm, the fresh key, the full command; req 192: the asked tunnel token, `--reach` on an install),
+the drive overview + confirm, the fresh key, the full command; req 192: the asked token — req 206: the API token —, `--reach` on an install),
+`python3 tools/test_cf_api.py ./dash` (req 206: the Cloudflare clicks against a stand-in Cloudflare API),
 `python3 tools/test_verify_lan.py` (the USB install's verify on your home network, against a stand-in HTTPS server) and `bash tools/test_install_lib.sh <installer.iso>` (the image
 re-mastered with the key, the read-back verify, discovery by key, the pins from git). The installer's key module lives in the
 backend repo: `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/sp-install-key.nix`.

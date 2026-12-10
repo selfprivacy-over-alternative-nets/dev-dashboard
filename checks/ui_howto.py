@@ -1,4 +1,4 @@
-# ui_howto.py — FR162: the Cloudflare tunnel step's how-to (FR166: and the Tailscale stories' step 0) in the editor (localhost:8099): the block under the caption (where to log in, the
+# ui_howto.py — FR162 / req 206: the Cloudflare story's how-to step (making the API token) (FR166: and the Tailscale stories' step 0) in the editor (localhost:8099): the block under the caption (where to log in, the
 # deep link with :account, what to do, the newest version's date and number), its rows = the static SVG's rows = the manifest's; links open
 # in a new tab; hovering "show how" shows the picture above the caption (loaded, not over the caption) and leaving hides it; other steps have
 # no block. Never saves (aborts **/save**). Run from dev-dashboard:  python3 checks/ui_howto.py <dir for the pictures>
@@ -6,7 +6,7 @@ import glob, importlib.util, json, re, sys
 from playwright.sync_api import sync_playwright
 OUT = sys.argv[1] if len(sys.argv) > 1 else None
 spec = importlib.util.spec_from_file_location("g", "docs/gen_flow_svg.py"); G = importlib.util.module_from_spec(spec); sys.path.insert(0, "docs"); spec.loader.exec_module(G)
-d = json.load(open("docs/diagrams/setup-map.json")); M = json.load(open("docs/howto/howto.json")); H = M["cf-tunnel-create"][-1]
+d = json.load(open("docs/diagrams/setup-map.json")); M = json.load(open("docs/howto/howto.json")); H = M["cf-api-token"][-1]
 c = sorted(glob.glob("/nix/store/*playwright-chromium/chrome-linux64/chrome")); bad = 0
 def check(cond, what):
     global bad
@@ -30,8 +30,8 @@ with sync_playwright() as p:
     check(f"checked {H['checked']}" in head and f"v{H['v']}" in head, f"the block says its date and version ({head!r})")
     links = pg.evaluate("() => [...document.querySelectorAll('#stepcap .sc-how a')].map(a => [a.getAttribute('href'), a.target, a.rel])")
     check(all(t == "_blank" and "noopener" in r for _, t, r in links) and len(links) == 4, f"every link opens in a new tab, noopener ({len(links)} links)")
-    deep = [h for h, _, _ in links if "?to=" in h]
-    check(deep == ["https://dash.cloudflare.com/?to=/:account/tunnels"], f"the deep link carries :account, no account ID ({deep})")
+    deep = [h for h, _, _ in links if h.startswith("https://dash.cloudflare.com/") and "/login" not in h]
+    check(deep == ["https://dash.cloudflare.com/profile/api-tokens"], f"the deep link is the API Tokens page of your profile: no account ID in it ({deep})")
     check(not re.search(r"[0-9a-f]{32}", pg.inner_html("#stepcap")), "no 32-hex string (an account ID) in the caption")
     if OUT: pg.locator("#stepcap").screenshot(path=f"{OUT}/howto-caption.png")
     show = pg.locator("#stepcap .sc-hshow"); show.hover(); pg.wait_for_timeout(500)

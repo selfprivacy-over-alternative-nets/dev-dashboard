@@ -1113,19 +1113,29 @@
       "budget_s": 1200,
       "cwd": ".",
       "diagram": "flow.html#setup-map;reach=cloudflare;name=buy",
-      "desc": "Runs a headless Cloudflare named tunnel (its token from dash.cloudflare.com ▸ Networking ▸ Tunnels, asked hidden by dash — req 192) for the domain you bought (zone on Cloudflare); in the dashboard the tunnel gets a route for each of the 5 names (Routes ▸ Add route ▸ Published application). The settings at Cloudflare and at your registrar are looked at before anything is asked (req 196: tools/cf_check.py). On a server installed from a USB stick the tunnel is a service of its own system and its token came with the stick (req 193): this then checks it and proves the server answers from the internet. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+      "desc": "Makes your domain reachable through a Cloudflare named tunnel (your domain on Cloudflare, req 196/197 look at it first). dash asks ONE thing, your Cloudflare API token (hidden, or from KeePass; never on a command line, never on the stick — req 206), and makes the clicks with it through Cloudflare's API (tools/cf_api.py): the server's tunnel (on an install a new one), its five routes (api cloud git matrix meet → https://localhost:443, certificate verification off) and the five DNS records (CNAME → the tunnel, Proxied); a tunnel a server is connected to right now, or a record or tunnel dash did not make, is replaced only after your yes. Then it fetches the tunnel's token: on a USB-stick install the stick carries it to the server and the tunnel starts with the server (req 193); this step then checks it and proves the server answers from the internet. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
       "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method cloudflare --cf-named --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
-      "run": "# After installing the box (any box setup), make it reachable this way — dash asks for the tunnel token (hidden; never on a command line):\n./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>\n# A USB-stick install does it in the same run (req 192): the stick carries the token to the server (req 193), the tunnel starts with it:\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy\n# The token from your KeePass database (entry \"Cloudflare tunnel token\") instead of pasting it: add --keepass <FILE.kdbx>",
+      "run": "# After installing the box (any box setup), make it reachable this way — dash asks for your Cloudflare API token (hidden; never on a\n# command line), makes the tunnel, its five routes and the five DNS records with it, and hands the server the tunnel's token (req 206):\n./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>\n# A USB-stick install does it in the same run (req 192): the token is asked, and the tunnel and names made, before the stick is written;\n# a new tunnel per install (an earlier install's token stops working); the stick carries the tunnel's token to the server (req 193):\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy\n# The token from your KeePass database (entry \"Cloudflare API token\") instead of pasting it: add --keepass <FILE.kdbx>",
       "cmd_template": "./dash run reach.cloudflare-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
       "look_first": "tools/cf_check.py",
       "asks": [
         {
+          "env": "CF_API_TOKEN",
+          "what": "your Cloudflare API token",
+          "check": "cf_apitoken",
+          "stick": false,
+          "why": "Your Cloudflare API token: with it dash makes the tunnel, its five routes and the five DNS records itself, and fetches the tunnel's token for the server. It can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory (dash.cloudflare.com/profile/api-tokens ▸ Create token ▸ Start from scratch: Account · Cloudflare Tunnel · Edit, Zone · DNS · Edit, Zone · Zone · Read — for your one domain; it starts with cfut_).",
+          "once": "If the token in that entry has run out, Cloudflare refuses it and the run stops before anything is written — put a new one in the entry.",
+          "prompt": "Cloudflare API token (cfut_…, hidden): ",
+          "keepass": "Cloudflare API token"
+        }
+      ],
+      "api_setup": "tools/cf_api.py",
+      "api_makes": [
+        {
           "env": "CF_TUNNEL_TOKEN",
-          "what": "the Cloudflare tunnel token",
-          "check": "cf_tunnel_token",
-          "why": "The tunnel token from step 1 (in KeePass; dash.cloudflare.com ▸ Networking ▸ Tunnels ▸ your tunnel: the eyJ… part of its install command).",
-          "prompt": "Cloudflare tunnel token (eyJ…, hidden — the whole install command is fine too): ",
-          "keepass": "Cloudflare tunnel token"
+          "stick": true,
+          "what": "the tunnel's token (fetched through the API; the stick carries it to the server)"
         }
       ]
     },

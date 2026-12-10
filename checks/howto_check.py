@@ -47,6 +47,6 @@ for hid, L in m.items():
             for u in [r.get("href")] + [x.get("open") for x in r.get("act") or [] if "open" in x]:
                 if u:
                     check(u.startswith("https://"), f"{tag}: {u} is https")
-                    if "dash." in u and "/login" not in u:
+                    if "dash." in u and "/login" not in u and "/profile/" not in u:   # (req 206: a user's own page, /profile/…, has no account in its address)
                         check(":account" in u, f"{tag}: {u} carries the :account placeholder")
 print(f"total problems: {bad}"); sys.exit(1 if bad else 0)

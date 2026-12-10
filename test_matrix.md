@@ -159,8 +159,8 @@ full before anything runs, and recorded with the run:
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN>
 ```
-And make it reachable in the same run (req 192): add the route — dash asks its secrets hidden before the stick is written (Cloudflare: the
-tunnel token); the stick carries them to the server (req 193: the tunnel starts with it, and the installer wipes them off the stick),
+And make it reachable in the same run (req 192): add the route — dash asks its secrets hidden before the stick is written (Cloudflare: ONE
+API token, with which dash makes the tunnel, its five routes and names and fetches the tunnel token — req 206); the stick carries them to the server (req 193: the tunnel starts with it, and the installer wipes them off the stick),
 then dash checks the route on the server it found, with this install's key (recorded as its own run):
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy
@@ -170,7 +170,7 @@ usb-0d (the server on wifi afterwards): add `--wifi <SSID>` (checked in range; i
 usb-0c (cable + another wifi): `--on usb-0c --wifi <SSID>`. Which of the server's disks the stick erases: `--disk only` (the default:
 its one internal disk, shown on its screen for 30 s first) | `ask` (you type which, on this computer) | `<its serial number>` (that
 disk, the same way; a name like `sda` is refused — it can be another disk at the next start). Your secrets from
-your KeePass database instead of one question each: `--keepass <FILE.kdbx>` (its password is asked once; the entries *Cloudflare tunnel
+your KeePass database instead of one question each: `--keepass <FILE.kdbx>` (its password is asked once; the entries *Cloudflare API
 token* and *Wifi <SSID>*, the value as the entry's password). The same line with every value written out (what dash prints and
 records; pass any of them to skip its question):
 ```sh
@@ -184,7 +184,7 @@ records; pass any of them to skip its question):
 ```sh
 ./dash run reach.onion            --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ./dash run reach.tailscale        --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>   # the auth key is asked, hidden (req 198); a USB-stick install: … --domain selfprivacy.box --reach tailscale
-./dash run reach.cloudflare-buy   --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>   # the tunnel token is asked, hidden (req 192)
+./dash run reach.cloudflare-buy   --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>   # the Cloudflare API token is asked, hidden; dash keeps the tunnel the names point at (req 206)
 ./dash run reach.cloudflare-trycf --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ./dash run reach.ipv6-buy         --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<YOUR_DOMAIN>
 ./dash run reach.ipv6-duckdns     --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org --env DUCKDNS_TOKEN=<DUCKDNS_TOKEN>
