@@ -1637,7 +1637,9 @@
      the keepass database automatically without the user having to make one." So **`--keepass <FILE.kdbx>` is required** on any
      line that sets up backups (`--backup …` or `backup.*`; refused before anything is asked — the path is written out, as every
      value of a line); a file that is not there yet is **made** by dash (`KeePass.create`: keepassxc-cli `db-create`, the file
-     0600, a new password of at least 12 characters asked twice, hidden). The master key is read from the database, or — not in it
+     0600, a new password of at least 12 characters asked twice, hidden) — never inside a git checkout (checkouts are thrown
+     away and cloned again, memory `feedback-nothing-lasting-on-the-laptop`; and a file there can end up in a commit): it would
+     hold the only key that opens the backups. The master key is read from the database, or — not in it
      yet — asked in the terminal (hidden, "dash puts it there itself") and **saved as soon as Backblaze accepts it**
      (`b2_keep_master`: the catalog's `asks` items marked `keep`, as NEW entries *Backblaze keyID* / *Backblaze applicationKey*; a
      refused key is never saved; an entry that holds another value is said, never changed). The next run asks nothing.
