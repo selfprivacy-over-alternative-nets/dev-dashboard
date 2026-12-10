@@ -7,7 +7,8 @@ connected to it, the names pointing at it) is replaced only after a yes — and 
 another name of yours keeps that route; a record of an earlier provider in a name's way goes only after a yes; an earlier
 install's own tunnel goes without a question; the step alone keeps the server's tunnel and writes nothing; tokens that are
 refused, run out, or lack a permission, a domain still Pending, one not in the account, one inside a bigger one — nothing
-written; the tunnel token for the stick; nothing printed holds a token, the account's ID or a zone's ID.
+written; the tunnel token for the stick; nothing printed holds a token, the account's ID or a zone's ID. req 211: the
+token form's link (filled in), in every fix and above dash's question; an account token that may list no account.
 
     python3 tools/test_cf_api.py [./dash]"""
 import base64, contextlib, copy, datetime, http.server, io, json, os, socket, sys, threading, urllib.parse
@@ -87,8 +88,8 @@ class H(http.server.BaseHTTPRequestHandler):
             if auth == ACCT_TOKEN:
                 return self._no(401, 1000, "Invalid API Token")
             return self._send(200, {"id": "tok1", "status": S["token_status"], **({"expires_on": S["expires"]} if S["expires"] else {})})
-        if p == "/accounts" and method == "GET":
-            return self._send(200, [{"id": ACCT, "name": "Pretend account"}])
+        if p == "/accounts" and method == "GET":   # (accounts_hidden: an account token with only the three permissions may list none — req 211)
+            return self._send(200, [] if S.get("accounts_hidden") and auth == ACCT_TOKEN else [{"id": ACCT, "name": "Pretend account"}])
         if p == f"/accounts/{ACCT}/tokens/verify":
             return self._send(200, {"id": "tok2", "status": "active"}) if auth == ACCT_TOKEN else self._no(401, 1000, "Invalid API Token")
         if p == "/zones" and method == "GET":
@@ -287,8 +288,8 @@ print("== 7. tokens that change nothing")
 for tok, said in (("cfut_" + "TESTwrongAbCdEfGhIjKlMnOpQrStUvWxYz012345" + "z9Y8x7", "does not accept this API token"),):
     account()
     fs, v, out, _ = run_setup(token=tok)
-    check(f"{said}: exit 1, nothing written, where to make one and with which permissions", v == 1 and said in out and writes() == []
-          and "Cloudflare Tunnel · Edit" in out and "profile/api-tokens" in out, out)
+    check(f"{said}: exit 1, nothing written, where to make one: Cloudflare's form, filled in (req 211), and the choice left there",
+          v == 1 and said in out and writes() == [] and C.token_link(D) in out and f"Specified Domains ▸ {D}" in out, out)
 account(token_status="expired")
 fs, v, out, _ = run_setup()
 check("a token Cloudflare knows but has run out: exit 1, nothing written", v == 1 and "it is expired" in out and writes() == [], out)
@@ -296,6 +297,10 @@ account()
 fs, v, out, _ = run_setup(token=ACCT_TOKEN)
 check("an account's token (cfat_…): verified at the account, then works the same", v == 0 and any(x["p"] == f"/accounts/{ACCT}/tokens/verify" for x in LOG)
       and len(live_tunnels()) == 1, out)
+account(accounts_hidden=True)
+fs, v, out, _ = run_setup(token=ACCT_TOKEN)
+check("req 211: an account's token that may list no account (the form's three permissions only): its account found through the domain, verified there, works the same",
+      v == 0 and any(x["p"] == f"/accounts/{ACCT}/tokens/verify" for x in LOG) and len(live_tunnels()) == 1 and secrets_kept(out), out)
 account()
 fs, v, out, _ = run_setup(token=OLDKIND)
 check("a token of the pre-2026 kind (40 characters) works the same", v == 0 and len(live_tunnels()) == 1, out)
@@ -304,10 +309,12 @@ fs, v, out, _ = run_setup()
 check("a token with an end date: said, in UTC", "valid until 2026-12-17 00:00 UTC" in out, out)
 account()
 fs, v, out, _ = run_setup(token=NODNS)
-check("a token without Zone · DNS · Edit: exit 1, nothing written, which permission to add", v == 1 and writes() == [] and "Zone · DNS · Edit" in out, out)
+check("a token without Zone · DNS · Edit: exit 1, nothing written, which permission it lacks, the form to make a new one",
+      v == 1 and writes() == [] and f"it needs DNS · Edit for {D}" in out and C.token_link(D) in out, out)
 account()
 fs, v, out, _ = run_setup(token=NOTUN)
-check("a token without Account · Cloudflare Tunnel · Edit: exit 1, nothing written", v == 1 and writes() == [] and "Cloudflare Tunnel · Edit" in out, out)
+check("a token without Account · Cloudflare Tunnel · Edit: exit 1, nothing written, which permission it lacks, the form",
+      v == 1 and writes() == [] and "it needs Cloudflare Tunnel · Edit" in out and C.token_link(D) in out, out)
 
 print("== 8. the domain: still Pending, not in the account, inside a bigger one")
 account(zone_status="pending")
@@ -317,7 +324,7 @@ check("Pending Nameserver Update: exit 1, nothing written, Cloudflare's two name
 account(zone_name="example.net")
 fs, v, out, _ = run_setup()
 check("a domain this token does not see: exit 1, nothing written, add it or give the token that domain", v == 1 and writes() == []
-      and "not among the domains this token may see" in out and "add-site" in out, out)
+      and "not among the domains this token may see" in out and "add-site" in out and C.token_link("example.org") in out, out)
 account()
 fs, v, out, _ = run_setup(domain="home.example.org")
 check("home.example.org inside example.org: exit 1, nothing written — the free certificate covers one level only", v == 1 and writes() == []
@@ -356,6 +363,32 @@ check("Cloudflare's API does not answer: exit 3, said", rc == 3 and "does not an
 os.environ["SP_CF_API"] = f"http://127.0.0.1:{srv.server_address[1]}/client/v4"
 os.environ.pop("CF_API_TOKEN", None); os.environ.pop("SP_CF_REPLACE_OLD", None)
 
+print("== 9b. req 211: the token form, filled in")
+u = urllib.parse.urlsplit(C.token_link(D)); q = urllib.parse.parse_qs(u.query)
+check("the link is Cloudflare's template URL for an account token: dash.cloudflare.com/?to=/:account/api-tokens, as its docs build it",
+      (u.scheme, u.netloc, u.path) == ("https", "dash.cloudflare.com", "/") and q.get("to") == ["/:account/api-tokens"]
+      and C.token_link(D).startswith("https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22"), C.token_link(D))
+check("… the three permissions, in Cloudflare's JSON: Cloudflare Tunnel · Edit by its group ID, DNS · Edit and Zone · Read by their short keys",
+      json.loads(q["permissionGroupKeys"][0]) == [{"key": C.TUNNEL_EDIT_ID, "type": "edit"}, {"key": "dns", "type": "edit"}, {"key": "zone", "type": "read"}]
+      and len(C.TUNNEL_EDIT_ID) == 32, q)
+check("… the token named for the domain; no account ID, no zone ID, no token in it",
+      q.get("name") == [f"SelfPrivacy {D}"] and C.token_link(None).endswith("&name=SelfPrivacy%20server") and secrets_kept(C.token_link(D)), q)
+o, n0 = io.StringIO(), len(LOG)
+with contextlib.redirect_stdout(o):
+    rc = C.main(["link", "--domain", D.upper() + "."])
+check("link: the link alone on stdout, without a token, nothing asked of Cloudflare", rc == 0 and o.getvalue() == C.token_link(D) + "\n" and len(LOG) == n0, o.getvalue())
+o = io.StringIO()
+with contextlib.redirect_stdout(o):
+    rc = C.main(["link", "--how", "--domain", D])
+hw = o.getvalue().splitlines()
+check("link --how: the lines dash prints above its question — the link on a line of its own, the one choice left, cfat_, what to do on a notice",
+      rc == 0 and f"  {C.token_link(D)}" in hw and any(f"Specified Domains ▸ {D}" in x for x in hw) and any("cfat_" in x for x in hw)
+      and any("could not add a permission" in x for x in hw), o.getvalue())
+HW = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "howto", "howto.json"), encoding="utf-8"))["cf-api-token"][-1]
+check("the how-to's newest version opens the same form (its link = token_link, the token named 'SelfPrivacy server'); its rows say cfat_",
+      HW["rows"][1]["href"] == C.token_link(None) and HW["rows"][1]["act"] == [{"open": C.token_link(None), "say": "the form, filled in"}]
+      and "cfat_" in HW["rows"][-1]["say"], HW["rows"][1])
+
 if len(sys.argv) > 1:
     print("== 10. dash's cloudflare_setup with this very tool (subprocesses, no stand-in for it)")
     import importlib.machinery, importlib.util, types
@@ -363,6 +396,16 @@ if len(sys.argv) > 1:
     d = importlib.util.module_from_spec(importlib.util.spec_from_loader("dash_under_test", loader)); loader.exec_module(d)
     os.environ["SP_COLOR"] = "0"; os.environ["SP_CF_CHECK"] = "0"
     entry = d.entry_by_id(d.load_catalog(), "reach.cloudflare-buy")
+    ask = [a for a in entry["asks"] if a["env"] == "CF_API_TOKEN"][0]
+    prompts, o = [], io.StringIO()
+    with contextlib.redirect_stdout(o):
+        got = d.ask_secrets(entry, [f"DOMAIN={D}"], ask_secret=lambda pr: (prompts.append((pr, o.getvalue())), TOKEN)[1], isatty=True)
+    before = prompts[0][1] if prompts else ""
+    check("req 211: dash's question — above it, the form's link for this domain on a line of its own and the one choice left; the question says cfat_",
+          got is not None and d._env_get(got, "CF_API_TOKEN") == TOKEN and f"       {C.token_link(D)}\n" in before
+          and f"Specified Domains ▸ {D}" in before and prompts[0][0] == "Cloudflare API token (cfat_…, hidden): " and TOKEN not in o.getvalue(), o.getvalue())
+    check("… without a domain no link (the question is asked all the same); an item without `link` has none",
+          d.ask_link(ask, []) == [] and d.ask_link(dict(ask, link=None), [f"DOMAIN={D}"]) == [])
     by_hand()
     os.environ["SP_CF_REPLACE_OLD"] = "yes"
     said = []

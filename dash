@@ -615,24 +615,24 @@ def backup_secret(v):
 def cf_apitoken(v):
     """(token, None) or (None, why): what was pasted, reduced to a Cloudflare API token (req 206: with it dash makes the tunnel, its
     routes and the six records itself — tools/cf_api.py). Since 2026 a user's token starts with cfut_ and an account's with cfat_
-    (40 characters and a checksum after it); one made before is one word of 40 letters and digits. A pasted `Authorization: Bearer …`
-    or curl line is fine: its token is kept. Whether Cloudflare takes it, the set-up that follows asks Cloudflare. A refusal never
-    repeats what was pasted."""
+    (40 characters and a checksum after it; req 211: the form dash shows makes an account's); one made before is one word of 40
+    letters and digits. A pasted `Authorization: Bearer …` or curl line is fine: its token is kept. Whether Cloudflare takes it,
+    the set-up that follows asks Cloudflare. A refusal never repeats what was pasted."""
     v = (v or "").strip()
+    form = "the Cloudflare form dash shows above its question makes one (cfat_…)"
     if not v:
-        return None, "nothing was given: an API token starts with cfut_ (made before 2026: 40 letters and digits)"
+        return None, "nothing was given: an API token starts with cfat_ or cfut_ (made before 2026: 40 letters and digits)"
     words = [w.strip("'\"") for w in re.split(r"\s+", v)]
     if any(w.startswith("eyJ") for w in words):
-        return None, ("that is a tunnel token (eyJ…), not an API token — dash makes the tunnel and its token itself now: "
-                      "dash.cloudflare.com/profile/api-tokens ▸ Create token gives an API token (it starts with cfut_)")
+        return None, f"that is a tunnel token (eyJ…), not an API token — dash makes the tunnel and its token itself now: {form}"
     if any(re.fullmatch(r"cfk_\S+|[0-9a-f]{37,45}", w) for w in words):
         return None, ("that is your Global API Key: it can do everything in your Cloudflare account — make an API token with only the "
-                      "three permissions instead (dash.cloudflare.com/profile/api-tokens ▸ Create token)")
+                      f"three permissions instead: {form}")
     if any(w.startswith("v1.0-") for w in words):
-        return None, "that is an Origin CA key, not an API token (dash.cloudflare.com/profile/api-tokens ▸ Create token)"
+        return None, f"that is an Origin CA key, not an API token — {form}"
     hits = [w for w in words if re.fullmatch(r"cf(?:ut|at)_[A-Za-z0-9_-]{40,80}|[A-Za-z0-9_-]{40}", w)]
     if len(hits) != 1:
-        return None, ("that is not one whole API token (cfut_ or cfat_ and some 45 letters and digits; made before 2026: 40 of them) — "
+        return None, ("that is not one whole API token (cfat_ or cfut_ and some 45 letters and digits; made before 2026: 40 of them) — "
                       "cut off, or more than the token, while copying?")
     return hits[0], None
 
@@ -878,6 +878,21 @@ class KeePass:
         return v, hits[0]
 
 
+def ask_link(a, env):
+    """req 211: the lines above a question whose item names a `link` tool — where to make what is asked, the company's form already
+    filled in (tools/cf_api.py link --how: Cloudflare's token form with the three permissions chosen). The tool says them, so the
+    words are the ones its own fixes use; [] without a domain or when the tool says nothing (the question is asked all the same)."""
+    domain = _env_get(env, "DOMAIN")
+    if not a.get("link") or not domain:
+        return []
+    try:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, a["link"]), "link", "--how", "--domain", domain],
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return r.stdout.splitlines() if r.returncode == 0 else []
+
+
 def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
     """The entry's `asks` that the env does not hold yet — read from your KeePass database when `--keepass` gave one (`kp`; the
     item's `keepass` is the entry's title, {NAME} = a value of the env), else asked hidden (getpass) — and checked; the env
@@ -934,6 +949,8 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
                 return None
             if a.get("why"):
                 print(f"     {a['why']}")
+            for line in ask_link(a, out):
+                print(f"     {line}")
             if may_skip:
                 print(f"     {a['blank']}")
             while True:

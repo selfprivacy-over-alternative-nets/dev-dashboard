@@ -387,6 +387,110 @@
       "image": "docs/howto/cf-api-token/cf-api-token.v1.2026-12-10.gif",
       "imageKind": "schematic",
       "notes": "req 206: this token replaces the tunnel, its routes and its token made by hand (cf-tunnel-create): dash makes those through Cloudflare's API. Cloudflare's tunnel-API page lists Cloudflare Tunnel · Edit and DNS · Edit; Zone · Read is for dash to find the domain by its name (its example already knows the zone's ID). The page names the policies' start buttons, not the one that adds the second policy, so row 5 says only 'a Zone policy too'. An Account API token (cfat_, Manage account › Account API tokens) with the same permissions works the same."
+    },
+    {
+      "v": 2,
+      "checked": "2026-12-10",
+      "site": "Cloudflare",
+      "title": "Make one Cloudflare API token for your domain — in the form, filled in",
+      "source": "https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/",
+      "expect": [
+        "https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=[ENCODED_PERMISSIONS]&name=[TOKEN_NAME]",
+        "each `key` can be either a short permission key (for example, `dns`) or a [permission group ID]",
+        "Because the ID names one specific group, the `type` field is ignored when you pass an ID.",
+        "| `dns` | DNS records |",
+        "| `zone` | Zone management |",
+        "shows a notice naming the keys it could not apply"
+      ],
+      "also": [
+        {
+          "source": "https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/",
+          "expect": [
+            "Choose the scope of the policy. Options include **Entire Account**, **All Domains**, **Specified Domains**",
+            "Select **Review token**.",
+            "Select **Create token**, then copy the token to a secure place. The token is only shown once. Account API tokens start with `cfat_`.",
+            "| DNS | ✅ |",
+            "| Tunnels | ✅ |"
+          ]
+        },
+        {
+          "source": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel-api/",
+          "expect": [
+            "| Account | Cloudflare Tunnel | Edit |",
+            "| Zone | DNS | Edit |"
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "say": "Log in at dash.cloudflare.com — the account your domain is in",
+          "href": "https://dash.cloudflare.com/login"
+        },
+        {
+          "say": "Open the token form, filled in — Manage account › Account API tokens › Create token, with Cloudflare Tunnel · Edit, DNS · Edit and Zone · Read already chosen (dash shows this link too, the token named for your domain)",
+          "href": "https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22c07321b023e944ff818fec44d8203567%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%5D&name=SelfPrivacy%20server",
+          "menu": [
+            "Manage account",
+            "Account API tokens"
+          ],
+          "act": [
+            {
+              "open": "https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22c07321b023e944ff818fec44d8203567%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%5D&name=SelfPrivacy%20server",
+              "say": "the form, filled in"
+            }
+          ]
+        },
+        {
+          "say": "The policy with DNS · Edit and Zone · Read › scope Specified Domains › your domain (only that one)",
+          "act": [
+            {
+              "click": "Specified Domains"
+            },
+            {
+              "type": "yourdomain.org",
+              "field": "Specified Domains",
+              "say": "DNS · Edit and Zone · Read — for your domain only"
+            }
+          ]
+        },
+        {
+          "say": "Only if the form says it could not add a permission: Entire Account › Cloudflare Tunnel › Edit",
+          "act": [
+            {
+              "type": "Cloudflare Tunnel · Edit",
+              "field": "Entire Account",
+              "say": "only if the form says a permission could not be added"
+            }
+          ]
+        },
+        {
+          "say": "Token expiration: as you like (dash uses it only while it installs; a new one takes a minute) › Review token › Create token",
+          "act": [
+            {
+              "click": "Review token"
+            },
+            {
+              "click": "Create token"
+            }
+          ]
+        },
+        {
+          "say": "Copy the token (cfat_…) into KeePass now, as the password of an entry titled Cloudflare API token: it is shown only once. dash asks for it; with it, dash makes the tunnel, its routes and the six names",
+          "act": [
+            {
+              "point": "cfat_",
+              "secret": true,
+              "before": "",
+              "tail": "••••••••••••••••••••",
+              "label": "↑ your API token: copy it now",
+              "say": "copy the whole token — it starts with  cfat_"
+            }
+          ]
+        }
+      ],
+      "image": "docs/howto/cf-api-token/cf-api-token.v2.2026-12-10.gif",
+      "imageKind": "schematic",
+      "notes": "req 211: Cloudflare's template URL for an ACCOUNT token (cfat_) opens the form with the three permissions chosen; the user chooses only the domain. Only an account token's form takes a permission group ID, and Cloudflare Tunnel has no short key: it goes by the ID Cloudflare's Terraform list gives the group under its old name (Argo Tunnel Write); a group keeps its ID through a rename, and if it ever did not, the form names the key in a notice (row 4) and dash's look says what the token lacks. DNS · Edit and Zone · Read go by their short keys. The link carries no account ID (:account is filled in by the dashboard). dash builds the same link with the token named for the domain (tools/cf_api.py link). A user token (cfut_, v1's way) with the same permissions works the same."
     }
   ]
 }

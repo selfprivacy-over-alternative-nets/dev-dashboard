@@ -110,10 +110,11 @@ The domain costs money every year; Cloudflare itself is free. Diagram:
    plan). Cloudflare shows two nameservers (`….ns.cloudflare.com`). On the registrar's website, replace the
    registrar's nameservers with those two (if DNSSEC is switched on there, switch it off first). From then on
    Cloudflare's phonebook answers for your domain. The switch can take up to a day.
-3. **Make one API token and keep it:** in your Cloudflare account, *My Profile ▸ API Tokens ▸ Create token ▸ Start
-   from scratch*: an Account policy with *Cloudflare Tunnel · Edit* and a Zone policy for your domain only with *DNS ·
-   Edit* and *Zone · Read*. Cloudflare shows it once (`cfut_…`): keep it in your password manager. It is the last
-   thing you do at Cloudflare's website.
+3. **Make one API token and keep it:** dash shows a link (`python3 tools/cf_api.py link --domain <YOUR_DOMAIN>`)
+   that opens Cloudflare's token form with the three permissions already chosen — *Cloudflare Tunnel · Edit* for the
+   account, *DNS · Edit* and *Zone · Read* for domains. There you set the domains' scope to *Specified Domains ▸ your
+   domain*, then *Review token ▸ Create token* (req 211). Cloudflare shows it once (`cfat_…`): keep it in your password
+   manager. It is the last thing you do at Cloudflare's website.
 4. **One line does the rest** (`./dash run install --to-usb … --domain … --reach cloudflare --name buy`). It asks
    the API token (hidden), and before the stick is written it makes, through Cloudflare's API, what you would
    otherwise click: a tunnel for the server, its six routes (`api`, `auth`, `cloud`, `git`, `matrix` and `meet`, each to

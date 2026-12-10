@@ -90,9 +90,10 @@ S("buy", "", 0, label="domain", title="Buy a domain, point it to Cloudflare", sh
   play=[{"run": "e8"}, {"pop": "bought ✓ (€/yr)"}, {"run": "e_cf_move"}, {"pop": "nameservers → Cloudflare ✓"}, {"get": "domain"},
         {"put": "domain", "in": "cfbook", "copy": True}, {"run": "e_cf_move", "back": True}, {"run": "e8", "back": True}, {"wait": 0.6}])
 S("buy", "", 1, label="token", title="Make one API token, keep it", show=["relayCF", "inet", "e_cf_run", "e4cf"],
-  howto="cf-api-token",   # FR162 / req 206: the one thing made by hand at Cloudflare — docs/howto/howto.json (dated, versioned; the newest shows)
+  howto="cf-api-token",   # FR162 / req 206 / req 211 (the form's link): the one thing made by hand at Cloudflare — docs/howto/howto.json (dated, versioned; the newest shows)
   caption="In your Cloudflare account you make ONE API token, for your domain only, with three permissions: Cloudflare Tunnel, DNS, and "
-          "reading the domain. Cloudflare shows it once (cfut_…): you keep it in KeePass on your computer. That is the last click at "
+          "reading the domain. dash shows a link to Cloudflare's form with the three already chosen: you pick your domain and create it. "
+          "Cloudflare shows it once (cfat_…): you keep it in KeePass on your computer. That is the last click at "
           "Cloudflare: dash makes the rest with it.",
   # FR158: at Cloudflare — the ledge: safe A holds the API token (two copies: Cloudflare keeps a record of it), the shelf your domain;
   # Mario opens A, takes a copy, locks it in the KeePass vault and goes home with the vault; no fire: nothing is used up

@@ -2207,6 +2207,18 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `checks/ui_howto.py` — step 1's block is `cf-api-token`'s newest version in the editor and the static SVG (USB stick, LAN cable, wifi,
   VM), the deep link is the profile page, hover shows its picture; `checks/howto_check.py` takes a `/profile/` link without `:account`;
   `python3 tools/howto_docs_check.py` — every text the rows rest on is on Cloudflare's live pages.
+- **FR169. The token step opens Cloudflare's form filled in.** (User, 2026-12-10: *Is there an easier way to make the api token?* —
+  *yes build the prefilled token link*; requirements.md req 211.) Story step **cf1**'s caption: *dash shows a link to Cloudflare's form
+  with the three already chosen: you pick your domain and create it. Cloudflare shows it once (cfat_…)* (written by
+  `checks/fr145_cloudflare_steps_apply.py`, as before). Its how-to **`cf-api-token` v2** (checked 2026-12-10 against Cloudflare's *API
+  token template URLs*, *Account API tokens* and the tunnel-API page): 1. Log in at dash.cloudflare.com · 2. Open the token form, filled
+  in — Manage account › Account API tokens › Create token, with Cloudflare Tunnel · Edit, DNS · Edit and Zone · Read already chosen
+  (the link = `tools/cf_api.py` `token_link`, the token named *SelfPrivacy server*; dash's own names it for your domain) · 3. the policy
+  with DNS · Edit and Zone · Read › scope Specified Domains › your domain · 4. only if the form says it could not add a permission:
+  Entire Account › Cloudflare Tunnel › Edit · 5. Token expiration › Review token › Create token · 6. copy the `cfat_…` token into
+  KeePass (entry *Cloudflare API token*). A schematic of 8 frames; v1 (the profile page, from scratch, `cfut_`) stays in the manifest.
+  **Checks:** `checks/ui_howto.py` — the deep link is the form as dash makes it, and the caption holds no 32-hex string but the
+  Tunnel permission's public ID (never an account's); `tools/test_cf_api.py` — the how-to's link is dash's.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

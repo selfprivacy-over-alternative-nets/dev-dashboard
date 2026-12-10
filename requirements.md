@@ -1974,3 +1974,37 @@
      share one name — as they would share the machine name `selfprivacy` in one tailnet today.
    Code: dev-dashboard `dash` (`KeePass`: `server`, `stamp`, `server_of`, `_mark`, `copy_path`, `_keep_copy`; `git_checkout_of`;
    `cmd_run`). Tests: `tools/test_backup.py` (section 16b).
+
+211. **The Cloudflare API token in one form, filled in: dash shows a link that opens Cloudflare's token form with the three permissions already chosen — you choose your domain and create it.**
+   - **Asked 2026-12-10**, after the first real install line with req 206 stopped at *<YOUR_DOMAIN> is not among the domains
+     this token may see*: the user had made the token from scratch and put every permission in the token's Account policy (*DNS
+     Settings*, *Registrar* …) — the Zone part was missing. "Is there an easier way to make the api token?" — "yes build the
+     prefilled token link."
+   - **The link** (`tools/cf_api.py` `token_link`, `link --domain <YOUR_DOMAIN>`): Cloudflare's *template URL* for an ACCOUNT token
+     (developers.cloudflare.com, *API token template URLs*, read 2026-12-10) —
+     `https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=<the JSON, URL-encoded>&name=SelfPrivacy%20<domain>`.
+     The JSON: Cloudflare Tunnel · Edit by its permission group ID `c07321b023e944ff818fec44d8203567` (only an account token's form
+     takes an ID, and Cloudflare Tunnel has no short key; the ID is the one Cloudflare's Terraform list gives the group under its old
+     name *Argo Tunnel Write* — a group keeps its ID through a rename), DNS · Edit and Zone · Read by their short keys `dns` / `zone`.
+     No account ID (`:account` is filled in by the dashboard; with several accounts it asks which). On the form you choose the
+     domains' scope — *Specified Domains ▸ your domain* — then *Review token ▸ Create token*; the token starts with `cfat_`. A key
+     the form cannot place is named in a notice on the form (Cloudflare's docs); then *Cloudflare Tunnel · Edit* is added by hand
+     under *Entire Account* — dash says so, and the look after the paste names what a token lacks. A user token (`cfut_`, req 206's
+     way) still works the same.
+   - **Where it shows:** above dash's question for the token (the catalog's ask item `"link": "tools/cf_api.py"`: dash runs
+     `link --how --domain <DOMAIN>` and prints its lines — the link on a line of its own, the choice left, what to do on a notice;
+     the question says `cfat_…`); in every fix of the look that needs a new token (refused, run out, the domain not seen, no DNS,
+     no tunnels) instead of the profile page; in the how-to `cf-api-token` **v2** (checked 2026-12-10 against the template-URL page,
+     *Account API tokens* and the tunnel-API page; a schematic of 8 frames; v1 stays); in story step cf1's caption (FR169).
+   - **An account token's account:** `verify` found it only in `/accounts`, which a token with only these three permissions may
+     not list; it now also takes the account the domain's zone names (Zone · Read is in the token).
+   - **NOT verified:** the link has not been opened in a real Cloudflare account here (no login from this computer): that the form
+     takes the Tunnel group's ID, and what it looks like, is the user's first click.
+   Code: `tools/cf_api.py` (`TUNNEL_EDIT_ID`, `TOKEN_FORM`, `TOKEN_KEYS`, `token_link`, `make_token`, `link`, `verify(token, domain)`),
+   `dash` (`ask_link`, `cf_apitoken`'s words), `catalog.json` (`reach.cloudflare-buy`'s ask: `link`, `why`, `prompt`),
+   `docs/howto/howto.json` + `docs/howto/cf-api-token/cf-api-token.v2.2026-12-10.gif`, `checks/fr145_cloudflare_steps_apply.py` +
+   `docs/diagrams/setup-map.json` (cf1's caption). Tests: `python3 tools/test_cf_api.py ./dash` (section 7: the form in every fix,
+   an account token that may list no account; 9b: the link — Cloudflare's address, the three keys, the name, no ID of the account —,
+   `link`, `link --how`, the how-to's link = dash's; 10: dash's question with the link above it), `checks/ui_howto.py` (the deep link
+   is the form; no 32-hex string in the caption but the Tunnel group's public ID), `tools/howto_docs_check.py` (v2's 13 texts on
+   Cloudflare's live pages).

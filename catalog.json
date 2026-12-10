@@ -1138,9 +1138,10 @@
           "what": "your Cloudflare API token",
           "check": "cf_apitoken",
           "stick": false,
-          "why": "Your Cloudflare API token: with it dash makes the tunnel, its six routes and the six DNS records itself, and fetches the tunnel's token for the server. It can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory (dash.cloudflare.com/profile/api-tokens ▸ Create token ▸ Start from scratch: Account · Cloudflare Tunnel · Edit, Zone · DNS · Edit, Zone · Zone · Read — for your one domain; it starts with cfut_).",
+          "why": "Your Cloudflare API token: with it dash makes the tunnel, its six routes and the six DNS records itself, and fetches the tunnel's token for the server. It can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory. Three permissions: Cloudflare Tunnel · Edit (the account), DNS · Edit and Zone · Read (your one domain).",
+          "link": "tools/cf_api.py",
           "once": "If the token in that entry has run out, Cloudflare refuses it and the run stops before anything is written — put a new one in the entry.",
-          "prompt": "Cloudflare API token (cfut_…, hidden): ",
+          "prompt": "Cloudflare API token (cfat_…, hidden): ",
           "keepass": "Cloudflare API token"
         }
       ],

@@ -5,8 +5,9 @@
 Asked 2026-12-10: "Let the install line do the Cloudflare clicks, with an API token."
 
 What stays by hand: the Cloudflare account, the domain at Cloudflare (bought there, or added there and its nameservers set at
-your registrar — tools/registrar_check.py looks at that), and ONE API token (dash.cloudflare.com/profile/api-tokens ▸ Create
-token; three permissions: Account · Cloudflare Tunnel · Edit, Zone · DNS · Edit, Zone · Zone · Read — for your one domain).
+your registrar — tools/registrar_check.py looks at that), and ONE API token with three permissions: Cloudflare Tunnel · Edit (the
+account), DNS · Edit and Zone · Read (your one domain). req 211: `link` gives the address of Cloudflare's form with those three
+already chosen (Cloudflare's "template URL" for an ACCOUNT token: cfat_…); you choose your domain there and create it.
 dash asks that token hidden (or reads it from your KeePass database) and this tool does the rest with it, from this computer:
   look   reads: the token (accepted? until when?), the domain at Cloudflare (active, or still "Pending"?), the six names'
          records, and the tunnels that have to do with them (named for this domain by an earlier install, routing one of the
@@ -25,6 +26,7 @@ dash asks that token hidden (or reads it from your KeePass database) and this to
          lists it all (SP_CF_REPLACE_OLD=yes|no where there is no terminal; no terminal and no answer = no). Any ✗ before the
          changes = nothing changed.
   token  the token of the tunnel the six names point at, on stdout for dash — the stick carries it to the server (req 193)
+  link   the address of Cloudflare's token form, filled in (req 211) — no token needed for it
 
 The API token comes in the environment (CF_API_TOKEN), never on a command line. Nothing printed holds a token, the account's
 ID, a zone ID or an address a server connects from; a tunnel is named by its name and the first 8 characters of its ID.
@@ -32,6 +34,7 @@ ID, a zone ID or an address a server connects from; a tunnel is named by its nam
   CF_API_TOKEN=… python3 tools/cf_api.py look  --domain <YOUR_DOMAIN> [--fresh] [--json]
   CF_API_TOKEN=… python3 tools/cf_api.py setup --domain <YOUR_DOMAIN> [--fresh]
   CF_API_TOKEN=… python3 tools/cf_api.py token --domain <YOUR_DOMAIN>
+                 python3 tools/cf_api.py link  --domain <YOUR_DOMAIN>
 
 Exit: 0 everything is set (setup: after what it set right) · 1 something only you can put right (it says where and what) ·
 3 Cloudflare's API could not be reached from here (it says how far it got).
@@ -55,6 +58,15 @@ RECORDS_PAGE = "https://dash.cloudflare.com/?to=/:account/:zone/dns/records"
 OVERVIEW_PAGE = "https://dash.cloudflare.com/?to=/:account/:zone"
 ADD_SITE_PAGE = "https://dash.cloudflare.com/?to=/:account/add-site"
 PERMS = "Account · Cloudflare Tunnel · Edit, Zone · DNS · Edit and Zone · Zone · Read"
+# req 211: the token form, filled in — Cloudflare's template URL for an ACCOUNT token (developers.cloudflare.com/fundamentals/api/how-
+# to/account-owned-token-template, read 2026-12-10). Only an account token's form takes a permission group ID, and Cloudflare Tunnel
+# has no short key, so it goes by its ID: the group Cloudflare named "Argo Tunnel Write" before the rename (the Terraform provider's
+# list; a group keeps its ID). A key the form cannot place is named in a notice on the form, and the look below says what is
+# missing from a token. DNS · Edit and Zone · Read go by their short keys (dns, zone). No account ID: :account is filled in by
+# the dashboard itself; the domain is chosen on the form (Specified Domains).
+TUNNEL_EDIT_ID = "c07321b023e944ff818fec44d8203567"
+TOKEN_FORM = "https://dash.cloudflare.com/?to=/:account/api-tokens"
+TOKEN_KEYS = [{"key": TUNNEL_EDIT_ID, "type": "edit"}, {"key": "dns", "type": "edit"}, {"key": "zone", "type": "read"}]
 TUNNEL_HOST = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.cfargotunnel\.com\.?", re.I)
 
 
@@ -119,6 +131,24 @@ def short(tid):
     return (tid or "")[:8] + "…"
 
 
+def token_link(domain=None):
+    """req 211: Cloudflare's token form with the three permissions already chosen, as Cloudflare's docs build it (the JSON compact,
+    URL-encoded whole), the token named for the domain."""
+    keys = urllib.parse.quote(json.dumps(TOKEN_KEYS, separators=(",", ":")), safe="")
+    name = urllib.parse.quote("SelfPrivacy " + (domain.lower().rstrip(".") if domain else "server"), safe="")
+    return f"{TOKEN_FORM}&permissionGroupKeys={keys}&name={name}"
+
+
+def make_token(domain, what="Make one", then="then run the same line again and paste the new token (cfat_…)."):
+    """The lines that say how to make the token (req 211): the filled-in form on a line of its own (a terminal makes it a link),
+    and the one choice left on it. dash prints them above its question too (`link --how`)."""
+    return [f"{what} in Cloudflare's form — the three permissions are already chosen there (log in first if it asks):",
+            f"  {token_link(domain)}",
+            f"There: the policy with DNS · Edit and Zone · Read ▸ scope Specified Domains ▸ {domain} ▸ Review token ▸ Create token;",
+            then,
+            "(Does the form say it could not add a permission? Add Cloudflare Tunnel · Edit under Entire Account yourself.)"]
+
+
 def _when(iso):
     try:
         return datetime.datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
@@ -127,16 +157,21 @@ def _when(iso):
 
 
 # ── the look ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-def verify(token):
+def verify(token, domain=None):
     """{"token": "ok" | "refused" | "inactive", "kind": "user" | "account", "expires": ISO or None, "status"}. A user's token is
-    verified at /user/tokens/verify, an account's (cfat_…) only at /accounts/<id>/tokens/verify (Cloudflare's docs)."""
+    verified at /user/tokens/verify, an account's (cfat_…) only at /accounts/<id>/tokens/verify (Cloudflare's docs). Its account
+    is the one /accounts lists, or (req 211: the form's account token may not be allowed to list accounts — it has only the three
+    permissions) the one the domain's zone names."""
     st, j = call(token, "GET", "/user/tokens/verify")
     r = result(j)
     if ok(st, j) and isinstance(r, dict):
         return {"token": "ok" if r.get("status") == "active" else "inactive", "kind": "user", "expires": r.get("expires_on"), "status": r.get("status")}
     st2, j2 = call(token, "GET", "/accounts", query={"per_page": 50})
-    for acc in (result(j2) or []) if ok(st2, j2) else []:
-        aid = (acc or {}).get("id")
+    aids = [(acc or {}).get("id") for acc in ((result(j2) or []) if ok(st2, j2) else [])]
+    if domain:
+        z, _ = find_zone(token, domain)
+        aids.append(((z or {}).get("account") or {}).get("id"))
+    for aid in dict.fromkeys(aids):
         if not aid or not re.fullmatch(r"[0-9a-f]{32}", aid):
             continue
         st3, j3 = call(token, "GET", f"/accounts/{aid}/tokens/verify")
@@ -173,7 +208,7 @@ def look(token, domain, names=NAMES):
     """What the API says. {"token", "kind", "expires", "zone": {name, status, name_servers} | None, "zone_why", "names":
     {name: [records]}, "tunnels": [{id, name, live, conns, created, hosts: [hostnames of its routes] | None, ours}], …}"""
     domain = domain.lower().rstrip(".")
-    f = dict(verify(token), domain=domain, zone=None, names={}, tunnels=None)
+    f = dict(verify(token, domain), domain=domain, zone=None, names={}, tunnels=None)
     if f["token"] != "ok":
         return f
     z, bad = find_zone(token, domain)
@@ -322,13 +357,12 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
 
     domain = domain.lower().rstrip(".")
     f = look(token, domain, names)
-    new_token = (f"Make one:  {TOKENS_PAGE}  ▸ Create token ▸ Start from scratch — permissions {PERMS}, "
-                 f"for your domain {domain} — then run the same line again.")
+    new_token = make_token(domain)
     if f["token"] == "refused":
-        add("bad", "Cloudflare does not accept this API token (mistyped, cut off, run out, or deleted)", new_token)
+        add("bad", "Cloudflare does not accept this API token (mistyped, cut off, run out, or deleted)", *new_token)
         return out
     if f["token"] == "inactive":
-        add("bad", f"Cloudflare knows this API token, but it is {f.get('status')} (no longer usable)", new_token)
+        add("bad", f"Cloudflare knows this API token, but it is {f.get('status')} (no longer usable)", *new_token)
         return out
     exp = _when(f.get("expires")) if f.get("expires") else None
     add("ok", "Cloudflare accepts the API token" + (f" (valid until {exp:%Y-%m-%d %H:%M} UTC)" if exp else " (no end date)")
@@ -337,12 +371,13 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
     if not z:
         kind, w = f.get("zone_why") or ("none", domain)
         if kind == "denied":
-            add("bad", f"the token may not list your domains at Cloudflare ({w})",
-                f"Give the token Zone · Zone · Read for {domain} (or make a new one with {PERMS}):  {TOKENS_PAGE}")
+            add("bad", f"the token may not list your domains at Cloudflare ({w}): it needs Zone · Read for {domain}",
+                *make_token(domain, "Make a new one"))
         else:
             add("bad", f"{domain} is not among the domains this token may see at Cloudflare",
                 f"Is {domain} in your Cloudflare account?  If not: add it ({ADD_SITE_PAGE}), or buy it there.",
-                f"If it is: the token may not see it — its Zone policy needs {domain} with Zone · Zone · Read (and DNS · Edit):  {TOKENS_PAGE}")
+                f"If it is: the token may not see it — it needs {domain} with Zone · Read and DNS · Edit (a policy for domains, not "
+                "for the account).", *make_token(domain, "Make a new one"))
         return out
     zn = z["name"]
     if zn != domain:
@@ -365,10 +400,12 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
         out[-1]["fix"] = [f"Resume it: the domain's Overview page  {OVERVIEW_PAGE}  ▸ Advanced actions ▸ Resume Cloudflare"]
         return out
     if f.get("records_why"):
-        add("bad", f"the token may not read {zn}'s DNS records ({f['records_why']})", f"Give the token Zone · DNS · Edit for {zn}:  {TOKENS_PAGE}")
+        add("bad", f"the token may not read {zn}'s DNS records ({f['records_why']}): it needs DNS · Edit for {zn}",
+            *make_token(domain, "Make a new one"))
         return out
     if f.get("tunnels") is None:
-        add("bad", f"the token may not see your account's tunnels ({f.get('tunnels_why')})", f"Give the token Account · Cloudflare Tunnel · Edit:  {TOKENS_PAGE}")
+        add("bad", f"the token may not see your account's tunnels ({f.get('tunnels_why')}): it needs Cloudflare Tunnel · Edit",
+            *make_token(domain, "Make a new one"))
         return out
     p = plan(f, fresh, names)
     for t in f["tunnels"]:
@@ -519,16 +556,22 @@ def tunnel_token(token, domain, names=NAMES):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="The Cloudflare clicks made through Cloudflare's API (req 206).")
     sub = ap.add_subparsers(dest="what", required=True)
-    for name in ("look", "setup", "token"):
+    for name in ("look", "setup", "token", "link"):
         p = sub.add_parser(name)
         p.add_argument("--domain", required=True)
         p.add_argument("--names", default=",".join(NAMES))
-        if name != "token":
+        if name not in ("token", "link"):
             p.add_argument("--fresh", action="store_true", help="an install: a new tunnel for the server")
+        if name == "link":
+            p.add_argument("--how", action="store_true", help="the lines dash prints above its question, the link among them")
         if name == "look":
             p.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     names = [n for n in a.names.split(",") if n]
+    if a.what == "link":   # (req 211: before there is a token)
+        d = a.domain.lower().rstrip(".")
+        print("\n".join(make_token(d, "No token yet? Make it", "copy it (shown once) and paste it below (cfat_…).")) if a.how else token_link(d))
+        return 0
     token = (os.environ.get("CF_API_TOKEN") or "").strip()
     if not token or any(ch.isspace() for ch in token):
         print("cf_api: CF_API_TOKEN holds no API token — it is given in the environment, never on a command line", file=sys.stderr)

@@ -1,11 +1,12 @@
-# ui_howto.py — FR162 / req 206: the Cloudflare story's how-to step (making the API token) (FR166: and the Tailscale stories' step 0) in the editor (localhost:8099): the block under the caption (where to log in, the
+# ui_howto.py — FR162 / req 206 / req 211: the Cloudflare story's how-to step (making the API token) (FR166: and the Tailscale stories' step 0) in the editor (localhost:8099): the block under the caption (where to log in, the
 # deep link with :account, what to do, the newest version's date and number), its rows = the static SVG's rows = the manifest's; links open
 # in a new tab; hovering "show how" shows the picture above the caption (loaded, not over the caption) and leaving hides it; other steps have
 # no block. Never saves (aborts **/save**). Run from dev-dashboard:  python3 checks/ui_howto.py <dir for the pictures>
-import glob, importlib.util, json, re, sys
+import glob, importlib.util, json, re, sys, urllib.parse
 from playwright.sync_api import sync_playwright
 OUT = sys.argv[1] if len(sys.argv) > 1 else None
 spec = importlib.util.spec_from_file_location("g", "docs/gen_flow_svg.py"); G = importlib.util.module_from_spec(spec); sys.path.insert(0, "docs"); spec.loader.exec_module(G)
+spec = importlib.util.spec_from_file_location("cf_api", "tools/cf_api.py"); CF = importlib.util.module_from_spec(spec); spec.loader.exec_module(CF)
 d = json.load(open("docs/diagrams/setup-map.json")); M = json.load(open("docs/howto/howto.json")); H = M["cf-api-token"][-1]
 c = sorted(glob.glob("/nix/store/*playwright-chromium/chrome-linux64/chrome")); bad = 0
 def check(cond, what):
@@ -31,8 +32,11 @@ with sync_playwright() as p:
     links = pg.evaluate("() => [...document.querySelectorAll('#stepcap .sc-how a')].map(a => [a.getAttribute('href'), a.target, a.rel])")
     check(all(t == "_blank" and "noopener" in r for _, t, r in links) and len(links) == 4, f"every link opens in a new tab, noopener ({len(links)} links)")
     deep = [h for h, _, _ in links if h.startswith("https://dash.cloudflare.com/") and "/login" not in h]
-    check(deep == ["https://dash.cloudflare.com/profile/api-tokens"], f"the deep link is the API Tokens page of your profile: no account ID in it ({deep})")
-    check(not re.search(r"[0-9a-f]{32}", pg.inner_html("#stepcap")), "no 32-hex string (an account ID) in the caption")
+    # req 211: Cloudflare's token form, filled in — the link dash shows (tools/cf_api.py token_link); :account is filled in by the dashboard
+    check(deep == [CF.token_link(None)] and deep[0].startswith("https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys="),
+          f"the deep link is Cloudflare's token form, filled in, as dash makes it: no account ID in it ({deep})")
+    hexes = set(re.findall(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", urllib.parse.unquote(pg.inner_html("#stepcap"))))   # (decoded: %22 before an ID)
+    check(hexes <= {CF.TUNNEL_EDIT_ID}, f"no 32-hex string in the caption but the Cloudflare Tunnel permission's public ID (no account ID): {hexes}")
     if OUT: pg.locator("#stepcap").screenshot(path=f"{OUT}/howto-caption.png")
     show = pg.locator("#stepcap .sc-hshow"); show.hover(); pg.wait_for_timeout(500)
     pop = pg.evaluate("""() => { const p = document.getElementById('howpop'), im = p && p.querySelector('img'), c = document.getElementById('stepcap').getBoundingClientRect();

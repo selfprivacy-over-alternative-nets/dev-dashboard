@@ -13946,7 +13946,7 @@
       "title": "Buy a domain, point it to Cloudflare"
     },
     {
-      "caption": "In your Cloudflare account you make ONE API token, for your domain only, with three permissions: Cloudflare Tunnel, DNS, and reading the domain. Cloudflare shows it once (cfut_…): you keep it in KeePass on your computer. That is the last click at Cloudflare: dash makes the rest with it.",
+      "caption": "In your Cloudflare account you make ONE API token, for your domain only, with three permissions: Cloudflare Tunnel, DNS, and reading the domain. dash shows a link to Cloudflare's form with the three already chosen: you pick your domain and create it. Cloudflare shows it once (cfat_…): you keep it in KeePass on your computer. That is the last click at Cloudflare: dash makes the rest with it.",
       "howto": "cf-api-token",
       "id": "cf1",
       "label": "token",
