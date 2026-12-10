@@ -500,6 +500,13 @@ with contextlib.redirect_stdout(o):
     nok2 = d.KeePass(os.path.join(TMP, "x.txt"), ask_secret=lambda q: "x").create()
 check("a new database is not made in a folder that is not there, nor under a name without .kdbx", nok1 is False and nok2 is False
       and "no folder" in o.getvalue() and ".kdbx" in o.getvalue(), o.getvalue())
+os.makedirs(os.path.join(TMP, "checkout", ".git", "objects")); os.makedirs(os.path.join(TMP, "checkout", "state"))
+o = io.StringIO()
+with contextlib.redirect_stdout(o):
+    nok3 = d.KeePass(os.path.join(TMP, "checkout", "state", "keys.kdbx"), ask_secret=lambda q: "x" * 20).create()
+check("…nor inside a git checkout (thrown away and cloned again; a file there can end up in a commit) — said where instead",
+      nok3 is False and not os.path.exists(os.path.join(TMP, "checkout", "state", "keys.kdbx")) and "inside the git checkout" in o.getvalue()
+      and "~/Documents/selfprivacy.kdbx" in o.getvalue(), o.getvalue())
 
 print("== 16. the real keepassxc-cli: the database made when there is none; the key added as a new entry, read back; one that is there never changed")
 if shutil.which("keepassxc-cli"):

@@ -695,6 +695,20 @@ class KeePass:
         if not os.path.isdir(parent):
             print(f"{RED}keepass{OFF}  --keepass {self.path}: there is no folder {parent}")
             return False
+        repo, here = None, os.path.abspath(parent)
+        while True:   # (a git checkout holds .git — a folder, or a file in a worktree)
+            if os.path.exists(os.path.join(here, ".git")):
+                repo = here
+                break
+            if os.path.dirname(here) == here:
+                break
+            here = os.path.dirname(here)
+        if repo:   # checkouts are thrown away and cloned again — and a file in one can end up in a commit of a public repo
+            print(f"{RED}keepass{OFF}  --keepass {self.path}: that is inside the git checkout {repo}. A checkout is thrown away and cloned "
+                  "again, and a file in it can end up in a commit — with it would go the only key that opens the server's backups. "
+                  "Name a place outside any checkout, e.g. --keepass ~/Documents/selfprivacy.kdbx (and keep a copy of it, as of any "
+                  "password database).")
+            return False
         if not self._cli_fn and not shutil.which("keepassxc-cli"):
             print(f"{RED}keepass{OFF}  --keepass needs keepassxc-cli to make the database (Ubuntu: sudo apt install keepassxc)")
             return False
