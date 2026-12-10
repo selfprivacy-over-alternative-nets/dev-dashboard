@@ -4329,6 +4329,11 @@ def _apply_stable_graphics():
 
 
 def _power_off_hard():
+    # Flush the guest's disk first (best effort: the VM may be off or not answering). A hard power-off minutes
+    # after the first boot lost files written then: an EMPTY /etc/nixos/flake.nix (the API could not read its
+    # services: every services flow red) and an empty TLS cert.pem (nginx did not start).
+    _sh("sshpass -p '' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 "
+        "-p 2222 root@localhost sync", timeout=30)
     _sh(f'VBoxManage controlvm "{VM_NAME}" poweroff', timeout=20)
     _sh(f"pkill -9 -f 'VBoxHeadless.*{VM_NAME}'")
     time.sleep(2)
