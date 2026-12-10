@@ -87,7 +87,9 @@ never leaves this computer. Any ✗ = nothing written. The USB line is `… --do
 (`PLACEHOLDER_DOMAIN`: the route names the server).
 **The server's backups to Backblaze B2 (req 205):** `--backup backblaze` on a USB install line (last step), or `./dash run
 backup.backblaze --on <SETUP> --ip … --key … --env DOMAIN=…` on an installed server. By hand only: the account and its MASTER application
-key (how-to `b2-master-key`; asked hidden or from KeePass *Backblaze keyID* / *Backblaze applicationKey*, `"stick": false`).
+key (how-to `b2-master-key`). `--keepass <FILE.kdbx>` is required with backups and made if missing (`KeePass.create`); the master
+key is read from it (*Backblaze keyID* / *Backblaze applicationKey*) or asked hidden and saved there once Backblaze accepts it
+(`b2_keep_master`, asks items `"keep": true`; `"stick": false`).
 `backblaze_first` runs `tools/b2_api.py look` before any question; `backblaze_setup` runs `b2_api.py setup --domain` (the key a master
 key · the bucket found by its bucket info `selfprivacy-domain`, or made: `sp-<domain>-<8 hex>`, private, hidden files deleted after 30
 days · whether it holds restic's repository) then `mint` (the SERVER's key: that bucket only, list/read/write — not delete), which
@@ -97,7 +99,7 @@ step, `tools/add_backup.py`, sends `tools/sp_backup_server.py` over SSH as `pyth
 `initializeRepository` (with `localSecret` to join) · daily autobackup + quotas (new only: a joined server keeps it off until you
 restore, or its quotas would prune the old server's snapshots) · a first backup of `selfprivacy-api` · the key read back (`[sp-secret]`,
 written 0600, never shown). Its pass test is from THIS computer with the server's key: the bucket holds a snapshot. `backblaze_after`
-puts a new key into KeePass (a NEW entry, never a change; `KeePass.add`) and removes the file, prunes older server keys; a key no
+puts a new encryption key into KeePass (a NEW entry, never a change; `KeePass.add`) and removes the file, prunes older server keys; a key no
 server took is deleted at exit (`b2_drop_minted`). The image needs `nixos/sp-backup.nix` (restic + rclone on the API's units, `/var/dkim`
 — the image's API service had neither) — `image_needs`, as req 203.
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·

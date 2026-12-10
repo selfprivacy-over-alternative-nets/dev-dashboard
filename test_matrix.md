@@ -165,7 +165,7 @@ then dash checks the route on the server it found, with this install's key (reco
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy
 ```
-Its backups too, at the very end of the same run: add `--backup backblaze` (req 205, below).
+Its backups too, at the very end of the same run: add `--backup backblaze --keepass <FILE.kdbx>` (req 205, below).
 usb-0d (the server on wifi afterwards): add `--wifi <SSID>` (checked in range; its password is asked hidden and goes onto the stick);
 usb-0c (cable + another wifi): `--on usb-0c --wifi <SSID>`. Which of the server's disks the stick erases: `--disk only` (the default:
 its one internal disk, shown on its screen for 30 s first) | `ask` (you type which, on this computer) | `<its serial number>` (that
@@ -194,14 +194,14 @@ records; pass any of them to skip its question):
 
 ### Backups — the server's backups to Backblaze B2 (req 205; `--on` = the setup you installed)
 Once, by hand: a Backblaze account and its master application key (how-to `b2-master-key`: sign up, B2 Cloud Storage ▸ Application
-Keys ▸ Generate New Master Application Key; put its keyID and applicationKey in KeePass as *Backblaze keyID* and *Backblaze
-applicationKey*). Everything else is dash's: the bucket (found again by the domain, or made: private), a key limited to it for the
+Keys ▸ Generate New Master Application Key; paste its keyID and applicationKey when dash asks — once: dash saves them in the KeePass
+database `--keepass` names, and makes that database if it is not there). Everything else is dash's: the bucket (found again by the domain, or made: private), a key limited to it for the
 server, the server joined over SSH (every day; a first backup), the snapshot seen at Backblaze from this computer, the backups'
 encryption key into KeePass as *SelfPrivacy backups <bucket>*. A new server for the same domain joins the backups that are there
 (their key from KeePass) — restore them in the app.
 ```sh
 ./dash run install --to-usb /run/media/<you>/<id> --domain <YOUR_DOMAIN> --reach cloudflare --name buy --backup backblaze --keepass <FILE.kdbx>
-./dash run backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> [--keepass <FILE.kdbx>]   # a server that is installed
+./dash run backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>   # a server that is installed
 ```
 
 ### D1 — read-only suite on that box (order-free) [🟢]

@@ -262,8 +262,10 @@ check("…the server's key is a real key at 'Backblaze', limited to that bucket;
       and stat.S_IMODE(os.stat(d.BACKUP_KEYS_DIR).st_mode) == 0o700, g)
 check("…remembered for after the step, and to be deleted if no server takes it", len(d._B2_MINTED) == 1 and "backup.backblaze" in d._B2_RUNS)
 d.backblaze_after("backup.backblaze", {"status": "fail"}, kp=kp, run=lambda a, env: runner(a, env).returncode, out=SAID.append)
-check("the step failed before the server made anything: no key file, nothing put in KeePass, nothing pruned",
-      kp.added == [] and g["B2_SERVER_KEY_ID"] in b2.keys and len(d._B2_MINTED) == 1)
+check("the master key, accepted by Backblaze, is saved in KeePass at once: 'Backblaze keyID' and 'Backblaze applicationKey'",
+      [(t, v) for t, v, *_ in kp.added] == [("Backblaze keyID", M["keyId"]), ("Backblaze applicationKey", M["key"])], [x[0] for x in kp.added])
+check("the step failed before the server made anything: no key file, no encryption key put in KeePass, nothing pruned",
+      not any(t.startswith("SelfPrivacy backups") for t, *_ in kp.added) and g["B2_SERVER_KEY_ID"] in b2.keys and len(d._B2_MINTED) == 1)
 said = []
 d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=said.append)
 check("when the run ends, the key no server took is deleted at Backblaze", g["B2_SERVER_KEY_ID"] not in b2.keys and not d._B2_MINTED
@@ -461,16 +463,60 @@ os.environ["SP_B2_CHECK"] = "0"
 check("…SP_B2_CHECK=0 skips the look", d.backblaze_first(ns, cat, run=lambda a: 1 / 0) is True)
 os.environ.pop("SP_B2_CHECK")
 bl = d.backup_cmd_full("backup.backblaze", "usb-0a", "192.0.2.10", ["KEY=/k", "DOMAIN=example.org", f"B2_SERVER_KEY={APP}", f"SP_BACKUP_SECRET={SECRET}"])
-check("the step's own line, written out: domain and key, no secret", bl == "./dash run backup.backblaze --on usb-0a --ip 192.0.2.10 --key /k --env DOMAIN=example.org", bl)
+check("the step's own line, written out: domain, key and the KeePass database — no secret",
+      bl == "./dash run backup.backblaze --on usb-0a --ip 192.0.2.10 --key /k --env DOMAIN=example.org --keepass <FILE.kdbx>", bl)
+bl = d.backup_cmd_full("backup.backblaze", "usb-0a", "192.0.2.10", ["KEY=/k", "DOMAIN=example.org"], "/home/u/My Keys.kdbx")
+check("…with this run's database, quoted where a shell would split it", bl.endswith("--keepass '/home/u/My Keys.kdbx'"), bl)
 
-print("== 16. the real keepassxc-cli: the key added as a new entry, read back; one that is there never changed")
+print("== 15b. the master key into KeePass (asked 2026-12-10): only once Backblaze accepts it; an entry there is never changed")
+for x in list(b2.buckets):
+    if b2.buckets[x]["info"].get(A.DOMAIN_INFO) == "keep.example.org":
+        del b2.buckets[x]
+kpw = FakeKP()
+got, said = setup(["DOMAIN=keep.example.org", f"B2_KEY_ID={M['keyId']}", f"B2_APP_KEY={wrong}"], kp=kpw)
+check("a key Backblaze refuses is NOT saved", got is None and kpw.added == [], kpw.added)
+kps = FakeKP({"Backblaze keyID": M["keyId"], "Backblaze applicationKey": M["key"]})
+got, said = setup(["DOMAIN=keep.example.org"] + MASTER, kp=kps)
+check("read from KeePass and accepted: nothing written again", got is not None and kps.added == [], kps.added)
+d._B2_RUNS.clear()
+kpo = FakeKP({"Backblaze keyID": M["keyId"], "Backblaze applicationKey": "K005" + "OldOldOldOldOld" + "OldOldOldOld1234"})
+got, said = setup(["DOMAIN=keep.example.org"] + MASTER, kp=kpo)
+check("KeePass holds another applicationKey than the one accepted: said, the entry left as it is",
+      got is not None and kpo.added == [] and any("holds another value" in x and "Backblaze applicationKey" in x for x in said), said)
+d._B2_RUNS.clear(); d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=SAID.append)
+o = io.StringIO()
+with contextlib.redirect_stdout(o):
+    env2 = d.ask_secrets(e, ["DOMAIN=keep.example.org"], ask_secret=lambda q: K12 if "keyID" in q else APP, isatty=True, kp=FakeKP(), fresh=True)
+check("asked because the database lacks it: dash says it will put it there itself (not 'keep it there')",
+      env2 and "dash puts it there itself" in o.getvalue() and "keep it there" not in o.getvalue() and K12 not in o.getvalue(), o.getvalue())
+for argv, what in ((["run", "backup.backblaze", "--on", "cable-0a", "--ip", "192.0.2.10", "--key", "/k", "--env", "DOMAIN=example.org"], "the backup step on its own"),
+                   (["run", "install", "--to-usb", "/nonexistent-stick", "--domain", "example.org", "--backup", "backblaze"], "the install line with --backup")):
+    r = subprocess.run([os.path.abspath(dpath)] + argv + ["--allow-dirty"], capture_output=True, text=True, env=dict(os.environ, SP_B2_CHECK="0"))
+    check(f"{what} without --keepass: exit 1 before anything is asked — the database is required (and made if it is not there)",
+          r.returncode == 1 and "add --keepass <FILE.kdbx>" in r.stdout + r.stderr and "is made" in r.stdout + r.stderr, r.stdout + r.stderr)
+o = io.StringIO()
+with contextlib.redirect_stdout(o):
+    nok1 = d.KeePass(os.path.join(TMP, "no-folder", "x.kdbx"), ask_secret=lambda q: "x").create()
+    nok2 = d.KeePass(os.path.join(TMP, "x.txt"), ask_secret=lambda q: "x").create()
+check("a new database is not made in a folder that is not there, nor under a name without .kdbx", nok1 is False and nok2 is False
+      and "no folder" in o.getvalue() and ".kdbx" in o.getvalue(), o.getvalue())
+
+print("== 16. the real keepassxc-cli: the database made when there is none; the key added as a new entry, read back; one that is there never changed")
 if shutil.which("keepassxc-cli"):
-    db, pw = os.path.join(TMP, "t.kdbx"), "db-" + "password"
+    db, pw = os.path.join(TMP, "t.kdbx"), "db-" + "password-made-up"   # (made up; 12+ characters, as dash asks of a new one)
 
     def kx(argv, inp):
         return subprocess.run(["keepassxc-cli"] + argv, input=inp, capture_output=True, text=True)
 
-    kx(["db-create", "-q", "-p", db], f"{pw}\n{pw}\n")
+    asked = []
+    answers = iter(["short", pw + "-x", pw + "-x" + "y", pw, pw])        # too short · two that differ · then right, twice
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        made = d.KeePass(db, ask_secret=lambda q: asked.append(q) or next(answers)).create()
+    check("no database there: made — a short password refused, two that differ asked again; yours only (0600)",
+          made is True and os.path.isfile(db) and stat.S_IMODE(os.stat(db).st_mode) == 0o600 and len(asked) == 5
+          and "at least 12" in o.getvalue() and "not the same" in o.getvalue() and pw not in o.getvalue(), o.getvalue())
+    check("…and it opens with that password", kx(["ls", "-q", db], pw + "\n").returncode == 0)
     os.environ["SP_KEEPASS_PASSWORD"] = pw
     o = io.StringIO()
     with contextlib.redirect_stdout(o):
@@ -483,6 +529,22 @@ if shutil.which("keepassxc-cli"):
     check("added, read back the same, the user name the domain", ok1 == (True, None) and back[0] == SECRET and user == "example.org", (ok1, user))
     check("the same title again: refused, the entry unchanged", ok2[0] is False and "there already" in ok2[1] and back[0] == SECRET, ok2)
     check("nothing printed holds the key or the database's password", SECRET not in o.getvalue() and pw not in o.getvalue(), o.getvalue())
+    for x in list(b2.buckets):
+        if b2.buckets[x]["info"].get(A.DOMAIN_INFO) == "real.example.org":
+            del b2.buckets[x]
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        rk = d.KeePass(db)
+        envr = d.ask_secrets(e, ["DOMAIN=real.example.org"], ask_secret=lambda q: M["keyId"] if "keyID" in q else M["key"], isatty=True, kp=rk, fresh=True)
+        got, said = setup(envr, kp=rk)
+    shown = lambda t: kx(["show", "-q", "-s", "-a", "Password", db, t], pw + "\n").stdout.strip()
+    check("the whole thing with the real database: asked once (not in it yet), accepted by 'Backblaze', then in the database by itself",
+          got is not None and shown("Backblaze keyID") == M["keyId"] and shown("Backblaze applicationKey") == M["key"], o.getvalue() + str(said))
+    asked2 = []
+    with contextlib.redirect_stdout(io.StringIO()):
+        envr2 = d.ask_secrets(e, ["DOMAIN=real.example.org"], ask_secret=lambda q: asked2.append(q), isatty=True, kp=d.KeePass(db), fresh=True)
+    check("…and the next run reads it from there: nothing asked", asked2 == [] and envr2 and f"B2_APP_KEY={M['key']}" in envr2, asked2)
+    d._B2_RUNS.clear(); d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=SAID.append)
     os.environ.pop("SP_KEEPASS_PASSWORD")
 else:
     print("skip  the real keepassxc-cli (not installed)")

@@ -256,22 +256,22 @@
           ]
         },
         {
-          "say": "Copy both values into KeePass now, each as an entry's password: keyID as \"Backblaze keyID\", applicationKey as \"Backblaze applicationKey\" — Backblaze shows the applicationKey only once. dash reads them there (--keepass) and makes the bucket and the server's key itself",
+          "say": "Keep this page open: dash asks for both values (hidden) — keyID first, then applicationKey, which Backblaze shows only once. Paste them there; dash saves them in your KeePass database itself (--keepass; it makes the database if there is none) and makes the bucket and the server's key",
           "act": [
             {
               "point": "applicationKey:",
               "secret": true,
               "before": "",
               "tail": " •••••••••••••••••••••••••••••••",
-              "label": "↑ the applicationKey, shown once — and the keyID above it: copy both now",
-              "say": "copy keyID and applicationKey — the key is shown only once"
+              "label": "↑ shown once — paste it, and the keyID above it, into dash",
+              "say": "paste keyID and applicationKey into dash — the key is shown only once"
             }
           ]
         }
       ],
       "image": "docs/howto/b2-master-key/b2-master-key.v1.2026-12-10.gif",
       "imageKind": "schematic",
-      "notes": "Once, for the server's backups (req 205). Make no bucket and no other key by hand: dash makes the server's bucket (private, named sp-<your domain>-…) and a key for that bucket only, with this master key, which never leaves your computer. A new master key makes the old one invalid: if you generate one again, replace both KeePass entries."
+      "notes": "Once, for the server's backups (req 205). Make no bucket and no other key by hand: dash makes the server's bucket (private, named sp-<your domain>-…) and a key for that bucket only, with this master key, which never leaves your computer. dash saves the master key in your KeePass database (entries \"Backblaze keyID\" and \"Backblaze applicationKey\") once Backblaze accepts it. A new master key makes the old one invalid: if you generate one again, delete those two entries — dash then asks for the new key and saves it."
     }
   ]
 }

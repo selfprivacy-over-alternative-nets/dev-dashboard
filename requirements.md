@@ -1630,13 +1630,21 @@
      Backblaze in the app.
    - **What stays by hand:** the Backblaze account (a browser — B2 has no sign-up API) and, once, its **master application key**
      (secure.backblaze.com ▸ B2 Cloud Storage ▸ Application Keys ▸ *Generate New Master Application Key*: a keyID of 12 characters and
-     an applicationKey, shown once), kept in KeePass as *Backblaze keyID* and *Backblaze applicationKey*. The how-to says so
-     (`b2-master-key` v1, checked against Backblaze's own docs on 2026-12-10, schematic picture). A key made with *Add a New
-     Application Key* is refused: it cannot make keys.
-   - **The lines:** `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> [--reach …] --backup backblaze [--keepass
-     <FILE.kdbx>]` — the backups switched on at the very end of the install run — and, for a server that is installed, `./dash run
-     backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>` (the domain is a required value: the
-     step checks it is the server's own). `--backup` without `--to-usb` is refused with that second line.
+     an applicationKey, shown once), pasted into dash once (below). The how-to says so (`b2-master-key` v1, checked against
+     Backblaze's own docs on 2026-12-10, schematic picture). A key made with *Add a New Application Key* is refused: it cannot make
+     keys.
+   - **Asked 2026-12-10 ~11:20:** "ensure the token gets asked in the CLI if user selects --backblaze and then ensure it gets into
+     the keepass database automatically without the user having to make one." So **`--keepass <FILE.kdbx>` is required** on any
+     line that sets up backups (`--backup …` or `backup.*`; refused before anything is asked — the path is written out, as every
+     value of a line); a file that is not there yet is **made** by dash (`KeePass.create`: keepassxc-cli `db-create`, the file
+     0600, a new password of at least 12 characters asked twice, hidden). The master key is read from the database, or — not in it
+     yet — asked in the terminal (hidden, "dash puts it there itself") and **saved as soon as Backblaze accepts it**
+     (`b2_keep_master`: the catalog's `asks` items marked `keep`, as NEW entries *Backblaze keyID* / *Backblaze applicationKey*; a
+     refused key is never saved; an entry that holds another value is said, never changed). The next run asks nothing.
+   - **The lines:** `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> [--reach …] --backup backblaze --keepass
+     <FILE.kdbx>` — the backups switched on at the very end of the install run — and, for a server that is installed, `./dash run
+     backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>` (the domain is
+     a required value: the step checks it is the server's own). `--backup` without `--to-usb` is refused with that second line.
    - **Before anything is asked:** `tools/b2_api.py look` — does Backblaze's API answer from this network (a sign-in without a key; the
      server needs it every day too)? Then the keyID and applicationKey are asked hidden (shape checks `b2_key_id`, `b2_app_key`: the
      one pasted for the other is said so, and a refusal never repeats what was pasted) or read from KeePass; they never go on the stick.
@@ -1664,9 +1672,8 @@
      new server's first backups would otherwise push the old ones out by the quotas.
    - **Passed when** (answers1's test), from THIS computer with the server's own key: the bucket holds the repository and at least
      one snapshot (`b2_api.py count`). Then (`backblaze_after`) a new encryption key goes into your KeePass database as a NEW entry,
-     *SelfPrivacy backups <bucket>* (user name: the domain; a note on what it opens) — dash's one write to KeePass (`KeePass.add`: an
-     entry that is there is never changed; read back before the file is removed); without `--keepass` the file stays and dash says
-     where. The keys an earlier server had for the bucket are deleted (`b2_api.py prune`).
+     *SelfPrivacy backups <bucket>* (user name: the domain; a note on what it opens) — `KeePass.add`: an entry that is there is
+     never changed; read back before the file is removed; should KeePass refuse it, the file stays and dash says where. The keys an earlier server had for the bucket are deleted (`b2_api.py prune`).
    - **The image carries restic and rclone** — the backend's `nixos/sp-backup.nix` (new): both on the PATH of the API and its worker,
      and `/var/dkim`; the image's API service had neither, so a backup failed on the server. The catalog's `image_needs` makes the
      install line refuse an image without it before the stick is written (as req 203). A server installed before it is refused by the

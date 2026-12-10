@@ -624,8 +624,9 @@ class KeePass:
     """Your KeePass database (`--keepass <file.kdbx>`, req 193): the ONE password you type. dash asks it once, hidden, opens the
     database with keepassxc-cli (the password goes to it on its stdin — never a command line, never a file) and reads the
     secrets a run needs from it by their entry's title (a catalog `asks` item's `keepass`), wherever the entry lies in the
-    database. It reads — and writes one thing (req 205): the encryption key of the server's backups, as a NEW entry (add; an
-    entry that is there is never changed). SP_KEEPASS_PASSWORD in the environment answers the question (automation;
+    database. It reads — and, for the backups to Backblaze (req 205), writes: your Backblaze master application key once
+    Backblaze accepted it, and the encryption key of the server's backups, each as a NEW entry (add; an entry that is there is
+    never changed); and makes the database when the backups' line names one that is not there yet (create). SP_KEEPASS_PASSWORD in the environment answers the question (automation;
     tools/make_keepass_db.sh takes the same). The parameters after `path` exist so the test can stand in for the terminal and
     for keepassxc-cli."""
 
@@ -679,6 +680,53 @@ class KeePass:
                 print(f"{RED}keepass{OFF}  SP_KEEPASS_PASSWORD does not open {name}")
                 return False
             print(f"{AMBER}  that password does not open {name} — type it again, or leave blank to abort{OFF}")
+
+    def create(self):
+        """req 205 (asked 2026-12-10: "ensure it gets into the keepass database automatically without the user having to make
+        one"): no database at `path` yet — dash makes a new, empty one there (keepassxc-cli db-create, the file yours only).
+        Its password — the one you type from then on — is asked twice, hidden (or SP_KEEPASS_PASSWORD). True once it is made
+        and open; False after a printed reason. A file that is there is never touched (that is open())."""
+        if os.path.exists(self.path):
+            return self.open()
+        parent = os.path.dirname(self.path) or "."
+        if not self.path.endswith(".kdbx"):
+            print(f"{RED}keepass{OFF}  --keepass {self.path}: no such file — dash makes a new database only under a name that ends in .kdbx")
+            return False
+        if not os.path.isdir(parent):
+            print(f"{RED}keepass{OFF}  --keepass {self.path}: there is no folder {parent}")
+            return False
+        if not self._cli_fn and not shutil.which("keepassxc-cli"):
+            print(f"{RED}keepass{OFF}  --keepass needs keepassxc-cli to make the database (Ubuntu: sudo apt install keepassxc)")
+            return False
+        given = os.environ.get("SP_KEEPASS_PASSWORD")
+        print(f"     there is no KeePass database at {self.path} yet: dash makes a new one there now. Its password is the one password "
+              "you type from now on — keep it safe: without it nothing in the database can be read.")
+        while True:
+            if given:
+                pw = given
+            elif not self._ask:
+                print(f"{RED}keepass{OFF}  no terminal to ask the new database's password on (it is asked hidden) — run this in a terminal")
+                return False
+            else:
+                pw = self._ask(f"Password for the NEW KeePass database {os.path.basename(self.path)} (hidden; blank = stop): ") or ""
+                if not pw:
+                    print("aborted — nothing written.")
+                    return False
+                if len(pw) < 12:
+                    print(f"{AMBER}  at least 12 characters, please: it guards every key in the database — type another one{OFF}")
+                    continue
+                if (self._ask("The same password again (hidden): ") or "") != pw:
+                    print(f"{AMBER}  the two were not the same — once more{OFF}")
+                    continue
+            self._pw = pw
+            code, _ = self._cli(["db-create", "-q", "-p", self.path], pw + "\n")   # (the password, then the same again, on stdin)
+            if code != 0 or not os.path.isfile(self.path):
+                print(f"{RED}keepass{OFF}  keepassxc-cli could not make {self.path}")
+                return False
+            os.chmod(self.path, 0o600)
+            self._paths = []
+            print(f"     KeePass database {os.path.basename(self.path)}: made ✓ (empty; dash puts in it what this run asks and makes)")
+            return True
 
     def add(self, title, value, username="", notes=""):
         """req 205: a NEW entry at the top of the database — (True, None), or (False, why). Never a change: a title that is there
@@ -742,7 +790,8 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
                 title = title.replace("{" + kv.split("=", 1)[0] + "}", kv.split("=", 1)[1])
             got, where = kp.get(title)
             if got is None:
-                print(f"     KeePass: {where} — it is asked instead (keep it there, as that entry's password, and dash reads it next time)")
+                print(f"     KeePass: {where} — it is asked instead" + (" (dash puts it there itself, once it is accepted)" if a.get("keep") else
+                      " (keep it there, as that entry's password, and dash reads it next time)"))
             else:
                 v, why = chk(got) if chk else (got, None)
                 if why:
@@ -1788,6 +1837,28 @@ def _ask_hidden(prompt, check, ask_secret=None, isatty=None, out=None):
         out(f"{AMBER}  {why} — paste it again, or leave blank to stop{OFF}")
 
 
+def b2_keep_master(entry, values, kp, out):
+    """req 205: each of the entry's `asks` items marked `keep` (the master key's keyID and applicationKey) goes into your KeePass
+    database under its `keepass` title as a NEW entry — once Backblaze has accepted it, so a mistyped key is never kept. One that
+    is there with the same value: nothing to do; with another value: said, never changed."""
+    for a in entry.get("asks") or []:
+        v = values.get(a["env"])
+        if not (a.get("keep") and a.get("keepass") and v):
+            continue
+        title = a["keepass"]
+        got, _ = kp.get(title)
+        if got == v:
+            continue
+        if got is not None:
+            out(f"{AMBER}     your KeePass entry \"{title}\" holds another value than the one Backblaze accepted just now — dash never "
+                f"changes an entry: put the new one there yourself{OFF}")
+            continue
+        ok, why = kp.add(title, v, notes=f"{a.get('what', a['env'])} — accepted by Backblaze and saved by dash (req 205) on "
+                                         f"{datetime.date.today().isoformat()}; dash reads it from here with --keepass.")
+        out(f"     {a.get('what', a['env'])}: saved in your KeePass database as \"{title}\" ✓" if ok else
+            f"{AMBER}     {a.get('what', a['env'])} could NOT be saved in your KeePass database ({why}){OFF}")
+
+
 def backblaze_setup(args, entry, env, kp=None, run=None, ask_secret=None, isatty=None, out=None, argv=None):
     """req 205: the backups to Backblaze with your master application key (B2_KEY_ID + B2_APP_KEY, asked hidden or from KeePass).
     Before anything is written — the stick, the server — the entry's `api_setup` tool (tools/b2_api.py, see its head): the key
@@ -1826,6 +1897,8 @@ def backblaze_setup(args, entry, env, kp=None, run=None, ask_secret=None, isatty
         info = None
     if not info:
         return stop()
+    if kp and kp.open():   # req 205 (asked 2026-12-10): the master key, accepted by Backblaze just now, kept in your KeePass database
+        b2_keep_master(entry, {"B2_KEY_ID": kid, "B2_APP_KEY": key}, kp, out)
     bucket, bid = info["bucketName"], info["bucketId"]
     if info.get("repo"):
         enc_key, title, kf = None, backup_title(bucket), backup_keyfile(bucket)
@@ -1974,12 +2047,13 @@ def backblaze_first(args, cat, run=None, out=None):
     return True
 
 
-def backup_cmd_full(eid, on, ip, env):
-    """The backup step that follows an install, every value written out — the domain and this install's key; the rest dash finds
-    again (the bucket by the domain) and the secrets it asks again (or reads from KeePass)."""
+def backup_cmd_full(eid, on, ip, env, keepass=None):
+    """The backup step that follows an install, every value written out — the domain, this install's key and your KeePass
+    database; the rest dash finds again (the bucket by the domain) and the secrets it reads from KeePass (or asks again)."""
     key = _env_get(env, "KEY")
     return redact_cmdline(" ".join(["./dash", "run", eid, "--on", on, "--ip", ip] + (["--key", key] if key else [])
-                                   + ["--env", f"DOMAIN={_env_get(env, 'DOMAIN')}"]))
+                                   + ["--env", f"DOMAIN={_env_get(env, 'DOMAIN')}"]
+                                   + ["--keepass", sh_word(keepass or "<FILE.kdbx>")]))
 
 
 def needs_box(entry):
@@ -3368,14 +3442,24 @@ def cmd_run(args):
         sys.exit(1)
     if getattr(args, "backup", None) and not getattr(args, "to_usb", None):
         sys.exit(f"{RED}backup{OFF}  --backup goes on a USB-stick install line (--to-usb … --domain …). For a server that is installed: "
-                 f"./dash run backup.{args.backup} --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>")
+                 f"./dash run backup.{args.backup} --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>")
+    # req 205 (asked 2026-12-10): the backups' keys always end up in your KeePass database — so a backups' line names one, and
+    # dash makes it when it is not there yet
+    _wants_backup = bool(getattr(args, "backup", None)) or any(e.get("category") == "backup" for e, _ in run_plan(args, load_catalog()))
+    if _wants_backup and not getattr(args, "keepass", None):
+        sys.exit(f"{RED}backup{OFF}  the backups need your KeePass database: add --keepass <FILE.kdbx>. dash keeps your Backblaze key and the "
+                 "backups' encryption key there (a new server needs that key to read them); a file that is not there yet is made — its "
+                 "password asked twice, hidden.")
     if not backblaze_first(args, load_catalog()):   # req 205: … and, for backups to Backblaze, whether its API answers from here
         sys.exit(1)
     _prep = None
     _kp = None
     if getattr(args, "keepass", None):   # req 193: the one password you type opens the database the run's secrets are read from
         _kp = KeePass(args.keepass)
-        if _kp.problem():
+        if _wants_backup and not os.path.exists(_kp.path):   # req 205: … made here when the backups' line names a new one
+            if not _kp.create():
+                sys.exit(1)
+        elif _kp.problem():
             sys.exit(_kp.problem())
     if (getattr(args, "to_usb", None) or getattr(args, "domain", None) or getattr(args, "wifi", None)
             or getattr(args, "disk", None)):   # req 190: a new user's install line
@@ -3480,12 +3564,12 @@ def cmd_run(args):
         _bid, _ip = _backup["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
         if not (_r0 and _r0["status"] in ("pass", "slow") and _ip):
             print(f"\n{AMBER}the install did not pass — {_bid} was not run.{OFF} Once the server is installed, switch its backups on with "
-                  f"(the key is asked again):\n  {backup_cmd_full(_bid, args.on, '<BOX_LAN_IP>', _backup['env'])}")
+                  f"(the Backblaze key is in your KeePass database now):\n  {backup_cmd_full(_bid, args.on, '<BOX_LAN_IP>', _backup['env'], args.keepass)}")
             if _r0 and _r0["status"] in ("pass", "slow"):
                 results.append(None)
             backblaze_after(_bid, None, kp=_kp)
         else:
-            _full = backup_cmd_full(_bid, args.on, _ip, _backup["env"])
+            _full = backup_cmd_full(_bid, args.on, _ip, _backup["env"], args.keepass)
             print(f"\n{BOLD}then{OFF} — the backups: {_bid} on the server at {_ip}\n  {_full}\n")
             _rb = run_entry(_backup["entry"], args.config, method=args.on, ip=_ip, extra_env=_backup["env"],
                             allow_dirty=args.allow_dirty, cmd_full=_full)
@@ -5308,7 +5392,9 @@ def main():
                         "Backblaze B2 with your master application key (asked hidden, or from --keepass; it never leaves this computer)")
     r.add_argument("--keepass", metavar="FILE.kdbx",
                    help="your KeePass database: its password is asked once (hidden) and the run's secrets are read from it by entry title "
-                        "(\"Cloudflare tunnel token\", \"Wifi <SSID>\"; the value is the entry's password) — a missing one is asked instead (req 193)")
+                        "(\"Cloudflare tunnel token\", \"Wifi <SSID>\"; the value is the entry's password) — a missing one is asked instead (req 193). "
+                        "Required with the backups (--backup, backup.*): their keys are saved in it, and a database that is not there yet is "
+                        "made (req 205)")
     r.add_argument("--allow-dirty", action="store_true", help="run even if the target code repo has uncommitted changes (default: refuse)")
     r.set_defaults(fn=cmd_run)
 
