@@ -432,6 +432,7 @@ IU = d.entry_by_id(cat, "install.usb-0d")
 check("the catalog's USB install asks the wifi's password — only with a wifi — and knows its KeePass entry",
       [(x["env"], x.get("when"), x["check"], x.get("keepass")) for x in IU.get("asks") or []] == [("WIFI_PSK", "WIFI_SSID", "wpa_psk", "Wifi {WIFI_SSID}")], str(IU.get("asks")))
 check("…and the Cloudflare route knows its token's KeePass entry", CFB["asks"][0].get("keepass") == "Cloudflare API token")
+check("req 216: its section is headed 'Configuring Cloudflare for the <domain> tunnel'", CFB["asks"][0].get("heading") == "Configuring Cloudflare for the {DOMAIN} tunnel", str(CFB["asks"][0].get("heading")))
 def never(p): raise AssertionError("asked: " + p)
 with contextlib.redirect_stdout(io.StringIO()):
     check("no wifi → the wifi's password is not asked", d.ask_secrets(IU, ["DOMAIN=x.org"], ask_secret=never, isatty=True) == ["DOMAIN=x.org"])

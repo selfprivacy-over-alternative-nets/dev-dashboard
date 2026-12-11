@@ -1138,7 +1138,7 @@
         {
           "env": "CF_API_TOKEN",
           "what": "your Cloudflare API token",
-          "heading": "Cloudflare: is {DOMAIN} ready for the tunnel?",
+          "heading": "Configuring Cloudflare for the {DOMAIN} tunnel",
           "say": "Paste your Cloudflare API token below (cfat_…).",
           "link_say": "No token yet? Log in and make it at:",
           "check": "cf_apitoken",
