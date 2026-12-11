@@ -125,6 +125,7 @@ wifi_preflight(){
   fi
 }
 
+[ -z "${SP_RUN_LOG:-}" ] || say "Building the USB stick"   # (req 216: under dash steps 0 and 1 are quiet — their section, on the screen)
 quiet "0. preflight — setup availability (USB + wifi spec)"
 wifi_preflight || exit 1
 if [ -n "$SP_STICK_FILE" ]; then
