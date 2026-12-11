@@ -28,7 +28,10 @@
 #                                                (mksquashfs, xorriso) only in the file $SP_DETAIL, a warning or an error as it is
 #   sp_stick_reset / sp_stick_line <line>           what the stick prints while it installs, as the watching computer shows it: the steps
 #                                                in colour, and the thousand lines of nixos-install's fetching and building as ONE
-#                                                progress bar (every line is kept in the file $SP_DETAIL)
+#                                                progress bar (every line is kept in the file $SP_DETAIL, or in dash's run log)
+#   sp_detail          <line>                       req 216: a line for the run's log only — under dash (SP_RUN_LOG) marked "[sp-detail] "
+#                                                for it; on its own the chain prints it, as before
+#   sp_good            <line>                       a step that went right: "   ✓ <line>", the ✓ green when colours are on
 #   sp_discover_by_key <key> [seconds] [want] [ip]  the one host on the LAN that accepts this install's key → "IP MAC" (req 190);
 #                                                want = any | live (the installer the stick started) | installed (the server it
 #                                                installed); ip = an address to try first
@@ -60,8 +63,11 @@ sp_remaster_iso(){   # the image from the public repo + this install's public ke
   sp_xorriso -indev "$in" -outdev "$out" -boot_image any replay "${maps[@]}" >/dev/null 2>&1 || { echo "remaster: xorriso failed"; return 1; }
   sp_iso_has "$out" /sp/authorized_keys || { echo "remaster: /sp/authorized_keys not in $out"; return 1; }
   for kv in "$@"; do sp_iso_has "$out" "/sp/${kv%%=*}" || { echo "remaster: /sp/${kv%%=*} not in $out"; return 1; }; done
-  echo "   installer image with this install's key$( [ $# -gt 0 ] && printf ' and %s' "$(printf '%s ' "$@" | sed 's/=[^ ]*//g; s/ $//; s/ /, /g')" ): $out"
+  sp_detail "   installer image with this install's key$( [ $# -gt 0 ] && printf ' and %s' "$(printf '%s ' "$@" | sed 's/=[^ ]*//g; s/ $//; s/ /, /g')" ): $out"
 }
+
+sp_detail(){ if [ -n "${SP_RUN_LOG:-}" ]; then printf '[sp-detail] %s\n' "$*"; else printf '%s\n' "$*"; fi; }
+sp_good(){ printf '   %s✓%s %s\n' "${C_OK:-}" "${C_0:-}" "$*"; }
 
 sp_never_erase(){   # the serial numbers (and WWNs) of this computer's disks, without the stick's: a stick left in the computer that
   local d c v any                                 # wrote it never offers them. One per line, written as the stick's installer reads
@@ -95,7 +101,7 @@ sp_wipe_old_block(){   # <stick>: a stick that was written before and never used
   [[ "$n" =~ ^[0-9]+$ ]] && [[ "$b" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] && [ "$b" -gt 0 ] || return 0
   off=$(( (n * b + 1048575) / 1048576 ))
   ${SP_SUDO-sudo} dd if=/dev/zero of="$dev" bs=1M seek="$off" count=65 conv=notrunc,fsync status=none 2>/dev/null || true   # (a stick that ends before it: nothing there)
-  echo "   wiped what an earlier image on this stick may have left after it (MiB $off on)"
+  sp_good "wiped what an earlier image on this stick may have left after it (MiB $off on)"
 }
 
 sp_write_block(){   # ONE block of 1 MiB after the image (the first MiB boundary) — not a file of the image, so the installer can
@@ -108,8 +114,8 @@ sp_write_block(){   # ONE block of 1 MiB after the image (the first MiB boundary
   { printf 'SP-SECRETS-V1\nFOR=%s\n' "$fp"; cat; } |   # (conv=sync pads the block with zeros)
     ${SP_SUDO-sudo} dd of="$dev" bs=1M seek="$off" count=1 iflag=fullblock conv=notrunc,sync,fsync status=none 2>/dev/null || { echo "could not write the stick's block to $dev"; return 1; }
   [ "$(${SP_SUDO-sudo} dd if="$dev" bs=1M skip="$off" count=1 status=none 2>/dev/null | head -c 13)" = "SP-SECRETS-V1" ] || { echo "the stick's block did not land on $dev"; return 1; }
-  echo "   the stick's block is written after the image (MiB $off): the installer overwrites it once the install is done —"
-  echo "   a used stick holds no credential and never installs again"
+  sp_detail "   the stick's block is written after the image (MiB $off): the installer overwrites it once the install is done —"
+  sp_detail "   a used stick holds no credential and never installs again"
 }
 
 # ── what a run shows: colour and progress ──────────────────────────────────────────────────────────────────────────────────────
@@ -171,7 +177,7 @@ sp_domain_look(){   # <domain>: what DNS says of the name the stick installs for
   local d="${1,,}"
   if [ "$d" = selfprivacy.box ]; then
     echo "   $1: the placeholder name the server is built with — its public name comes from the route (Tailscale, Cloudflare's quick tunnel)"
-  elif getent hosts "$d" >/dev/null 2>&1; then echo "   $1 exists in DNS ✓"
+  elif getent hosts "$d" >/dev/null 2>&1; then sp_detail "   $1 exists in DNS ✓"
   elif [[ "$d" == *.duckdns.org ]]; then echo "   $1 is unknown to DNS — claim the name at duckdns.org first, or check the spelling"; return 1
   else echo "   warning: $1 does not resolve yet — fine before its records are written, wrong if it is a typo"; fi
 }
@@ -197,7 +203,7 @@ sp_build_line(){   # <line>: one line of `nix build -L` (the installer image) as
     "unpacking '"*"' into the Git cache..."|"copying '"*"' to the store"*) return 0 ;;   # (the flake's own source)
     "copying path '"*|"building '/nix/store/"*)
       [ "$B_ANN" -gt 0 ] || return 0
-      if [ -z "$B_ON" ]; then B_ON=1; sp_progress_end; printf '   %s parts to fetch and build%s\n' "$B_ANN" "${B_SIZE:+ ($B_SIZE)}"; fi
+      if [ -z "$B_ON" ]; then B_ON=1; sp_progress_end; printf '   %s%s parts to fetch and build%s\n' "${SP_RUN_LOG:+building the installer image: }" "$B_ANN" "${B_SIZE:+ ($B_SIZE)}"; fi
       B_DONE=$(( B_DONE + 1 ))
       p=${l#*\'}; p=${p%%\'*}; p=${p##*/}; p=${p#*-}; p=${p%.drv}
       case "$l" in building*) B_CUR="building $p" ;; *) B_CUR="fetching $p" ;; esac
@@ -216,8 +222,9 @@ sp_build_end(){   # after the last line of `nix build`: the bar gives way to one
   sp_progress_end
   if [ -n "${B_ON:-}" ]; then
     sp_progress "$B_ANN" "$B_ANN" "${B_CUR:-}"; sp_progress_end
-    printf '   %s%s parts fetched and built in %s%s\n' "${C_OK:-}" "$B_ANN" "$(sp_dur $(( $(date +%s) - B_T0 )))" "${C_0:-}"
-  else echo "   nothing to fetch or build: this image was made before"; fi
+    if [ -n "${SP_RUN_LOG:-}" ]; then sp_good "the installer image: $B_ANN parts fetched and built in $(sp_dur $(( $(date +%s) - B_T0 )))"
+    else printf '   %s%s parts fetched and built in %s%s\n' "${C_OK:-}" "$B_ANN" "$(sp_dur $(( $(date +%s) - B_T0 )))" "${C_0:-}"; fi
+  else sp_detail "   nothing to fetch or build: this image was made before"; fi
 }
 
 sp_stick_reset(){ F_ON=""; F_BUILD=0; F_FETCH=0; F_DONE=0; F_SIZE=""; F_TOLD=""; F_T0=0; F_LAST=""; }
@@ -226,26 +233,35 @@ sp_stick_line(){   # <line>: one line of what the stick prints while it installs
   # nixos-install first says what it will do — "these 276 derivations will be built:", "these 698 paths will be fetched (…)", each
   # with its list — and then prints one line per part ("copying path '…'", "building '…'"): a thousand lines and more. Here that is
   # ONE progress bar (parts done of parts announced); every other line shows as it is, the stick's steps in colour. Nothing is lost:
-  # every line goes into $SP_DETAIL.
-  local l="$1" n p c=""
+  # every line goes into $SP_DETAIL — or, under dash (req 216), each line the screen does not show goes into the run's log.
+  # req 216: the stick marks its notes "~ " (and nixos-install's own lines: the screen shows the bar and the stick's ✓), a heading
+  # "## ", and reports a countdown of its own as "[sp-progress] …" (it redraws here, as a bar).
+  local l="$1" n p c="" q="" pct t what
+  : "${pct:=}"
   [ -z "${SP_DETAIL:-}" ] || printf '%s\n' "$l" >> "$SP_DETAIL"
+  case "$l" in "~ "*|"~") l=${l#"~"}; l=${l#" "}; q=1 ;; esac
   case "$l" in
-    "these "[0-9]*" derivations will be built:") n=${l#these }; F_BUILD=$(( F_BUILD + ${n%% *} )); F_ON=1; return 0 ;;
-    "this derivation will be built:") F_BUILD=$(( F_BUILD + 1 )); F_ON=1; return 0 ;;
+    "[sp-progress] "*)
+      read -r pct p t what <<< "${l#"[sp-progress] "}"
+      sp_progress "${p:-0}" "${t:-0}" "$what"; return 0 ;;
+    "these "[0-9]*" derivations will be built:") sp_stick_keep "$l"; n=${l#these }; F_BUILD=$(( F_BUILD + ${n%% *} )); F_ON=1; return 0 ;;
+    "this derivation will be built:") sp_stick_keep "$l"; F_BUILD=$(( F_BUILD + 1 )); F_ON=1; return 0 ;;
     "these "[0-9]*" paths will be fetched"*|"this path will be fetched"*)
+      sp_stick_keep "$l"
       case "$l" in these*) n=${l#these }; n=${n%% *} ;; *) n=1 ;; esac
       F_FETCH=$(( F_FETCH + n )); F_ON=1
       case "$l" in *"("*")"*) F_SIZE=${l#*\(}; F_SIZE=${F_SIZE%%\)*} ;; esac
       return 0 ;;
-    "  /nix/store/"*) return 0 ;;   # the lists under those lines
-    "building the flake in "*) l="reading the configuration and working out what this server needs (minutes without news are normal) ..." ;;
+    "  /nix/store/"*) sp_stick_keep "$l"; return 0 ;;   # the lists under those lines
+    "building the flake in "*) sp_stick_keep "$l"; q=""; l="reading the configuration and working out what this server needs (minutes without news are normal) ..." ;;
     "copying path '"*|"building '/nix/store/"*)
+      sp_stick_keep "$l"
       [ -n "$F_ON" ] || return 0   # (before anything is announced: the configuration's own sources)
       if [ -z "$F_TOLD" ]; then
         F_TOLD=1; F_T0=$(date +%s)
         p=""; [ "$F_BUILD" = 0 ] || p="$F_BUILD parts to build"
         [ "$F_FETCH" = 0 ] || p="${p:+$p, }$F_FETCH to fetch${F_SIZE:+ ($F_SIZE)}"
-        sp_progress_end; printf '   %s\n' "$p"
+        sp_progress_end; sp_detail "   $p"
       fi
       F_DONE=$(( F_DONE + 1 ))
       p=${l#*\'}; p=${p%%\'*}; p=${p##*/}; p=${p#*-}; p=${p%.drv}
@@ -255,22 +271,33 @@ sp_stick_line(){   # <line>: one line of what the stick prints while it installs
   esac
   sp_progress_end
   if [ -n "$F_TOLD" ]; then   # the fetching and building is over: at the stick's next step, or once every announced part has come
-    n=""; case "$l" in "-- "*|"== "*|"installing the boot loader"*|"setting up /etc"*|"installation finished"*) n=1 ;; esac
+    n=""; case "$l" in "-- "*|"== "*|"## "*|*"✓ "*|"installing the boot loader"*|"setting up /etc"*|"installation finished"*) n=1 ;; esac
     if [ -n "$n" ] || [ "$F_DONE" -ge $(( F_BUILD + F_FETCH )) ]; then
-      printf '   %s%s parts fetched and built in %s%s\n' "${C_OK:-}" "$F_DONE" "$(sp_dur $(( $(date +%s) - F_T0 )))" "${C_0:-}"
+      if [ -n "${SP_RUN_LOG:-}" ]; then sp_detail "   $F_DONE parts fetched and built in $(sp_dur $(( $(date +%s) - F_T0 )))"
+      else printf '   %s%s parts fetched and built in %s%s\n' "${C_OK:-}" "$F_DONE" "$(sp_dur $(( $(date +%s) - F_T0 )))" "${C_0:-}"; fi
       sp_stick_reset
     fi
-  elif [ -n "$F_ON" ]; then case "$l" in "-- "*|"== "*) sp_stick_reset ;; esac   # (announced, and nothing came)
+  elif [ -n "$F_ON" ]; then case "$l" in "-- "*|"== "*|"## "*) sp_stick_reset ;; esac   # (announced, and nothing came)
   fi
+  if [ -n "$q" ]; then sp_detail "   $l"; return 0; fi
   case "$l" in
+    "## "*) printf '\n%s== %s ==%s\n' "${C_STEP:-}" "${l#"## "}" "${C_0:-}"; return 0 ;;
+    "== countdown:"*"SWITCH THIS COMPUTER OFF NOW"*)   # (what stops it, red)
+      printf '   %s%s%s%s%s\n' "${C_WARN:-}" "${l%%SWITCH THIS COMPUTER OFF NOW*}" "${C_BAD:-}" "SWITCH THIS COMPUTER OFF NOW${l#*SWITCH THIS COMPUTER OFF NOW}" "${C_0:-}"
+      return 0 ;;
+    "== remove-stick: "*|"== wifi: "*) printf '   %s>>> %s%s\n' "${C_BAD:-}" "${l#== *: }" "${C_0:-}"; return 0 ;;   # (what YOU do now)
+    ">>> "*) c=${C_OK:-} ;;
     "== countdown:"*|"== choose:"*|"== pull-stick:"*) c=${C_WARN:-} ;;
-    "== installed:"*) c=${C_OK:-} ;;
+    "== installed:"*|"✓ "*) c=${C_OK:-} ;;
     "== failed:"*) c=${C_BAD:-} ;;
     "== "*) c=${C_B:-} ;;
     "-- "*) c=${C_SUB:-} ;;
+    *"✓ "*) l=${l/✓/${C_OK:-}✓${C_0:-}} ;;
   esac
   printf '   %s%s%s\n' "$c" "$l" "${c:+${C_0:-}}"
 }
+
+sp_stick_keep(){ [ -z "${SP_RUN_LOG:-}" ] || printf '[sp-detail] %s\n' "   $1"; }   # (a line of the stick the screen does not show: for dash's run log)
 
 sp_holders(){   # <mount point>: the programs that have something of it open, as this user sees them — "nautilus (pid 1234), bash (pid 99)"
   lsof +f -- "$1" 2>/dev/null | awk 'NR > 1 { print $1 " (pid " $2 ")" }' | sort -u | paste -sd, - | sed 's/,/, /g'
@@ -309,14 +336,14 @@ sp_unmount_all(){   # a stick that is opened on this computer has mounted partit
       [ "$i" -lt "${SP_UNMOUNT_TRIES:-150}" ] || { echo "could not unmount $p — still in use${who:+ by $who}. Nothing erased."; return 1; }
       sleep "${SP_UNMOUNT_PAUSE:-2}"
     done
-    echo "   unmounted $p"
+    sp_good "unmounted $p"
   done
 }
 
 sp_verify_written(){   # after dd: the first <image size> bytes of the stick are the image
   local iso="$1" dev="$2" n
   n=$(stat -c %s "$iso")
-  if ${SP_SUDO-sudo} cmp -n "$n" "$iso" "$dev" >/dev/null 2>&1; then echo "   verified: $dev holds the image byte for byte ($n bytes)"; return 0; fi
+  if ${SP_SUDO-sudo} cmp -n "$n" "$iso" "$dev" >/dev/null 2>&1; then sp_good "verified: $dev holds the image byte for byte ($n bytes)"; return 0; fi
   echo "VERIFY FAILED: $dev does not hold $iso — do not boot from it"; return 1
 }
 

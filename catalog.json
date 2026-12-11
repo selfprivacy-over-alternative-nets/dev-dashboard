@@ -978,8 +978,10 @@
           "what": "the wifi's password",
           "check": "wpa_psk",
           "keepass": "Wifi {WIFI_SSID}",
+          "heading": "Wifi",
           "why": "The password of the wifi the server joins (--wifi). The stick carries it to the server; the installer wipes it off the stick once the server has it.",
-          "prompt": "Password of that wifi (hidden): "
+          "verify": "wifi_here",
+          "prompt": "Enter the wifi password for \"{WIFI_SSID}\" (hidden): "
         }
       ]
     },
@@ -1136,6 +1138,9 @@
         {
           "env": "CF_API_TOKEN",
           "what": "your Cloudflare API token",
+          "heading": "Cloudflare: is {DOMAIN} ready for the tunnel?",
+          "say": "Paste your Cloudflare API token below (cfat_…).",
+          "link_say": "No token yet? Log in and make it at:",
           "check": "cf_apitoken",
           "stick": false,
           "why": "Your Cloudflare API token: with it dash makes the tunnel, its six routes and the six DNS records itself, and fetches the tunnel's token for the server. It can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory. Three permissions: Cloudflare Tunnel · Edit (the account), DNS · Edit and Zone · Read (your one domain).",

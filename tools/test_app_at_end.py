@@ -15,6 +15,7 @@ loader = importlib.machinery.SourceFileLoader("dash", path)
 spec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(spec)
 loader.exec_module(d)
+import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 
 ok = True
 HOST = "selfprivacy.tail0000.ts.net"   # made up

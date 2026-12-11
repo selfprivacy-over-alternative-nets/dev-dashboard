@@ -186,6 +186,7 @@ loader = importlib.machinery.SourceFileLoader("dash", path)
 dspec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(dspec)
 loader.exec_module(d)
+import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 if not hasattr(d, "tailscale_first"):
     check("dash looks at Tailscale before it asks (tailscale_first)", False, "this dash has no tailscale_first")
 else:
@@ -241,7 +242,7 @@ else:
     check("SP_TS_CHECK=0 (the app here is logged in to another tailnet than the key's): nothing is looked at", d.tailscale_first(args(), cat, run=run(1, seen), out=o.append) is True and not seen)
     os.environ.pop("SP_TS_CHECK", None)
     import inspect
-    body = inspect.getsource(d.cmd_run)
+    body = inspect.getsource(getattr(d, "_cmd_run", d.cmd_run))   # (req 216: cmd_run closes the run's log around it)
     check("in a run the look comes after the checkouts' check and before every question (the KeePass password, the drive, the secrets)",
           0 < body.index("checks_first(") < body.index("tailscale_first(") < body.index("KeePass(") < body.index("install_run_prep(") < body.index("ask_secrets("))
     check("req 202: the tailnet is set up after the token's question (install_reach_prep / ask_secrets) and before anything runs (run_entry)"

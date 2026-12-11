@@ -2264,3 +2264,42 @@
    Code: Manager `backend/server/flake.nix` (+ lock), `backend/flake.nix` (`spServerParts`, `checks.server-pins`, `serverCheck`),
    `backend/tests/server_lib.py` (`first_start_adds_no_input`), `backend/tests/server.py`, `backend/tests/server_layout.sh`;
    dev-dashboard `tools/test_tor_switch_server.sh`, `CLAUDE.md`, req 214's text.
+
+216. **An install line's screen says less; one log of the run keeps everything (the short version on the screen, the whole in the log).**
+   - **Asked 2026-12-11**, after a real install line's output: *"Fix the CLI with the improvements.md and the original.md change towards
+     proposal.md … Less is more. (The logs may still be more detailed because they will be used for debugging.)"* — up to the
+     `====` line (before step 8, VERIFY); from step 8 on nothing changes here.
+   - **One log per run:** a run that writes a stick, asks a secret or sets up a company's side opens `~/.cache/selfprivacy-usb/run-logs/<start>.log`
+     (0600, the newest twenty kept) and names it first (*== Log output at: ==*). dash's own screen goes into it as plain text; the tools it
+     starts get its name as `SP_RUN_LOG` and show the short version (`tools/runlog.py`: `brief` / `say` / `keep` / `detail`); the chain marks
+     a line for the log only `[sp-detail] ` (`sp_detail` in `tools/install_lib.sh`) and dash puts it there. Without a run log (the chain or a
+     tool run by itself, the tests) every line is shown, as before. A test that runs `cmd_run` gives `RUN_LOGS` (or `SP_RUN_LOGS_DIR`) a folder
+     of its own — never the real one.
+   - **Before anything is written:** the registrar's look as one short line per point that is right (*DNSSEC: off*; a point to put right shows
+     whole); *USB drive preparation* (*You gave:* the path, *Choices:* the ▶ drive, then **Type ERASE** — three other answers: nothing written);
+     *Cloudflare: is X ready for the tunnel?* with the token's question, then the API's ✓ lines and the look's, short; *Wifi*: the password is
+     compared with the one this computer is connected to that wifi with (the key both make, PBKDF2; `nmcli -s` as you) — a wrong one is asked
+     again, a computer on another wifi says *not checked*. **New:** the wifi named by `--wifi` is looked for in a scan before any question
+     (2026-12-11: a typing mistake stopped the run at the chain's step 0 — after the questions, after the tunnel was made anew).
+   - **The chain:** steps 0, 1, 6, 6b and 7 only in the log when they pass (a failure and what you do stay on the screen); step 2 asks sudo's
+     password as *to ERASE the USB stick* and ends *✓ done — you may REMOVE the USB from this device*; step 3 is three `>>>` lines; step 4
+     greys the disks that are never erased; the `====` line before step 8.
+   - **The stick (Manager `backend/installer/sp-install.sh`):** its log marks a detail `~ ` (nixos-install's own lines too), a heading `## `,
+     a count `[sp-progress] …`. The countdown's ✓ lines, then *✓ countdown over — <disk> is erased once the internet is there* (it is erased
+     at step 1/6, not before). **Getting internet access:** a cable at once; else the stick's wifi, tried in the background and counted down
+     for 3 minutes (`SP_WIFI_WAIT`); then, on a computer with wifi, the state `wifi` and the installed server's own wifi menu
+     (`nixos/sp-wifi-prompt.sh prompt`) on its screen — a wifi picked there goes onto the server's disk too (the stick's own then only when it
+     is another wifi); 60 minutes in all with a wifi device, 10 without. Then *Installing SelfPrivacy for X on DISK*, steps 1/6 to 4/6,
+     *✓ installation finished*, **5/6 verification** — each ✓ on a line of its own, *starts with the server* only once the installed system
+     wants the unit (looked at in it). **6/6:** the state `remove-stick`, *TAKE THE STICK OUT NOW*; the computer restarts as soon as the
+     stick is out (*>>> Great — the stick is out. Restarting now.*, 3 s), so its firmware cannot start the stick again; not out within 10
+     minutes (`SP_STICK_OUT_WAIT`): it restarts anyway. Once the stick is out nothing on it can be started: the wait, the restart, `follow`
+     and the screen use bash alone (`nap`: a read on a pipe nobody writes to). The screen shows ✓ as *ok* (its font has none).
+   - **Verified** (2026-12-11, this laptop, the changes uncommitted in worktrees): `test_install_args.py`, `test_cf_api.py`, `test_cf_check.py`,
+     `test_registrar_check.py`, `test_ts_check.py`, `test_app_at_end.py`, `test_backup.py`, `test_sp_install.sh` (with the Manager worktree's
+     installer), `test_install_lib.sh` (all but *pins dir*, which looks for Manager next to the checkout: a worktree has none there).
+   - **NOT verified:** a USB install in VirtualBox (`tools/test_usb_vm.sh`, updated: it takes the stick out at *TAKE THE STICK OUT NOW*) and a
+     real computer; the wifi menu during an install; a stick taken out of a real computer.
+   Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
+   `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
+   `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.

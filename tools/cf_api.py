@@ -45,6 +45,9 @@ create-remote-tunnel-api, create-token, token-formats, account-owned-tokens). A 
 """
 import argparse, base64, datetime, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runlog   # req 216: in an install line the short version on the screen, all of it in the run's log
+
 API = "https://api.cloudflare.com/client/v4"
 NAMES = ["api", "auth", "cloud", "git", "matrix", "meet"]   # auth: Kanidm, where Nextcloud's users log in (req 207); = cf_check.NAMES
 SERVICE = "https://localhost:443"           # the server's nginx, on the same machine as its cloudflared (as the hand-made routes had it)
@@ -337,12 +340,14 @@ def _ask_yes(question):
     """SP_CF_REPLACE_OLD=yes|no answers without a terminal; else the terminal; else no."""
     given = (os.environ.get("SP_CF_REPLACE_OLD") or "").lower()
     if given in ("yes", "no"):
-        print(f"{question}{given} (SP_CF_REPLACE_OLD)")
+        runlog.say(f"{question}{given} (SP_CF_REPLACE_OLD)")
         return given == "yes"
     if not sys.stdin.isatty():
-        print(f"{question}— no terminal to answer on: no")
+        runlog.say(f"{question}— no terminal to answer on: no")
         return False
-    return input(question).strip().lower() in ("y", "yes", "j", "ja")
+    a = input(question).strip()
+    runlog.keep(f"{question}{a}")
+    return a.lower() in ("y", "yes", "j", "ja")
 
 
 def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
@@ -352,8 +357,9 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
     now = now or datetime.datetime.now(datetime.timezone.utc)
     out = []
 
-    def add(level, text, *fix):
-        out.append({"level": level, "text": text, "fix": list(fix)})
+    def add(level, text, *fix, sh=None):
+        """sh (req 216): what the screen shows in an install line; the text is the log's"""
+        out.append({"level": level, "text": text, "fix": list(fix), **({"short": sh} if sh else {})})
 
     domain = domain.lower().rstrip(".")
     f = look(token, domain, names)
@@ -365,8 +371,10 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
         add("bad", f"Cloudflare knows this API token, but it is {f.get('status')} (no longer usable)", *new_token)
         return out
     exp = _when(f.get("expires")) if f.get("expires") else None
-    add("ok", "Cloudflare accepts the API token" + (f" (valid until {exp:%Y-%m-%d %H:%M} UTC)" if exp else " (no end date)")
-        + " — it can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory")
+    until = f" (valid until {exp:%Y-%m-%d %H:%M} UTC)" if exp else " (no end date)"
+    add("ok", "Cloudflare accepts the API token" + until
+        + " — it can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory",
+        sh="Cloudflare accepts the API token" + until)
     z = f.get("zone")
     if not z:
         kind, w = f.get("zone_why") or ("none", domain)
@@ -413,9 +421,9 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
             add("note", f"tunnel {t['name']} ({short(t['id'])}) of an earlier install: no name points at it any more — left as it is"
                 + (" (a server is connected to it)" if t["live"] else ""))
     if p["asks"]:
-        print(f"\n   For the server's tunnel and its six names, this would change in your Cloudflare account:")
+        runlog.say(f"\n   For the server's tunnel and its six names, this would change in your Cloudflare account:")
         for a in p["asks"]:
-            print(f"     · {a}")
+            runlog.say(f"     · {a}")
         if not confirm("   ▸ go ahead? [y/N] "):
             add("bad", "nothing changed at Cloudflare: you said no to the change" + ("s" if len(p["asks"]) > 1 else "") + " above",
                 "Run the same line again and answer y — or put it right yourself:  " + TUNNELS_PAGE + "  ·  " + RECORDS_PAGE)
@@ -435,7 +443,8 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
             return out
         t = {"id": r["id"].lower(), "name": name}
         rules = []
-        add("set", f"tunnel {name} ({short(t['id'])}) made for the server" + (" — a new one for this install: an earlier install's token no longer works" if fresh else ""))
+        add("set", f"tunnel {name} ({short(t['id'])}) made for the server" + (" — a new one for this install: an earlier install's token no longer works" if fresh else ""),
+            sh=f"tunnel {name} ({short(t['id'])}) made for the server")
     # 2. its six routes
     want = merged_ingress(rules, domain, names)
     if _norm(rules) != _norm(want):
@@ -444,10 +453,12 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
             add("bad", f"the tunnel's routes could not be set ({why(st, j)})", f"Look at  {TUNNELS_PAGE}  ▸ the tunnel ▸ Routes — then run the same line again.")
             return out
         kept = len(want) - len(names) - 1
-        add("set", f"the tunnel's routes: {', '.join(names)} → {SERVICE}, certificate verification off"
-            + (f" ({kept} route{'s' if kept != 1 else ''} of yours for other names kept)" if kept else ""))
+        mine = f" ({kept} route{'s' if kept != 1 else ''} of yours for other names kept)" if kept else ""
+        add("set", f"the tunnel's routes: {', '.join(names)} → {SERVICE}, certificate verification off" + mine,
+            sh=f"the tunnel's routes: {', '.join(names)} → {SERVICE}" + mine)
     else:
-        add("ok", f"the tunnel's routes: {', '.join(names)} → {SERVICE}, certificate verification off")
+        add("ok", f"the tunnel's routes: {', '.join(names)} → {SERVICE}, certificate verification off",
+            sh=f"the tunnel's routes: {', '.join(names)} → {SERVICE}")
     # 3. the six records
     target_host = f"{t['id']}.cfargotunnel.com"
     made, moved, same = [], [], []
@@ -475,10 +486,10 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
             return out
     gone = sorted(n for n in p["records"])
     if made or moved or gone:
-        add("set", "the DNS records: " + "; ".join(x for x in (
+        what = "the DNS records: " + "; ".join(x for x in (
             f"{', '.join(made)} made" if made else "", f"{', '.join(moved)} pointed at this tunnel" if moved else "",
             f"in the way and deleted: {', '.join(gone)}'s record{'s' if len(gone) != 1 else ''}" if gone else "") if x)
-            + f" — CNAME → the tunnel, Proxied")
+        add("set", what + " — CNAME → the tunnel, Proxied", sh=what)
     if same:
         add("ok", f"the DNS records of {', '.join(same)}: CNAME → this tunnel, Proxied")
     # 4. earlier installs' tunnels
@@ -489,8 +500,8 @@ def setup(token, domain, fresh=False, names=NAMES, confirm=None, now=None):
                 call(token, "DELETE", f"/accounts/{acc}/cfd_tunnel/{ot['id']}/connections")
             st, j = call(token, "DELETE", f"/accounts/{acc}/cfd_tunnel/{ot['id']}")
             if ok(st, j) or st == 404:
-                add("set", f"tunnel {ot['name']} ({short(ot['id'])}) " + ("of an earlier install" if ot["ours"] else "(not made by dash)")
-                    + " deleted" + (" — its server was cut off" if ot["live"] else ""))
+                what = f"tunnel {ot['name']} ({short(ot['id'])}) " + ("of an earlier install" if ot["ours"] else "(not made by dash)") + " deleted"
+                add("set", what + (" — its server was cut off" if ot["live"] else ""), sh=what)
             else:
                 add("note", f"tunnel {ot['name']} ({short(ot['id'])}) could not be deleted ({why(st, j)}) — no name points at it any more; "
                             f"delete it yourself when you like:  {TUNNELS_PAGE}")
@@ -510,21 +521,28 @@ def verdict(findings):
     return 1 if any(x["level"] == "bad" for x in findings) else 0
 
 
-def render(findings, domain, color=False, out=None):
-    out = out or sys.stdout
+def render(findings, domain, color=False, out=None, brief=None):
+    """`brief` (req 216; default: when dash gave a run log): under dash's own Cloudflare heading, one short line per point; a
+    point to put right shows whole, with what to do."""
+    brief = runlog.brief() if brief is None else brief
     c = {"ok": "\033[32m", "set": "\033[1;32m", "bad": "\033[1;31m", "note": "\033[90m", "b": "\033[1;36m", "0": "\033[0m"} if color else {}
     mark = {"ok": "✓", "set": "✓", "bad": "✗", "note": "·"}
-    print(f"\n{c.get('b', '')}== Cloudflare: {domain}'s tunnel and names, set up through its API =={c.get('0', '')}", file=out)
+    say = lambda t: runlog.say(t, out)
+    title = f"\n{c.get('b', '')}== Cloudflare: {domain}'s tunnel and names, set up through its API =={c.get('0', '')}"
+    (runlog.keep if brief else say)(title)   # (in an install line dash has headed this part, above its question)
     for x in findings:
-        print(f"   {c.get(x['level'], '')}{mark[x['level']]} {x['text']}{c.get('0', '')}", file=out)
+        whole = not brief or x["level"] == "bad"
+        say(f"   {c.get(x['level'], '')}{mark[x['level']]} {x['text'] if whole else x.get('short') or x['text']}{c.get('0', '')}")
+        if not whole and x.get("short"):
+            runlog.keep(f"     (in full: {x['text']})")
         for line in x["fix"]:
-            print(f"       {line}", file=out)
+            say(f"       {line}")
     v, n, s = verdict(findings), sum(x["level"] == "bad" for x in findings), sum(x["level"] == "set" for x in findings)
     if v:
-        print(f"   {c.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right.{c.get('0', '')}", file=out)
+        say(f"   {c.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right.{c.get('0', '')}")
     else:
-        print(f"   {c.get('ok', '')}Cloudflare is ready for the server" + (f" ({s} thing{'s' if s != 1 else ''} set just now)." if s else ".")
-              + c.get("0", ""), file=out)
+        say(f"   {c.get('ok', '')}{'✓ ' if brief else ''}Cloudflare is ready for the server" + (f" ({s} thing{'s' if s != 1 else ''} set just now)." if s else ".")
+            + c.get("0", ""))
     return v
 
 

@@ -20,7 +20,7 @@ TOKEN="eyJ-not-a-real-token-0123456789abcdefghijklmnopqrstuvwxyz"; PSK='pa ss\wo
 # the stick's installer, with its functions only (its last lines — the subcommands — cut off), on test folders
 sed '/^case "\${1:-}" in$/,$d' "$SPI" > "$T/spi-lib.sh"
 spi(){   # <stick dir> <run dir> <boot dev file> <shell code>: run code inside the installer's functions
-  ( export SP_STICK_DIR="$1" SP_RUN_DIR="$2" SP_BOOT_DEV="$3" SP_SYS="$T/sys" SP_LIST_PAUSE=0; mkdir -p "$2"; : >> "$2/log"; . "$T/spi-lib.sh"; eval "$4" ) 2>&1
+  ( export SP_STICK_DIR="$1" SP_RUN_DIR="$2" SP_BOOT_DEV="$3" SP_SYS="$T/sys" SP_LIST_PAUSE=0 SP_NM_CONNS="${SP_NM_CONNS:-$T/nm-none}"; mkdir -p "$2"; : >> "$2/log"; . "$T/spi-lib.sh"; eval "$4" ) 2>&1
 }
 
 mkstick(){   # <dir> <iso>: a small image + key + /sp files → $dir/{key.pub,sp/,keyed.iso,stick}
@@ -62,6 +62,24 @@ blocktest(){   # <dir> <label>
   # the files it writes onto the server's disk
   out=$(spi "$d/sp" "$d/run1" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt; secrets_apply >/dev/null; cat "$MNT/etc/selfprivacy/cloudflared.env"; stat -c %a "$MNT/etc/selfprivacy/cloudflared.env" "$MNT/etc/NetworkManager/system-connections/selfprivacy-wifi.nmconnection"; grep -E "^(ssid|psk)=" "$MNT/etc/NetworkManager/system-connections/selfprivacy-wifi.nmconnection"')
   [ "$out" = "TUNNEL_TOKEN=$TOKEN"$'\n600\n600\n'"ssid=Home Wifi"$'\n''psk=pa ss\\word=with"odd$chars' ] && ok "$l: token file and wifi connection for the server, readable by root only (a backslash escaped)" || fail "$l: secrets_apply → '$out'"
+  # req 216: each thing said on a line of its own (✓); a wifi picked on the installer's screen goes onto the disk too — and when it is
+  # the stick's own wifi again (its password did not work), the stick's is left out
+  mkdir -p "$d/nm1" "$d/nm2"
+  printf '[connection]\nid=Cafe\ntype=wifi\n[wifi]\nssid=Cafe\n[wifi-security]\npsk=cafe-pass\n' > "$d/nm1/Cafe.nmconnection"
+  printf '[connection]\nid=Wired\ntype=ethernet\n' > "$d/nm1/Wired.nmconnection"
+  printf '[connection]\nid=x\ntype=wifi\n[wifi]\nssid=Home Wifi\n' > "$d/nm2/Home Wifi.nmconnection"
+  out=$(SP_NM_CONNS="$d/nm1" spi "$d/sp" "$d/run1b" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt1; secrets_apply; ls "$MNT/etc/NetworkManager/system-connections" | tr "\n" ,; stat -c %a "$MNT/etc/NetworkManager/system-connections/Cafe.nmconnection"')
+  want="   ✓ the Cloudflare tunnel's token is on the server's disk (only root reads it)
+   (that the Cloudflare tunnel starts with the server could not be looked at in the installed system)
+   ✓ the wifi 'Home Wifi' is on the server's disk (only root reads its password)
+   ✓ the wifi 'Cafe', picked on this computer's screen, is on the server's disk (only root reads its password)
+   (that the server joins it when it starts could not be looked at in the installed system)
+Cafe.nmconnection,selfprivacy-wifi.nmconnection,600"
+  [ "$out" = "$want" ] && ok "$l: the credentials on the disk, one line each; a wifi picked on the screen goes along (not a cable's); what is not looked at says so" || fail "$l: secrets_apply, picked wifi: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$out") | head -8)"
+  out=$(SP_NM_CONNS="$d/nm2" spi "$d/sp" "$d/run1c" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt2; secrets_apply >/dev/null; ls "$MNT/etc/NetworkManager/system-connections"')
+  [ "$out" = "Home Wifi.nmconnection" ] && ok "$l: the stick's wifi picked again on the screen (another password): only the picked one goes onto the disk" || fail "$l: secrets_apply, same wifi picked: $out"
+  out=$(spi "$d/sp" "$d/run1d" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt3; mkdir -p "$MNT"; chroot(){ [ "$1" = "$MNT" ] && [ "${4##*/}" != nothing ]; }; secrets_apply | grep -c "✓"')
+  [ "$out" = 4 ] && ok "$l: … the tunnel and the wifi said to start with the server only once the installed system wants them (looked at in it)" || fail "$l: secrets_apply with the services there: $out ✓ lines"
   # another install's key: refused
   cp -r "$d/sp" "$d/sp-other"; printf 'ssh-ed25519 AAAAOTHER other@example\n' > "$d/sp-other/authorized_keys"
   out=$(spi "$d/sp-other" "$d/run2" "$d/stick" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
@@ -75,7 +93,7 @@ blocktest(){   # <dir> <label>
   # used: marked, no credential left
   printf 'CF_TUNNEL_TOKEN=%s\nWIFI_SSID=%s\nWIFI_PSK=%s\n' "$TOKEN" "Home Wifi" "$PSK" | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null
   out=$(spi "$d/sp" "$d/run4" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; stick_done; b=$(block_find); echo "now=${b##* } told=$(cat "$RUN/stick")"')
-  case "$out" in *"marked as used"*"now=done told=used") ok "$l: after the install the stick is marked as used (and dash is told so)" ;; *) fail "$l: stick_done → '$out'" ;; esac
+  case "$out" in *"✓ the stick is marked as used"*"✓ the stick's credentials are erased"*"✓ the stick never erases a disk again"*"now=done told=used") ok "$l: after the install the stick is marked as used (and dash is told so)" ;; *) fail "$l: stick_done → '$out'" ;; esac
   # a stick that cannot be written (read-only): its credentials stay — said loudly, and dash is told
   cp "$d/stick" "$d/stick-ro"; printf 'CF_TUNNEL_TOKEN=%s\nWIFI_SSID=%s\nWIFI_PSK=%s\n' "$TOKEN" "Home Wifi" "$PSK" | sp_write_block "$d/stick-ro" "$size" "$d/key.pub" >/dev/null; chmod a-w "$d/stick-ro"
   out=$(spi "$d/sp" "$d/run4b" "$d/stick-ro" 'BLOCK=$(block_find); secrets_load >/dev/null; stick_done; echo "told=$(cat "$RUN/stick")"')
@@ -259,7 +277,7 @@ EOG
   tab(){ printf '# This is a generated file.  Do not edit!\n\n# Filesystems.\n%s\n\n# Swap devices.\n' "$1" > "$T/fstab"; }
   cs(){ FAKE_FSTAB="${3-$T/fstab}" FAKE_IDS="${FAKE_IDS_FOR_CS:-$T/ids}" SP_MNT="$T/mnt" PATH="$T/bin3:$PATH" spi "$T/a/sp" "$T/run-c" "$T/a/stick" "ESP=$1; ROOT=$2; check_start; echo goes-on"; }
   tab "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444 / ext4 x-initrd.mount 0 1"$'\n'"/dev/disk/by-uuid/C0DE-0001 /boot vfat fmask=0077,dmask=0077 0 2"
-  out=$(cs /dev/nvme0n1p1 /dev/nvme0n1p2); case "$out" in *"checked: what the installed system waits for at its start (/ and /boot) is on this disk"*goes-on) ok "before the restart: the installed system waits for / and /boot under the IDs that are on the disk → it restarts" ;; *) fail "check_start → $out" ;; esac
+  out=$(cs /dev/nvme0n1p1 /dev/nvme0n1p2); case "$out" in *"✓ checked: what the server waits for at its start (/ and /boot) is on this disk"*goes-on) ok "before the restart: the installed system waits for / and /boot under the IDs that are on the disk → it restarts" ;; *) fail "check_start → $out" ;; esac
   tab "/dev/disk/by-uuid/aaaaaaaa-1111-4222-8333-444444444444 / ext4 x-initrd.mount 0 1"$'\n'"/dev/disk/by-uuid/0BAD-01D0 /boot vfat fmask=0077,dmask=0077 0 2"
   out=$(cs /dev/nvme0n1p1 /dev/nvme0n1p2); case "$out" in *"== failed: the system just installed would look for /boot on /dev/disk/by-uuid/0BAD-01D0 when it starts, but the file system made for it has the ID C0DE-0001: it would not start — stopped before the restart"*"the stick can be used again"*) [ "$(cat "$T/run-c/state")" = failed ] && ok "before the restart: a system that would wait for a /boot that is not there (that day's fault) → stopped BEFORE the restart, saying which ID it waits for and which one is there" || fail "check_start said it but the state is $(cat "$T/run-c/state")" ;; *) fail "a system waiting for a left-over /boot would have been restarted: $out" ;; esac
   tab "/dev/disk/by-uuid/C0DE-0001 /boot vfat fmask=0077,dmask=0077 0 2"
@@ -306,6 +324,56 @@ echo used > "$R/stick"; out=$(SP_RUN_DIR="$R" bash "$SPI" follow 4); rm -f "$R/s
 echo failed > "$R/state"
 out=$(SP_RUN_DIR="$R" bash "$SPI" follow 4; echo "rc=$?")
 [ "$out" = "[sp-install] state=failed line=4"$'\n'"rc=1" ] && ok "follow: a failed install ends it with exit 1" || fail "follow failed: $out"
+# req 216: follow goes on through the wifi menu and the stick coming out; the screen's own follow stops there (it shows them itself)
+printf 'one\n== wifi: pick a wifi\n' > "$R/log"; echo wifi > "$R/state"; rm -f "$R/console-line"
+out=$(SP_RUN_DIR="$R" timeout 10 bash "$SPI" follow 1 console; echo "rc=$?")
+[ "$out" = "one"$'\n'"== wifi: pick a wifi"$'\n'"rc=0" ] && [ "$(cat "$R/console-line" 2>/dev/null)" = 3 ] && ok "follow, the screen's: it stops at the wifi menu, saying where to go on from" || fail "follow console at wifi: $out (line $(cat "$R/console-line" 2>/dev/null))"
+printf 'one\n== remove-stick: TAKE THE STICK OUT NOW\n' > "$R/log"; echo remove-stick > "$R/state"
+( SP_RUN_DIR="$R" timeout 20 bash "$SPI" follow 2 > "$T/fo.out"; echo "rc=$?" >> "$T/fo.out" ) & fp=$!
+sleep 3; printf '>>> Great — the stick is out. Restarting now.\n' >> "$R/log"; printf 'installed\n' > "$R/state"; wait "$fp"
+[ "$(cat "$T/fo.out")" = "== remove-stick: TAKE THE STICK OUT NOW"$'\n'">>> Great — the stick is out. Restarting now."$'\n'"[sp-install] state=installed line=4"$'\n'"rc=0" ] \
+  && ok "follow (dash's): it waits while the stick is to come out, then gives the last line and how it ended" || fail "follow through remove-stick: $(cat "$T/fo.out")"
+grep -q '^cmd_follow(){' "$SPI" && ! sed -n '/^cmd_follow(){/,/^}/p' "$SPI" | grep -Eq '\$\((cat|wc|sed)|[|] *(sed|wc|cat)|^ *(sleep|sed|cat|wc) ' \
+  && ok "follow uses no program (bash alone): it goes on after the stick, which holds them all, is out" || fail "follow still starts programs"
+
+# the internet first (req 216): a cable at once; else the stick's wifi, counted down; then the wifi menu; online → it goes on
+RN="$T/run-n"; mkdir -p "$T/sys/class/net/wlan0" "$T/nm-n"; rm -f "$T/sys/class/net/wlan0/wireless"
+on(){   # <how many looks fail> <wifi device?> <stick wifi?> <SP_WIFI_WAIT>: wait_online with a pretend internet and NetworkManager
+  rm -rf "$RN"; echo 0 > "$T/looks"; if [ "$2" = yes ]; then : > "$T/sys/class/net/wlan0/wireless"; else rm -f "$T/sys/class/net/wlan0/wireless"; fi
+  SP_NM_CONNS="$T/nm-n" SP_WIFI_WAIT="$4" spi "$T/a/sp" "$RN" "$T/a/stick" '
+    curl(){ local n; n=$(( $(cat '"$T"'/looks) + 1 )); echo $n > '"$T"'/looks; [ "$n" -gt '"$1"' ]; }
+    nmcli(){ case "$*" in *"--active"*) if [ -s '"$T"'/looks ] && [ -n "${SECRET_WIFI_SSID:-}" ] && [ "$(cat '"$T"'/looks)" -gt 3 ]; then echo "802-11-wireless:selfprivacy-wifi"; else echo "802-3-ethernet:Wired connection 1"; fi ;; esac; return 0; }
+    sleep(){ command sleep 0.3; }
+    '"$( [ "$3" = yes ] && echo 'SECRET_WIFI_SSID="Home Wifi"; SECRET_WIFI_PSK=12345678' )"'
+    DISK=/dev/sdz; DOMAIN=example.org; wait_online; echo "rc=$? state=$(state)"'
+}
+out=$(on 0 no no 180)
+[ "$out" = "## Getting internet access"$'\n'"   ✓ online by cable"$'\n'"rc=0 state=starting" ] && ok "internet: a cable that answers at once — one line" || fail "internet at once: $out"
+out=$(on 2 no no 180)
+case "$out" in "## Getting internet access"$'\n'"   waiting for the internet — through this computer's network cable into your router"$'\n'"[sp-progress] 0 0 600 waiting for a network cable — 600 s"*"   ✓ online by cable"$'\n'"rc=0 state=starting") ok "internet: no wifi here — it waits for the cable, counting down its 10 minutes" ;; *) fail "internet by a late cable: $out" ;; esac
+out=$(on 30 yes yes 4)
+case "$out" in *"waiting for the internet — a network cable, or the wifi 'Home Wifi'"*"no internet over a cable — joining the wifi 'Home Wifi'"*"[sp-progress] "*" joining the wifi 'Home Wifi' — "*" s, then a wifi menu"*"== wifi: no internet: pick a wifi on this computer's screen, or plug in a network cable"*"   ✓ joined 'Home Wifi'"$'\n'"~ == installing: erasing /dev/sdz"*"rc=0 state=installing")
+  ok "internet: the stick's wifi tried, then the wifi menu (state wifi), then back to installing once online — saying how" ;; *) fail "internet by wifi after the menu: $out" ;; esac
+[ -f "$T/nm-n/selfprivacy-wifi.nmconnection" ] && [ "$(stat -c %a "$T/nm-n/selfprivacy-wifi.nmconnection")" = 600 ] && ok "internet: the stick's wifi is a connection only root reads" || fail "internet: the stick's wifi connection"
+out=$(on 30 yes no 4)
+case "$out" in *"   waiting for the internet — through this computer's network cable"*"== wifi: no internet: pick a wifi"*"rc=0 state=installing") case "$out" in *"joining the wifi"*) fail "internet: it joined a wifi the stick does not have" ;; *) ok "internet: a stick without a wifi, on a computer with one — the menu too, after the wait" ;; esac ;; *) fail "internet, no stick wifi: $out" ;; esac
+
+# the stick comes out (req 216): restart only once it is out — in bash alone; not out in time: it restarts anyway
+RS="$T/run-s"; rm -rf "$RS" "$T/sys/block/sdz"; mkdir -p "$T/sys/block/sdz"; : > "$T/sysrq"
+( SP_SYSRQ="$T/sysrq" SP_STICK_OUT_WAIT=20 spi "$T/a/sp" "$RS" "$T/a/stick" 'boot_disk(){ echo sdz; }; field(){ echo disk; }; systemctl(){ echo "systemctl $*"; }; DOMAIN=example.org; DISK=/dev/nvme0n1; remove_stick; echo "rc=$?"' > "$T/rs.out" ) & rp=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(cat "$RS/state" 2>/dev/null)" = remove-stick ] && break; sleep 0.5; done
+st1=$(cat "$RS/state" 2>/dev/null); sleep 1; rb1=$(cat "$T/sysrq")
+rm -rf "$T/sys/block/sdz"; wait "$rp"
+[ "$st1" = remove-stick ] && [ -z "$rb1" ] && [ "$(cat "$T/sysrq")" = b ] && [ "$(cat "$RS/state")" = installed ] \
+  && grep -qx '== remove-stick: TAKE THE STICK OUT NOW — this computer then restarts by itself, from its own disk' "$RS/log" && grep -qx '>>> Great — the stick is out. Restarting now.' "$RS/log" \
+  && ok "the stick out: it says TAKE THE STICK OUT NOW, restarts only once it is out (after its 'Great'), state installed" || fail "remove_stick: state $st1, restart before: [$rb1], after: [$(cat "$T/sysrq")], log: $(tr '\n' '|' < "$RS/log")"
+after=$(sed -n '/^remove_stick(){/,/^}/p' "$SPI" | awk '/nap 1; left=/ { on = 1; next } on && /^  if \[ -e/ { skip = 1 } on && skip && /^  fi$/ { skip = 0; next } on && !skip')
+if grep -Eq '\$\((cat|sed|date|state)|(^|[;|&] *)(sleep|mv|cat|sed|sync|systemctl) |set_state' <<< "$after"; then fail "remove_stick starts a program after the stick is out: $after"; else ok "… after the stick is out it uses bash alone (nothing on the stick is started)"; fi
+rm -rf "$RS"; mkdir -p "$T/sys/block/sdz"; : > "$T/sysrq"
+out=$(SP_SYSRQ="$T/sysrq" SP_STICK_OUT_WAIT=1 spi "$T/a/sp" "$RS" "$T/a/stick" 'boot_disk(){ echo sdz; }; field(){ echo disk; }; systemctl(){ echo "systemctl $*"; }; sleep(){ :; }; DOMAIN=example.org; DISK=/dev/nvme0n1; remove_stick')
+rm -rf "$T/sys/block/sdz"
+case "$out" in *"== installed: SelfPrivacy for example.org is on /dev/nvme0n1 — the stick was not taken out within 0 minutes: restarting anyway"*"systemctl reboot") [ -z "$(cat "$T/sysrq")" ] && ok "the stick left in: after the wait it restarts anyway (an ordinary restart)" || fail "stick left in: sysrq used" ;; *) fail "stick left in: $out" ;; esac
+
 out=$(SP_RUN_DIR="$R" bash "$SPI" run 2>&1; echo "rc=$?")
 case "$out" in *"root only"*"rc=1"|*"not the live installer from the stick"*"rc=1") ok "run: refused outside the live installer (nothing done)" ;; *) fail "run: $out" ;; esac
 
@@ -335,7 +403,7 @@ if [ -s "$T/old.iso" ]; then
 else fail "could not make the bigger old image"; fi
 # the server's own screen (req 194): the installer's steps in colour, a short dash for the long one its font lacks — and the log untouched
 if grep -q '^paint(){' "$SPI"; then
-  pt(){ ( eval "$(sed -n '/^scr(){/,/^}/p' "$SPI")"; eval "$(sed -n '/^paint(){/,/^}/p' "$SPI")"; K_STEP=$1; K_OK=$2; K_WARN=$3; K_BAD=$4; K_B=$5; K_0=$6
+  pt(){ ( eval "$(sed -n '/^scr(){/,/^}/p' "$SPI")"; eval "$(sed -n '/^paint(){/,/^}/p' "$SPI")"; K_STEP=$1; K_OK=$2; K_WARN=$3; K_BAD=$4; K_B=$5; K_0=$6; K_DIM=${7:-}
           printf '%s\n' "== countdown: ERASING sdb — this computer's only internal disk — in 30 seconds" "-- 1/6  erasing /dev/sdb — bios layout" "-- 2/6  file systems" \
             "copying path x — not a step" "== installing: erasing" "== failed: it stopped — the lines above say why" "== installed: on /dev/sdb — restarting from it" \
             "[sp-install] state=installed line=9 stick=used" | paint ); }
@@ -352,5 +420,19 @@ O:== installed: on /dev/sdb - restarting from it:0"
   out=$(pt "" "" "" "" "" "" | tail -2)
   [ "$out" = "== installed: on /dev/sdb — restarting from it"$'\n'"[sp-install] state=installed line=9 stick=used" ] \
     && ok "… and where colour cannot show (not a screen) every line passes as it is" || fail "the painter without colour changed a line: $out"
+  # req 216: a detail dim, a heading, ✓ as "ok" (the font has none), the count redrawn on one line, the wifi and the stick left to the screen
+  out=$( ( eval "$(sed -n '/^paint(){/,/^}/p' "$SPI")"; K_STEP=S:; K_OK=O:; K_WARN=W:; K_BAD=B:; K_B=H:; K_0=:0; K_DIM=D:
+          printf '%s\n' "~ nixos-install: a line" "## Getting internet access" "[sp-progress] 10 18 180 joining the wifi 'X' — 162 s, then a wifi menu" \
+            "[sp-progress] 20 36 180 joining the wifi 'X' — 144 s, then a wifi menu" "   ✓ joined 'X'" "✓ installed: SelfPrivacy" "== wifi: pick one" "== remove-stick: TAKE IT OUT" \
+            "== countdown: ERASING sda — in 30 seconds. SWITCH THIS COMPUTER OFF NOW to stop." | paint ) | cat -v)
+  want="D:nixos-install: a line:0
+
+H:== Getting internet access ==:0
+^M^[[K   H:joining the wifi 'X' - 162 s, then a wifi menu (10%):0^M^[[K   H:joining the wifi 'X' - 144 s, then a wifi menu (20%):0
+   O:ok:0 joined 'X'
+O:ok installed: SelfPrivacy:0
+W:== countdown: ERASING sda - in 30 seconds. B:SWITCH THIS COMPUTER OFF NOW to stop.:0"
+  [ "$out" = "$want" ] && ok "the server's screen (req 216): details dim, headings, ✓ as ok, the count on one line, what to stop red; the wifi and the stick left to the screen itself" \
+    || fail "the screen's painter, req 216: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$out") | head -12)"
 else echo "skip  the screen's colours (this sp-install.sh has no painter yet: a backend before req 194)"; fi
 echo; if [ "$bad" = 0 ]; then echo "all good"; else echo "$bad problem(s)"; fi; exit $(( bad > 0 ))

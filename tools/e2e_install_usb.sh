@@ -56,6 +56,8 @@ SSHO="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHost
 export NIX_CONFIG='experimental-features = nix-command flakes'
 sp_show_init   # colours (a terminal, or dash says so) and how progress is drawn
 say(){ sp_progress_end; printf '\n%s== %s ==%s\n' "$C_STEP" "$*" "$C_0"; }
+# req 216: under dash (SP_RUN_LOG) a step that went right says so in the run's log only; what you do, and what went wrong, shows
+quiet(){ sp_progress_end; sp_detail ""; sp_detail "== $* =="; }
 good(){ printf '%s%s%s\n' "$C_OK" "$*" "$C_0"; }     # a step's good news
 act(){ printf '%s%s%s\n' "$C_WARN" "$*" "$C_0"; }    # something YOU do now
 # (-n: ssh never takes what you type for the chain; timeout: a server that takes the connection and then answers nothing —
@@ -64,8 +66,8 @@ ssh_ok(){ timeout 20 ssh -n $SSHO -o BatchMode=yes "root@$1" true 2>/dev/null; }
 box(){ timeout 60 ssh -n $SSHO -o BatchMode=yes "root@$IP" "$@"; }
 st(){ box 'sp-install status' 2>/dev/null | sed -n "s/^$1=//p" || true; }   # one value of the installer's state (empty when it does not answer)
 
-echo "ran as (every value written out):"
-echo "  DOMAIN=$DOMAIN TRANSPORT=$TRANSPORT KEY=$KEY ${USB_DEV:+USB_DEV=$USB_DEV }${SP_STICK_FILE:+SP_STICK_FILE=$SP_STICK_FILE }TARGET_DISK=$TARGET_DISK ISO_FLAKE=$ISO_FLAKE FLAKE=$FLAKE${IP:+ IP=$IP}${MAC:+ MAC=$MAC}${WIFI_SSID:+ WIFI_SSID=${WIFI_SSID@Q} WIFI_PSK=<hidden>}${CF_TUNNEL_TOKEN:+ CF_TUNNEL_TOKEN=<hidden>} bash tools/e2e_install_usb.sh"
+sp_detail "ran as (every value written out):"
+sp_detail "  DOMAIN=$DOMAIN TRANSPORT=$TRANSPORT KEY=$KEY ${USB_DEV:+USB_DEV=$USB_DEV }${SP_STICK_FILE:+SP_STICK_FILE=$SP_STICK_FILE }TARGET_DISK=$TARGET_DISK ISO_FLAKE=$ISO_FLAKE FLAKE=$FLAKE${IP:+ IP=$IP}${MAC:+ MAC=$MAC}${WIFI_SSID:+ WIFI_SSID=${WIFI_SSID@Q} WIFI_PSK=<hidden>}${CF_TUNNEL_TOKEN:+ CF_TUNNEL_TOKEN=<hidden>} bash tools/e2e_install_usb.sh"
 [ -f "$KEY" ] && [ -f "$PUBKEY" ] || { echo "KEY=$KEY needs its public half at $PUBKEY (dash makes both: ./dash run install --to-usb … --domain …)"; exit 1; }
 is_domain "$DOMAIN" || { echo "DOMAIN='$DOMAIN' is not a domain name (like yourname.duckdns.org or example.org)"; exit 1; }
 case "$TRANSPORT" in
@@ -114,20 +116,20 @@ wifi_preflight(){
   [ -n "$WIFI_SSID" ] || return 0
   if command -v nmcli >/dev/null 2>&1; then
     if nmcli -t -f SSID dev wifi list 2>/dev/null | grep -qxF "$WIFI_SSID"; then
-      echo "   wifi '$WIFI_SSID' is in range ✓ (internet via it not verified — that needs connecting)"
+      sp_detail "   wifi '$WIFI_SSID' is in range ✓ (internet via it not verified — that needs connecting)"
     else
       echo "   ⚠ wifi '$WIFI_SSID' is NOT visible in a scan — aborting."; return 1
     fi
   else
-    echo "   (nmcli unavailable — cannot scan for wifi '$WIFI_SSID'; skipping check)"
+    sp_detail "   (nmcli unavailable — cannot scan for wifi '$WIFI_SSID'; skipping check)"
   fi
 }
 
-say "0. preflight — setup availability (USB + wifi spec)"
+quiet "0. preflight — setup availability (USB + wifi spec)"
 wifi_preflight || exit 1
 if [ -n "$SP_STICK_FILE" ]; then
   STICK=$SP_STICK_FILE; export SP_SUDO=""
-  echo "   (test: the stick is the file $STICK)"
+  sp_detail "   (test: the stick is the file $STICK)"
 else
   STICK=$USB_DEV
   [ -b "$USB_DEV" ] || { echo "USB_DEV '$USB_DEV' is not a block device — is the stick plugged in? aborting."; exit 1; }
@@ -135,10 +137,10 @@ else
   STICK_IDENT=$(sp_disk_ident "$USB_DEV")   # the drive as it is now: the same one must be there when it is written (the image takes minutes)
 fi
 
-say "1. the installer image, from the public repo, with what this install needs"
+quiet "1. the installer image, from the public repo, with what this install needs"
 mkdir -p "$CACHE"
 if [ -z "$ISO" ]; then
-  echo "   building/fetching the installer image from $ISO_FLAKE (nix build) ..."
+  sp_detail "   building/fetching the installer image from $ISO_FLAKE (nix build) ..."
   # one progress bar; the build's own log (mksquashfs, xorriso …) is kept in a file, and shown only when the build fails
   mkdir -p "$CACHE/image-logs"; IMG_LOG="$CACHE/image-logs/$(date +%Y%m%d-%H%M%S).log"; ( umask 077; : > "$IMG_LOG" )
   ls -1t "$CACHE/image-logs"/*.log 2>/dev/null | tail -n +11 | while IFS= read -r _old; do rm -f "$_old"; done   # (the newest ten stay)
@@ -153,11 +155,11 @@ if [ -z "$ISO" ]; then
     exit 1
   fi
   sp_build_end
-  echo "   (the image's whole build log: $IMG_LOG)"
+  sp_detail "   (the image's whole build log: $IMG_LOG)"
   ISO=$(find -L "$CACHE/iso" -name '*.iso' 2>/dev/null | head -1)
 fi
 [ -n "$ISO" ] && [ -f "$ISO" ] || { echo "no ISO found ('$ISO') — set ISO=<path> or ISO_FLAKE=<flake#attr>"; exit 1; }
-echo "   image: $ISO"
+sp_detail "   image: $ISO"
 # before anything is erased: can this image install by itself, for a real computer?
 if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_has "$ISO" /selfprivacy-config/nixos/sp-server.nix \
    || ! sp_iso_has "$ISO" /selfprivacy-config/server/flake.nix; then
@@ -184,7 +186,7 @@ if [ -n "${SP_IMAGE_NEEDS:-}" ]; then
     echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
     exit 1
   fi
-  echo "   the image carries what ${SP_IMAGE_NEEDS_FOR:-the route after the install} needs: ${SP_IMAGE_NEEDS//,/, }"
+  sp_detail "   the image carries what ${SP_IMAGE_NEEDS_FOR:-the route after the install} needs: ${SP_IMAGE_NEEDS//,/, }"
 fi
 SPD=$(mktemp -d "${TMPDIR:-/tmp}/sp-stick.XXXXXX"); trap 'rm -rf "$SPD"' EXIT   # what goes into /sp on the stick — no secret among it
 printf '%s\n' "$DOMAIN" > "$SPD/domain"
@@ -197,17 +199,18 @@ SECRET_NAMES=""
 printf '%s\n' "$SECRET_NAMES" > "$SPD/secrets"
 ISO_KEYED="$CACHE/installer-with-key.iso"
 sp_remaster_iso "$ISO" "$PUBKEY" "$ISO_KEYED" "domain=$SPD/domain" "disk=$SPD/disk" "tor=$SPD/tor" "never-erase=$SPD/never-erase" "secrets=$SPD/secrets" || exit 1
-echo "   the stick will install SelfPrivacy for $DOMAIN by itself; the disk it erases: $(
+sp_detail "   the stick will install SelfPrivacy for $DOMAIN by itself; the disk it erases: $(
   case "$TARGET_DISK" in only) echo "the server's ONE internal disk, without a question (with several it asks)" ;; ask) echo "it asks for its name — here, on this computer" ;; *) echo "the one with the serial number $TARGET_DISK, without a question (no such disk in the server: it asks)" ;; esac)"
-echo "   never erased by this stick: the $(wc -l < "$SPD/never-erase") serial number(s) of this computer's own disks"
-echo "   credentials it carries: ${SECRET_NAMES:-none}"
-if [ "$TOR" = on ]; then echo "   Tor: on — the server is also an onion service, the second way in (switched off with --no-tor, or later in the app)"
-else echo "   Tor: off (--no-tor) — https only, no Tor on the server at all; the app's Server ▸ Settings ▸ Onion service (Tor) switches it on later"; fi
+sp_detail "   never erased by this stick: the $(wc -l < "$SPD/never-erase") serial number(s) of this computer's own disks"
+sp_detail "   credentials it carries: ${SECRET_NAMES:-none}"
+if [ "$TOR" = on ]; then sp_detail "   Tor: on — the server is also an onion service, the second way in (switched off with --no-tor, or later in the app)"
+else sp_detail "   Tor: off (--no-tor) — https only, no Tor on the server at all; the app's Server ▸ Settings ▸ Onion service (Tor) switches it on later"; fi
 
 say "2. write the stick (ERASED): $STICK"
+echo
 if [ -z "$SP_STICK_FILE" ]; then
   if [ "$USB_CONFIRMED" = "$USB_DEV" ]; then
-    echo "   (confirmed by name on the command line: dash showed this drive with the other removable drives)"
+    sp_detail "   (confirmed on the command line: dash showed this drive with the other removable drives, and ERASE was typed)"
   else
     echo "Block devices (the stick — NOT your system disk):"
     lsblk -dpno NAME,SIZE,MODEL,TRAN 2>/dev/null | sed 's/^/   /'
@@ -226,12 +229,16 @@ if [ -z "$SP_STICK_FILE" ]; then
   [ -b "$USB_DEV" ] && [ "$(sp_disk_ident "$USB_DEV")" = "$STICK_IDENT" ] \
     || { echo "$USB_DEV is not the drive it was when this run started (unplugged, or another drive took its name) — nothing erased. Run again."; exit 1; }
   sp_unmount_all "$USB_DEV" || exit 1
+  # req 216: the one password this run asks for itself (sudo's), with words that say what it is for
+  if [ "${SP_SUDO-sudo}" = sudo ] && ! sudo -n true 2>/dev/null; then
+    sudo -v -p "   [sudo] your password, to ERASE the USB stick: " || { echo "no password given — the stick is not written (nothing erased)."; exit 1; }
+  fi
   sp_wipe_old_block "$USB_DEV"
 fi
 _isz=$(stat -c %s "$ISO_KEYED"); _t2=$(date +%s)
 ${SP_SUDO-sudo} dd if="$ISO_KEYED" of="$STICK" bs=4M status=progress conv=fsync 2>&1 | sp_dd_bar "$_isz" "writing the stick" \
   || { echo "writing the stick failed (the line above says why) — the stick is not usable as it is. Run again."; exit 1; }
-echo "   $(( _isz / 1048576 )) MiB written in $(sp_dur $(( $(date +%s) - _t2 )))"
+sp_good "$(( _isz / 1048576 )) MiB written in $(sp_dur $(( $(date +%s) - _t2 )))"
 sync
 sp_verify_written "$ISO_KEYED" "$STICK" || exit 1
 # the stick's block, with the credentials: straight from this run's memory onto the stick, after the image (never a file on this computer)
@@ -240,22 +247,27 @@ sp_verify_written "$ISO_KEYED" "$STICK" || exit 1
 } | sp_write_block "$STICK" "$(stat -c %s "$ISO_KEYED")" "$PUBKEY" || exit 1
 sync
 if [ -n "$SP_STICK_READY" ]; then "$SP_STICK_READY" "$STICK" || { echo "SP_STICK_READY failed"; exit 1; }
-else say "   done — you may REMOVE the USB from this device."; fi
+else echo; say "${C_OK}✓${C_STEP} done — you may REMOVE the USB from this device."; fi
 
 say "3. start the SERVER from the stick — it installs by itself"
-[ -n "$SP_STICK_READY" ] || { act ">>> Put the stick into the SERVER, the server's network cable into your router, and switch it on so that it starts from"
-  act "    the stick (its boot menu: often F12, F11, F9 or Esc right after switching on)."; }
-[ -n "$SP_STICK_READY" ] || cat <<EOT
-    (A computer that refuses to start from the stick: switch "Secure Boot" off in its setup. A start menu that lists the stick
-    twice: take the entry that says UEFI.)
-    Nothing is typed on the server: the stick carries your domain${SECRET_NAMES:+ and the credentials} and installs by itself.
-    $( case "$TARGET_DISK" in only) echo "It ERASES the server's one internal disk — it shows that disk for 30 seconds first (switching the server off stops it)." ;; ask) echo "It asks for the disk to erase — the question comes here, on this computer." ;; *) echo "It ERASES the server's disk with the serial number $TARGET_DISK — it shows that disk for 30 seconds first (switching the server off stops it)." ;; esac )
-    This computer watches when it is on the same network (the server is the one host that accepts this install's key).
-EOT
-echo "   looking for the server started from the stick (up to 20 min) ..."
+if [ -z "$SP_STICK_READY" ]; then   # (req 216: what you do, short; the rest in the run's log)
+  if [ "$SETUP" = usb-0d ]; then act ">>> Put the USB stick into the SERVER and switch it on so that it starts from the USB stick"
+  else act ">>> Put the USB stick into the SERVER, its network cable into your router, and switch it on so that it starts from the USB stick"; fi
+  echo
+  act ">>> (its boot menu: often F12, F11, F9 or Esc right after switching on;"
+  act ">>> switch \"Secure Boot\" off in its setup if needed)."
+  act ">>> A start menu that lists the stick twice: pick the UEFI entry."
+  [ "$TARGET_DISK" != ask ] || act ">>> It asks for the disk to erase — the question comes here, on this computer."
+  echo "Once it starts, wait and type nothing."
+  sp_detail "    Nothing is typed on the server: the stick carries your domain${SECRET_NAMES:+ and the credentials} and installs by itself."
+  sp_detail "    $( case "$TARGET_DISK" in only) echo "It ERASES the server's one internal disk — it shows that disk for 30 seconds first (switching the server off stops it)." ;; ask) echo "It asks for the disk to erase — the question comes here, on this computer." ;; *) echo "It ERASES the server's disk with the serial number $TARGET_DISK — it shows that disk for 30 seconds first (switching the server off stops it)." ;; esac )"
+  sp_detail "    This computer watches when it is on the same network (the server is the one host that accepts this install's key)."
+  echo
+fi
+echo "looking for the server started from the stick (up to 20 min) ..."
 if hit=$(sp_discover_by_key "$KEY" 1200 live "$IP"); then
   IP=${hit%% *}; MAC=${hit##* }
-  good "   found: the installer runs on the server at root@$IP (MAC $MAC)"
+  good ">>> found: the installer runs on the server at root@$IP (MAC $MAC)"
 else
   echo "the server did not show up on this network. The stick installs by itself wherever it is started — but this computer"
   echo "can only watch, stamp and verify a server on its own network: is its cable in the same router? (its SSH accepts only $KEY)"
@@ -264,9 +276,10 @@ fi
 
 say "4. the server's disk (ERASED)"
 s=""
-for _ in $(seq 1 90); do s=$(st state); case "$s" in countdown|choose|installing|installed|failed|pull-stick) break ;; esac; sleep 2; done
+for _ in $(seq 1 90); do s=$(st state); case "$s" in countdown|choose|installing|wifi|remove-stick|installed|failed|pull-stick) break ;; esac; sleep 2; done
 [ -n "$s" ] && [ "$s" != starting ] || { echo "the installer on the server does not answer (sp-install status) — an image without the self-installer?"; exit 1; }
-box 'sp-install disks' 2>/dev/null | sed 's/^/   /' || true
+# (req 216: a disk the stick never erases — the stick itself, a disk of this computer — grey: it cannot be chosen)
+box 'sp-install disks' 2>/dev/null | while IFS= read -r _d; do case "$_d" in "  - "*) printf '   %s%s%s\n' "$C_DIM" "$_d" "$C_0" ;; *) printf '   %s\n' "$_d" ;; esac; done || true
 case "$s" in
   failed) echo "the installer stopped before the install: $(st detail)"; exit 1 ;;
   countdown) echo "   $(st detail)" ;;
@@ -300,18 +313,26 @@ case "$s" in
 esac
 FW=$(st firmware)
 
-say "5. the stick installs SelfPrivacy for $DOMAIN (10 to 40 minutes; what it prints follows)"
-line=1; end=""; lost=0; wiped=""; t5=$(date +%s)
-# every line the stick prints is kept in a file of this computer; on screen its fetching and building is one progress bar
-mkdir -p "$CACHE/install-logs"; SP_DETAIL="$CACHE/install-logs/$(date +%Y%m%d-%H%M%S).log"; ( umask 077; : > "$SP_DETAIL" )
-ls -1t "$CACHE/install-logs"/*.log 2>/dev/null | tail -n +11 | while IFS= read -r _old; do rm -f "$_old"; done   # (the newest ten stay)
-echo "   (every line the stick prints: $SP_DETAIL)"
+say "5. the stick installs SelfPrivacy for $DOMAIN (10 to 40 minutes)"
+echo
+line=1; end=""; lost=0; wiped=""; t5=$(date +%s); out_now=""; greeted=""
+# every line the stick prints is kept: in dash's run log (req 216: SP_RUN_LOG — the screen shows the short version), or on its own in
+# a file of this computer; on screen its fetching and building is one progress bar
+if [ -z "${SP_RUN_LOG:-}" ]; then
+  mkdir -p "$CACHE/install-logs"; SP_DETAIL="$CACHE/install-logs/$(date +%Y%m%d-%H%M%S).log"; ( umask 077; : > "$SP_DETAIL" )
+  ls -1t "$CACHE/install-logs"/*.log 2>/dev/null | tail -n +11 | while IFS= read -r _old; do rm -f "$_old"; done   # (the newest ten stay)
+  echo "   (every line the stick prints: $SP_DETAIL)"
+else SP_DETAIL=""; fi
 sp_stick_reset
 while [ -z "$end" ]; do
   while IFS= read -r l; do
     case "$l" in
       "[sp-install] state="*) end=${l#*state=}; end=${end%% *}; case "$l" in *" stick=used"*) wiped=yes ;; *" stick=kept"*) wiped=no ;; esac ;;
-      *) sp_stick_line "$l"; line=$((line + 1)) ;;
+      *) case "$l" in   # (req 216: the stick asks for itself to be taken out, then says it restarts — after that nothing more may come)
+           "== remove-stick:"*) out_now=1 ;; ">>> Great"*) greeted=1 ;;
+           *"the stick is marked as used"*) wiped=yes ;; *"the stick could not be written"*) wiped=no ;;
+         esac
+         sp_stick_line "$l"; line=$((line + 1)) ;;
     esac
   done < <(ssh -n $SSHO -o BatchMode=yes "root@$IP" "sp-install follow $line" 2>/dev/null || true)   # (as long as the install takes)
   sp_progress_end
@@ -326,13 +347,14 @@ done
 DISK=$(st choice 2>/dev/null || true)
 case "$end" in
   failed) printf '%sthe install did NOT finish (the lines above say why%s). To try again: this same command — a complete fresh run.%s\n' "$C_BAD" "${F_LAST:+; it was $F_LAST}" "$C_0"
-          echo "(every line the stick printed: $SP_DETAIL)"; exit 1 ;;
-  installed) good "   installed; the server restarts from its own disk." ;;
+          if [ -n "$SP_DETAIL" ]; then echo "(every line the stick printed: $SP_DETAIL)"; else echo "(every line the stick printed is in this run's log, named at its top)"; fi; exit 1 ;;
+  installed) sp_detail "   installed; the server restarts from its own disk." ;;
   pull-stick) echo "   this stick has already installed this server." ;;
-  *) echo "   (the connection to the installer ended — the server is restarting, or it lost its network; looking for it)" ;;
+  *) if [ -n "$out_now" ]; then [ -n "$greeted" ] || good "   >>> Great — the server restarts now."   # (the stick was pulled: the installer goes with it)
+     else echo "   (the connection to the installer ended — the server is restarting, or it lost its network; looking for it)"; fi ;;
 esac
 
-say "6. the installed server, on your network"
+quiet "6. the installed server, on your network"
 t0=$(date +%s); told=""
 while :; do
   if hit=$(sp_sweep_by_key "$KEY" installed "$IP"); then IP=${hit%% *}; [ "${hit##* }" = "?" ] || MAC=${hit##* }; break; fi
@@ -350,16 +372,16 @@ while :; do
     exit 1; }
   sleep 5
 done
-good "   your server is up at root@$IP (MAC ${MAC:-?})"
+sp_detail "   your server is up at root@$IP (MAC ${MAC:-?})"
 case "$wiped" in
-  yes) echo "   (the stick can come out of the server: it holds no credential any more and never installs again)" ;;
+  yes) sp_detail "   (the stick can come out of the server: it holds no credential any more and never installs again)" ;;
   no) printf '%s   ⚠ THE STICK COULD NOT BE WIPED: it still holds this install'"'"'s credentials%s and would install again.%s\n' "$C_BAD" "${SECRET_NAMES:+ ($SECRET_NAMES)}" "$C_0"
       echo "     Take it out of the server and write over it (or destroy it) before it lies around." ;;
-  *) echo "   (the stick can come out of the server. Its last lines were not seen here: a wiped stick says \"has done its install\" when a computer is started from it)" ;;
+  *) sp_detail "   (the stick can come out of the server. Its last lines were not seen here: a wiped stick says \"has done its install\" when a computer is started from it)" ;;
 esac
 
 if [ -n "$WIFI_SSID" ]; then
-  say "6b. the server's wifi '$WIFI_SSID'"
+  quiet "6b. the server's wifi '$WIFI_SSID'"
   w=""
   for _ in $(seq 1 40); do
     w=$(box "nmcli -t -f TYPE,STATE,DEVICE dev 2>/dev/null | awk -F: '\$1 == \"wifi\" { print \$2 \":\" \$3; exit }'" 2>/dev/null || true)
@@ -370,7 +392,7 @@ if [ -n "$WIFI_SSID" ]; then
     connected:*)
       wdev=${w#*:}
       wip=$(box "ip -4 -o addr show dev $wdev | awk '{ print \$4 }' | cut -d/ -f1 | head -1" 2>/dev/null || true)
-      echo "   the server joined '$WIFI_SSID' (its wifi address: ${wip:-?})" ;;
+      sp_detail "   the server joined '$WIFI_SSID' (its wifi address: ${wip:-?})" ;;
     "") echo "the server shows no wifi device (or has no driver for it) — it is reachable where it is now: root@$IP"; exit 1 ;;
     *) echo "the server did not join '$WIFI_SSID' (its wifi: ${w%%:*}) — a wrong password, or out of range. It is reachable where it is now: root@$IP"; exit 1 ;;
   esac
@@ -383,12 +405,12 @@ if [ -n "$WIFI_SSID" ]; then
     done
     [ -n "$ok" ] || { echo "the server still has a cable in (or does not answer on wifi at $wip) after 15 min"; exit 1; }
     IP=$wip; MAC=$(box "cat /sys/class/net/$wdev/address" 2>/dev/null || echo "$MAC")
-    echo "   the server answers on wifi alone at root@$IP"
+    sp_good "the server answers on wifi alone at root@$IP"
   fi
 fi
 echo "[dash-found] IP=$IP MAC=${MAC:-?}${DISK:+ DISK=$DISK}${FW:+ BOOT=$FW}"
 
-say "7. stamp the box with its build identity"
+quiet "7. stamp the box with its build identity"
 printf '%s' "$(stamp_json)" | ssh $SSHO "root@$IP" "cat > /etc/dev-test-build.json"
 # Record the running-system BASELINE so a later run can detect a box rebuilt/edited since install.
 ssh $SSHO "root@$IP" 'python3 - <<PY
@@ -399,9 +421,10 @@ try: d["nixos_version"] = subprocess.check_output(["nixos-version"]).decode().st
 except Exception: pass
 json.dump(d, open("/etc/dev-test-build.json","w"))
 PY' || echo "   (warning: could not record running-system baseline)"
-echo "   stamped."
+sp_detail "   stamped."
 
 _where=""; [ "$TRANSPORT" = https ] && _where=" — on your home network: the server answers for $DOMAIN"
+printf '\n\n%s\n' "=========================================================="   # (req 216: the install is done; from here on, the checks of it)
 say "8. VERIFY over transport=$TRANSPORT$_where"
 if [ "$TRANSPORT" = none ]; then
   echo "   TRANSPORT=none — install-only; skipping the live service verify."

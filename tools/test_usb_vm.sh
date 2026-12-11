@@ -119,7 +119,7 @@ t0=$(date +%s)
   exec bash "$HERE/e2e_install_usb.sh" ) > "$WORK/chain.log" 2>&1 < /dev/null &
 CH=$!
 tail -n +1 -f "$WORK/chain.log" --pid=$CH 2>/dev/null | sed -u 's/\r/\n/g' | grep --line-buffered -v '^[0-9]* bytes .* copied\|^$' &
-pulled=""; answered=""; looked=""; planted=""
+pulled=""; answered=""; looked=""; planted=""; taken=""
 LEFT=0000-0BAD   # (sorts before any real ID: what a tool that takes "the first name that fits" takes)
 plant_id(){   # --left-over-id: once the stick has chosen its disk (the countdown), a left-over name for that disk's first partition
   [ -n "$STALE" ] && [ -z "$planted" ] || return 0
@@ -143,7 +143,9 @@ look_parts(){   # once the new disk is opened (step 3): the disk as the live ins
 while kill -0 "$CH" 2>/dev/null; do
   plant_id
   look_parts
-  if [ -z "$pulled" ] && grep -q "PULL THE STICK OUT" "$WORK/chain.log"; then pulled=1; sleep 5; pull_stick && echo "   (test: the stick is pulled out of the running VM)"; fi
+  # req 216: the installer asks for the stick at its end, and restarts once it is out; PULL THE STICK OUT = it started from the stick again
+  if [ -z "$taken$pulled" ] && grep -q "TAKE THE STICK OUT NOW" "$WORK/chain.log"; then taken=1; sleep 5; pull_stick && echo "   (test: the stick is taken out of the running VM, as asked)"; fi
+  if [ -z "$pulled$taken" ] && grep -q "PULL THE STICK OUT" "$WORK/chain.log"; then pulled=1; sleep 5; pull_stick && echo "   (test: the stick is pulled out of the running VM)"; fi
   if [ -n "$SCREEN" ] && [ -z "$answered" ] && grep -q "of the disk to ERASE and put SelfPrivacy on" "$WORK/chain.log"; then answered=1; sleep 12   # (the chain has waited a while)
     lip=$(sed -n 's/.*found: the installer runs on the server at root@\([0-9.]*\).*/\1/p' "$WORK/chain.log" | tail -1)
     rows=$(timeout 30 ssh -n -i "$WORK/key" $SSHO "root@$lip" 'sp-install disks' 2>/dev/null)
@@ -167,7 +169,7 @@ if [ -n "$TOKEN" ]; then
 else
   [ "$rc" = 0 ] && ok "chain: exit 0" || fail "chain: exit $rc"
 fi
-grep -q "verified: .* holds the image byte for byte" "$log" && ok "chain: the stick's image read back" || fail "chain: no read-back verify"
+grep -q "verified: .* holds the image byte for byte\|✓ .* holds the image byte for byte" "$log" && ok "chain: the stick's image read back" || fail "chain: no read-back verify"
 grep -q "found: the installer runs on the server at root@$PREFIX\." "$log" && ok "chain: the live installer found by the key" || fail "chain: live installer not found"
 if [ -n "$SCREEN" ]; then
   grep -q "the server has more than one internal disk: the stick cannot choose by itself" "$log" && grep -q "(answered on the server's screen)" "$log" && ok "chain: told 'only', the stick found two internal disks and asked; the answer came from elsewhere and the chain went on" || fail "chain: the 'only' rule with two disks"
@@ -185,7 +187,7 @@ if [ "$FW" = efi ] && [ -s "$WORK/ids-at-install.txt" ]; then   # (looked at whi
       || fail "install: the left-over name was not in the list any more when the hardware file was written — this run did not try what it should ($(tr '\n' ';' < "$WORK/ids-at-install.txt"))"
   fi
 elif [ "$FW" = efi ]; then fail "install: the IDs were not looked at while it installed (no $WORK/ids-at-install.txt)"; fi
-grep -q "checked: what the installed system waits for at its start" "$log" && ok "install: before the restart, what the installed system waits for at its start was checked against the disk" \
+grep -q "checked: what the server waits for at its start" "$log" && ok "install: before the restart, what the installed system waits for at its start was checked against the disk" \
   || fail "install: the installed system's own list of file systems was not checked before the restart"
 if [ -s "$WORK/parts-at-install.txt" ]; then   # (name, device number, bytes, file system, where it is opened — while nixos-install ran)
   first=$(awk '$1 ~ /[0-9]$/ && NF >= 4 { print $1; exit }' "$WORK/parts-at-install.txt" | sed 's/.*[^0-9]\([0-9]*\)$/\1/')
@@ -195,7 +197,7 @@ if [ -s "$WORK/parts-at-install.txt" ]; then   # (name, device number, bytes, fi
     || fail "install: the system went onto a partition of ${sysp:-?} bytes — $(tr '\n' ';' < "$WORK/parts-at-install.txt")"
 else fail "install: could not look at the partitions while it installed"; fi
 grep -q "the stick can come out of the server: it holds no credential any more and never installs again" "$log" && ok "chain: told by the stick that it wiped itself" || fail "chain: no word that the stick was wiped"
-grep -q -- "-- 4/6  nixos-install" "$log" && grep -q "installed; the server restarts from its own disk\|== installed:" "$log" && ok "chain: the install's own output was followed to its end" || fail "chain: the install was not followed to the end"
+grep -q -- "-- 4/6  nixos-install" "$log" && grep -q "installed; the server restarts from its own disk\|== installed:\|>>> Great — the stick is out\|>>> Great — the server restarts now" "$log" && ok "chain: the install's own output was followed to its end" || fail "chain: the install was not followed to the end"
 [ -n "$IP" ] && ok "chain: the installed server found by the key at $IP" || fail "chain: no [dash-found] IP"
 grep -q "== 8. VERIFY over transport=https" "$log" && ok "chain: stamped, and verified on the home network (the certificate is for example.org, the token is accepted)" || fail "chain: verify not reached"
 # req 209: the second way in — the VM's Tor is on the real Tor network (its first card is NAT), and so is this computer's
@@ -208,7 +210,10 @@ grep -q "== 10. the second way in: Tor" "$log" && grep -q "✓ the second way in
   && ok "chain: the second way in — the server's onion address answers through Tor from this computer, its token taken and a request without it refused" \
   || fail "chain: the second way in (Tor): $(sed -n '/== 10. the second way in/,$p' "$log" | grep -E 'NOT checked|did not|FAIL|no second way|does not run|made no' | head -2 | tr '\n' ' ')"
 fi
-if [ "$FW" = bios ]; then [ -n "$pulled" ] && ok "bios: the stick started again after the install, said PULL THE STICK OUT, and the server restarted from its disk once it was out" || fail "bios: the pull-the-stick path did not happen"; fi
+# req 216: the installer asks for the stick before it restarts — so the firmware cannot start the stick again (before: BIOS did, PULL THE STICK OUT)
+[ -n "$taken" ] && [ -z "$pulled" ] && grep -q "Great — the stick is out\|Great — the server restarts now" "$log" \
+  && ok "the end: TAKE THE STICK OUT NOW, the stick taken out, 'Great', and the server restarted from its disk (the stick never started again)" \
+  || fail "the end: asked for the stick: ${taken:-no}; started from it again (PULL THE STICK OUT): ${pulled:-no}"
 
 if [ -n "$IP" ]; then
   [ "$(box 'cat /etc/nixos/domain')" = example.org ] && box 'grep -q "^domain=example.org$" /etc/sp-installed' && ok "server: installed for example.org" || fail "server: domain"

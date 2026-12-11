@@ -12,13 +12,14 @@ password is asked once, `--disk` says which of the server's disks the stick eras
 command. Every probe is mocked (lsblk, DNS, ssh-keygen, the terminal, the runs, keepassxc-cli); writes nothing — but, where
 keepassxc-cli is installed, one throwaway database in a temp folder, to check the real program's answers.
   python3 tools/test_install_args.py ./dash"""
-import importlib.machinery, importlib.util, datetime, json, os, socket, sys
+import importlib.machinery, importlib.util, datetime, glob, json, os, socket, sys
 sys.dont_write_bytecode = True   # no __pycache__ next to dash
 path = sys.argv[1] if len(sys.argv) > 1 else "./dash"
 loader = importlib.machinery.SourceFileLoader("dash", path)
 spec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(spec)
 loader.exec_module(d)
+import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 bad = 0
 
 
@@ -152,10 +153,13 @@ def keygen(p): calls.append(p); return p, p + ".pub"
 class A: pass
 a = A(); a.ids = ["install"]; a.to_usb = MNT; a.wifi = None; a.on = None; a.domain = "yourname.duckdns.org"; a.key = None; a.ip = None; a.token = None; a.env = []
 asked = []
-def ask(prompt):   # a wrong drive name re-asks (req 142): first "sdb" (the other stick), then the right name
-    asked.append(prompt); return "sdb" if len(asked) == 1 else "mmcblk0"
+def ask(prompt):   # req 216 (was req 142: the drive's name): an answer that is not ERASE re-asks — "erase" too (capitals) —, ERASE confirms
+    asked.append(prompt); return ["sdb", "erase", "ERASE"][min(len(asked), 3) - 1]
 prep = d.install_run_prep(a, cat, tree=TREE, ask=ask, keygen=keygen, resolve=gai_ok, when=when, isatty=True)
-check("a wrong drive name re-asks, the right one confirms", prep is not None and len(asked) == 2, str(asked))
+check("req 216: the drive is confirmed with ERASE; another answer re-asks (also 'erase')", prep is not None and len(asked) == 3 and "Type" in asked[0] and "ERASE" in asked[0], str(asked))
+wrong = []
+check("…three answers that are not ERASE: nothing written, no fourth question",
+      d.install_run_prep(a, cat, tree=TREE, ask=lambda p: (wrong.append(p), "mmcblk0")[1], keygen=keygen, resolve=gai_ok, when=when, isatty=True) is None and len(wrong) == 3, str(len(wrong)))
 env = dict(kv.split("=", 1) for kv in prep["env"])
 check("the chain gets the drive, the confirmation, the domain, the transport, the key and the flakes from git",
       env.get("USB_DEV") == "/dev/mmcblk0" and env.get("USB_CONFIRMED") == "/dev/mmcblk0" and env.get("DOMAIN") == "yourname.duckdns.org"
@@ -339,7 +343,10 @@ try:
           str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
     check("…and no list of what the image must carry: this route needs nothing of the installed system (req 203)",
           not any(kv.startswith("SP_IMAGE_NEEDS") for kv in i_k.get("extra_env") or []), str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
-    check("…and dash says so, without the token", "the stick carries CF_TUNNEL_TOKEN to the server" in o, o[:400])
+    _logs = sorted(glob.glob(os.path.join(d.RUN_LOGS, "*.log")), key=os.path.getmtime)
+    _log = open(_logs[-1]).read() if _logs else ""
+    check("…and dash says so in the run's log (req 216: not on the screen), without the token", "the stick carries CF_TUNNEL_TOKEN to the server" in _log
+          and FAKE not in _log and APITOK not in _log, _log[:400])
     check("…the route runs on the server the chain found, with the install's key, the domain and the token",
           r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and f"CF_TUNNEL_TOKEN={FAKE}" in r_k.get("extra_env", []), str(r_k))
     check("…recorded with its written-out command, without the token", r_k.get("cmd_full", "").startswith("./dash run reach.cloudflare-buy --on usb-0a --ip 198.51.100.7") and FAKE not in r_k.get("cmd_full", ""), r_k.get("cmd_full"))
@@ -375,7 +382,47 @@ finally:
     d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first, d.cloudflare_setup = saved
 
 # ==== req 193: the stick carries the credentials; one password (the KeePass database's) instead of a question per secret ====
-import tempfile, shutil as _sh, subprocess as _sp
+import tempfile, types, shutil as _sh, subprocess as _sp
+# req 216: the wifi's password is checked against the wifi THIS computer is on (never this laptop's real wifi in a test)
+_here = {}
+d.ASK_VERIFY["wifi_here"] = lambda env, typed: d.wifi_check_here(env, typed, here=lambda ssid: _here.get(ssid))
+check("the key a WPA wifi makes of a password (PBKDF2-SHA1, IEEE 802.11i's test vector)",
+      d.wpa_pmk("password", "IEEE") == "f42c6fc52df0ebef9ebb4b90b38a5f90" + "2e83fe1b135a70e23aed762e9710a12e")   # (public; in two halves for the scan)
+check("…a 64-hex key is the key itself", d.wpa_pmk("A1" * 32, "x") == "a1" * 32)
+_here["HomeWifi"] = "right password"
+check("this computer is on that wifi with that password → it works, said",
+      d.wifi_check_here(["WIFI_SSID=HomeWifi"], "right password", here=_here.get) == (True, 'it works: the same as this computer\'s for "HomeWifi"'))
+r, why = d.wifi_check_here(["WIFI_SSID=HomeWifi"], "wrong password", here=_here.get)
+check("…another password → not this computer's (asked again), the password not repeated", r is False and "wrong password" not in why and "HomeWifi" in why, why)
+check("…the same wifi as its 64-hex key → the same key, it works", d.wifi_check_here(["WIFI_SSID=HomeWifi"], d.wpa_pmk("right password", "HomeWifi"), here=_here.get)[0] is True)
+check("…this computer not on that wifi → not checked, said so", d.wifi_check_here(["WIFI_SSID=Other"], "anything1", here=_here.get) == (None, 'not checked: this computer is not connected to "Other"'))
+_nm = {("-t", "-f", "UUID,TYPE", "connection", "show", "--active"): "u-eth:802-3-ethernet\nu-w:802-11-wireless\n",
+       ("-g", "802-11-wireless.ssid", "connection", "show", "uuid", "u-w"): "HomeWifi\n",
+       ("-s", "-g", "802-11-wireless-security.psk", "connection", "show", "uuid", "u-w"): "right password\n"}
+check("…the password read from NetworkManager: the active wifi connection with that name", d.wifi_psk_here("HomeWifi", run=lambda a: _nm.get(tuple(a), "")) == "right password"
+      and d.wifi_psk_here("Other", run=lambda a: _nm.get(tuple(a), "")) is None)
+answers = ["wrong password", "right password"]
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    env = d.ask_secrets(d.entry_by_id(cat, "install.usb-0d"), ["WIFI_SSID=HomeWifi"], ask_secret=lambda p: answers.pop(0), isatty=True)
+check("asked: one that is not this computer's re-asks; the right one is kept, with '✓ … it works'", env == ["WIFI_SSID=HomeWifi", "WIFI_PSK=right password"] and answers == []
+      and "it works" in out.getvalue() and "right password" not in out.getvalue() and "wrong password" not in out.getvalue(), out.getvalue())
+with contextlib.redirect_stdout(io.StringIO()):
+    check("given with --env and not this computer's: refused", d.ask_secrets(d.entry_by_id(cat, "install.usb-0d"), ["WIFI_SSID=HomeWifi", "WIFI_PSK=wrong password"], isatty=False) is None)
+_here.clear()
+# req 216: the wifi is looked for BEFORE any question (2026-12-11: a wrong name stopped the run after the tunnel was made anew)
+_a = types.SimpleNamespace(wifi="HomeWifi", to_usb="/dev/sdz")
+o = []
+check("the wifi in range: it goes on, nothing on the screen", d.wifi_first(_a, scan=lambda: ["Neighbour", "HomeWifi"], out=o.append) is True and o == [], str(o))
+o = []
+check("not in range: it stops, and says nothing was asked or written", d.wifi_first(_a, scan=lambda: ["Neighbour"], out=o.append) is False
+      and "not in range" in o[0] and "nothing asked" in o[1] and "/dev/sdz not written" in o[1], str(o))
+o = []
+check("…the same name in other capitals: said which (the name is written as the router shows it)", d.wifi_first(_a, scan=lambda: ["homewifi"], out=o.append) is False
+      and "'homewifi'" in o[0], str(o))
+def never(*a): raise AssertionError("looked or asked: " + str(a))
+check("no NetworkManager here, no --wifi, no stick: it goes on", d.wifi_first(_a, scan=lambda: None) is True
+      and d.wifi_first(types.SimpleNamespace(wifi=None, to_usb="/dev/sdz"), scan=never) is True and d.wifi_first(types.SimpleNamespace(wifi="x", to_usb=None), scan=never) is True)
 check("a wifi password: 8 to 63 characters, or the 64-hex key", d.wpa_psk("12345678")[0] == "12345678" and d.wpa_psk("x" * 63)[0] and d.wpa_psk("a1" * 32)[0] == "a1" * 32)
 check("…refused: 7 characters, 64 that are not hex, a letter WPA does not take", all(d.wpa_psk(v)[0] is None and "8 to 63" in d.wpa_psk(v)[1] for v in ("1234567", "z" * 64, "pässword1", "")))
 IU = d.entry_by_id(cat, "install.usb-0d")

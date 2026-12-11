@@ -81,7 +81,7 @@ um(){   # <state files to make …>: one try of sp_unmount_all on the stand-in s
   ( PATH="$U/bin:$PATH" SP_SUDO="" SP_UNMOUNT_PAUSE=0 SP_UNMOUNT_TRIES=4 sp_unmount_all /dev/sdz 2>&1; echo "rc=$?" )
 }
 out=$(um gio-works)
-[ "$out" = "   unmounted /dev/sdz1"$'\n'"rc=0" ] && grep -qx "gio mount -u /run/media/x/My Stick" "$U/calls" && ! grep -q "^udisksctl\|^umount" "$U/calls" \
+[ "$out" = "   ✓ unmounted /dev/sdz1"$'\n'"rc=0" ] && grep -qx "gio mount -u /run/media/x/My Stick" "$U/calls" && ! grep -q "^udisksctl\|^umount" "$U/calls" \
   && ok "unmount: the desktop's own way first (a path with a space, whole) — nothing else is needed then" || fail "unmount by gio: $out / $(cat "$U/calls")"
 out=$(um holder udisks-works busy=2)
 case "$out" in *"/dev/sdz1 is opened at /run/media/x/My Stick and still in use — by: nautilus (pid 4242)."*"goes on by itself once it is free"*"unmounted /dev/sdz1"*"rc=0") grep -q "^umount" "$U/calls" && fail "unmount: root was asked while a program of yours held the stick" || ok "unmount: a program that has the stick open is named, and the run goes on by itself once it lets go (no failure, no root)" ;; *) fail "unmount, busy then free: $out" ;; esac
@@ -93,7 +93,7 @@ out=$(um holder udisks-works busy=2)
 out=$(um holder busy=never)
 case "$out" in *"still in use — by: nautilus (pid 4242)."*"could not unmount /dev/sdz1 — still in use by nautilus (pid 4242). Nothing erased."*"rc=1") ok "unmount: never free → it stops after its tries, naming what holds the stick; nothing erased" ;; *) fail "unmount, never free: $out" ;; esac
 out=$(um root-works busy=never)
-[ "$out" = "   unmounted /dev/sdz1"$'\n'"rc=0" ] && grep -q "^umount /dev/sdz1" "$U/calls" && ok "unmount: nothing of yours holds it and the desktop cannot → as root" || fail "unmount as root: $out / $(cat "$U/calls")"
+[ "$out" = "   ✓ unmounted /dev/sdz1"$'\n'"rc=0" ] && grep -q "^umount /dev/sdz1" "$U/calls" && ok "unmount: nothing of yours holds it and the desktop cannot → as root" || fail "unmount as root: $out / $(cat "$U/calls")"
 out=$(um unmounted)
 [ "$out" = "rc=0" ] && [ ! -s "$U/calls" ] && ok "unmount: a stick that is not opened anywhere — nothing to do" || fail "unmount, not mounted: $out"
 # what the stick prints while it installs, as the watching computer shows it: the steps, and nixos-install's flood as progress
@@ -152,6 +152,60 @@ out=$(printf '104857600 bytes (105 MB, 100 MiB) copied, 1 s, 105 MB/s\r209715200
   && ok "writing the stick: dd's running count becomes progress reports (its records lines say nothing new)" || fail "dd's progress: $out"
 out=$(printf "104857600 bytes (105 MB, 100 MiB) copied, 1 s, 105 MB/s\rdd: error writing '/dev/sdz': No space left on device\n" | ( sp_show_init; sp_dd_bar 209715200 "writing the stick" ) 2>&1)
 case "$out" in *"   dd: error writing '/dev/sdz': No space left on device") ok "… and what dd says when it fails is shown" ;; *) fail "dd's error line: $out" ;; esac
+# req 216: the stick's details ("~ ") only in dash's run log ([sp-detail]), its headings ("## "), its count ([sp-progress]), what YOU do (red)
+cat > "$T/follow216.txt" <<EOT
+~ == starting: reading what the stick was given
+== countdown: ERASING sdb (disk, 32 GB) — this computer's only internal disk — in 30 seconds. SWITCH THIS COMPUTER OFF NOW to stop.
+   ✓ erasing sdb in 30 s (switch the computer off to stop)
+~ == installing: erasing /dev/sdb and installing SelfPrivacy for example.org on it
+## Getting internet access
+[sp-progress] 10 18 180 joining the wifi 'Home Wifi' — 162 s, then a wifi menu
+== wifi: no internet: pick a wifi on this computer's screen, or plug in a network cable
+   ✓ joined 'Home Wifi'
+-- 4/6  nixos-install: downloads and builds the system (10 to 40 minutes)
+~ building the flake in path:/mnt/etc/nixos?lastModified=1
+~ this path will be fetched (1.00 MiB download, 2.00 MiB unpacked):
+~   /nix/store/$H-bash-5.3
+~ copying path '/nix/store/$H-bash-5.3' from 'https://cache.nixos.org'...
+~ installation finished!
+   ✓ installation finished
+✓ installed: SelfPrivacy for example.org is on /dev/sdb
+## 6/6  restarting
+== remove-stick: TAKE THE STICK OUT NOW — this computer then restarts by itself, from its own disk
+>>> Great — the stick is out. Restarting now.
+EOT
+feed216(){ ( export SP_RUN_LOG=/dev/null "$@"; sp_show_init; sp_stick_reset; while IFS= read -r l; do sp_stick_line "$l"; done < "$T/follow216.txt"; sp_progress_end ) 2>&1; }
+out=$(feed216 SP_COLOR=0 | sed 's/ in [0-9]*s$/ in 0s/')
+want="[sp-detail]    == starting: reading what the stick was given
+   == countdown: ERASING sdb (disk, 32 GB) — this computer's only internal disk — in 30 seconds. SWITCH THIS COMPUTER OFF NOW to stop.
+      ✓ erasing sdb in 30 s (switch the computer off to stop)
+[sp-detail]    == installing: erasing /dev/sdb and installing SelfPrivacy for example.org on it
+
+== Getting internet access ==
+[sp-progress] 10 18 180 joining the wifi 'Home Wifi' — 162 s, then a wifi menu
+   >>> no internet: pick a wifi on this computer's screen, or plug in a network cable
+      ✓ joined 'Home Wifi'
+   -- 4/6  nixos-install: downloads and builds the system (10 to 40 minutes)
+[sp-detail]    building the flake in path:/mnt/etc/nixos?lastModified=1
+   reading the configuration and working out what this server needs (minutes without news are normal) ...
+[sp-detail]    this path will be fetched (1.00 MiB download, 2.00 MiB unpacked):
+[sp-detail]      /nix/store/$H-bash-5.3
+[sp-detail]    copying path '/nix/store/$H-bash-5.3' from 'https://cache.nixos.org'...
+[sp-detail]    1 to fetch (1.00 MiB download, 2.00 MiB unpacked)
+[sp-progress] 100 1 1 downloading bash-5.3
+[sp-detail]    1 parts fetched and built in 0s
+[sp-detail]    installation finished!
+      ✓ installation finished
+   ✓ installed: SelfPrivacy for example.org is on /dev/sdb
+
+== 6/6  restarting ==
+   >>> TAKE THE STICK OUT NOW — this computer then restarts by itself, from its own disk
+   >>> Great — the stick is out. Restarting now."
+[ "$out" = "$want" ] && ok "req 216, under dash: the stick's details and nixos-install's lines into the run log only, its headings as sections, the wifi count as progress, what you do as >>>" \
+  || fail "the stick's lines, req 216: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$out") | head -10)"
+out=$(feed216 SP_COLOR=1); e=$'\033'
+case "$out" in *"$e[1;33m== countdown: ERASING sdb"*"$e[1;31mSWITCH THIS COMPUTER OFF NOW to stop.$e[0m"*"   $e[1;31m>>> TAKE THE STICK OUT NOW"*"   $e[1;32m>>> Great"*) ok "… in colour: what stops the erase red, the stick to take out red, the good end green" ;;
+  *) fail "req 216 colours: $(printf '%s' "$out" | grep -E 'countdown|TAKE|Great' | cat -v | head -3)" ;; esac
 # what YOU have to do while the stick is held open is red when colours are on (a terminal, or dash says so)
 out=$(SP_COLOR=1; sp_show_init; um holder udisks-works busy=2); e=$'\033'
 case "$out" in *"   $e[1;31mYour file manager shows the stick in a window: close that window (or that tab), or click on another folder in it.$e[0m"*) ok "unmount: … the file-manager line is red" ;; *) fail "unmount: the file-manager line not red: $(printf '%s' "$out" | cat -v | head -3)" ;; esac

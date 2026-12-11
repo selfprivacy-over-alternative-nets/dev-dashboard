@@ -34,6 +34,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dns_wire import T, RCODE, ROOTS, RESOLVERS, CannotCheck, Dns, Reply, fq, key_tag, build_query, parse_reply, system_addrs, _first, find_zone  # noqa: F401
 import registrar_check as registrar     # the registrar's part of the look (req 197): one place decides it, here and by itself
+import runlog                           # req 216: in an install line the short version on the screen, all of it in the run's log
 
 NAMES = ["api", "auth", "cloud", "git", "matrix", "meet"]   # auth: Kanidm, where Nextcloud and the app's users log in (req 207)
 # https://www.cloudflare.com/ips-v4/ and /ips-v6/ (read 2026-12-08): the addresses Cloudflare answers with for a proxied name
@@ -202,8 +203,9 @@ def judge(f, server=False, routes="absent", tunnel=None, now=None, api=False):
     without its record, a record in the way, a record "DNS only") is a note then, not a point for you."""
     out = []
 
-    def add(level, text, *fix):
-        out.append({"level": level, "text": text, "fix": list(fix), "part": "cloudflare"})
+    def add(level, text, *fix, short=None):
+        """short (req 216): what the screen shows in an install line — a line, or several; the text is the log's"""
+        out.append({"level": level, "text": text, "fix": list(fix), "part": "cloudflare", **({"short": short} if short else {})})
 
     def by_api(text, *fix, then=API_NEXT):
         """A point the API puts right: a note under `api`, else a point to put right by hand."""
@@ -243,7 +245,8 @@ def judge(f, server=False, routes="absent", tunnel=None, now=None, api=False):
         missing += same
         plain = [n for n in plain if n not in same]
     if proxied and not (raw or missing or plain):
-        add("ok", f"Cloudflare: {', '.join(proxied)} — each name has its record and Cloudflare proxies it")
+        add("ok", f"Cloudflare: {', '.join(proxied)} — each name has its record and Cloudflare proxies it",
+            short=[f"Cloudflare records: {', '.join(proxied)}", f"proxied by Cloudflare: {', '.join(proxied)}"])
     elif proxied:
         add("ok", f"Cloudflare: {', '.join(proxied)} — proxied")
     if plain:
@@ -311,7 +314,7 @@ def judge(f, server=False, routes="absent", tunnel=None, now=None, api=False):
     if not server:
         if no_server:
             add("ok", f"the way in: {', '.join(no_server)} reach a Cloudflare tunnel that has no server yet (error 1033) — "
-                      "as it should be before the install")
+                      "as it should be before the install", short=f"the way in: {', '.join(no_server)} reach the Cloudflare tunnel")
         live = [n for n, h in answered.items() if not h.get("code") and h["status"] < 500]
         if live:
             add("note", f"the way in: {', '.join(live)} are answered by a server that is connected to the tunnel now "
@@ -366,37 +369,50 @@ def verdict(findings):
     return 1 if "bad" in levels else 2 if "wait" in levels else 0
 
 
-def render(findings, domain, server=False, color=False, out=None, api=False):
-    """Two parts, each under its own heading: your registrar (tools/registrar_check.py shows it), then Cloudflare."""
-    out = out or sys.stdout
+def render(findings, domain, server=False, color=False, out=None, api=False, brief=None, screen="all"):
+    """Two parts, each under its own heading: your registrar (tools/registrar_check.py shows it), then Cloudflare. `brief` (req
+    216; default: when dash gave a run log) shows what is right as one short line per point, and the closing words only in the run's
+    log. `screen` says which part an install line shows at this moment — registrar (the look before any question: Cloudflare's part
+    follows once dash has set it up) or cloudflare (the look after that: under dash's own Cloudflare heading) — the other one goes to
+    the run's log whole; a part with something to put right or to wait for shows all the same."""
+    brief = runlog.brief() if brief is None else brief
     c = {"ok": "\033[32m", "bad": "\033[1;31m", "wait": "\033[33m", "note": "\033[90m", "b": "\033[1;36m", "0": "\033[0m"} if color else {}
     mark = {"ok": "✓", "bad": "✗", "wait": "…", "note": "·"}
     mine = [x for x in findings if x.get("part", "cloudflare") == "cloudflare"]
     theirs = [x for x in findings if x not in mine]
     v = verdict(findings)
     if theirs:
-        registrar.render(theirs, domain, color=color, out=out)
+        hide = brief and screen == "cloudflare" and registrar.verdict(theirs) == 0
+        registrar.render(theirs, domain, color=color, out=runlog.LogOnly() if hide else out, brief=brief)
     if theirs and not mine and verdict(theirs) == 1:
         return v        # (a domain the registry does not publish: there is nothing at Cloudflare to look at yet)
-    print(f"\n{c.get('b', '')}== Cloudflare: is {domain} ready for the tunnel? =={c.get('0', '')}", file=out)
+    cout = runlog.LogOnly() if brief and screen == "registrar" and verdict(mine) == 0 else out
+    say = lambda t: runlog.say(t, cout)
+    det = runlog.keep if brief else say   # (for the run's log only, in brief mode)
+    title = f"\n{c.get('b', '')}== Cloudflare: is {domain} ready for the tunnel? =={c.get('0', '')}"
+    (det if brief and screen == "cloudflare" else say)(title)   # (there dash has shown this heading, above its question)
     for x in mine:
-        print(f"   {c.get(x['level'], '')}{mark[x['level']]} {x['text']}{c.get('0', '')}", file=out)
+        whole = not brief or x["level"] in ("bad", "wait")
+        for t in registrar.lines_of(x, not whole):
+            say(f"   {c.get(x['level'], '')}{mark[x['level']]} {t}{c.get('0', '')}")
+        if not whole and registrar.lines_of(x, True) != [x["text"]]:
+            runlog.keep(f"     (in full: {x['text']})")
         for line in x["fix"]:
-            print(f"       {line}", file=out)
+            say(f"       {line}")
     n, n_reg = sum(1 for x in mine if x["level"] == "bad"), sum(1 for x in theirs if x["level"] == "bad")
     if n:   # (each point says what to do where: the count only says how many, and for several, which first)
-        print(f"   {c.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right at Cloudflare{c.get('0', '')}"
-              + (" — the first one first: a later one often follows from it." if n > 1 else "."), file=out)
+        say(f"   {c.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right at Cloudflare{c.get('0', '')}"
+            + (" — the first one first: a later one often follows from it." if n > 1 else "."))
     elif n_reg:
-        print(f"   {c.get('bad', '')}nothing to put right at Cloudflare itself{c.get('0', '')} — first the point"
-              f"{'s' if n_reg != 1 else ''} at your registrar, above.", file=out)
+        say(f"   {c.get('bad', '')}nothing to put right at Cloudflare itself{c.get('0', '')} — first the point"
+            f"{'s' if n_reg != 1 else ''} at your registrar, above.")
     elif v == 2:
-        print(f"   {c.get('wait', '')}everything is set right; it has not reached everywhere yet.{c.get('0', '')}", file=out)
+        say(f"   {c.get('wait', '')}everything is set right; it has not reached everywhere yet.{c.get('0', '')}")
     elif api and any(x["level"] == "note" and "Cloudflare's API" in x["text"] for x in mine):
-        print(f"   {c.get('ok', '')}nothing to put right by hand — the rest is dash's, through Cloudflare's API, next.{c.get('0', '')}", file=out)
+        det(f"   {c.get('ok', '')}nothing to put right by hand — the rest is dash's, through Cloudflare's API, next.{c.get('0', '')}")
     else:
-        print(f"   {c.get('ok', '')}everything is in place"
-              + (" — the server answers from the internet." if server else " — the server can be installed.") + c.get("0", ""), file=out)
+        det(f"   {c.get('ok', '')}everything is in place"
+            + (" — the server answers from the internet." if server else " — the server can be installed.") + c.get("0", ""))
     return v
 
 
@@ -408,6 +424,8 @@ def main(argv=None):
     ap.add_argument("--config", metavar="FILE|-", help="the server's cloudflared log lines: the routes Cloudflare sent the tunnel")
     ap.add_argument("--token-env", metavar="NAME", help="the NAME of the environment variable that holds the tunnel token")
     ap.add_argument("--api", action="store_true", help="req 206: dash makes the routes and records through Cloudflare's API right after this look")
+    ap.add_argument("--screen", choices=("all", "registrar", "cloudflare"), default="all",
+                    help="req 216, in an install line (SP_RUN_LOG): which part the screen shows now — the other goes to the run's log")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     names = [n for n in a.names.split(",") if n]
@@ -430,7 +448,7 @@ def main(argv=None):
     if a.json:
         print(json.dumps({"facts": facts, "findings": findings, "verdict": verdict(findings)}, indent=1))
         return verdict(findings)
-    return render(findings, a.domain.rstrip("."), server=a.server, color=color, api=a.api)
+    return render(findings, a.domain.rstrip("."), server=a.server, color=color, api=a.api, screen=a.screen)
 
 
 if __name__ == "__main__":

@@ -61,7 +61,118 @@ CATALOG = os.path.join(ROOT, "catalog.json")
 
 GREEN, AMBER, RED, GREY, BOLD, OFF = "\033[32m", "\033[33m", "\033[31m", "\033[90m", "\033[1m", "\033[0m"
 CYAN = "\033[36m"
+STEP = "\033[1;36m"   # a section's heading, as the chain draws its steps (tools/install_lib.sh C_STEP)
 GLYPH = {"pass": "🟢", "slow": "🟠", "fail": "🔴", "skip": "⚪", "running": "…"}
+
+
+# ── req 216: what an install line shows, and what it keeps ────────────────────────────────────────────────────────────────────
+# The screen gets the short version: what was checked (✓), what is asked, what you do now. Everything else — every value written
+# out, every explanation, the chain's quiet steps, every line the stick prints — goes into ONE log of the run, named at its top
+# (RUN_LOGS/<start>.log, readable by you only; the newest twenty stay — a folder of its own: the chain's own install-logs/, of a
+# run without dash, keeps its newest ten). The tools dash starts write into it themselves (they get its name as SP_RUN_LOG:
+# tools/runlog.py); the chain marks a line that is for the log only "[sp-detail] " (sp_detail in tools/install_lib.sh) and
+# run_entry puts it there. Without a run log (every other run) a detail is printed as before, so nothing is lost anywhere. A test
+# that runs cmd_run points RUN_LOGS at a folder of its own.
+RUN_LOGS = os.environ.get("SP_RUN_LOGS_DIR") or os.path.expanduser("~/.cache/selfprivacy-usb/run-logs")   # (a test's own: SP_RUN_LOGS_DIR)
+RUN_LOGS_KEEP = 20
+RUNLOG = None   # the open RunLog of this run, or None
+
+
+class RunLog:
+    """The run's log: plain text (no colour codes, a redrawn progress bar only as it last stood), appended line by line — the
+    tools dash starts append to the same file, between dash's own lines."""
+
+    def __init__(self, path):
+        self.path = path
+        self.fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        self.part = ""
+
+    def add(self, text):
+        """Whole lines of text into the log (for the log only, or what the screen showed)."""
+        for line in str(text).split("\n"):
+            line = strip_ansi(line.rsplit("\r", 1)[-1]).rstrip()
+            os.write(self.fd, (line + "\n").encode("utf-8", "replace"))
+
+    def feed(self, s):
+        """What was written to the screen, in pieces: each line once it is whole."""
+        self.part += s
+        while "\n" in self.part:
+            line, self.part = self.part.split("\n", 1)
+            self.add(line)
+
+
+class _ScreenAndLog:
+    """sys.stdout while a run log is open: the screen as ever, and each line into the log too. input() still sees the terminal
+    (fileno, isatty), so a question works as before; getpass writes to the terminal itself."""
+
+    def __init__(self, screen, log):
+        self._screen, self._log = screen, log
+
+    def write(self, s):
+        self._log.feed(s)
+        return self._screen.write(s)
+
+    def flush(self):
+        self._screen.flush()
+
+    def __getattr__(self, name):   # fileno, isatty, encoding …: the screen's
+        return getattr(self._screen, name)
+
+
+def open_run_log(when=None):
+    """req 216: the run's log, opened before anything is shown — its name is the first thing on the screen. Returns its path."""
+    global RUNLOG
+    os.makedirs(RUN_LOGS, mode=0o700, exist_ok=True)
+    stamp = (when or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
+    path, n = os.path.join(RUN_LOGS, f"{stamp}.log"), 1
+    while os.path.exists(path):
+        n += 1
+        path = os.path.join(RUN_LOGS, f"{stamp}-{n}.log")
+    RUNLOG = RunLog(path)
+    old = sorted(glob.glob(os.path.join(RUN_LOGS, "*.log")), key=os.path.getmtime, reverse=True)[RUN_LOGS_KEEP:]
+    for p in old:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+    RUNLOG.add(f"# {' '.join(sys.argv)}\n# started {now_iso()}\n")
+    sys.stdout = _ScreenAndLog(sys.stdout, RUNLOG)
+    return path
+
+
+def close_run_log():
+    """The run has ended: the screen is the screen again (a test runs cmd_run more than once)."""
+    global RUNLOG
+    if isinstance(sys.stdout, _ScreenAndLog):
+        sys.stdout.flush()
+        sys.stdout = sys.stdout._screen
+    if RUNLOG:
+        if RUNLOG.part.strip():
+            RUNLOG.add(RUNLOG.part)
+        os.close(RUNLOG.fd)
+    RUNLOG = None
+
+
+def detail(text=""):
+    """A line for the run's log only (req 216) — printed where there is no run log."""
+    if RUNLOG:
+        RUNLOG.add(text)
+    else:
+        print(text)
+
+
+def heading(text):
+    """A section of the screen, as the chain heads its steps."""
+    print(f"\n{STEP}== {text} =={OFF}")
+
+
+def child_env(env=None):
+    """The environment of a tool dash starts: with the run log's name, so that the tool writes its details there (req 216)."""
+    e = dict(os.environ if env is None else env)
+    if RUNLOG:
+        e["SP_RUN_LOG"] = RUNLOG.path
+    sys.stdout.flush()   # (dash's own lines first: the tool writes to the same screen and the same log)
+    return e
 
 
 def now_iso():
@@ -393,7 +504,9 @@ def usb_overview(disk, others, chosen_path=None):
         free = [(p["fsavail"], p["mountpoints"][0]) for p in dsk["parts"] if p["mountpoints"] and p["fsavail"] is not None]
         fr = " · ".join(f"{human_size(a)} free on {m}" for a, m in free) if free else "nothing mounted"
         return f"  {mark} {dsk['name']:<10} {what:<28} {human_size(dsk['size'])} total · {fr}   ({dsk['tran'] or 'removable'})"
-    o = [f"{BOLD}USB drive to write{OFF} — it will be {RED}ERASED{OFF}" + (f" (you gave: {chosen_path})" if chosen_path else "") + ":", line(disk, "▶")]
+    # req 216: the path you gave on a line of its own, then the drive it is on
+    o = [f"{BOLD}USB drive to write{OFF} — it will be {RED}ERASED{OFF}." + (f" You gave:\n\n    {chosen_path}\n" if chosen_path else ""),
+         "Choices:", line(disk, "▶")]
     if others:
         o.append(f"{GREY}Other removable drives on this computer, NOT chosen:{OFF}")
         o += [line(x, "-") for x in others]
@@ -907,36 +1020,51 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
         import getpass
         ask_secret = getpass.getpass
     out = list(env)
+
+    def fill(text):   # {NAME} → that value of the env (a KeePass title, a heading, a question)
+        for kv in out:
+            text = text.replace("{" + kv.split("=", 1)[0] + "}", kv.split("=", 1)[1])
+        return text
+
     for a in entry.get("asks") or []:
         k, chk = a["env"], ASK_CHECKS.get(a.get("check") or "")
         if a.get("when") and not _env_get(out, a["when"]):
             continue
+        what = a.get("what", k)
+        vfy = ASK_VERIFY.get(a.get("verify") or "")   # req 216: is it the right one — where this computer can tell (the wifi it is on)
+        if a.get("heading"):   # req 216: an install line's sections — this question, and what follows from its answer
+            heading(fill(a["heading"]))
         given = _env_get(out, k)
         v = None
+        said = None   # what the check of the value said (vfy), shown with it
         may_skip = bool(a.get("blank")) and not fresh
         if not given and kp and a.get("keepass"):   # req 193: one password (the database's) instead of one question per secret
             if not kp.open():
                 return None
-            title = a["keepass"]
-            for kv in out:
-                title = title.replace("{" + kv.split("=", 1)[0] + "}", kv.split("=", 1)[1])
-            got, where = kp.get(title)
+            got, where = kp.get(fill(a["keepass"]))
             if got is None:
                 print(f"     KeePass: {where} — it is asked instead" + (" (dash puts it there itself, once it is accepted)" if a.get("keep") else
                       " (keep it there, as that entry's password, and dash reads it next time)"))
             else:
                 v, why = chk(got) if chk else (got, None)
+                if not why and vfy:
+                    right, said = vfy(out, v)
+                    why = said if right is False else None
                 if why:
                     print(f"{AMBER}     KeePass entry \"{where}\": {why} — it is asked instead{OFF}")
-                    v = None
+                    v, said = None, None
                 else:
-                    print(f"     {a.get('what', k)}: from your KeePass database (entry \"{where}\"), {len(v)} characters ✓ (never printed or put on a command line)")
+                    print(f"   {GREEN}✓{OFF} {what}: from your KeePass database (entry \"{where}\"), {len(v)} characters" + (f" — {said}" if said else ""))
+                    detail("     (never printed or put on a command line)")
                     if a.get("once"):
                         print(f"{AMBER}     {a['once']}{OFF}")
         if v is not None:
             pass
         elif given:
             v, why = chk(given) if chk else (given, None)
+            if not why and vfy:
+                right, said = vfy(out, v)
+                why = said if right is False else None
             if why:
                 print(f"{RED}{k}{OFF}  --env {k}=…: {why}")
                 return None
@@ -944,34 +1072,97 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
             if not ask_secret:
                 if may_skip:   # (no terminal: the step goes without it, and says so itself if it turns out to need it)
                     continue
-                print(f"{RED}{k}{OFF}  {entry['id']} needs {a.get('what', k)}; there is no terminal to ask for it on (it is asked hidden, "
+                print(f"{RED}{k}{OFF}  {entry['id']} needs {what}; there is no terminal to ask for it on (it is asked hidden, "
                       f"never put on a command line) — run this in a terminal" + (f" ({a['why']})" if a.get("why") else ""))
                 return None
+            # req 216: `say` is what the screen says above the question (the long `why` goes to the run's log); of the lines that say
+            # where to make what is asked (req 211), the screen shows the link only
+            if a.get("say"):
+                print(fill(a["say"]))
             if a.get("why"):
-                print(f"     {a['why']}")
-            for line in ask_link(a, out):
-                print(f"     {line}")
+                (detail if a.get("say") else print)(f"     {a['why']}")
+            how = ask_link(a, out)
+            url = next((w for line in how for w in line.split() if w.startswith("https://")), None) if a.get("say") else None
+            if url:
+                print(f"\n{a.get('link_say', 'Make it here:')}\n{url}\n")
+            for line in how:
+                (detail if url else print)(f"     {line}")
             if may_skip:
                 print(f"     {a['blank']}")
             while True:
-                v = (ask_secret(a["prompt"]) or "").strip()
+                v = (ask_secret(fill(a["prompt"])) or "").strip()
                 if not v and may_skip:
                     break
                 if not v:
                     print("aborted — nothing written.")
                     return None
                 v2, why = chk(v) if chk else (v, None)
+                if not why and vfy:
+                    right, said = vfy(out, v2)
+                    why = said if right is False else None
                 if why:
-                    print(f"{AMBER}  {why} — paste it again, or leave blank to {'go on without it' if may_skip else 'abort'}{OFF}")
+                    print(f"{AMBER}  {why} — {'type' if a.get('verify') else 'paste'} it again, or leave blank to {'go on without it' if may_skip else 'abort'}{OFF}")
                     continue
                 v = v2
                 break
             if not v:   # left blank where that is an answer: the run goes without it
-                print(f"     {a.get('what', k)}: none given")
+                print(f"     {what}: none given")
                 continue
-            print(f"     {a.get('what', k)}: {len(v)} characters ✓ (for this run only — never printed, recorded or put on a command line)")
+            print(f"   {GREEN}✓{OFF} {what}: {len(v)} characters" + (f" — {said}" if said else ""))
+            detail("     (for this run only — never printed, recorded or put on a command line)")
         out = [kv for kv in out if not kv.startswith(k + "=")] + [f"{k}={v}"]
     return out
+
+
+# ── req 216: the wifi's password, compared with the one this computer is connected to that wifi with ───────────────────────────
+def wpa_pmk(psk, ssid):
+    """The key a WPA wifi derives from its password and name (PBKDF2-SHA1, 4096 rounds, 32 bytes) — or the 64-hex key itself."""
+    import hashlib
+    if re.fullmatch(r"[0-9a-fA-F]{64}", psk):
+        return psk.lower()
+    return hashlib.pbkdf2_hmac("sha1", psk.encode(), ssid.encode(), 4096, 32).hex()
+
+
+def wifi_psk_here(ssid, run=None):
+    """The password THIS computer is connected to the wifi `ssid` with right now (NetworkManager, read as you: a connection
+    saved for all users), or None — not connected to it, no NetworkManager, or not readable. Never printed. `run(argv)` → stdout
+    stands in for nmcli in the test."""
+    def nm(*argv):
+        if run:
+            return run(list(argv))
+        try:
+            r = subprocess.run(["nmcli", "--escape", "no"] + list(argv), capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return r.stdout if r.returncode == 0 else ""
+    for line in nm("-t", "-f", "UUID,TYPE", "connection", "show", "--active").splitlines():
+        uuid, _, kind = line.partition(":")
+        if kind.strip() != "802-11-wireless":
+            continue
+        if nm("-g", "802-11-wireless.ssid", "connection", "show", "uuid", uuid).rstrip("\n") != ssid:
+            continue
+        psk = nm("-s", "-g", "802-11-wireless-security.psk", "connection", "show", "uuid", uuid).rstrip("\n")
+        return psk or None
+    return None
+
+
+def wifi_check_here(env, psk, here=None):
+    """(True | False | None, words): is `psk` the password of the env's WIFI_SSID? Compared by the key both make (wpa_pmk) with
+    the password this computer is connected to that wifi with — True: it is; False: it is not (asked again); None: this computer
+    is not on that wifi now, so it cannot tell. `here(ssid)` stands in for wifi_psk_here in the test."""
+    import hmac
+    ssid = _env_get(env, "WIFI_SSID")
+    if not ssid:
+        return None, None
+    known = (here or wifi_psk_here)(ssid)
+    if not known:
+        return None, f"not checked: this computer is not connected to \"{ssid}\""
+    if hmac.compare_digest(wpa_pmk(psk, ssid), wpa_pmk(known, ssid)):
+        return True, f"it works: the same as this computer's for \"{ssid}\""
+    return False, f"that is not the password this computer is connected to \"{ssid}\" with"
+
+
+ASK_VERIFY = {"wifi_here": wifi_check_here}
 
 
 def install_reach_prep(args, prep, cat, ask_secret=None, isatty=None, kp=None):
@@ -1202,7 +1393,10 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
             return None
     if getattr(args, "domain", None):   # the domain, checked; it decides the transport
         ok, msg = domain_check(args.domain, resolve=resolve)
-        print(("     " if ok else f"{RED}domain{OFF}  ") + msg)
+        if ok:   # req 216: the registrar's look (a route over Cloudflare) says more; a warning ("does not resolve yet") stays in view
+            (print if "warning" in msg else detail)("     " + msg)
+        else:
+            print(f"{RED}domain{OFF}  " + msg)
         if not ok:
             return None
         env = [kv for kv in env if not kv.startswith("DOMAIN=")] + [f"DOMAIN={args.domain}"]
@@ -1217,6 +1411,7 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
             print(f"{RED}usb{OFF}  {ex}")
             return None
         others = [x for x in usb_disks(tree) if x["removable"] and not x["protected"] and x["name"] != disk["name"]]
+        heading("USB drive preparation")   # req 216
         print(usb_overview(disk, others, chosen_path=args.to_usb))
         usb_dev, confirmed = disk["path"], _env_get(env, "USB_CONFIRMED")
         if confirmed and confirmed != usb_dev:
@@ -1226,19 +1421,26 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
             if not ask:
                 print(f"{RED}usb{OFF}  no terminal to confirm the drive on — run this in a terminal, or pass --env USB_CONFIRMED={usb_dev} once you have read the overview above")
                 return None
-            while True:
-                a = ask(f"Type {BOLD}{disk['name']}{OFF} to confirm it is the drive to ERASE (blank = abort): ").strip()
+            print()
+            # req 216 (was: its name, req 142): one word that says what happens — the drive itself is the ▶ one above
+            for tries in range(3):   # (three answers that are not ERASE: no fourth question)
+                a = ask(f"Type {BOLD}ERASE{OFF} to delete all its data and prepare the USB stick (blank = abort): ").strip()
                 if a == "":
                     print("aborted — nothing written.")
                     return None
-                if a in (disk["name"], disk["path"]):
+                if a == "ERASE":
                     break
-                print(f"{AMBER}  that is not {disk['name']} — type its name exactly, or leave blank to abort{OFF}")
+                if tries < 2:
+                    print(f"{AMBER}  that is not ERASE — type ERASE (in capitals), or leave blank to abort{OFF}")
+            else:
+                print("three answers that were not ERASE — nothing written.")
+                return None
+            detail(f"     confirmed: ERASE {disk['name']} ({usb_dev})")
         env = [kv for kv in env if kv.split("=", 1)[0] not in ("USB_DEV", "USB_CONFIRMED")] + [f"USB_DEV={usb_dev}", f"USB_CONFIRMED={usb_dev}"]
         key = getattr(args, "key", None) or _env_get(env, "KEY")
         if not key:   # fresh credentials for every fresh install: a key pair made now, its public half for the stick
             key, _pub = keygen(fresh_key_path(getattr(args, "domain", None), when=when))
-            print(f"     new key for this install: {key} (its public half goes onto the stick; the server trusts only this key)")
+            detail(f"     new key for this install: {key} (its public half goes onto the stick; the server trusts only this key)")
         env = [kv for kv in env if not kv.startswith("KEY=")] + [f"KEY={key}"]
         if getattr(args, "wifi", None):
             env = [kv for kv in env if not kv.startswith("WIFI_SSID=")] + [f"WIFI_SSID={args.wifi}"]
@@ -1263,9 +1465,9 @@ def install_run_prep(args, cat, tree=None, ask=None, keygen=None, resolve=None, 
             print(f"{RED}tor{OFF}  --no-tor with --reach onion: Tor would be this server's only way in — leave out one of the two")
             return None
         env = [kv for kv in env if not kv.startswith("TOR=")] + (["TOR=off"] if tor == "off" else [])
-        print("     Tor on the server: " + ("off (--no-tor) — https only; the app's Server ▸ Settings ▸ Onion service (Tor) switches it on later"
-              if tor == "off" else "on — it is also an onion service, the second way in (--no-tor leaves it out)"))
-        print(f"     the server's disk the stick erases: " + {"only": "its ONE internal disk, without a question (shown on its screen for 30 s first; "
+        detail("     Tor on the server: " + ("off (--no-tor) — https only; the app's Server ▸ Settings ▸ Onion service (Tor) switches it on later"
+               if tor == "off" else "on — it is also an onion service, the second way in (--no-tor leaves it out)"))
+        detail(f"     the server's disk the stick erases: " + {"only": "its ONE internal disk, without a question (shown on its screen for 30 s first; "
               "with several internal disks it asks) — --disk only", "ask": "it asks which; you answer here — --disk ask"}.get(disk, f"the one with the serial number {disk}, without a question (shown on its screen for 30 s first; "
               f"no such disk in the server: it asks) — --disk {disk}")
               + "; never a disk of this computer, never a USB drive")
@@ -1855,7 +2057,11 @@ def cloudflare_first(args, cat, run=None, out=None, argv=None):
             rc = 3
             out(f"{AMBER}  {tool} is not in this checkout{OFF}")
         else:
-            rc = (run or subprocess.call)([sys.executable, path, "--domain", domain] + (["--api"] if e.get("api_setup") else []))
+            # req 216: in an install line that sets Cloudflare up through its API, the screen shows the registrar's part now and
+            # Cloudflare's once dash has set it up (cloudflare_setup); the rest of this look goes to the run's log
+            argv_ = [sys.executable, path, "--domain", domain] + (["--api"] if e.get("api_setup") else []) \
+                + (["--screen", "registrar"] if RUNLOG and e.get("api_setup") else [])
+            rc = run(argv_) if run else subprocess.call(argv_, env=child_env())
         if rc == 0:
             continue
         if rc == 1:
@@ -2270,7 +2476,7 @@ def cloudflare_setup(args, entry, env, fresh, run=None, fetch=None, look=None, o
     line = sys.argv[1:] if argv is None else argv
     usb = getattr(args, "to_usb", None)
     not_done = f"{GREY}  (set up first: " + (f"{usb} not written, no disk erased" if usb else "nothing sent to the server") + f"){OFF}"
-    path, child = os.path.join(ROOT, tool), dict(os.environ, CF_API_TOKEN=token)
+    path, child = os.path.join(ROOT, tool), child_env(dict(os.environ, CF_API_TOKEN=token))
     rc = (run or (lambda a, e: subprocess.call(a, env=e)))([sys.executable, path, "setup", "--domain", domain] + (["--fresh"] if fresh else []), child)
     if rc != 0:
         out(not_done)
@@ -2281,7 +2487,7 @@ def cloudflare_setup(args, entry, env, fresh, run=None, fetch=None, look=None, o
     if not tun:
         out(f"{RED}cloudflare{OFF}  the tunnel's token could not be fetched through the API ({why}) — nothing written; run the same line again")
         return None
-    out(f"     the tunnel's token: fetched just now through the API — the stick carries it to the server; your API token stays here")
+    (detail if out is print else out)(f"     the tunnel's token: fetched just now through the API — the stick carries it to the server; your API token stays here")
     env = [kv for kv in env if kv.split("=", 1)[0] not in ("CF_API_TOKEN", "CF_TUNNEL_TOKEN")] + [f"CF_TUNNEL_TOKEN={tun}"]
     lf = entry.get("look_first")
     if lf and os.environ.get("SP_CF_CHECK") != "0":   # (the look of req 196 again: what was made, seen from the internet)
@@ -2290,8 +2496,9 @@ def cloudflare_setup(args, entry, env, fresh, run=None, fetch=None, look=None, o
             if w:
                 out(f"{GREY}  (Cloudflare's nameservers do not show every change yet — looked at again in {w} s){OFF}")
                 time.sleep(w)
-            rc = (look or (lambda a, e: subprocess.call(a, env=e)))([sys.executable, lpath, "--domain", domain, "--token-env", "CF_TUNNEL_TOKEN"],
-                                                                    dict(os.environ, CF_TUNNEL_TOKEN=tun))
+            rc = (look or (lambda a, e: subprocess.call(a, env=e)))([sys.executable, lpath, "--domain", domain, "--token-env", "CF_TUNNEL_TOKEN"]
+                                                                    + (["--screen", "cloudflare"] if RUNLOG else []),   # (req 216: under the heading dash showed)
+                                                                    child_env(dict(os.environ, CF_TUNNEL_TOKEN=tun)))
             if rc != 1:
                 break
         if rc == 1:
@@ -3604,7 +3811,8 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
             text = text.replace(v, "<redacted>")
         return _CFKEY_RE.sub("<redacted-cf>", _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", _HEX64_RE.sub("<redacted-64hex>", text))))
 
-    print(f"{BOLD}▶ {entry['id']}{OFF} {tags}  {GREY}{_redact(cmd)}{OFF}")
+    _quiet = bool(RUNLOG) and entry.get("category") == "install"   # req 216: an install line's chain shows the short version
+    (detail if _quiet else print)(f"{BOLD}▶ {entry['id']}{OFF} {tags}  {GREY}{_redact(cmd)}{OFF}")
     rec_handle = start_recording(run_id) if record else None
     # env precedence: entry "env" defaults < the caller's shell env < CLI overrides (--ip/--env)
     # < the recorder's display env. Install entries keep their per-setup default IP in "env".
@@ -3624,6 +3832,8 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                                                  "dirty": bool(_dirty_repos), "method": method_tag})
     if entry.get("category") in ("install", "reach"):
         run_env["SP_SETUP"] = method_tag   # so the installer / reach apply's next-steps suggest the matching --on
+    if _quiet:   # req 216: the chain marks what is for the log only ("[sp-detail] …", below) and keeps no stick log of its own
+        run_env["SP_RUN_LOG"] = RUNLOG.path
     if entry.get("category") == "reach":
         # every input is on the command line (req 172) — and a prompt could not show through the line relay
         run_env["SP_NONINTERACTIVE"] = "1"
@@ -3661,20 +3871,30 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                     _pl = _bar.log_line(_pm)
                     if _pl:
                         log.write(_pl)
+                        if RUNLOG:
+                            RUNLOG.add(_pl.rstrip("\n"))
+                    continue
+                if line.startswith("[sp-detail] "):   # req 216: for the logs only
+                    log.write(strip_ansi(line[len("[sp-detail] "):]))
+                    if RUNLOG:
+                        RUNLOG.add(line[len("[sp-detail] "):].rstrip("\n"))
                     continue
                 _am = app_marks(line)
                 if _am:   # said at the end of the whole run, with the app's commands (req 201)
                     app_to.update(_am)
                     continue
-                _bar.clear()
-                _bar.reset_log()
-                sys.stdout.write(line)
-                log.write(strip_ansi(line))   # (the screen's colours are not for the log)
-                if "copying path" in line or "substituting" in line or "will be fetched" in line:
-                    subst = True
                 _fm = found_marks(line)
                 if _fm:
                     found.update(_fm)
+                _bar.clear()
+                _bar.reset_log()
+                if _fm and _quiet:   # (req 216: what the chain found is said by dash after the run; the line itself is for the logs)
+                    RUNLOG.add(line.rstrip("\n"))
+                else:
+                    sys.stdout.write(line)
+                log.write(strip_ansi(line))   # (the screen's colours are not for the log)
+                if "copying path" in line or "substituting" in line or "will be fetched" in line:
+                    subst = True
             _bar.clear()
             proc.wait()
             code = proc.returncode
@@ -3829,15 +4049,70 @@ def select(args):
     return out
 
 
+def wants_run_log(args, cat):
+    """req 216: an install line, or a step that asks something or sets a company's side up, gets a run log — the short version
+    on the screen, all of it in the log. Every other run shows everything, as before."""
+    if getattr(args, "to_usb", None):
+        return True
+    try:
+        plan = run_plan(args, cat)
+    except Exception:
+        return False
+    return any(e.get("asks") or e.get("api_setup") or e.get("look_first") for e, _env in plan)
+
+
+def wifi_first(args, scan=None, out=None):
+    """req 216: the wifi the server joins (--wifi) is in range of this computer — looked at before anything is asked, so a
+    typing mistake in its name stops the run before a stick is written or a company's side changed (the chain looked only after
+    every question: 2026-12-11, the tunnel was made anew and the run stopped at its step 0). True when it may go on: in range,
+    or no way to look (no NetworkManager). `scan()` → the names in range, or None, stands in for nmcli in the test."""
+    ssid = getattr(args, "wifi", None)
+    if not ssid or not getattr(args, "to_usb", None):
+        return True
+    out = out or print
+
+    def nm_scan():
+        try:
+            r = subprocess.run(["nmcli", "--escape", "no", "-t", "-f", "SSID", "dev", "wifi", "list"], capture_output=True, text=True, timeout=40)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout.splitlines() if r.returncode == 0 else None
+    seen = (scan or nm_scan)()
+    if seen is None:
+        detail(f"     (no NetworkManager here — whether the wifi \"{ssid}\" is in range is not looked at)")
+        return True
+    if ssid in seen:
+        detail(f"     the wifi \"{ssid}\" is in range of this computer (whether it reaches the internet is not looked at: that needs joining it)")
+        return True
+    near = sorted({n for n in seen if n and n.lower() == ssid.lower()})
+    out(f"{RED}wifi{OFF}  \"{ssid}\" is not in range of this computer — a scan does not show it"
+        + (f" (it shows {', '.join(repr(n) for n in near)}: the name is written with capitals and small letters as the router shows it)" if near else
+           " (a typing mistake in --wifi, or too far away?)"))
+    out(f"{GREY}  (looked at first: nothing asked, {args.to_usb} not written, no disk erased){OFF}")
+    return False
+
+
 def cmd_run(args):
+    try:
+        return _cmd_run(args)
+    finally:
+        close_run_log()
+
+
+def _cmd_run(args):
     _gate = alignment_gate()   # once up front (req 183); run_entry checks again for its other callers
     if _gate:
         sys.exit(_gate)
+    if wants_run_log(args, load_catalog()):   # req 216: the run's log, named first — the screen shows the short version
+        heading("Log output at:")
+        print(open_run_log())
     if not checks_first(args, load_catalog()):   # req 195: the checkouts' state, for every step of this run, before any question
         sys.exit(1)
     if not cloudflare_first(args, load_catalog()):   # req 196: … and, for a route over Cloudflare, the settings at Cloudflare and your registrar
         sys.exit(1)
     if not tailscale_first(args, load_catalog()):   # req 198: … and, for the Tailscale route, Tailscale and your tailnet's settings
+        sys.exit(1)
+    if not wifi_first(args):   # req 216: … and the wifi the server joins is in range here
         sys.exit(1)
     if getattr(args, "backup", None) and not getattr(args, "to_usb", None):
         sys.exit(f"{RED}backup{OFF}  --backup goes on a USB-stick install line (--to-usb … --domain …). For a server that is installed: "
@@ -3868,7 +4143,7 @@ def cmd_run(args):
         if not _prep:
             sys.exit(1)
         args.ids, args.on, args.env, args.key = _prep["ids"], _prep["on"], list(_prep["env"]), None   # (KEY is in the env now)
-        print(f"{BOLD}ran as{OFF} — every value written out; recorded with the run:\n  {_prep['cmd_full']}\n")
+        detail(f"{BOLD}ran as{OFF} — every value written out; recorded with the run:\n  {_prep['cmd_full']}\n")
     _then = None
     if _prep and getattr(args, "reach", None):   # req 192: … and make the server reachable at the end of the same run
         _then = install_reach_prep(args, _prep, load_catalog(), kp=_kp)
@@ -3890,13 +4165,13 @@ def cmd_run(args):
         if _then["entry"].get("image_needs"):
             args.env += [f"SP_IMAGE_NEEDS={','.join(_then['entry']['image_needs'])}", f"SP_IMAGE_NEEDS_FOR={_then['entry']['id']}"]
         if _stick:
-            print(f"     the stick carries {', '.join(sorted(_stick))} to the server (the installer wipes it off the stick once the server has it)")
+            detail(f"     the stick carries {', '.join(sorted(_stick))} to the server (the installer wipes it off the stick once the server has it)")
         _kept = sorted(k for k in ((_asked | set(SECRET_ENV)) - _stick) if _env_get(_then["env"], k))   # (req 202: and a key dash made)
         if _kept:
             print(f"     {', '.join(_kept)} is not put on the stick: it stays in this run's memory, and once the server is installed dash hands it over SSH "
                   f"to the server (keep this window open till the run ends — a run that ends before that asks it again)")
-        print(f"{BOLD}then{OFF} — once the server is found: {_then['entry']['id']} on it, with this install's key "
-              f"(recorded as its own run)\n")
+        detail(f"{BOLD}then{OFF} — once the server is found: {_then['entry']['id']} on it, with this install's key "
+               f"(recorded as its own run)\n")
     _backup = None
     if _prep and getattr(args, "backup", None):   # req 205: … and switch the server's backups on at the very end of the same run
         _backup = install_backup_prep(args, _prep, load_catalog(), kp=_kp)
@@ -3913,7 +4188,7 @@ def cmd_run(args):
                 f"SP_IMAGE_NEEDS_FOR={(_for + ' and ') if _for else ''}{_backup['entry']['id']}"]
         print(f"     the Backblaze keys are not put on the stick: they stay in this run's memory, and once the server is installed dash hands "
               f"the server's own key to it over SSH (keep this window open till the run ends)")
-        print(f"{BOLD}then{OFF} — at the very end: {_backup['entry']['id']} on the server, with this install's key (recorded as its own run)\n")
+        detail(f"{BOLD}then{OFF} — at the very end: {_backup['entry']['id']} on the server, with this install's key (recorded as its own run)\n")
     entries = select(args)
     # req 192: what an entry needs asked (a tunnel token, the wifi's password …) is asked before anything runs — hidden, never on
     # a command line; req 193: or read from your KeePass database
@@ -3940,9 +4215,9 @@ def cmd_run(args):
         env.append(f"API_TOKEN={args.token}")
     args.env = env
     if _then and len(entries) == 1:   # (an install line runs two: the install, then the route on the server it installed)
-        print(f"{BOLD}Running {entries[0]['id']}{OFF}, then {_then['entry']['id']} on the server it installs\n")
+        detail(f"{BOLD}Running {entries[0]['id']}{OFF}, then {_then['entry']['id']} on the server it installs\n")
     else:
-        print(f"{BOLD}Running {len(entries)} command(s){OFF}\n")
+        (detail if RUNLOG else print)(f"{BOLD}Running {len(entries)} command(s){OFF}\n")
     results = [run_entry(e, args.config, net=args.net, method=args.on,
                          record=args.record, server_log=args.server_log,
                          ip=args.ip, extra_env=args.env, allow_dirty=args.allow_dirty,

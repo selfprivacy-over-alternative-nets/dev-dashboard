@@ -35,6 +35,7 @@ import argparse, base64, datetime, json, os, struct, sys, time, urllib.error, ur
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dns_wire as c      # the DNS questions as they go over the wire, and the walk from the root down to the registry
+import runlog             # req 216: in an install line the short version on the screen, all of it in the run's log
 
 BOOTSTRAP = "https://data.iana.org/rdap/dns.json"     # RFC 9224: which registry's database answers for which ending
 SOON = 30 * 86400                                      # a registration that ends within 30 days is said
@@ -257,8 +258,9 @@ def judge(f, now=None, via_cloudflare=False):
     now = now or time.time()
     out, part = [], ["registered"]
 
-    def add(level, text, *fix):
-        out.append({"level": level, "text": text, "fix": list(fix), "part": part[0]})
+    def add(level, text, *fix, short=None):
+        """short (req 216): what the screen shows in an install line — a line, or several; the text is the log's"""
+        out.append({"level": level, "text": text, "fix": list(fix), "part": part[0], **({"short": short} if short else {})})
 
     dom, zone = f["domain"].rstrip("."), f["zone"].rstrip(".")
     ending = "." + f["parent"].rstrip(".") if f["parent"].rstrip(".") else "the root"
@@ -279,8 +281,9 @@ def judge(f, now=None, via_cloudflare=False):
                        "the registrar, or a typing mistake in --domain", "Your registrar's page of the domain says which.")
         return out
     by = " — registrar: " + db["registrar"] + (f" (through {db['reseller']})" if db.get("reseller") else "") if have and db.get("registrar") else ""
-    add("ok", f"registered: {zone} is active at the registry of {ending}{by}"
-              + (f"; last change there: {when(db['changed'])}" if have and db.get("changed") else ""))
+    changed = f"; last change there: {when(db['changed'])}" if have and db.get("changed") else ""
+    add("ok", f"registered: {zone} is active at the registry of {ending}{by}" + changed,
+        short=f"registered: {zone} is active{by}{changed}")
     if have and db.get("expires"):
         left = db["expires"] - now
         if left < SOON:
@@ -344,9 +347,10 @@ def judge(f, now=None, via_cloudflare=False):
                         + (f"the ones from before ({short(old)})" if old else "none"), WAIT)
         else:
             ns_bad = False
-            add("ok", f"nameservers: Cloudflare's two ({short(want)}) — " + ("in the registry's database, " if db_ns is not None else "")
-                      + f"published by {some_of(sorted(said), said)}"
-                      + (f", and the two Cloudflare gave {zone}" if theirs else ""))
+            first = (f"nameservers: Cloudflare's two ({short(want)}) — " + ("in the registry's database, " if db_ns is not None else "")
+                     + f"published by {some_of(sorted(said), said)}")
+            add("ok", first + (f", and the two Cloudflare gave {zone}" if theirs else ""),
+                short=[first, f"the two Cloudflare gave {zone}"] if theirs else None)
             if not theirs:
                 add("note", "Cloudflare's own nameservers could not be asked from this network: that these two are the ones "
                             f"Cloudflare gave {zone} is not verified")
@@ -397,7 +401,8 @@ def judge(f, now=None, via_cloudflare=False):
                     "Until they stop, resolvers that check DNSSEC can answer \"server failure\" for the whole domain", WAIT)
     else:
         add("ok", "DNSSEC: off — " + ("no key in the registry's database" if db_ds is not None else "")
-                  + (", " if db_ds is not None and pub else "") + (f"no record at {some_of(sorted(pub), pub, 'any')}" if pub else ""))
+                  + (", " if db_ds is not None and pub else "") + (f"no record at {some_of(sorted(pub), pub, 'any')}" if pub else ""),
+            short="DNSSEC: off")
     # 4. the world: which nameservers public resolvers go to, and whether they answer
     part[0] = "world"
     world = f.get("world") or {}
@@ -438,28 +443,44 @@ def verdict(findings):
     return 1 if "bad" in levels else 2 if "wait" in levels else 0
 
 
-def render(findings, domain, color=False, out=None):
-    out = out or sys.stdout
+def lines_of(x, brief):
+    """A finding's lines: the short version in an install line's brief mode (req 216), else its text."""
+    sh = x.get("short") if brief else None
+    return sh if isinstance(sh, list) else [sh or x["text"]]
+
+
+def render(findings, domain, color=False, out=None, brief=None):
+    """The registrar's part under its heading. `brief` (req 216; default: when dash gave a run log): what is right shows as one
+    short line per point and the closing words go to the run's log only; a point to put right or to wait for shows whole."""
+    brief = runlog.brief() if brief is None else brief
     col = {"ok": "\033[32m", "bad": "\033[1;31m", "wait": "\033[33m", "note": "\033[90m", "b": "\033[1;36m", "0": "\033[0m"} if color else {}
     mark = {"ok": "✓", "bad": "✗", "wait": "…", "note": "·"}
-    print(f"\n{col.get('b', '')}== Your registrar: are the settings of {domain} right for Cloudflare? =={col.get('0', '')}", file=out)
-    for x in findings:
-        print(f"   {col.get(x['level'], '')}{mark[x['level']]} {x['text']}{col.get('0', '')}", file=out)
-        for line in x["fix"]:
-            print(f"       {line}", file=out)
+    say = lambda t: runlog.say(t, out)
+    det = runlog.keep if brief else say   # (for the run's log only, in brief mode)
     v = verdict(findings)
+    say(f"\n{col.get('b', '')}== Your registrar: are the settings of {domain} right for Cloudflare? =={col.get('0', '')}")
+    for x in findings:
+        whole = not brief or x["level"] in ("bad", "wait")
+        for t in lines_of(x, not whole):
+            say(f"   {col.get(x['level'], '')}{mark[x['level']]} {t}{col.get('0', '')}")
+        if not whole and lines_of(x, True) != [x["text"]]:
+            runlog.keep(f"     (in full: {x['text']})")
+        for line in x["fix"]:
+            say(f"       {line}")
     n = sum(1 for x in findings if x["level"] == "bad")
+    end = say if v else det   # (all right: the closing words are for the log)
     if v == 1:
-        print(f"   {col.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right at your registrar{col.get('0', '')}"
-              + (" — the first one first: a later one often follows from it." if n > 1 else "."), file=out)
+        end(f"   {col.get('bad', '')}{n} point{'s' if n != 1 else ''} to put right at your registrar{col.get('0', '')}"
+            + (" — the first one first: a later one often follows from it." if n > 1 else "."))
     elif v == 2:
-        print(f"   {col.get('wait', '')}everything is set right at your registrar; it has not reached everywhere yet — nothing to do "
-              f"there but wait.{col.get('0', '')}", file=out)
+        end(f"   {col.get('wait', '')}everything is set right at your registrar; it has not reached everywhere yet — nothing to do "
+            f"there but wait.{col.get('0', '')}")
     else:
-        print(f"   {col.get('ok', '')}everything at your registrar is right — nothing to do there.{col.get('0', '')}", file=out)
-    print(f"{col.get('note', '')}   (Read from the registry, where every setting of your registrar that plays a part ends up; its own "
-          "pages are behind your login.\n    Its glue records, its own DNS records and DynDNS play no part while the nameservers "
-          f"are Cloudflare's. Automatic renewal shows only there.){col.get('0', '')}", file=out)
+        end(f"   {col.get('ok', '')}everything at your registrar is right — nothing to do there.{col.get('0', '')}")
+    note = (f"{col.get('note', '')}   (Read from the registry, where every setting of your registrar that plays a part ends up; its own "
+            "pages are behind your login.\n    Its glue records, its own DNS records and DynDNS play no part while the nameservers "
+            f"are Cloudflare's. Automatic renewal shows only there.){col.get('0', '')}")
+    (det if v != 1 else say)(note)
     return v
 
 

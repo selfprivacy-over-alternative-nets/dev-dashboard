@@ -59,9 +59,15 @@ The chain watches over SSH (`sp-install status|disks|answer|follow`), finds the 
 **What a run shows (req 194):** the chain colours its steps (`sp_show_init` in `tools/install_lib.sh`: on a terminal, or when dash says
 `SP_COLOR=1`; never in a file — a log holds no colour codes) and reports a long step as `[sp-progress] <percent> <done> <total> <what>`
 lines, which dash draws as ONE bar (`ProgressBar`; the relay is line by line, so the chain cannot redraw a line itself). The stick's
-nixos-install output (2000 lines) is such a bar (`sp_stick_line`); every line of it is kept in `~/.cache/selfprivacy-usb/install-logs/`.
+nixos-install output (2000 lines) is such a bar (`sp_stick_line`); every line of it is kept in `~/.cache/selfprivacy-usb/install-logs/`
+(under dash: in the run's log, below).
 So is the installer image's own build (`nix build -L`, req 208: `sp_build_line` — mksquashfs and xorriso only in
 `~/.cache/selfprivacy-usb/image-logs/`, its last lines shown when the build fails); what the user must do while the stick is held open is red.
+**One log per run, the short version on the screen (req 216):** an install line opens `~/.cache/selfprivacy-usb/run-logs/<start>.log`
+and names it first; the tools it starts get it as `SP_RUN_LOG` (`tools/runlog.py`), the chain marks a log-only line `[sp-detail] `
+(`sp_detail`), the stick's installer a detail `~ `, a heading `## `. Without a run log everything shows, as before. A test that runs
+`cmd_run` points `RUN_LOGS` (`SP_RUN_LOGS_DIR`) at a folder of its own. The stick asks for itself to be taken out before it restarts
+(`remove-stick`); no internet for 3 minutes → the wifi menu on the server's screen (state `wifi`).
 **dash checks before it asks (req 195):** `checks_first` puts every entry a line will run (the install AND the `--reach` step after
 it) through the checkout checks — behind / dirty / pin, worded in one place, `state_refusals` — before any question. A pin and a
 checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake

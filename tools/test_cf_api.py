@@ -338,6 +338,22 @@ o = io.StringIO()
 with contextlib.redirect_stdout(o):
     rc = C.main(["setup", "--domain", D, "--fresh"])
 check("setup --fresh from the command line, the token from the environment: exit 0", rc == 0 and len(live_tunnels()) == 1, o.getvalue())
+# req 216: under dash (SP_RUN_LOG) the screen is the short version — a ✓ per thing set, one closing line; the whole in the run's log
+account()
+import tempfile as _tf
+_lf = _tf.NamedTemporaryFile("w+", suffix=".log", delete=False); _lf.close()
+os.environ["SP_RUN_LOG"] = _lf.name
+o = io.StringIO()
+try:
+    with contextlib.redirect_stdout(o):
+        rc = C.main(["setup", "--domain", D, "--fresh"])
+finally:
+    os.environ.pop("SP_RUN_LOG", None)
+log = open(_lf.name).read(); os.unlink(_lf.name); t = o.getvalue()
+check("req 216, under dash: short lines (no 'certificate verification off', no 'CNAME → the tunnel'), one closing line — the whole in the run's log, no secret in either",
+      rc == 0 and "✓ Cloudflare accepts the API token (no end date)" in t and "certificate verification off" not in t and "CNAME → the tunnel" not in t
+      and "Cloudflare is ready for the server" in t and "certificate verification off" in log and "CNAME → the tunnel" in log
+      and "== Cloudflare:" not in t and secrets_kept(t) and secrets_kept(log), t + "\n---- log:\n" + log)
 o, e = io.StringIO(), io.StringIO()
 with contextlib.redirect_stdout(o), contextlib.redirect_stderr(e):
     rc = C.main(["token", "--domain", D])

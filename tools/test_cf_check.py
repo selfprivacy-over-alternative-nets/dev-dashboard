@@ -565,6 +565,18 @@ c.render(look(World(names=raw, edge_cert=False))[1], "example.org", out=o)
 check("one point, at Cloudflare: the registrar is said to be right, the count says where the point is, and no advice on the order",
       o.getvalue().rstrip().endswith("1 point to put right at Cloudflare.") and "everything at your registrar is right — nothing to do there." in o.getvalue()
       and "first one first" not in o.getvalue() and "top down" not in o.getvalue(), o.getvalue()[-300:])
+# req 216: under dash the screen is the short version, shown in two moments — the registrar before any question, Cloudflare after
+# the token's question (whose heading dash has shown) — and the whole of it in the run's log
+_good = look(World())[1]
+o = io.StringIO(); c.render(_good, "example.org", out=o, brief=True, screen="registrar"); t_r = o.getvalue()
+o = io.StringIO(); c.render(_good, "example.org", out=o, brief=True, screen="cloudflare"); t_c = o.getvalue()
+check("req 216, brief: before any question only the registrar's part, its points short (DNSSEC: off) — Cloudflare's part, all right, not on the screen",
+      "== Your registrar" in t_r and "   ✓ DNSSEC: off" in t_r and "== Cloudflare" not in t_r and "everything at your registrar is right" not in t_r, t_r)
+check("… after the token's question only Cloudflare's points, short (each name proxied), without its heading (dash showed it) or the closing words",
+      "== Your registrar" not in t_c and "== Cloudflare" not in t_c and "proxied by Cloudflare" in t_c and "everything is in place" not in t_c
+      and "nothing to put right by hand" not in t_c and len(t_c.splitlines()) <= 6, t_c)
+o = io.StringIO(); c.render(look(World(ds=[4711], names=old, world="SERVFAIL"))[1], "example.org", out=o, brief=True, screen="registrar")
+check("… a point to put right shows whole in brief mode too, where it is", "       At your registrar switch DNSSEC off" in o.getvalue(), o.getvalue())
 o = io.StringIO()
 c.render(look(World(ds=[4711], names=old, world="SERVFAIL"))[1], "example.org", out=o)
 check("several points at Cloudflare: the first one first", "2 points to put right at Cloudflare — the first one first: a later one often follows from it." in o.getvalue(), o.getvalue()[-200:])
@@ -607,6 +619,7 @@ dash_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "dash
 loader = importlib.machinery.SourceFileLoader("dash", dash_path)
 d = importlib.util.module_from_spec(importlib.util.spec_from_loader("dash", loader))
 loader.exec_module(d)
+import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 if not hasattr(d, "cloudflare_first"):
     check("dash looks at Cloudflare and the registrar before it asks (cloudflare_first)", False, "this dash has no cloudflare_first")
 else:

@@ -166,6 +166,7 @@ import importlib.machinery as _im
 dpath = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(HERE), "dash")
 loader = _im.SourceFileLoader("dash_under_test", dpath)
 d = importlib.util.module_from_spec(importlib.util.spec_from_loader("dash_under_test", loader)); loader.exec_module(d)
+d.RUN_LOGS = tempfile.mkdtemp(prefix="dash-run-logs-", dir=TMP)   # (req 216: the runs below keep their logs there — never in the real folder)
 K12, K25, APP = "a1b2c3d4" + "e5f6", "0051a2b3c4d5e6f7" + "a8b9c0d1e", "K005" + "AbCdEfGhIjKlMnOp" + "QrStUvWxYz0"
 check("keyID: 12 hex (the master key's) and 25 hex taken; 'keyID: …' as copied from the page, the label dropped",
       d.b2_key_id(K12) == (K12, None) and d.b2_key_id(K25) == (K25, None) and d.b2_key_id("keyID: " + K12) == (K12, None)
@@ -451,7 +452,7 @@ with contextlib.redirect_stdout(o):
 check("…on a setup that is no USB-stick install: refused, with the line for an installed server", bp is None
       and "./dash run backup.backblaze --on cable-0a" in o.getvalue(), o.getvalue())
 r = subprocess.run([os.path.abspath(dpath), "run", "backup.backblaze", "--backup", "backblaze", "--on", "usb-0a", "--allow-dirty"], capture_output=True, text=True,
-                   env=dict(os.environ, SP_B2_CHECK="0"))
+                   env=dict(os.environ, SP_B2_CHECK="0", SP_RUN_LOGS_DIR=d.RUN_LOGS))
 check("`--backup` without --to-usb: exit 1 before anything is asked, with the line for an installed server",
       r.returncode == 1 and "--backup goes on a USB-stick install line" in r.stderr + r.stdout
       and "./dash run backup.backblaze --on <SETUP>" in r.stderr + r.stdout, r.stdout + r.stderr)
@@ -491,7 +492,7 @@ check("asked because the database lacks it: dash says it will put it there itsel
       env2 and "dash puts it there itself" in o.getvalue() and "keep it there" not in o.getvalue() and K12 not in o.getvalue(), o.getvalue())
 for argv, what in ((["run", "backup.backblaze", "--on", "cable-0a", "--ip", "192.0.2.10", "--key", "/k", "--env", "DOMAIN=example.org"], "the backup step on its own"),
                    (["run", "install", "--to-usb", "/nonexistent-stick", "--domain", "example.org", "--backup", "backblaze"], "the install line with --backup")):
-    r = subprocess.run([os.path.abspath(dpath)] + argv + ["--allow-dirty"], capture_output=True, text=True, env=dict(os.environ, SP_B2_CHECK="0"))
+    r = subprocess.run([os.path.abspath(dpath)] + argv + ["--allow-dirty"], capture_output=True, text=True, env=dict(os.environ, SP_B2_CHECK="0", SP_RUN_LOGS_DIR=d.RUN_LOGS))
     check(f"{what} without --keepass: exit 1 before anything is asked — the database is required (and made if it is not there)",
           r.returncode == 1 and "add --keepass <FILE.kdbx>" in r.stdout + r.stderr and "is made" in r.stdout + r.stderr, r.stdout + r.stderr)
 o = io.StringIO()

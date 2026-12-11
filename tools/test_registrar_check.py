@@ -486,6 +486,22 @@ check("set right, not everywhere yet: exit 2, 'nothing to do there but wait'", r
 rc, text = run(World(dead=True), "--domain", "example.org")
 check("it could not look: exit 3, and 'nothing is wrong by that alone'",
       rc == 3 and "== Your registrar: example.org could not be looked at ==" in text and "Nothing is wrong by that alone" in text, text)
+# req 216: under dash (SP_RUN_LOG) the screen is the short version — a line per point that is right; the rest only in the run's log
+import tempfile as _tf
+_lf = _tf.NamedTemporaryFile("w+", suffix=".log", delete=False); _lf.close()
+os.environ["SP_RUN_LOG"] = _lf.name
+try:
+    rc, text = run(World(), "--domain", "example.org")
+    rc_bad, text_bad = run(World(db=db(ds=[4711]), reg_ds=[4711], res="SERVFAIL"), "--domain", "example.org")
+finally:
+    os.environ.pop("SP_RUN_LOG", None)
+log = open(_lf.name).read(); os.unlink(_lf.name)
+check("req 216, under dash: every point right → its short line (registered, DNSSEC: off …), the closing words and the note only in the run's log",
+      rc == 0 and "registered: example.org is active" in text and "DNSSEC: off" in text and "everything at your registrar is right" not in text
+      and "Read from the registry" not in text and "everything at your registrar is right" in log and "Read from the registry" in log
+      and "registered: example.org is active" in log, text)
+check("… a point to put right is shown whole, with what to do", rc_bad == 1 and "\n       At your registrar switch DNSSEC off for example.org" in text_bad, text_bad)
+check("… and the screen is shorter than the whole", len(text.splitlines()) < len(log.splitlines()), f"{len(text.splitlines())} vs {len(log.splitlines())}")
 rc, text = run(World(), "--domain", "example.org", "--json")
 j = json.loads(text)
 check("--json: the facts, the findings and the verdict", rc == 0 and j["verdict"] == 0 and j["facts"]["db"]["registrar"] == "Example Registrar B.V." and len(j["findings"]) == 4, text[:200])
