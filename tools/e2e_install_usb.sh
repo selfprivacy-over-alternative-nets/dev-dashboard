@@ -255,9 +255,10 @@ if [ -z "$SP_STICK_READY" ]; then   # (req 216: what you do, short; the rest in 
   if [ "$SETUP" = usb-0d ]; then act ">>> Put the USB stick into the SERVER and switch it on so that it starts from the USB stick"
   else act ">>> Put the USB stick into the SERVER, its network cable into your router, and switch it on so that it starts from the USB stick"; fi
   echo
-  act ">>> (its boot menu: often F12, F11, F9 or Esc right after switching on;"
-  act ">>> switch \"Secure Boot\" off in its setup if needed)."
-  act ">>> A start menu that lists the stick twice: pick the UEFI entry."
+  kw(){ printf '%s%s%s' "$C_WARN" "$*" "$C_0"; }   # (req 216: the first line yellow; in these three only the keys and words to look for)
+  echo ">>> (its $(kw boot menu): often $(kw F12), $(kw F11), $(kw F9) or $(kw Esc) right after switching on;"
+  echo ">>> switch \"$(kw Secure Boot)\" off in its setup if needed)."
+  echo ">>> A start menu that lists the stick twice: pick the $(kw UEFI) entry."
   [ "$TARGET_DISK" != ask ] || act ">>> It asks for the disk to erase — the question comes here, on this computer."
   echo "Once it starts, wait and type nothing."
   sp_detail "    Nothing is typed on the server: the stick carries your domain${SECRET_NAMES:+ and the credentials} and installs by itself."
