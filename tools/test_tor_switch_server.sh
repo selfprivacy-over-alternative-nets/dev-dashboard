@@ -1,63 +1,33 @@
 #!/usr/bin/env bash
-# req 214: the app's Tor switch, server side, on a server installed from a stick for the made-up example.org (a VirtualBox one:
-# tools/test_usb_vm.sh … --keep) — what the app does on "Apply": changeTorSettings(enable), then runSystemRebuild, polled until
-# the job ends; off, then on again:
+# req 214, req 215: the app's Tor switch, server side, on a server installed from a stick for the made-up example.org (a VirtualBox
+# one: tools/test_usb_vm.sh … --keep) — what the app does on "Apply": changeTorSettings(enable), then runSystemRebuild, polled
+# until the job ends; off, then on again:
 #
-#   bash tools/test_tor_switch_server.sh --ip <server ip> --key <its ssh key> [--copy <store path>]…
+#   bash tools/test_tor_switch_server.sh --ip <server ip> --key <its ssh key>
 #
+# Nothing is done to the server by hand (req 215; a run that works around a bug by hand proves nothing, req 159): the rebuilds use
+# /etc/nixos as the stick and the API's first start left it, and get what they need the way a real server does. So first the
+# server's own nightly clean-up runs (nix-gc.service, every night at 03:15), and the server fetches its configuration from GitHub.
+# Before: flake.lock pins every input of flake.nix — the API's first start adds the monitoring module when the stick's flake.nix
+#   lacks it (upstream's migration add_monitoring); a stick from before req 215 left it unlocked, and the first rebuild locked it
+#   from GitHub, at whatever the fork's branch then held.
 # Off: no Tor unit, nothing on 7443/7444, the API says off and shows no address, https still answers, the keys stay.
 # On again: Tor back with the SAME two onion addresses, the API shows them, both onion web servers answer.
-# --copy: a rebuild evaluates the server's configuration from the sources its /etc/nixos/flake.lock names; a source that is not
-# on GitHub yet (a fork's commit before it is pushed) is copied onto the server first, by its store path (the narHash), e.g.
-#   --copy "$(nix flake metadata --json 'git+file://<checkout>?rev=<rev>' | jq -r .path)"
-# and a module input the server's flake.nix has but its flake.lock not yet (the API's first start adds the monitoring module,
-# at the configuration's own address) is locked as nix would lock it from GitHub: the configuration's own commit, the
-# module's folder as `dir`. Without --copy a rebuild fetches it, so the fork must be on GitHub.
+# After: flake.lock as it was — the rebuilds locked nothing from GitHub —, and the server reaches its configuration on GitHub.
 set -uo pipefail
-IP="" KEY="" COPY=()
+IP="" KEY=""
 while [ $# -gt 0 ]; do case "$1" in
-  --ip) IP=$2; shift 2 ;; --key) KEY=$2; shift 2 ;; --copy) COPY+=("$2"); shift 2 ;;
+  --ip) IP=$2; shift 2 ;; --key) KEY=$2; shift 2 ;;
   *) echo "unknown argument: $1"; exit 2 ;;
 esac; done
-[ -n "$IP" ] && [ -f "$KEY" ] || { sed -n 2,14p "$0"; exit 2; }
+[ -n "$IP" ] && [ -f "$KEY" ] || { sed -n 2,16p "$0"; exit 2; }
 SSHO=(-i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
 box(){ ssh -n "${SSHO[@]}" "root@$IP" "$@"; }
 boxin(){ ssh "${SSHO[@]}" "root@$IP" "$@"; }   # with what comes on stdin
 fails=0
 ok(){ printf '  ok    %s\n' "$*"; }
 bad(){ printf '  FAIL  %s\n' "$*"; fails=$((fails+1)); }
-
-if [ ${#COPY[@]} -gt 0 ]; then
-  echo "== onto the server first (not on GitHub yet): ${COPY[*]}"
-  NIX_SSHOPTS="${SSHO[*]}" nix copy --to "ssh-ng://root@$IP" "${COPY[@]}" || { echo "nix copy failed"; exit 3; }
-  ins=$(box "nix --extra-experimental-features 'nix-command flakes' eval --impure --json --expr '(import /etc/nixos/flake.nix).inputs'") \
-    || { echo "could not read the inputs of the server's flake.nix"; exit 3; }
-  lock=$(box 'cat /etc/nixos/flake.lock') || { echo "could not read the server's flake.lock"; exit 3; }
-  new=$(python3 - "$ins" "$lock" <<'LOCK'
-import json, sys
-from urllib.parse import urlsplit, parse_qsl
-inputs, lock = json.loads(sys.argv[1]), json.loads(sys.argv[2])
-nodes = lock["nodes"]; root = nodes[lock["root"]]["inputs"]
-conf = nodes[root["selfprivacy-nixos-config"]]
-added = []
-for name, spec in sorted(inputs.items()):
-    if not name.startswith("sp-module-") or name in root or not isinstance(spec, dict) or "url" not in spec:
-        continue
-    u = urlsplit(spec["url"]); q = dict(parse_qsl(u.query))
-    if u.scheme != "git+https" or f"https://{u.netloc}{u.path}" != conf["original"]["url"] \
-            or q.get("ref") != conf["original"].get("ref") or "dir" not in q:
-        continue
-    keep = ("lastModified", "narHash", "ref", "rev", "revCount", "type", "url")
-    nodes[name] = {"locked": {**{k: conf["locked"][k] for k in keep if k in conf["locked"]}, "dir": q["dir"]},
-                   "original": {**{k: conf["original"][k] for k in ("ref", "type", "url") if k in conf["original"]}, "dir": q["dir"]}}
-    root[name] = name; added.append(name)
-if added:
-    print(json.dumps(lock, indent=2, ensure_ascii=False, sort_keys=True))
-print("   locked as from GitHub: " + (" ".join(added) or "nothing (every input is locked)"), file=sys.stderr)
-LOCK
-) || { echo "could not work out the lock"; exit 3; }
-  if [ -n "$new" ]; then boxin 'cat > /etc/nixos/flake.lock' <<< "$new" || { echo "could not write the server's flake.lock"; exit 3; }; fi
-fi
+NIXC="nix --extra-experimental-features 'nix-command flakes'"
 
 # a GraphQL call on the server itself, to its API at https://api.example.org (the token never leaves the server); its answer
 # made compact (no blank after ':' or ','), for the patterns below
@@ -85,6 +55,23 @@ switch_and_rebuild(){
   done
   case "$st" in *'"status":"FINISHED"'*) ok "the rebuild job finished" ;; *) bad "the rebuild job: $st"; box 'journalctl -u sp-nixos-rebuild -n 40 --no-pager' | tail -40 ;; esac
 }
+
+echo "== before: /etc/nixos as the stick and the API's first start left it"
+LOCK0=$(box 'cat /etc/nixos/flake.lock') || LOCK0=""
+unpinned=$(box "$NIXC eval --impure --json --expr 'builtins.attrNames (import /etc/nixos/flake.nix).inputs'" | python3 -c '
+import json, sys
+names = json.load(sys.stdin); lock = json.loads(sys.argv[1]); pinned = lock["nodes"][lock["root"]]["inputs"]
+print(" ".join(n for n in names if n not in pinned))' "$LOCK0") || unpinned="(could not read /etc/nixos/flake.nix and flake.lock)"
+[ -z "$unpinned" ] && ok "flake.lock pins every input of flake.nix: a rebuild locks nothing from GitHub" \
+  || bad "inputs the server's flake.lock does not pin — its first rebuild locks them from GitHub: $unpinned"
+
+echo "== the server's nightly clean-up (nix-gc.service), as on any day after the install"
+NAR=$(python3 -c 'import json,sys; l=json.loads(sys.argv[1]); print(l["nodes"][l["nodes"][l["root"]]["inputs"]["selfprivacy-nixos-config"]]["locked"]["narHash"])' "$LOCK0" 2>/dev/null)
+CONFPATH=$(box "nix-store --print-fixed-path --recursive sha256 '$NAR' source" 2>/dev/null)
+case "$CONFPATH" in /nix/store/*-source) ;; *) bad "could not work out the store path of the configuration's source from flake.lock"; CONFPATH=/nix/store/none ;; esac
+box 'systemctl start nix-gc.service' && ok "nix-gc.service ran" || bad "nix-gc.service failed"
+if box "test -e '$CONFPATH'"; then echo "   (the configuration's source, ${CONFPATH:11:9}…, is still in the store: something the running system keeps names it)"
+else echo "   (the configuration's source, ${CONFPATH:11:9}…, is out of the store: the first rebuild fetches it from GitHub)"; fi
 
 echo "== before: Tor on (from the stick)"
 s0=$(state); echo "   $s0" | sed -E 's/[a-z2-7]{56}\.onion/<onion>/g'
@@ -117,6 +104,16 @@ v=$(box "for i in \$(seq 1 30); do curl -sk --max-time 10 --connect-to ::127.0.0
 case "$v" in *'"installed":true'*) ok "Nextcloud answers at its onion's web server again" ;; *) bad "Nextcloud's onion: $v" ;; esac
 c=$(box "curl -sk -o /dev/null -w '%{http_code}' --connect-to ::127.0.0.1:7443 https://$API0/api/version")
 [ "$c" = 200 ] && ok "the API answers at its onion's web server again" || bad "the API's onion web server: $c"
+
+echo "== after: /etc/nixos; then the configuration's address on GitHub (asked only now, so the rebuilds had no help from it)"
+[ -n "$LOCK0" ] && [ "$(box 'cat /etc/nixos/flake.lock')" = "$LOCK0" ] && ok "flake.lock as it was: the rebuilds locked nothing from GitHub" \
+  || bad "the rebuilds changed flake.lock (an input was locked from GitHub)"
+if box "test -e '$CONFPATH'"; then ok "the configuration's source is in the store (${CONFPATH:11:9}…, the commit flake.lock names)"
+else bad "the configuration's source is not in the store after the rebuilds"; fi
+CONFURL=$(box "$NIXC eval --impure --raw --expr '(import /etc/nixos/flake.nix).inputs.selfprivacy-nixos-config.url'")
+head=$(box "$NIXC flake metadata --refresh --json '$CONFURL' 2>/run/sp-switch-test.err" | python3 -c 'import json,sys; print(json.load(sys.stdin)["locked"]["rev"])' 2>/dev/null)
+[ -n "$head" ] && ok "the server reaches its configuration on GitHub ($CONFURL: ${head:0:9})" \
+  || { bad "the server cannot fetch its configuration ($CONFURL)"; box 'tail -5 /run/sp-switch-test.err'; }
 
 echo; [ "$fails" = 0 ] && echo "tor switch: all ok" || echo "tor switch: $fails FAILED"
 [ "$fails" = 0 ]

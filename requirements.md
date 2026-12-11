@@ -2147,7 +2147,8 @@
      subpath routing stays in the API for the Tor-only VM (the answers said out); the app's "Stable channel" stays upstream's — the
      fork shows as a custom channel.
    - **NOT built:** the answers' step 5. Until the fork is on GitHub, a real server cannot rebuild (a rebuild fetches the
-     configuration by its address; the stick's install needs nothing).
+     configuration by its address; the stick's install needs nothing). *(Changed by req 215: the fork is on GitHub since
+     2026-12-10, 23:40 — public, default branch `flakes` —, and the stick's lock pins every input a rebuild needs.)*
    - **Verified** (2026-12-10, 21:00 to 23:20; this laptop; nothing pushed, so every run used the local commits):
      - **The fork**: `checks.tor` (the module alone: both onions' web servers from the copied blocks, their certificates, 421
        for any other name, the keys kept from off to on), `checks.first-boot-tor` (a whole server: the API and Nextcloud at their
@@ -2192,7 +2193,8 @@
      (`migrations/add_monitoring.py`), at the configuration's own address. So the server's FIRST rebuild locks it from GitHub, and
      with the fork not yet on GitHub every rebuild fails ("could not read Username for 'https://github.com'"). The test locks it as
      nix would from GitHub (with `--copy`). Also: a KVM test and a VirtualBox VM cannot run at the same time on this laptop (the KVM
-     guest dies with "KVM: entry failed, hardware error 0x0").
+     guest dies with "KVM: entry failed, hardware error 0x0"). *(Changed by req 215: the stick pins the monitoring module from the
+     start, and `--copy` is gone — a run that writes the server's lock by hand proves nothing, req 159.)*
    Code: the fork (`tor/tor.nix`, `sp-modules/nextcloud/module.nix`, `configuration.nix`, `checks/tor.nix`, `flake.nix`, `FORK.md`);
    Manager `backend/flake.nix` (+ lock), `backend/server/flake.nix` (+ lock), `backend/nixos/sp-server.nix`, `backend/installer/
    sp-install.sh`, `backend/tests/` (`server.py`, `server-no-tor.py`, `server_lib.py`, `server_layout.sh`), `nixos/sp-onion.nix` removed;
@@ -2207,3 +2209,58 @@
    side), `tools/test_app_tor_route.sh` + `flutter/torroute_flow_test.dart` (the app; `--tor-standin` = `tools/onion_socks_standin.py`),
    `checks/ui_tor.py` (the diagram's toggle), `tools/test_install_args.py`, `tools/test_app_at_end.py`, `tools/test_onion_reach.sh`,
    `tools/test_sp_install.sh`.
+
+215. **A server installed from a stick rebuilds with nothing done by hand: its lock pins every input from the start — the monitoring module too — and the fork it fetches is on GitHub.**
+   - **Asked 2026-12-11**, quoting req 214's *Found on the way*: *"Also fix: Until the fork is published, no server installed from a
+     stick can rebuild, so the app's Tor switch can't take effect on a real server. On the test VM I wrote the missing entry into the
+     server's lock file by hand, the way nix would after fetching from GitHub; with that, the off/on test passed."* A run that works
+     around a bug by hand proves nothing (req 159).
+   - **Two causes:**
+     - *The fork was not on GitHub.* A rebuild fetches the configuration (our fork of upstream's selfprivacy-nixos-config) and the API
+       by the commits the server's `flake.lock` names, from their addresses — as upstream's servers fetch theirs from
+       git.selfprivacy.org: the stick carries them for the install only, and the server's nightly clean-up (`nix-gc.service`, 03:15)
+       takes them out of its store. Fixed by req 214's push (2026-12-10, 23:40): `selfprivacy-over-alternative-nets/
+       selfprivacy-nixos-config` is public (default branch `flakes`), as is the API's `tor-support`; both fetch without a login.
+     - *The monitoring module was not pinned.* Upstream's API adds `sp-module-monitoring` to `/etc/nixos/flake.nix` at its first start
+       when the file lacks it (`migrations/add_monitoring.py`: the configuration's own address with `dir=sp-modules/monitoring`) and
+       turns monitoring on in `userdata.json`. Nothing locked it, so the server's first rebuild locked it from GitHub — at whatever the
+       fork's branch held by then, next to a configuration of the stick's commit: two commits of one repository in one system.
+   - **Fixed in the stick (Manager `backend/server/flake.nix` + `flake.lock`):** the server's flake names the monitoring module from the
+     start, with the very text the API would write, and its lock pins it like Nextcloud's: the configuration's own commit and content
+     hash, `dir=sp-modules/monitoring` (the same source the stick carries: the install fetches nothing). The API's migration then finds
+     it and adds no input; it still turns monitoring on, which the next rebuild does, as on every upstream server. The module does
+     nothing while it is off (all of it under `mkIf cfg.enable`).
+   - **Checks that keep it so (Manager):**
+     - `checks.server-pins`: `server/flake.lock` pins every input of `server/flake.nix`; each `sp-module-<name>` sits at the
+       configuration's own address with `dir=sp-modules/<name>` and its commit; monitoring and Nextcloud are there. Three broken copies
+       are refused, each with its reason (no lock entry; another folder; no monitoring input).
+     - `tests/server_layout.sh`: the laid-out `/etc/nixos` (UEFI and BIOS) pins every input of its `flake.nix` — also with no network
+       and an empty fetch cache.
+     - `checks.server` (the server in a VM): after the API's first start, add_monitoring ran (monitoring on in `userdata.json`, no error
+       in the API's journal) and every input of `/etc/nixos/flake.nix` is one the stick's lock pins (`SERVER_FLAKE_LOCK_INPUTS`, put in
+       front of the test script by the flake). The VM's server gets the modules a real one gets (`spServerParts`: monitoring and Nextcloud).
+   - **The switch test, without help** (`tools/test_tor_switch_server.sh`): `--copy` is gone (it copied sources onto the server and wrote
+     its lock: by hand). Before the switch: `flake.lock` pins every input of `flake.nix`; then the server's own nightly clean-up
+     (`nix-gc.service`), so the rebuilds work from what a server keeps. After: `flake.lock` as it was (nothing locked from GitHub), the
+     configuration's source in the store, and the server reaches its configuration's address on GitHub (`nix flake metadata --refresh`,
+     asked only after the rebuilds).
+   - **Verified** (2026-12-11, 00:00 to 01:45; this laptop; the Manager and dev-dashboard changes uncommitted in worktrees):
+     - **Manager:** `checks.server-pins`, and three broken copies refused, each with its reason; `tests/server_layout.sh` (29 checks,
+       also with no network and an empty fetch cache); `checks.server` and `checks.server-no-tor` pass. `checks.server` with main's
+       `server/flake.nix` and `flake.lock` stops at the new step: *the API's first start added inputs the stick's flake.lock does not
+       pin: ['sp-module-monitoring']*.
+     - **A whole USB install in VirtualBox** (UEFI, an NVMe disk, an image built from this change; `tools/test_usb_vm.sh --keep`;
+       started again from nothing after the first run died at 00:24 with VS Code's extension host): the chain ended with exit 0 after
+       9 minutes; the server's `flake.lock` pins `selfprivacy-nixos-config`, `sp-module-monitoring` and `sp-module-nextcloud`; the API's
+       first start turned monitoring on. All its other checks pass (35 ok): the used stick (marked, no credential on it,
+       its image intact; in another computer it erases nothing), the server without the stick after a power cycle (https, Nextcloud
+       34.0.6, the same onion address). Its 4 failures are the Tor network's: step 10 *NOT checked from this computer*, and after the
+       power cycle the API's and Nextcloud's onions through Tor.
+     - **The switch on that server** (`tools/test_tor_switch_server.sh`, twice — the second time with the final script, its git
+       progress output kept off the screen): *tor switch: all ok*. The clean-up kept the configuration's source (something the running
+       system keeps names it); both rebuilds locked nothing and fetched nothing from GitHub (the rebuild's journal); after the first one
+       monitoring runs (prometheus, node-exporter, cadvisor); the server reaches its configuration on GitHub by itself (2726c72).
+   - **NOT verified:** the Tor network (this network still keeps Tor out: Tor here stays at "Bootstrapped 5%"); a real computer.
+   Code: Manager `backend/server/flake.nix` (+ lock), `backend/flake.nix` (`spServerParts`, `checks.server-pins`, `serverCheck`),
+   `backend/tests/server_lib.py` (`first_start_adds_no_input`), `backend/tests/server.py`, `backend/tests/server_layout.sh`;
+   dev-dashboard `tools/test_tor_switch_server.sh`, `CLAUDE.md`, req 214's text.
