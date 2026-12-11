@@ -383,7 +383,8 @@ def render(findings, domain, server=False, color=False, out=None, api=False, bri
     v = verdict(findings)
     if theirs:
         hide = brief and screen == "cloudflare" and registrar.verdict(theirs) == 0
-        registrar.render(theirs, domain, color=color, out=runlog.LogOnly() if hide else out, brief=brief)
+        registrar.render(theirs, domain, color=color, out=runlog.LogOnly() if hide else out, brief=brief,
+                         heading=not (brief and screen == "registrar"))   # (there dash said what it looks at before the look began)
     if theirs and not mine and verdict(theirs) == 1:
         return v        # (a domain the registry does not publish: there is nothing at Cloudflare to look at yet)
     cout = runlog.LogOnly() if brief and screen == "registrar" and verdict(mine) == 0 else out

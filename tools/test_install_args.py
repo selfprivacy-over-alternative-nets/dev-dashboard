@@ -111,6 +111,9 @@ for p, why in ((here, "own disk"), ("/nowhere/at/all", "no such folder"), ("/dev
 ov = d.usb_overview(by["mmcblk0"], [by["sdb"]], chosen_path=MNT)
 check("overview names the chosen drive with its size, free space and path", all(s in ov for s in ("mmcblk0", "477.5 GB", "1.4 GB free", MNT, "ERASED")), ov)
 check("…and the other removable drive, marked not chosen", "sdb" in ov and "SanDisk Ultra" in ov and "28.7 GB" in ov and "NOT chosen" in ov, ov)
+_l = d.strip_ansi(ov).split("\n")
+check("req 216: the path you gave in brackets on a line of its own, a blank line, then the drive (▶)",
+      _l[0] == "USB drive to write — it will be ERASED." and _l[1] == f"(You gave: {MNT}):" and _l[2] == "" and _l[3].startswith("  ▶ mmcblk0"), "\n".join(_l[:4]))
 ov1 = d.usb_overview(by["sdb"], [], chosen_path="/dev/sdb")
 check("with one removable drive the overview says there is no other", "no other removable drive" in ov1, ov1)
 check("sizes read like a person says them", d.human_size(int(477.5 * G)) == "477.5 GB" and d.human_size(int(1.4 * G)) == "1.4 GB" and d.human_size(512 * 1024 ** 2) == "512 MB")

@@ -109,6 +109,10 @@ class _ScreenAndLog:
         self._screen, self._log = screen, log
 
     def write(self, s):
+        global _DOING
+        if _DOING and s:   # (the grey "what dash is doing" line gives way to what comes next)
+            self._screen.write("\r\033[K")
+            _DOING = False
         self._log.feed(s)
         return self._screen.write(s)
 
@@ -151,6 +155,29 @@ def close_run_log():
             RUNLOG.add(RUNLOG.part)
         os.close(RUNLOG.fd)
     RUNLOG = None
+
+
+_DOING = False
+
+
+def doing(text):
+    """req 216: what dash is doing during a wait that shows nothing — one grey line on the terminal, gone as soon as anything
+    else is written (never in the run's log). Only while a run log is open (its screen writer clears the line)."""
+    global _DOING
+    if not isinstance(sys.stdout, _ScreenAndLog) or not sys.stdout._screen.isatty():
+        return
+    sys.stdout.flush()
+    sys.stdout._screen.write(f"{GREY}   {text} …{OFF}")
+    sys.stdout._screen.flush()
+    _DOING = True
+
+
+def done_doing():
+    global _DOING
+    if _DOING and isinstance(sys.stdout, _ScreenAndLog):
+        sys.stdout._screen.write("\r\033[K")
+        sys.stdout._screen.flush()
+    _DOING = False
 
 
 def detail(text=""):
@@ -504,9 +531,9 @@ def usb_overview(disk, others, chosen_path=None):
         free = [(p["fsavail"], p["mountpoints"][0]) for p in dsk["parts"] if p["mountpoints"] and p["fsavail"] is not None]
         fr = " · ".join(f"{human_size(a)} free on {m}" for a, m in free) if free else "nothing mounted"
         return f"  {mark} {dsk['name']:<10} {what:<28} {human_size(dsk['size'])} total · {fr}   ({dsk['tran'] or 'removable'})"
-    # req 216: the path you gave on a line of its own, then the drive it is on
-    o = [f"{BOLD}USB drive to write{OFF} — it will be {RED}ERASED{OFF}." + (f" You gave:\n\n    {chosen_path}\n" if chosen_path else ""),
-         "Choices:", line(disk, "▶")]
+    # req 216: the path you gave in brackets on a line of its own, a blank line, then the drive it is on
+    o = [f"{BOLD}USB drive to write{OFF} — it will be {RED}ERASED{OFF}." + (f"\n(You gave: {chosen_path}):" if chosen_path else ""),
+         "", line(disk, "▶")]
     if others:
         o.append(f"{GREY}Other removable drives on this computer, NOT chosen:{OFF}")
         o += [line(x, "-") for x in others]
@@ -2135,6 +2162,8 @@ def cloudflare_first(args, cat, run=None, out=None, argv=None):
             # Cloudflare's once dash has set it up (cloudflare_setup); the rest of this look goes to the run's log
             argv_ = [sys.executable, path, "--domain", domain] + (["--api"] if e.get("api_setup") else []) \
                 + (["--screen", "registrar"] if RUNLOG and e.get("api_setup") else [])
+            if "--screen" in argv_:   # (req 216: what it looks at, said before the look begins — it takes a few seconds)
+                heading(f"Checking if your registrar settings for {domain} work for Cloudflare")
             rc = run(argv_) if run else subprocess.call(argv_, env=child_env())
         if rc == 0:
             continue
@@ -4162,7 +4191,9 @@ def wifi_first(args, scan=None, out=None):
         except (OSError, subprocess.TimeoutExpired):
             return None
         return r.stdout.splitlines() if r.returncode == 0 else None
+    doing(f'looking for the wifi "{ssid}"')
     seen = (scan or nm_scan)()
+    done_doing()
     if seen is None:
         detail(f"     (no NetworkManager here — whether the wifi \"{ssid}\" is in range is not looked at)")
         return True
@@ -4211,7 +4242,10 @@ def _cmd_run(args):
     if wants_run_log(args, load_catalog()):   # req 216: the run's log, named first — the screen shows the short version
         heading("Log output at:")
         print(open_run_log())
-    if not checks_first(args, load_catalog()):   # req 195: the checkouts' state, for every step of this run, before any question
+    doing("checking this computer's checkouts against GitHub")   # (req 216: a few silent seconds otherwise)
+    _ok = checks_first(args, load_catalog())
+    done_doing()
+    if not _ok:   # req 195: the checkouts' state, for every step of this run, before any question
         sys.exit(1)
     if not cloudflare_first(args, load_catalog()):   # req 196: … and, for a route over Cloudflare, the settings at Cloudflare and your registrar
         sys.exit(1)

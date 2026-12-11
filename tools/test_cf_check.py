@@ -570,8 +570,9 @@ check("one point, at Cloudflare: the registrar is said to be right, the count sa
 _good = look(World())[1]
 o = io.StringIO(); c.render(_good, "example.org", out=o, brief=True, screen="registrar"); t_r = o.getvalue()
 o = io.StringIO(); c.render(_good, "example.org", out=o, brief=True, screen="cloudflare"); t_c = o.getvalue()
-check("req 216, brief: before any question only the registrar's part, its points short (DNSSEC: off) — Cloudflare's part, all right, not on the screen",
-      "== Your registrar" in t_r and "   ✓ DNSSEC: off" in t_r and "== Cloudflare" not in t_r and "everything at your registrar is right" not in t_r, t_r)
+check("req 216, brief: before any question only the registrar's points, short (DNSSEC: off) — its heading is dash's, said before the look "
+      "began; Cloudflare's part, all right, not on the screen",
+      "== Your registrar" not in t_r and "   ✓ DNSSEC: off" in t_r and "== Cloudflare" not in t_r and "everything at your registrar is right" not in t_r, t_r)
 check("… after the token's question only Cloudflare's points, short (each name proxied), without its heading (dash showed it) or the closing words",
       "== Your registrar" not in t_c and "== Cloudflare" not in t_c and "proxied by Cloudflare" in t_c and "everything is in place" not in t_c
       and "nothing to put right by hand" not in t_c and len(t_c.splitlines()) <= 6, t_c)
@@ -642,6 +643,23 @@ else:
           "with --api: the names are made through Cloudflare's API right after (req 206)",
           d.cloudflare_first(args(), cat, run=run(0, seen), out=o.append) is True and len(seen) == 1 and seen[0][2:] == ["--domain", "example.org", "--api"]
           and seen[0][1].endswith("tools/cf_check.py") and os.path.isfile(seen[0][1]) and not o, str(seen) + str(o))
+    # req 216: in an install line (a run log open) dash says what it looks at BEFORE the look — which takes a few seconds
+    import tempfile as _tf2
+    _lp = _tf2.NamedTemporaryFile(suffix=".log", delete=False).name
+    d.RUNLOG, said = d.RunLog(_lp), io.StringIO()
+
+    def _look(cmd):
+        print("[the look]"); seen.append(cmd); return 0
+    seen = []
+    try:
+        with contextlib.redirect_stdout(said):
+            r = d.cloudflare_first(args(), cat, run=_look, out=print)
+    finally:
+        os.close(d.RUNLOG.fd); d.RUNLOG = None; os.unlink(_lp)
+    t = said.getvalue()
+    check("req 216: in an install line '== Checking if your registrar settings for example.org work for Cloudflare ==' comes first, then the look "
+          "(--screen registrar: its own heading goes to the log)", r is True and "--screen" in seen[0]
+          and 0 <= t.find("== Checking if your registrar settings for example.org work for Cloudflare ==") < t.find("[the look]"), t)
     seen, o = [], []
     line = ["run", "install", "--to-usb", "/dev/sdz", "--domain", "example.org", "--wifi", "Home Wifi", "--reach", "cloudflare", "--name=buy"]
     check("something to put right (exit 1): the run stops — nothing asked, the stick not written, no disk erased — it writes out the very "
