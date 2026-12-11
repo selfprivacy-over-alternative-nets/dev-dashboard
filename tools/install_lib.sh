@@ -21,6 +21,8 @@
 #   sp_progress        <done> <total> <what…>       one progress report: a bar redrawn in place on a terminal; elsewhere a
 #                                                "[sp-progress] <percent> <done> <total> <what>" line, from which dash draws the bar
 #   sp_progress_end                                 the bar gives way to the next line
+#   sp_countdown       <seconds> <text…>            a wait you can see (req 216): the text with the time left, counted down beside the
+#                                                wait — "{t}" in the text is where the time goes (else after it); sp_countdown_end stops it
 #   sp_dd_bar          <total bytes> <what…>        dd's status=progress text on stdin → progress reports (its other lines pass)
 #   sp_domain_look     <domain>                     what DNS says of the name the stick installs for (the placeholder selfprivacy.box is
 #                                                never looked up: the route names the server); 1 = an unclaimed DuckDNS name
@@ -154,6 +156,36 @@ sp_progress(){   # <done> <total> <what…>. Without a terminal: one line per pe
 }
 
 sp_progress_end(){ if [ -n "${SP_BAR_OPEN:-}" ]; then printf '\r\033[K'; SP_BAR_OPEN=""; fi; SP_BAR_LAST=""; }
+
+# The countdown runs beside the wait, in the background, one tick a second: under dash on a terminal (SP_PROGRESS_ALL) as
+# "[sp-wait] <seconds left> <seconds at most> <text>" lines, which dash draws in place like the bar; on a terminal of this script's
+# own, the line itself; elsewhere (a pipe, a file) nothing — the line said once the wait is over is enough. It stops with the
+# script too. (A plain `wait` inside $(…) spins for ever while this runs in the script — bash 5.3: wait for your own children by
+# their numbers.)
+sp_countdown(){   # <seconds> <text…>
+  local max="$1" parent=$$
+  shift
+  sp_countdown_end
+  [ -n "${SP_BAR_TTY:-}${SP_PROGRESS_ALL:-}" ] || return 0
+  ( text="$*" t0=$SECONDS
+    while kill -0 "$parent" 2>/dev/null; do
+      left=$(( max - (SECONDS - t0) )); [ "$left" -gt 0 ] || left=0
+      if [ -n "${SP_BAR_TTY:-}" ]; then
+        tm="${C_WARN:-}$(( left / 60 )):$(printf '%02d' $(( left % 60 )))${C_0:-}"
+        case "$text" in *"{t}"*) printf '\r\033[K   %s' "${text//\{t\}/$tm}" ;; *) printf '\r\033[K   %s %s' "$text" "$tm" ;; esac
+      else printf '[sp-wait] %d %d %s\n' "$left" "$max" "$text"; fi
+      [ "$left" -gt 0 ] || break
+      sleep 1
+    done ) </dev/null &
+  SP_TICK=$!
+}
+sp_countdown_end(){
+  [ -n "${SP_TICK:-}" ] || return 0
+  kill "$SP_TICK" 2>/dev/null || true
+  wait "$SP_TICK" 2>/dev/null || true
+  SP_TICK=""
+  [ -z "${SP_BAR_TTY:-}" ] || printf '\r\033[K'
+}
 
 sp_dd_bar(){   # <total bytes> <what…>: dd writes "<bytes> bytes (…) copied, …" again and again on one line (ended by \r); each one
   local total="$1" l n   # becomes a progress report. Its "N+M records in/out" lines say nothing new; any other line (an error) passes.
@@ -348,7 +380,7 @@ sp_verify_written(){   # after dd: the first <image size> bytes of the stick are
 }
 
 sp_sweep_by_key(){   # one look: the host that accepts this install's key and is what is wanted → "IP MAC" (MAC "?" when unknown)
-  local key="$1" want="${2:-any}" first="${3:-}" remote p n hit   # live: the installer the stick started (it carries /iso/sp);
+  local key="$1" want="${2:-any}" first="${3:-}" remote p n hit pids   # live: the installer the stick started (it carries /iso/sp);
   case "$want" in                                                  # installed: the server that installer made (/etc/sp-installed)
     live) remote='test -e /iso/sp/authorized_keys' ;;
     installed) remote='test -e /etc/sp-installed && ! test -e /iso/sp' ;;
@@ -360,7 +392,8 @@ sp_sweep_by_key(){   # one look: the host that accepts this install's key and is
   fi
   if [ "${SP_SWEEP:-1}" = 1 ]; then   # sweep every local /24 so the neighbours are known (SP_SWEEP_NETS: the test names its own, like "192.0.2")
     for p in ${SP_SWEEP_NETS:-$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | awk -F/ '{print $1}' | awk -F. '/^10\.|^192\.168\.|^172\./{print $1"."$2"."$3}' | sort -u)}; do
-      for n in $(seq 1 254); do ping -c1 -W1 "$p.$n" >/dev/null 2>&1 & done; wait 2>/dev/null || true
+      pids=()   # (its own pings by number: a plain `wait` in $(…) spins while the script has a job of its own — sp_countdown)
+      for n in $(seq 1 254); do ping -c1 -W1 "$p.$n" >/dev/null 2>&1 & pids+=($!); done; wait "${pids[@]}" 2>/dev/null || true
     done
   fi
   hit=$(eval "${SP_NEIGH_CMD:-ip neigh}" 2>/dev/null | awk '$4=="lladdr"{print $1" "$5}' | sort -u |

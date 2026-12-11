@@ -116,6 +116,15 @@ class _ScreenAndLog:
         self._log.feed(s)
         return self._screen.write(s)
 
+    def screen_only(self, s):
+        """A line for the screen alone (a tool that keeps its own lines in the log: call_shown)."""
+        global _DOING
+        if _DOING and s:
+            self._screen.write("\r\033[K")
+            _DOING = False
+        self._screen.write(s)
+        self._screen.flush()
+
     def flush(self):
         self._screen.flush()
 
@@ -188,9 +197,37 @@ def detail(text=""):
         print(text)
 
 
+HEADS = None   # req 216: an install line numbers its blue headings "n/N" — {"n": shown so far, "N": heading_plan's total}; else None
+_HEAD_NUM = re.compile(r"^\d+[a-z]?(?:/\d+)?\.?\s+")   # a step's own number in its heading ("2. ", "6/6  "): the "n/N" stands for it
+_SHOWN_HEAD = re.compile(r"^((?:\x1b\[[0-9;]*m)?)== (.*?) ==((?:\x1b\[[0-9;]*m)?)(\r?\n?)$", re.S)
+
+
+def head_no():
+    """The next heading's "n/N" (N grows with a heading the plan did not count: a step that failed, or says more)."""
+    HEADS["n"] += 1
+    HEADS["N"] = max(HEADS["N"], HEADS["n"])
+    return f"{HEADS['n']}/{HEADS['N']}"
+
+
+def head_text(text):
+    """A heading's words as the screen shows them: in an install line numbered "n/N" — a step number of its own gives way."""
+    if HEADS is None:
+        return text
+    t = _HEAD_NUM.sub("", text, count=1)
+    if t != text:
+        t = t[:1].upper() + t[1:]
+    return f"{head_no()} {t}"
+
+
+def number_heading(line):
+    """A line a step prints (run_entry's relay): its heading numbered as dash's own are (head_text); any other line as it is."""
+    m = _SHOWN_HEAD.match(line) if HEADS is not None else None
+    return f"{m.group(1)}== {head_text(m.group(2))} =={m.group(3)}{m.group(4)}" if m else line
+
+
 def heading(text):
     """A section of the screen, as the chain heads its steps."""
-    print(f"\n{STEP}== {text} =={OFF}")
+    print(f"\n{STEP}== {head_text(text)} =={OFF}")
 
 
 def child_env(env=None):
@@ -1249,8 +1286,21 @@ def progress_mark(line):
     sp_progress); {pct, done, total, what} for such a line, else None."""
     m = re.match(r"^\[sp-progress\] (\d+) (\d+) (\d+)(?: (.*))?$", line.rstrip("\r\n"))
     if not m:
-        return None
+        # req 216: a wait counted down ('[sp-wait] <seconds left> <seconds at most> <text>', install_lib.sh sp_countdown) — drawn
+        # in place like the bar, the text with its time ("{t}" in it is where the time goes)
+        m = re.match(r"^\[sp-wait\] (\d+) (\d+)(?: (.*))?$", line.rstrip("\r\n"))
+        if not m:
+            return None
+        left, most = int(m.group(1)), max(1, int(m.group(2)))
+        return {"pct": min(100, (most - min(left, most)) * 100 // most), "done": most - min(left, most), "total": most,
+                "what": (m.group(3) or "").strip(), "left": left}
     return {"pct": min(100, int(m.group(1))), "done": int(m.group(2)), "total": int(m.group(3)), "what": (m.group(4) or "").strip()}
+
+
+def wait_text(p, colour=""):
+    """A countdown's line: its text with the time left in it (at "{t}", else after it)."""
+    t = f"{colour}{p['left'] // 60}:{p['left'] % 60:02d}{OFF if colour else ''}"
+    return p["what"].replace("{t}", t) if "{t}" in p["what"] else f"{p['what']} {t}"
 
 
 class ProgressBar:
@@ -1270,6 +1320,8 @@ class ProgressBar:
         self.full, self.empty = ("█", "░") if enc.startswith("utf") else ("#", "-")
 
     def text(self, p):
+        if "left" in p:   # (a countdown: its words and the time left)
+            return "   " + wait_text(p, AMBER if self.colour else "")
         fill = p["pct"] * self.WIDTH // 100
         bar = self.full * fill + self.empty * (self.WIDTH - fill)
         tail = f" {p['pct']:3d}%  {p['done']} of {p['total']}" if p["total"] < 100000 else f" {p['pct']:3d}%"
@@ -1307,6 +1359,8 @@ class ProgressBar:
 
     @staticmethod
     def plain(p):
+        if "left" in p:
+            return "   … " + wait_text(p) + " left"
         return f"   … {p['pct']}% ({p['done']} of {p['total']})" + (f" {p['what']}" if p["what"] else "")
 
 
@@ -1353,7 +1407,7 @@ def app_sections(mark, ask=False):
     if not ((host or onion) and ip and key):
         return []
     tok = token_read_cmd(key, ip)
-    head = lambda t: f"\n{STEP}== {t} =={OFF}"
+    head = lambda t: f"\n{STEP}== {head_text(t)} =={OFF}"
     cmd = lambda c: f"      {BOLD}{c}{OFF}"
     lines = [head("Commands for this server (run from this folder)"),
              f"   Get the server's SelfPrivacy API token (the app logs in with it) over ssh{', in another terminal,' if ask else ''} with:",
@@ -2164,7 +2218,7 @@ def cloudflare_first(args, cat, run=None, out=None, argv=None):
                 + (["--screen", "registrar"] if RUNLOG and e.get("api_setup") else [])
             if "--screen" in argv_:   # (req 216: what it looks at, said before the look begins — it takes a few seconds)
                 heading(f"Checking if your registrar settings for {domain} work for Cloudflare")
-            rc = run(argv_) if run else subprocess.call(argv_, env=child_env())
+            rc = run(argv_) if run else call_shown(argv_, child_env())
         if rc == 0:
             continue
         if rc == 1:
@@ -2213,7 +2267,7 @@ def tailscale_first(args, cat, run=None, out=None, argv=None):
             rc = 3
             out(f"{AMBER}  {tool} is not in this checkout{OFF}")
         else:   # req 202: on the API route only Tailscale from this network — the tailnet itself is tailscale_setup's, with your token
-            rc = (run or subprocess.call)([sys.executable, path] + (["--fresh"] if usb else []) + (["--net-only"] if e.get("api_setup") else []))
+            rc = (run or call_shown)([sys.executable, path] + (["--fresh"] if usb else []) + (["--net-only"] if e.get("api_setup") else []))
         if rc == 1:   # (the look has said what to do where, under each ✗: here only what was not done yet, and the line to run again)
             line = sys.argv[1:] if argv is None else argv
             out(f"{GREY}  (looked at first: nothing asked, " + (f"{usb} not written, no disk erased" if usb else "nothing sent to the server") + f"){OFF}")
@@ -2599,7 +2653,7 @@ def cloudflare_setup(args, entry, env, fresh, run=None, fetch=None, look=None, o
             if w:
                 out(f"{GREY}  (Cloudflare's nameservers do not show every change yet — looked at again in {w} s){OFF}")
                 time.sleep(w)
-            rc = (look or (lambda a, e: subprocess.call(a, env=e)))([sys.executable, lpath, "--domain", domain, "--token-env", "CF_TUNNEL_TOKEN"]
+            rc = (look or call_shown)([sys.executable, lpath, "--domain", domain, "--token-env", "CF_TUNNEL_TOKEN"]
                                                                     + (["--screen", "cloudflare"] if RUNLOG else []),   # (req 216: under the heading dash showed)
                                                                     child_env(dict(os.environ, CF_TUNNEL_TOKEN=tun)))
             if rc != 1:
@@ -3182,7 +3236,7 @@ def print_box_checks(entry_id, bc, out=None, step=None):
     out = out or print
     mark = {"ok": f"{GREEN}✓{OFF}", "note": f"{GREY}·{OFF}", "bad": f"{RED}✗{OFF}"}
     if step is not None:
-        out(f"\n{STEP}== {step}. Checking what actually was installed =={OFF}")
+        out(f"\n{STEP}== {head_text(f'{step}. Checking what actually was installed')} =={OFF}")
     else:
         out(f"{GREY}  {entry_id} — the server it runs against (req 212):{OFF}")
     for lv, who, text in bc["lines"]:
@@ -4000,6 +4054,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                     found.update(_fm)
                 _bar.clear()
                 _bar.reset_log()
+                line = number_heading(line)   # (req 216: an install line's headings, numbered)
                 if _fm and _quiet:   # (req 216: what the chain found is said by dash after the run; the line itself is for the logs)
                     RUNLOG.add(line.rstrip("\n"))
                 else:
@@ -4163,6 +4218,54 @@ def select(args):
     return out
 
 
+# req 216: the blue headings a USB install line shows when every step passes, in the order of the screen — N of their "n/N". The
+# chain's are its `say` lines (tools/e2e_install_usb.sh) and the stick's `## ` lines (Manager's backend/installer/sp-install.sh);
+# tools/test_install_args.py holds these lists against both files. A step that fails or has more to say shows more: N grows then.
+CHAIN_HEADS = ("Building the USB stick", "2. write the stick (ERASED)", "✓ done — you may REMOVE the USB",
+               "3. start the SERVER from the stick", "4. the server's disk (ERASED)", "5. the stick installs SelfPrivacy",
+               "## Getting internet access", "## Installing SelfPrivacy", "## 6/6  restarting",
+               "8. VERIFY", "10. Verify second way in: Tor")
+CHAIN_HEADS_TUNNEL = ("9. Verify Cloudflare tunnel runs from server",)   # (when the stick carries the tunnel's token)
+
+
+def heading_plan(args, cat):
+    """How many blue headings this USB install line shows when all goes well (see CHAIN_HEADS): dash's own before the stick
+    (the run log's name; a route's look: the registrar's settings, Tailscale's; the drive; each question's section: the wifi,
+    Cloudflare), the chain's, the route's after the install (what was installed, then its check), the commands at the end."""
+    plan = run_plan(args, cat)
+    known = {kv.split("=", 1)[0] for kv in getattr(args, "env", None) or []} | ({"WIFI_SSID"} if getattr(args, "wifi", None) else set())
+    reach = next((e for e, _env in plan if e.get("category") == "reach"), None)
+    n = 1 + 1   # Log output at: · USB drive preparation
+    for e, _env in plan:
+        if e.get("look_first") and e.get("reach") == "cloudflare" and e.get("api_setup"):
+            n += 1   # Checking if your registrar settings … (cloudflare_first; Cloudflare's own part shows once it is set up — under its question's)
+        if e.get("look_first") and e.get("reach") == "tailscale":
+            n += 1   # ts_check's: Tailscale: is your tailnet ready for the server?
+        n += sum(1 for a in e.get("asks") or [] if a.get("heading") and (not a.get("when") or a["when"] in known))
+    n += len(CHAIN_HEADS)
+    if reach and any(m.get("env") == "CF_TUNNEL_TOKEN" and m.get("stick") for m in reach.get("api_makes") or []):
+        n += len(CHAIN_HEADS_TUNNEL)
+    if reach:
+        n += 2   # Checking what actually was installed · Verify … is reachable from the internet
+    host, onion = bool(reach and reach.get("reach") != "onion"), not getattr(args, "no_tor", False)
+    n += (1 if host or onion else 0) + (1 if onion else 0)   # Commands for this server · Second way in: Tor (app_sections)
+    return n
+
+
+def call_shown(argv, env=None):
+    """subprocess.call for a look dash starts (it asks nothing) — in an install line its lines pass through here, so that a heading it
+    shows is numbered with dash's own (req 216); to the screen only, as before: what it keeps in the run's log it writes there itself."""
+    if HEADS is None or not isinstance(sys.stdout, _ScreenAndLog):
+        return subprocess.call(argv, env=env)
+    e = dict(os.environ if env is None else env, PYTHONUNBUFFERED="1")
+    if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
+        e.setdefault("SP_COLOR", "1")
+    p = subprocess.Popen(argv, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    for line in p.stdout:
+        sys.stdout.screen_only(number_heading(line))
+    return p.wait()
+
+
 def wants_run_log(args, cat):
     """req 216: an install line, or a step that asks something or sets a company's side up, gets a run log — the short version
     on the screen, all of it in the log. Every other run shows everything, as before."""
@@ -4209,10 +4312,12 @@ def wifi_first(args, scan=None, out=None):
 
 
 def cmd_run(args):
+    global HEADS
     try:
         return _cmd_run(args)
     finally:
         close_run_log()
+        HEADS = None
 
 
 def run_token_check(args):
@@ -4235,11 +4340,14 @@ def run_token_check(args):
 
 
 def _cmd_run(args):
+    global HEADS
     _gate = alignment_gate()   # once up front (req 183); run_entry checks again for its other callers
     if _gate:
         sys.exit(_gate)
     run_token_check(args)   # req 217
     if wants_run_log(args, load_catalog()):   # req 216: the run's log, named first — the screen shows the short version
+        if getattr(args, "to_usb", None):   # (… and a USB install line numbers its headings: "== 1/21 Log output at: ==")
+            HEADS = {"n": 0, "N": heading_plan(args, load_catalog())}
         heading("Log output at:")
         print(open_run_log())
     doing("checking this computer's checkouts against GitHub")   # (req 216: a few silent seconds otherwise)

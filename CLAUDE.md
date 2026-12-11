@@ -67,7 +67,10 @@ So is the installer image's own build (`nix build -L`, req 208: `sp_build_line` 
 and names it first; the tools it starts get it as `SP_RUN_LOG` (`tools/runlog.py`), the chain marks a log-only line `[sp-detail] `
 (`sp_detail`), the stick's installer a detail `~ `, a heading `## `. Without a run log everything shows, as before. A test that runs
 `cmd_run` points `RUN_LOGS` (`SP_RUN_LOGS_DIR`) at a folder of its own. The stick asks for itself to be taken out before it restarts
-(`remove-stick`); no internet for 3 minutes → the wifi menu on the server's screen (state `wifi`).
+(`remove-stick`); no internet for 3 minutes → the wifi menu on the server's screen (state `wifi`). A USB install line numbers its blue headings
+**n/N** (`heading_plan`, `number_heading`; the chain's and the stick's are `CHAIN_HEADS` — a new `say` in the chain or `## ` in the installer
+goes there too, `test_install_args.py` says so); a wait is counted down (`sp_countdown` → `[sp-wait]` lines, drawn by `ProgressBar`). A plain
+`wait` inside `$(…)` spins for ever while the chain has a background job (bash 5.3): wait for your own children by their numbers.
 **dash checks before it asks (req 195):** `checks_first` puts every entry a line will run (the install AND the `--reach` step after
 it) through the checkout checks — behind / dirty / pin, worded in one place, `state_refusals` — before any question. A pin and a
 checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake

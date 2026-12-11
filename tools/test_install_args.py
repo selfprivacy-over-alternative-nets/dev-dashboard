@@ -981,5 +981,65 @@ try:
 finally:
     d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first, d.tailscale_first, d.tailscale_setup = saved
     d._TS_MINTED.clear()   # (nothing this test made may be "withdrawn" at Tailscale when it ends)
+# ==== req 216: a USB install line numbers its blue headings "n/N"; the waits after "Restarting now" and in step 10 are counted down
+print("\n== req 216: the headings numbered n/N, the waits counted down")
+import re as _re, subprocess as _sp, types as _ty
+_cat = d.load_catalog()
+_line = lambda **k: _ty.SimpleNamespace(**{**dict(to_usb="/x", wifi=None, on=None, env=None, reach=None, name=None, backup=None,
+                                                  no_tor=False, ids=None, domain="example.org"), **k})
+check("N of a line over Cloudflare with a wifi and Tor: 21 (the run log, the registrar, the drive, Cloudflare's and the wifi's "
+      "questions, the chain's 12, the route's 2, the commands and Tor at the end)",
+      d.heading_plan(_line(wifi="W", reach="cloudflare", name="buy"), _cat) == 21)
+check("…without the wifi 20; Tailscale 18; the install alone 15, with --no-tor 13",
+      [d.heading_plan(_line(reach="cloudflare", name="buy"), _cat), d.heading_plan(_line(reach="tailscale"), _cat),
+       d.heading_plan(_line(), _cat), d.heading_plan(_line(no_tor=True), _cat)] == [20, 18, 15, 13])
+_e2e = open(os.path.join(d.ROOT, "tools/e2e_install_usb.sh")).read()
+_said = [m.group(1) for m in _re.finditer(r'(?:^\s*|[;{|]\s*|then |else (?:echo; )?)say "([^"]*)"', _e2e, _re.M)]
+_said = [x.replace("${C_OK}✓${C_STEP}", "✓") for x in _said]
+_heads = [h for h in d.CHAIN_HEADS + d.CHAIN_HEADS_TUNNEL if not h.startswith("## ")]
+check("every heading the chain shows (its `say` lines) is one of dash's CHAIN_HEADS, and each of those is said",
+      all(any(x.startswith(h) for h in _heads) for x in _said) and all(any(x.startswith(h) for x in _said) for h in _heads),
+      [x for x in _said if not any(x.startswith(h) for h in _heads)] or [h for h in _heads if not any(x.startswith(h) for x in _said)])
+_inst = os.environ.get("SP_INSTALL_SH") or os.path.join(d.ROOT, "..", "Manager-Ubuntu-SelfPrivacy-Over-Tor", "backend", "installer", "sp-install.sh")
+if os.path.isfile(_inst):
+    _logged = _re.findall(r'log "## ([^"]*)"', open(_inst).read())
+    _want = [h[3:] for h in d.CHAIN_HEADS if h.startswith("## ")]
+    check("…and the stick's (`log \"## …\"` in the installer) are CHAIN_HEADS' '## ' ones",
+          len(_logged) == len(_want) and all(x.startswith(w) for x, w in zip(_logged, _want)), _logged)
+else:
+    print(f"   (the installer is not next to this checkout — SP_INSTALL_SH=<its sp-install.sh> checks the stick's headings too)")
+d.HEADS = {"n": 0, "N": 3}
+_h = [d.head_text("Log output at:"), d.number_heading("\x1b[1;36m== 2. write the stick (ERASED): /dev/sdz ==\x1b[0m\n"),
+      d.number_heading("== 6/6  restarting ==\n"), d.number_heading("   == countdown: 9 s\n"),
+      d.number_heading("\x1b[1;36m== \x1b[1;32m✓\x1b[1;36m done — you may REMOVE the USB from this device. ==\x1b[0m\n")]
+d.HEADS = None
+check("a heading numbered n/N, its colours kept; the step's own number ('2.', '6/6') gives way, the word after it capitalised",
+      _h[:3] == ["1/3 Log output at:", "\x1b[1;36m== 2/3 Write the stick (ERASED): /dev/sdz ==\x1b[0m\n", "== 3/3 Restarting ==\n"], _h)
+check("…a line that is no heading (an installer state) as it is; one more heading than counted: N grows with it (4/4)",
+      _h[3] == "   == countdown: 9 s\n" and "== 4/4 \x1b[1;32m✓" in _h[4], _h[3:])
+check("…outside an install line nothing is numbered", d.head_text("Wifi") == "Wifi" and d.number_heading("== 2. x ==\n") == "== 2. x ==\n")
+_p = d.progress_mark("[sp-wait] 252 300 Waiting for the system to come online (5 min max). {t}\n")
+_b = d.ProgressBar(tty=True, colour=False, cols=200)
+check("a countdown ('[sp-wait] <left> <most> <text>') is drawn in place: the text with the time left where {t} is",
+      _b.text(_p) == "   Waiting for the system to come online (5 min max). 4:12"
+      and _b.text(d.progress_mark("[sp-wait] 61 180 10.a Verify this device runs Tor {t}:")) == "   10.a Verify this device runs Tor 1:01:",
+      _b.text(_p))
+_lib = os.path.join(d.ROOT, "tools/install_lib.sh")
+_r = _sp.run(["timeout", "20", "bash", "-c", f'. "{_lib}"; SP_PROGRESS_ALL=1; sp_countdown 2 "Waiting {{t}}"; '
+              'x=$(f(){ sleep 0.1 & pids=($!); wait "${pids[@]}"; echo swept; }; f); sleep 2.5; sp_countdown_end; echo "$x"; '
+              'SP_PROGRESS_ALL=; sp_countdown 2 quiet; echo "tick=${SP_TICK:-none}"'], capture_output=True, text=True)
+check("the chain's countdown: a '[sp-wait]' line a second under dash, down to 0; none without dash or a terminal",
+      _r.stdout.splitlines() == ["[sp-wait] 2 2 Waiting {t}", "[sp-wait] 1 2 Waiting {t}", "[sp-wait] 0 2 Waiting {t}", "swept", "tick=none"],
+      _r.stdout + _r.stderr)
+check("…the stick says it restarts: the chain stops following it and counts down 5 minutes to the installed server",
+      '[ -z "$greeted" ] || break ;;' in _e2e and 'sp_countdown 300 "Waiting for the system to come online (5 min max). {t}"' in _e2e
+      and "sp_countdown_end\nsp_good \"online after" in _e2e)
+_onion = open(os.path.join(d.ROOT, "tools/onion_lib.sh")).read()
+check("…step 10's two waits counted down on their own lines (10.a, 10.b)",
+      'sp_countdown $(( 30 + ${SP_TOR_BOOT:-150} )) "${sa}Verify this device runs Tor {t}:"' in _onion
+      and 'sp_countdown "${SP_ONION_WAIT:-600}" "${sb}Verify the server runs Tor {t}:"' in _onion)
+check("…a plain `wait` inside $(…) would spin while the countdown runs (bash 5.3): the sweep waits for its own pings by number",
+      "wait 2>/dev/null" not in open(_lib).read())
+
 print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
 sys.exit(1 if bad else 0)

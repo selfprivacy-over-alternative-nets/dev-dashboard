@@ -6,7 +6,7 @@ installed"), its own checks go on from 12 (SP_STEP), and it shows the short vers
 for the log, one where something failed shows it. The step's side (tools/add-cloudflare.sh) is tested in tools/test_ts_reach.sh and
 tools/test_cf_reach.sh, the commands at the end in tools/test_app_at_end.py. Writes only in temporary folders of its own.
   python3 tools/test_short_end.py ./dash"""
-import contextlib, glob, importlib.machinery, importlib.util, io, os, sys, tempfile, shutil, atexit, types
+import contextlib, glob, re, importlib.machinery, importlib.util, io, os, sys, tempfile, shutil, atexit, types
 
 sys.dont_write_bytecode = True   # no __pycache__ next to dash
 path = sys.argv[1] if len(sys.argv) > 1 else "./dash"
@@ -133,7 +133,8 @@ try:
           "then — make it reachable" not in o and "then — make it reachable" in lg and "./dash run reach.cloudflare-buy --on usb-0a --ip 198.51.100.7" in lg, o)
     check("everything passed: 'Done. 2/2 pass' and the View line in the run's log only", "Done." not in o and "View:" not in o
           and "Done. 2/2 pass" in lg and "View:  ./dash serve" in lg, o)
-    check("…then the commands for this server", "== Commands for this server (run from this folder) ==" in o
+    check("…then the commands for this server (req 216: an install line's headings numbered n/N — 20 for this line)",
+          re.search(r"== \d+/20 Commands for this server \(run from this folder\) ==", o) and "== 1/20 Log output at: ==" in o
           and './dash app --domain api.example.org --apex --token "$TOKEN"' in o, o[-600:])
     ROUTE = "fail"
     o, lg = line_run()

@@ -2300,6 +2300,30 @@
      installer), `test_install_lib.sh` (all but *pins dir*, which looks for Manager next to the checkout: a worktree has none there).
    - **NOT verified:** a USB install in VirtualBox (`tools/test_usb_vm.sh`, updated: it takes the stick out at *TAKE THE STICK OUT NOW*) and a
      real computer; the wifi menu during an install; a stick taken out of a real computer.
+   - **Asked 2026-12-12, while the user runs the line itself** (no VM test: *"I just keep running the CLI and telling you what should be
+     better"*): what is checked said BEFORE its results (*== Checking if your registrar settings for X work for Cloudflare ==*); the drive
+     overview laid out as the user wrote it (*USB drive to write — it will be ERASED.* / *(You gave: <path>):* / blank / the drive /
+     the others); a grey line of what dash does during a silent wait (`doing`, never in the log); Cloudflare's question headed *Configuring
+     Cloudflare for the X tunnel*; *== Building the USB stick ==* before the image; step 3 — the first line yellow, in the boot lines only
+     the keys and the words to look for (*boot menu*, *F12*, *F11*, *F9*, *Esc*, *Secure Boot*, *UEFI*).
+     *"Number all the blue == steps/headers with == 1/324, == 2/324 etc."*: a USB install line numbers every blue heading **n/N** — dash's
+     own, the chain's and the stick's (relayed, `number_heading`), the looks' (`call_shown`) and the end's; a step's own number (*2.*, *6/6*,
+     *10.*) gives way to it. N is `heading_plan` — what the line shows when every step passes (21 for Cloudflare + a wifi + Tor); a step that
+     fails or has more to say shows more, and N grows with it. `CHAIN_HEADS` lists the chain's and the stick's, held against both files by
+     `test_install_args.py`.
+     After *>>> Great — the stick is out. Restarting now.* the screen *"hangs on that quite long"*: the chain stops following the stick at
+     once (it waited up to a minute for the dead connection, then up to another), and counts down — *Waiting for the system to come online
+     (5 min max). 4:12* — until the installed server answers (*✓ online after 1m42s*); after 5 minutes it says what to look at and goes on
+     looking (30 minutes in all, as before: a computer that tries another disk first). Step 10's waits the same, the time on the line itself:
+     *10.a Verify this device runs Tor 2:41:*, *10.b Verify the server runs Tor 9:12:* (its *… not yet* lines now for the log). The chain's
+     countdown (`sp_countdown` / `sp_countdown_end`, `tools/install_lib.sh`) is `[sp-wait] <left> <most> <text>` lines that dash draws in
+     place like the bar (`progress_mark`, `ProgressBar`), the line itself on a terminal of the chain's own, nothing in a pipe. Found on the
+     way: in bash 5.3 a plain `wait` inside `$(…)` spins for ever while the script has a background job — the network sweep
+     (`sp_sweep_by_key`) now waits for its own pings by number.
+     Verified (2026-12-12, worktree `cli-cleanup`): `test_install_args.py` (with `SP_INSTALL_SH` = the installer), `test_short_end.py`,
+     `test_cf_check.py`, `test_cf_api.py`, `test_ts_check.py`, `test_app_at_end.py`, `test_backup.py`, `test_verify_lan.py`,
+     `test_linux_build_dir.py`, `test_onion_reach.sh`, `test_cf_reach.sh`, `test_ts_reach.sh`, `test_install_lib.sh` (all but *pins dir*);
+     `test_ts_api.py`'s 3 failures are the same on main before this. NOT verified: a real install line with these changes.
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
    `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.

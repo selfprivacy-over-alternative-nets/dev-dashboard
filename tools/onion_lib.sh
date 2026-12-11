@@ -39,6 +39,8 @@ declare -F sp_detail >/dev/null || sp_detail(){ if [ -n "${SP_RUN_LOG:-}" ]; the
 sp_onion_ok(){ printf '      %s✓%s %s\n' "${C_OK-${G-}}" "${C_0-${X-}}" "$*"; }      # req 217: a check of the second way in that passed
 sp_onion_warn(){ printf '      %s%s%s\n' "${C_WARN-${Y-}}" "$*" "${C_0-${X-}}"; }     # … and one that could not be made from here (orange)
 
+declare -F sp_countdown >/dev/null || { sp_countdown(){ :; }; sp_countdown_end(){ :; }; }   # (tools/install_lib.sh's: the time left, on the line)
+
 sp_onion_short(){ local o=${1%.onion}; printf '%s…%s.onion' "${o:0:8}" "${o: -6}"; }
 
 sp_tor_port_open(){ (exec 3<>"/dev/tcp/${SP_TOR_SOCKS%:*}/${SP_TOR_SOCKS##*:}") 2>/dev/null; }
@@ -57,8 +59,7 @@ sp_tor_here(){
     command -v tor >/dev/null 2>&1 || return 1
     mkdir -p "$d" && chmod 700 "$d"
     setsid tor --SocksPort "${SP_TOR_SOCKS##*:}" --DataDirectory "$d" --Log "notice file $d/tor.log" </dev/null >/dev/null 2>&1 &
-    echo "      started Tor on this computer for you (no sudo; it keeps running for the app)"
-    sp_detail "      (as you; its files in ~/.cache/dash-tor)"
+    SP_TOR_STARTED=1   # (said by the caller, under its line — its countdown is on that line meanwhile)
     for _ in $(seq 1 15); do sleep 2; sp_tor_port_open && break; done
     sp_tor_port_open || return 2
   fi
@@ -75,7 +76,7 @@ sp_onion_wait(){   # <address> <seconds>
   while :; do
     [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --socks5-hostname "$SP_TOR_SOCKS" -k "https://$o/api/version" 2>/dev/null)" = 200 ] && return 0
     [ $(( SECONDS - t0 )) -lt "$secs" ] || return 1
-    n=$(( n + 1 )); [ $(( n % 6 )) != 0 ] || echo "      … not yet ($(( SECONDS - t0 )) s): a new onion address takes a few minutes to appear in the Tor network"
+    n=$(( n + 1 )); [ $(( n % 6 )) != 0 ] || sp_detail "      … not yet ($(( SECONDS - t0 )) s): a new onion address takes a few minutes to appear in the Tor network"
     sleep 5
   done
 }
@@ -114,17 +115,25 @@ sp_onion_way(){
   fi
   sp_detail "   the server's onion address: $(sp_onion_short "$o") (made on the server: the same after every restart; a new install makes a new one)"
   sp_detail "   on the server: Tor runs, and the onion's web server answers for that address"
-  echo "   ${sa}Verify this device runs Tor:"
+  # req 216: each wait counted down on its own line ("10.a Verify this device runs Tor 2:41:"), which stays as it is said here after it
+  SP_TOR_STARTED=""
+  sp_countdown $(( 30 + ${SP_TOR_BOOT:-150} )) "${sa}Verify this device runs Tor {t}:"
   sp_tor_here; rc=$?
+  sp_countdown_end
+  echo "   ${sa}Verify this device runs Tor:"
+  [ -z "$SP_TOR_STARTED" ] || { echo "      started Tor on this computer for you (no sudo; it keeps running for the app)"; sp_detail "      (as you; its files in ~/.cache/dash-tor)"; }
   case "$rc" in
     0) sp_onion_ok "Pass" ;;
     1) sp_onion_warn "NOT checked from this computer: it has no Tor (sudo apt install tor — the app needs it here too, to use this way in)" ;;
     *) sp_onion_warn "NOT checked from this computer: its Tor does not get into the Tor network (does this network keep Tor out?)" ;;
   esac
-  echo "   ${sb}Verify the server runs Tor:"
   if [ "$rc" = 0 ]; then
     sp_detail "      through Tor from this computer (a new address takes a few minutes to be published) …"
-    if ! sp_onion_wait "$o" "${SP_ONION_WAIT:-600}"; then
+    sp_countdown "${SP_ONION_WAIT:-600}" "${sb}Verify the server runs Tor {t}:"
+    sp_onion_wait "$o" "${SP_ONION_WAIT:-600}" && rc=0 || rc=$?
+    sp_countdown_end
+    echo "   ${sb}Verify the server runs Tor:"
+    if [ "$rc" != 0 ]; then
       echo "      the onion did not answer through Tor within $(( ${SP_ONION_WAIT:-600} / 60 )) min — the server's Tor: ssh -i $k root@$IP journalctl -u tor -n 30"
       rc=1
     else
@@ -138,6 +147,7 @@ sp_onion_way(){
       else printf '%s\n' "$out"; rc=1; fi
     fi
   else
+    echo "   ${sb}Verify the server runs Tor:"
     printf '      %s✓%s Pass: %s reachable %s(according to the server'"'"'s own output)%s\n' "${C_OK-${G-}}" "${C_0-${X-}}" "$(sp_onion_short "$o")" "${C_WARN-${Y-}}" "${C_0-${X-}}"
     rc=3
   fi

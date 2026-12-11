@@ -189,7 +189,7 @@ if [ -n "${SP_IMAGE_NEEDS:-}" ]; then
   fi
   sp_detail "   the image carries what ${SP_IMAGE_NEEDS_FOR:-the route after the install} needs: ${SP_IMAGE_NEEDS//,/, }"
 fi
-SPD=$(mktemp -d "${TMPDIR:-/tmp}/sp-stick.XXXXXX"); trap 'rm -rf "$SPD"' EXIT   # what goes into /sp on the stick — no secret among it
+SPD=$(mktemp -d "${TMPDIR:-/tmp}/sp-stick.XXXXXX"); trap 'sp_countdown_end; rm -rf "$SPD"' EXIT   # what goes into /sp on the stick — no secret among it
 printf '%s\n' "$DOMAIN" > "$SPD/domain"
 printf '%s\n' "$TARGET_DISK" > "$SPD/disk"          # only | ask | a serial number: the stick decides by itself, nobody has to answer it
 printf '%s\n' "$TOR" > "$SPD/tor"                    # on | off (req 214): userdata.json's "tor"
@@ -334,11 +334,13 @@ while [ -z "$end" ]; do
            "== remove-stick:"*) out_now=1 ;; ">>> Great"*) greeted=1 ;;
            *"the stick is marked as used"*) wiped=yes ;; *"the stick could not be written"*) wiped=no ;;
          esac
-         sp_stick_line "$l"; line=$((line + 1)) ;;
-    esac
+         sp_stick_line "$l"; line=$((line + 1))
+         [ -z "$greeted" ] || break ;;   # (the stick is out and the computer restarts: nothing more comes — not waiting a minute for
+    esac                                 #  the dead connection to time out)
   done < <(ssh -n $SSHO -o BatchMode=yes "root@$IP" "sp-install follow $line" 2>/dev/null || true)   # (as long as the install takes)
   sp_progress_end
   [ -z "$end" ] || break
+  [ -z "$greeted" ] || break
   # the connection dropped: a hiccup, the server restarting — or the INSTALLED server already answers at this address
   rc=0; box 'test -d /iso/sp' 2>/dev/null || rc=$?
   case "$rc" in 0) lost=0 ;; 1) break ;; *) lost=$((lost + 1)) ;; esac
@@ -357,7 +359,10 @@ case "$end" in
 esac
 
 quiet "6. the installed server, on your network"
-t0=$(date +%s); told=""
+t0=$(date +%s); told=""; late=""
+# req 216: the wait for the restarted server, counted down on the screen; 5 minutes is plenty for a restart — after them the run says
+# what to look at, and goes on looking (30 minutes in all: a computer that tries another disk first)
+sp_countdown 300 "Waiting for the system to come online (5 min max). {t}"
 while :; do
   if hit=$(sp_sweep_by_key "$KEY" installed "$IP"); then IP=${hit%% *}; [ "${hit##* }" = "?" ] || MAC=${hit##* }; break; fi
   if [ -z "$told" ] && live=$(sp_sweep_by_key "$KEY" live "$IP"); then
@@ -365,15 +370,22 @@ while :; do
     case "$(timeout 30 ssh -n $SSHO -o BatchMode=yes "root@$lip" 'sp-install status' 2>/dev/null | sed -n 's/^state=//p')" in
       pull-stick) told=1; act ">>> The server started from the stick again (its setup prefers the stick). PULL THE STICK OUT of the server —"
                   act "    it then restarts by itself, from its own disk." ;;
-      countdown|choose|installing) echo "the server started from the stick again and the stick does not find its install — nothing more is done."; exit 1 ;;
+      countdown|choose|installing) sp_countdown_end; echo "the server started from the stick again and the stick does not find its install — nothing more is done."; exit 1 ;;
     esac
   fi
-  [ $(( $(date +%s) - t0 )) -lt 1800 ] || {
+  if [ -z "$late" ] && [ $(( $(date +%s) - t0 )) -ge 300 ]; then
+    late=1; sp_countdown_end
+    act "   >>> Not online after 5 minutes. Is the server on, and on this network? (Its screen shows a login prompt once it has started.)"
+    sp_countdown 1500 "Still looking for it (25 min more at most). {t}"
+  fi
+  [ $(( $(date +%s) - t0 )) -lt 1800 ] || { sp_countdown_end
     echo "the installed server did not show up within 30 min — is it on, and on this network? (its SSH accepts only $KEY)"
     echo "A computer with several disks may try another disk first: put the disk SelfPrivacy is on${DISK:+ ($DISK)} first in its setup's start order."
     exit 1; }
   sleep 5
 done
+sp_countdown_end
+sp_good "online after $(sp_dur $(( $(date +%s) - t0 )))"
 sp_detail "   your server is up at root@$IP (MAC ${MAC:-?})"
 case "$wiped" in
   yes) sp_detail "   (the stick can come out of the server: it holds no credential any more and never installs again)" ;;
