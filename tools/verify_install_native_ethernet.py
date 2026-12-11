@@ -27,6 +27,9 @@ Usage:
 Exit 0 iff every REQUIRED check passes.
 """
 import argparse, ipaddress, json, os, re, shutil, socket, ssl, subprocess, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runlog   # req 217: run by the install line (dash's run log, SP_RUN_LOG): the parts the screen does not need go into the log only
 
 G="\033[32m"; R="\033[31m"; Y="\033[33m"; Z="\033[0m"
 # colour only where it can show (req 194): a terminal, or dash says so (SP_COLOR=1); never with SP_COLOR=0 or NO_COLOR, never in a file
@@ -167,23 +170,25 @@ def cert_names(ip, sni, port=443):
     return re.findall(r"DNS:([^,\s]+)",ext)
 
 def check_https_lan(domain, ip, token, api_sub, port=443):
+    # req 217: the install line's step 8 shows these checks as "Verify …" under its own heading; the first one has no heading of its
+    # own on the screen there (the run's log keeps it)
     fqdn=f"{api_sub}.{domain}" if domain else ""
-    sec("1. required data present")
+    runlog.detail("\n=== 1. required data present ===")
     if not domain: bad("missing --domain"); return
     if not ip: bad("missing --lan-ip"); return
-    ok(f"domain={domain} lan-ip={ip}" + (f" token=<{len(token)} chars>" if token else " (no token given)"))
-    sec(f"2. the server's certificate is for {domain} (the domain went into the install)")
+    ok(f"domain={domain} lan-ip={ip}" + (f" SelfPrivacy API token=<{len(token)} chars>" if token else " (no SelfPrivacy API token given)"))
+    sec(f"2. Verify the server's certificate for {domain}")
     names=cert_names(ip,fqdn,port)
     if names is None: warn("openssl not installed; certificate names not checked")
     elif not names: bad(f"no certificate from {ip}:{port} — is the web server up?")
-    elif any(n==fqdn or n=="*."+domain for n in names): ok(f"certificate names {', '.join(names)} cover {fqdn}")
+    elif any(n==fqdn or n=="*."+domain for n in names): ok(f"(certificate names {', '.join(names)} cover {fqdn})")
     else: bad(f"the server was built for another name: its certificate is for {', '.join(names)}, not {domain} — the domain did not reach the install")
-    sec(f"3. the API answers for {fqdn} at {ip} (on your home network)")
+    sec(f"3. Verify the SelfPrivacy API answers for {fqdn} at {ip}")
     rs,base=f"{fqdn}:{port}:{ip}",f"https://{fqdn}"+("" if port==443 else f":{port}")
     code,body=curl(f"{base}/api/version",insecure=True,resolve=rs)
     if code=="200" and '"version"' in body: ok(f"https://{fqdn}/api/version at {ip} -> {body.strip()}")
     else: bad(f"https://{fqdn}/api/version at {ip}: HTTP '{code}' {body[:120]}")
-    sec("4. API token accepted")
+    sec("4. Verify the API token is accepted")
     if token:
         no=graphql(base,"{api{devices{creationDate}}}",insecure=True,resolve=rs)
         yes=graphql(base,"{api{devices{creationDate}}}",token=token,insecure=True,resolve=rs)
@@ -228,13 +233,15 @@ def main():
     ap.add_argument("--onion"); ap.add_argument("--api-sub",default="api")
     a=ap.parse_args()
     a.token=a.token or os.environ.get("SP_API_TOKEN") or None   # (the chain gives it in the environment: not on a command line)
-    print(f"# transport = {a.transport}")
+    runlog.detail(f"# transport = {a.transport}")   # (req 217: the run's log only, when the install line runs it)
     if a.transport=="https": check_https(a.domain,a.token,a.ssh_key,a.api_sub)
     elif a.transport=="https-lan": check_https_lan(a.domain,a.lan_ip,a.token,a.api_sub,a.lan_port)
     else: check_onion(a.onion,a.token)
-    sec("summary")
     label=f"install.native-ethernet [{a.transport}]"
-    if fails==0: print(f"{G}{label}: VERIFIED{Z} ({warns} warning(s))"); return 0
+    if fails==0:   # (req 217: all passed — the PASS lines said it; the summary for the run's log only)
+        runlog.detail("\n=== summary ===")
+        runlog.detail(f"{G}{label}: VERIFIED{Z} ({warns} warning(s))"); return 0
+    sec("summary")
     print(f"{R}{label}: {fails} check(s) FAILED{Z} ({warns} warning(s))"); return 1
 
 if __name__=="__main__": sys.exit(main())

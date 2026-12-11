@@ -113,13 +113,14 @@ lib(){   # [SP_APP_AT_END value]: sp_onion_way as the install line's last step c
   ( export PATH="$LPATH" KEY="$T/key" IP=192.0.2.10 SP_TOR_SOCKS="127.0.0.1:$PORT" SP_TOR_DATA="$T/tor-data" SP_TOR_BOOT=6 SP_ONION_LOOK=2 \
       SP_ONION_WAIT="${WAIT:-60}" SP_APP_AT_END="${1-1}"
     box(){ timeout 30 ssh -n "root@$IP" "$@"; }
-    . "$HERE/onion_lib.sh"; sp_onion_way; echo "rc=$?" ) 2>&1
+    . "$HERE/onion_lib.sh"; sp_onion_way ${STEP:-}; echo "rc=$?" ) 2>&1
 }
 
 echo "== 1. the server answers over Tor: looked at there, then through Tor from here"
 server new; here running works 2
 o=$(lib)
-check "it passes (exit 0) and says so" "$(has "$o" "rc=0" && has "$o" "✓ the second way in works"; echo $?)" "$o"
+check "it passes (exit 0) and says so" "$(has "$o" "rc=0" && has "$o" "✓ $(printf 'Pass: %s' "$SHORT") reachable over Tor from this computer"; echo $?)" "$o"
+check "req 217: two checks — this device's Tor first (Pass), then the server's" "$(a=$(grep -n 'Verify this device runs Tor:' <<< "$o" | cut -d: -f1); b=$(grep -n 'Verify the server runs Tor:' <<< "$o" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && sed -n "$((a+1))p" <<< "$o" | grep -q '✓ Pass$'; echo $?)" "$o"
 check "…the address looked at on the server first: Tor runs, the onion's web server answers for it" "$(has "$o" "on the server: Tor runs, and the onion's web server answers"; echo $?)"
 check "…waited for the new address to be published (it answered at the 3rd try)" "$(test "$(cat "$C/onion-tries")" -ge 3; echo $?)"
 check "…the API's token taken over Tor, and a request without it refused" "$(has "$o" "token accepted over Tor" && has "$o" "unauthenticated request rejected over Tor" && ! has "$o" "FAIL"; echo $?)" "$o"
@@ -149,7 +150,7 @@ echo "== 3b. req 214: Tor as a setting"
 server tor-off; here running works 0
 o=$(lib); check "Tor off on the server (--no-tor, or the app): said so, with where to switch it on — exit 4, nothing looked for" "$(has "$o" "rc=4" && has "$o" "Tor is off on this server" && has "$o" "Server ▸ Settings ▸ Onion service (Tor)" && ! has "$o" "[dash-app]" && ! grep -q hostname "$SRV/ssh-argv"; echo $?)" "$o"
 server req209; here running works 0
-o=$(lib); check "a server installed before req 214 (its onion in /var/lib/tor/hidden_service): still found, and it answers (exit 0)" "$(has "$o" "rc=0" && has "$o" "✓ the second way in works" && has "$o" "[dash-app] onion=$ONION"; echo $?)" "$o"
+o=$(lib); check "a server installed before req 214 (its onion in /var/lib/tor/hidden_service): still found, and it answers (exit 0)" "$(has "$o" "rc=0" && has "$o" "reachable over Tor from this computer" && has "$o" "[dash-app] onion=$ONION"; echo $?)" "$o"
 server req209; rm -f "$SRV/tor-active"; here running works 0
 o=$(lib); check "…its Tor down: the unit it had then, to look at (selfprivacy-onion-cert)" "$(has "$o" "rc=1" && has "$o" "systemctl status tor nginx selfprivacy-onion-cert"; echo $?)" "$o"
 
@@ -166,6 +167,9 @@ server new; here none works 0
 o=$(lib); check "no Tor on this computer: NOT checked from here (exit 3) — how to get it; the address still named" "$(has "$o" "rc=3" && has "$o" "NOT checked from this computer: it has no Tor" && has "$o" "sudo apt install tor" && has "$o" "[dash-app] onion=$ONION"; echo $?)" "$o"
 server new; here running blocked 0
 o=$(lib); check "a Tor here that does not get into the Tor network: NOT checked from here (exit 3)" "$(has "$o" "rc=3" && has "$o" "does not get into the Tor network" && has "$o" "[dash-app] onion=$ONION"; echo $?)" "$o"
+check "…req 217: the server's own answer, said as such: Pass, according to the server's own output" "$(has "$o" "✓ $(printf 'Pass: %s' "$SHORT") reachable (according to the server's own output)"; echo $?)" "$o"
+o=$(STEP=10 lib); check "…the install line's step 10: its two checks are 10.a and 10.b" "$(has "$o" "   10.a Verify this device runs Tor:" && has "$o" "   10.b Verify the server runs Tor:"; echo $?)" "$o"
+o=$(SP_RUN_LOG=x lib); check "…under dash (a run log): the address's note for the log only ([sp-detail] lines), the checks on the screen" "$(has "$o" "[sp-detail]    the server's onion address: $SHORT" && has "$o" "Verify the server runs Tor:" && ! grep -q '^   the server.s onion address' <<< "$o"; echo $?)" "$o"
 server new; here start works 0
 o=$(lib); check "no Tor running here: one is started for you (its port, its own folder), and the onion checked through it" "$(has "$o" "rc=0" && has "$o" "started Tor on this computer for you" && grep -qF -- "--SocksPort $PORT --DataDirectory $T/tor-data" "$C/tor-argv"; echo $?)" "$o $(cat "$C/tor-argv" 2>/dev/null)"
 check "…its folder only you can read" "$(test "$(stat -c %a "$T/tor-data")" = 700; echo $?)"
@@ -185,12 +189,12 @@ o=$(route); check "req 214: Tor off on the server: NOT done (exit 1) — no way 
 
 echo "== 7. the install line's last step"
 s=$(cat "$HERE/e2e_install_usb.sh")
-check "the chain reads the library and ends with the second way in, after the tunnel's step" "$(has "$s" '. "$HERE/onion_lib.sh"' && has "$s" 'say "10. the second way in: Tor' && test "$(grep -n 'say "10. the second way in' <<< "$s" | head -1 | cut -d: -f1)" -gt "$(grep -n 'say "9. the Cloudflare tunnel' <<< "$s" | cut -d: -f1)"; echo $?)"
-check "…its answer is read under set -e: 'not checked from here' (3) or a failure (1) reaches the case below, not the chain's end" "$(has "$s" 'orc=0; sp_onion_way || orc=$?' && ! grep -qE '^sp_onion_way; orc=' <<< "$s"; echo $?)"
+check "the chain reads the library and ends with the second way in, after the tunnel's step" "$(has "$s" '. "$HERE/onion_lib.sh"' && has "$s" 'say "10. Verify second way in: Tor' && test "$(grep -n 'say "10. Verify second way in' <<< "$s" | head -1 | cut -d: -f1)" -gt "$(grep -n 'say "9. Verify Cloudflare tunnel' <<< "$s" | cut -d: -f1)"; echo $?)"
+check "…its answer is read under set -e: 'not checked from here' (3) or a failure (1) reaches the case below, not the chain's end" "$(has "$s" 'orc=0; sp_onion_way 10 || orc=$?' && ! grep -qE '^sp_onion_way( 10)?; orc=' <<< "$s"; echo $?)"
 check "req 214: the stick carries the Tor setting (/sp/tor: on, or off with --no-tor)" "$(has "$s" 'printf '"'"'%s\n'"'"' "$TOR" > "$SPD/tor"' && has "$s" '"tor=$SPD/tor"'; echo $?)"
-check "…with --no-tor the last step looks that no Tor runs on the server, and the tunnel's failure still fails the run" "$(sed -n '/if \[ "\$TOR" = off \]; then/,/^fi/p' <<< "$s" | grep -q 'say "10. the second way in: Tor — off (--no-tor)"' && sed -n '/if \[ "\$TOR" = off \]; then/,/^fi/p' <<< "$s" | grep -qF '[ -z "${tunnel_bad:-}" ] || exit 1'; echo $?)"
+check "…with --no-tor the last step looks that no Tor runs on the server, and the tunnel's failure still fails the run" "$(sed -n '/if \[ "\$TOR" = off \]; then/,/^fi/p' <<< "$s" | grep -q 'say "10. Verify second way in: Tor — off (--no-tor)"' && sed -n '/if \[ "\$TOR" = off \]; then/,/^fi/p' <<< "$s" | grep -qF '[ -z "${tunnel_bad:-}" ] || exit 1'; echo $?)"
 check "…an image without the Tor setting is refused before anything is written (our fork of selfprivacy-nixos-config, the installer's tor_setting)" "$(has "$s" 'selfprivacy-over-alternative-nets/selfprivacy-nixos-config' && has "$s" "grep -q 'tor_setting'"; echo $?)"
-check "…a tunnel that did not connect still gets the Tor step before the run fails" "$(has "$s" 'tunnel_bad=1' && ! sed -n '/say "9. the Cloudflare tunnel/,/say "10. the second way in/p' <<< "$s" | grep -q '^ *exit 1'; echo $?)"
+check "…a tunnel that did not connect still gets the Tor step before the run fails" "$(has "$s" 'tunnel_bad=1' && test -n "$(sed -n '/say "9. Verify Cloudflare tunnel/,/say "10. Verify second way in/p' <<< "$s")" && ! sed -n '/say "9. Verify Cloudflare tunnel/,/say "10. Verify second way in/p' <<< "$s" | grep -q '^ *exit 1'; echo $?)"
 check "…only the second way in failing: exit 5 (dash still runs the route after it)" "$(has "$s" '*) exit 5 ;;'; echo $?)"
 
 echo; if [ "$FAILS" = 0 ]; then echo "all good"; else echo "$FAILS problem(s)"; exit 1; fi

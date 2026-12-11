@@ -99,6 +99,10 @@ check "something to put right: looked at again (a server that has just connected
 looks "1 1 0"; rep=$(cf_settings selfprivacy-cloudflared 2>&1); rc=$?
 [ "$rc" = 0 ] && [ "$(cat "$LOOK/n")" = 3 ] && grep -q '^report of look 3$' <<< "$rep" && ! grep -q 'report of look 1' <<< "$rep"
 check "… and when it comes right in that minute: right" $? "$rep"
+looks "0"; rep=$(SP_RUN_LOG=x cf_settings selfprivacy-cloudflared 2>&1); rc=$?
+[ "$rc" = 0 ] && [ -z "$rep" ]; check "req 217: in an install line (a run log) everything right → nothing on the screen (the look wrote the run's log itself)" $? "$rep"
+looks "2"; rep=$(SP_RUN_LOG=x cf_settings selfprivacy-cloudflared 2>&1); rc=$?
+[ "$rc" = 2 ] && [ "$rep" = "report of look 1" ]; check "… not right yet (or to wait for): its report shown" $? "rc=$rc $rep"
 looks "2"; cf_settings selfprivacy-cloudflared >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] && [ "$(cat "$LOOK/n")" = 1 ]
 check "set right, the world's resolvers not yet: said at once, no second look" $? "rc=$rc"
 looks "3"; cf_settings selfprivacy-cloudflared >/dev/null 2>&1; rc=$?; [ "$rc" = 3 ] && [ "$(cat "$LOOK/n")" = 1 ]

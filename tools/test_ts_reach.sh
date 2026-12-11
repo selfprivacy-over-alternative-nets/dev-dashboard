@@ -146,11 +146,23 @@ P=$(grep -n -- "./dash apk --domain $H --apex --token \"\$(ssh -i $T/no-such-key
 ! grep -q 'not-a-real-token' <<< "$OUT"; check "… and never the token itself" $?
 ! grep -q '^\[dash-app\]' <<< "$OUT"; check "… and no line meant for dash" $?
 APP_END=1; server; step "$KEY_GOOD"; APP_END=
-[ "$RC" = 0 ] && grep -qx "\[dash-app\] host=$H apex=1 ip=192.0.2.10 key=$T/no-such-key" <<< "$OUT"
+[ "$RC" = 0 ] && grep -qx "\[dash-app\] host=$H apex=1 ip=192.0.2.10 key=$T/no-such-key setup=usb-0d l3=report reach=tailscale net=https" <<< "$OUT"
 check "run by dash: one line for dash with the address, the server's IP and the key — dash says the commands at the very end" $? "$(grep 'dash-app' <<< "$OUT")"
-! grep -q -- './dash app --domain\|./dash apk --domain' <<< "$OUT" && grep -q 'the ./dash app command at the end of this run' <<< "$OUT"
-check "… and the step itself prints neither command, but says where they are" $?
-grep -q 'Integration test' <<< "$OUT"; check "… the integration test's line stays with the step" $?
+! grep -q -- './dash app --domain\|./dash apk --domain' <<< "$OUT"
+check "… and the step itself prints neither command" $?
+! grep -q 'Integration test' <<< "$OUT"; check "… nor the integration test's (req 217: in the line for dash — l3=report and the matrix row's flags — dash says it at the end)" $?
+
+echo "== 5. req 217: in an install line (dash's run log, SP_RUN_LOG; its step number, SP_STEP) — the short version"
+APP_END=1; server; SP_RUN_LOG=x SP_STEP=12 step "$KEY_GOOD"; APP_END=
+SCREEN=$(grep -v '^\[sp-detail\]' <<< "$OUT" | sed 's/\x1b\[[0-9;]*m//g')   # (without its colours)
+[ "$RC" = 0 ] && grep -qx "== 12. Verify $H is reachable from the internet (max 1 s) ==" <<< "$SCREEN" && grep -q "✓ check #1 (.*): https://$H is live" <<< "$SCREEN"
+check "the wait for the public address: a step of its own, numbered on from the install's, one line a look" $? "$SCREEN"
+! grep -q 'public reachability\|0/4\|box ok\|4/4' <<< "$SCREEN" && grep -qx '\[sp-detail\] == 4/4  done (tailscale) ==' <<< "$OUT" && grep -q '^\[sp-detail\] .*box ok' <<< "$OUT"
+check "… what only repeats the install's steps (the headings without news, 'box ok', '4/4 done') in the run's log only" $? "$SCREEN"
+grep -q -- '-o LogLevel=ERROR' "$SRV/ssh-argv"; check "ssh asked to keep its 'Warning: Permanently added …' for itself" $?
+SP_STEP= step "$KEY_GOOD"; OUT=$(sed 's/\x1b\[[0-9;]*m//g' <<< "$OUT")
+grep -qx "== Verify $H is reachable from the internet (max 1 s) ==" <<< "$OUT" && grep -q '0/4  checking the box' <<< "$OUT" && grep -q 'box ok' <<< "$OUT"
+check "… on its own: everything shown, the heading without a number" $? "$(head -20 <<< "$OUT")"
 
 echo
 if [ "$FAILS" = 0 ]; then echo "all good"; else echo "PROBLEMS: $FAILS"; fi

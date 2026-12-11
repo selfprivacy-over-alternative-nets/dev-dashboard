@@ -46,12 +46,25 @@ check("…and as a shell word it runs ssh on the server for /etc/selfprivacy/sec
 print("== 2. the app's commands: this computer, then the phone")
 L = [plain(x) for x in d.app_lines(d.app_marks(MARK))]
 tok = d.token_read_cmd(KEY, "192.0.2.10")
-ia = next((i for i, x in enumerate(L) if x.strip() == f"./dash app --domain {HOST} --apex --token {tok}"), None)
-ip_ = next((i for i, x in enumerate(L) if x.strip() == f"./dash apk --domain {HOST} --apex --token {tok}"), None)
-check("the command that opens the app on this computer, whole", ia is not None, "\n".join(L))
+it = next((i for i, x in enumerate(L) if x.strip() == f"TOKEN={tok}"), None)
+ia = next((i for i, x in enumerate(L) if x.strip() == f'./dash app --domain {HOST} --apex --token "$TOKEN"'), None)
+ip_ = next((i for i, x in enumerate(L) if x.strip() == f'./dash apk --domain {HOST} --apex --token "$TOKEN"'), None)
+check("req 217: the server's token read over SSH ONCE, into TOKEN — first", it is not None and sum(tok in x for x in L) == 1, "\n".join(L))
+check("the command that builds and opens the app on this computer, whole, with \"$TOKEN\"", ia is not None and ia > it, "\n".join(L))
 check("…followed by the one that builds the .apk for a phone, whole", ip_ is not None and ia is not None and ip_ > ia)
-check("…said to run from this folder, on the server's network, and the .apk for your own phone only",
-      "run these from this folder" in " ".join(L) and "on the network the server is on" in " ".join(L) and "your own phone only" in " ".join(L))
+check("…said to run from this folder, the token to keep in KeePass, and the .apk for your OWN phone only",
+      "(run from this folder)" in " ".join(L) and "store it in KeePass" in " ".join(L) and "OWN phone only" in " ".join(L))
+check("no integration test without the step's flags for it", not any("L3.connect" in x for x in L))
+L = [plain(x) for x in d.app_lines(dict(d.app_marks(MARK), setup="usb-0d", l3="run", reach="cloudflare", name="buy", net="https"))]
+check("req 217: the integration test at the end, with \"$TOKEN\" (the step names its flags: setup= l3= reach= name= net=)",
+      f'./dash run L3.connect.desktop --on usb-0d --reach cloudflare --name buy --net https --ip 192.0.2.10 --key {KEY} --token "$TOKEN"'
+      in [x.strip() for x in L], "\n".join(L))
+L = [plain(x) for x in d.app_lines(dict(d.app_marks(MARK), setup="usb-0d", l3="report", reach="tailscale", net="https"))]
+check("…a route without an automated one: the line that logs it by hand",
+      any(x.strip().startswith("./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0d --reach tailscale --net https")
+          for x in L), "\n".join(L))
+check("the step's longer line is read whole", d.app_marks(MARK + " setup=usb-0d l3=run reach=cloudflare name=buy net=https")
+      == dict(d.app_marks(MARK), setup="usb-0d", l3="run", reach="cloudflare", name="buy", net="https"))
 check("apex=0 → --no-apex in both", sum("--no-apex" in x for x in d.app_lines(dict(d.app_marks(MARK), apex="0"))) == 2)
 check("a line without the address, the IP or the key gives no commands", all(d.app_lines({k: v for k, v in d.app_marks(MARK).items() if k != drop}) == []
                                                                                 for drop in ("host", "ip", "key")))
@@ -186,13 +199,14 @@ def fake_run(argv, cwd=None, env=None, **kw):
     return types.SimpleNamespace(returncode=seen.get("rc", 0))
 
 
-def apk(apex=True, token=TOKEN, rc=0, make_apk=True, domain=HOST):
+def apk(apex=True, token=TOKEN, rc=0, make_apk=True, domain=HOST, takes=None):
     seen.clear()
     seen.update(rc=rc, make_apk=make_apk)
     if os.path.exists(d.apk_path(app)):
         os.remove(d.apk_path(app))
-    keep = (d._flutter_app_dir, d.subprocess.run)
+    keep = (d._flutter_app_dir, d.subprocess.run, d.api_token_accepted)
     d._flutter_app_dir, d.subprocess.run = (lambda: app), fake_run
+    d.api_token_accepted = lambda dom, t, onion=False: seen.update(asked=(dom, t, onion)) or takes   # (req 217: the server, stood in for)
     o, code = io.StringIO(), 0
     try:
         with contextlib.redirect_stdout(o):
@@ -201,7 +215,7 @@ def apk(apex=True, token=TOKEN, rc=0, make_apk=True, domain=HOST):
             except SystemExit as e:
                 code = e.code
     finally:
-        d._flutter_app_dir, d.subprocess.run = keep
+        d._flutter_app_dir, d.subprocess.run, d.api_token_accepted = keep
     return plain(o.getvalue()), code
 
 
@@ -217,7 +231,18 @@ check("…that is gone afterwards, with the build's own temporary folder", seen.
 check("the token is on no command line and not printed", all(TOKEN not in a for a in seen.get("argv", [])) and TOKEN not in o)
 check("it says where the .apk is and how to put it on the phone (adb install, or copy and open)",
       code == 0 and d.apk_path(app) in o and f"adb install -r {d.apk_path(app)}" in o and "copy the file to the phone" in o, o[-500:])
-check("…that it installs next to a SelfPrivacy app from a store, and that it carries the token", "next to a SelfPrivacy app from a store" in o and "your own phone only" in o)
+check("…that it installs next to a SelfPrivacy app from a store, and that it carries the token", "next to a SelfPrivacy app from a store" in o and "OWN phone only" in o)
+check("req 217: the .apk's place on a line of its own, under 'has been built at'", "✓ the .apk has been built at:" in o
+      and any(x.strip().startswith(d.apk_path(app)) for x in o.splitlines()), o[-500:])
+check("req 217: the token looked at with the server the app talks to first — not taken there: not said, the build goes on",
+      seen.get("asked") == (HOST, TOKEN, False) and "could not be asked" in o and TOKEN not in o, f"{seen.get('asked')} {o[:300]}")
+o, code = apk(takes=True)
+check("…taken: ✓ token valid", code in (0, None) and "✓ token valid" in o, o[:300])
+o, code = apk(takes=False)
+check("…NOT taken (another server's token, an old one): refused before anything is built",
+      "does not take this --token" in str(code) and not seen.get("argv"), str(code))
+o, code = apk(apex=False)
+check("…--no-apex: asked at api.<domain>", seen.get("asked", ("",))[0] == "api." + HOST, seen.get("asked"))
 o, code = apk(apex=False)
 check("--no-apex: no HTTPS_APEX in the values", seen.get("defines") == {"HTTPS_DOMAIN": HOST, "API_TOKEN": TOKEN}, seen.get("defines"))
 o, code = apk(rc=1, make_apk=False)
@@ -236,17 +261,17 @@ OMARK = f"[dash-app] onion={ONION} ip=192.0.2.10 key={KEY}"
 check("read: the onion, the server's IP and the key", d.app_marks(OMARK) == {"onion": ONION, "ip": "192.0.2.10", "key": KEY})
 L = [plain(x) for x in d.app_lines(d.app_marks(OMARK))]
 check("a server with the onion only (--reach onion): its app and .apk commands, without --apex",
-      f"./dash app --domain {ONION} --token {tok}" in [x.strip() for x in L] and f"./dash apk --domain {ONION} --token {tok}" in [x.strip() for x in L]
+      f'./dash app --domain {ONION} --token "$TOKEN"' in [x.strip() for x in L] and f'./dash apk --domain {ONION} --token "$TOKEN"' in [x.strip() for x in L]
       and "over Tor" in " ".join(L) and "--apex" not in " ".join(L) and "Orbot" in " ".join(L), "\n".join(L))
 both = dict(d.app_marks(MARK)); both.update(d.app_marks(OMARK))
 L = [x.strip() for x in map(plain, d.app_lines(both))]
-want = [f"./dash app --domain {HOST} --apex --token {tok}", f"./dash apk --domain {HOST} --apex --token {tok}"]
-check("req 214: the public address AND the onion: ONE pair of commands, the public address's — the app learns the onion itself",
-      [x for x in L if x.startswith("./dash")] == want and any("learns it from the server by itself" in x for x in L), "\n".join(L))
-check("…the onion named as the second way in, to keep with the server's details", any("second way in" in x and ONION in x for x in L)
-      and any("password manager" in x and "also when the first way in does not" in x for x in L), "\n".join(L))
-check("…and the way in over Tor when the first one does not work, on one line", any(
-      x.startswith("Should the first way in not work at all") and f"./dash app --domain {ONION} --token {tok}" in x for x in L), "\n".join(L))
+want = [f'./dash app --domain {HOST} --apex --token "$TOKEN"', f'./dash apk --domain {HOST} --apex --token "$TOKEN"',
+        f'./dash app --domain {ONION} --token "$TOKEN"']
+check("req 214/217: the public address AND the onion: the public address's pair, then the app over Tor — the one token for all",
+      [x for x in L if x.startswith("./dash")] == want, "\n".join(L))
+io_ = L.index("== Second way in: Tor ==") if "== Second way in: Tor ==" in L else None
+check("…the onion under its own heading, whole on a line of its own, to save in KeePass; the app over Tor after it",
+      io_ is not None and L[io_ + 2] == ONION and L[io_ + 3] == "Save it in KeePass." and L.index(want[2]) > io_, "\n".join(L))
 _gp = getpass.getpass
 getpass.getpass = asks(CF_API)   # (req 206: the Cloudflare route asks its API token — never a tunnel token here: see asks())
 try:
@@ -275,11 +300,31 @@ o, code = apk(apex=None, domain="abcdefgh.onion")
 check("a name that ends in .onion but is no onion address: refused", "is not an onion address" in str(code) and not seen.get("argv"), str(code))
 
 
-def app_run(tor):
+BIN = os.path.join(app, "build", "linux", "x64", "debug", "bundle", "selfprivacy")
+
+
+def fake_app_run(argv, cwd=None, **k):
+    seen.setdefault("calls", []).append(list(argv))
+    if argv[:3] == ["flutter", "build", "linux"]:
+        dfile = next((a.split("=", 1)[1] for a in argv if a.startswith("--dart-define-from-file=")), "")
+        seen.update(argv=argv, cwd=cwd, dfile=dfile, defines=json.load(open(dfile)) if dfile else None,
+                    mode=stat.S_IMODE(os.stat(dfile).st_mode) if dfile else None)
+        if seen.get("make_bin", True):
+            os.makedirs(os.path.dirname(BIN), exist_ok=True)
+            open(BIN, "w").write("#!/bin/sh\n")
+            os.chmod(BIN, 0o755)
+    return types.SimpleNamespace(returncode=0)
+
+
+def app_run(tor, make_bin=True):
     seen.clear()
-    keep = (d._flutter_app_dir, d.subprocess.run, d._ensure_tor, d.clear_stale_linux_build)
+    seen["make_bin"] = make_bin
+    if os.path.exists(BIN):
+        os.remove(BIN)
+    keep = (d._flutter_app_dir, d.subprocess.run, d._ensure_tor, d.clear_stale_linux_build, d.api_token_accepted, d._tor_port_open)
     d._flutter_app_dir, d._ensure_tor, d.clear_stale_linux_build = (lambda: app), (lambda *a, **k: tor), (lambda *a, **k: None)
-    d.subprocess.run = lambda argv, cwd=None, **k: seen.update(argv=argv, cwd=cwd) or types.SimpleNamespace(returncode=0)
+    d.api_token_accepted, d._tor_port_open = (lambda *a, **k: True), (lambda *a, **k: True)
+    d.subprocess.run = fake_app_run
     o, code = io.StringIO(), 0
     try:
         with contextlib.redirect_stdout(o):
@@ -288,18 +333,107 @@ def app_run(tor):
             except SystemExit as e:
                 code = e.code
     finally:
-        d._flutter_app_dir, d.subprocess.run, d._ensure_tor, d.clear_stale_linux_build = keep
+        d._flutter_app_dir, d.subprocess.run, d._ensure_tor, d.clear_stale_linux_build, d.api_token_accepted, d._tor_port_open = keep
     return plain(o.getvalue()), code
 
 
 o, code = app_run(tor=True)
-check("./dash app for the onion: flutter run with ONION_DOMAIN and the token, no HTTPS_DOMAIN",
-      f"--dart-define=ONION_DOMAIN={ONION}" in seen.get("argv", []) and f"--dart-define=API_TOKEN={TOKEN}" in seen.get("argv", [])
-      and not any("HTTPS_DOMAIN" in a for a in seen.get("argv", [])) and "over Tor" in o, f"{seen.get('argv')} {o}")
-check("…the token not printed", TOKEN not in o)
+check("./dash app for the onion: built (flutter build linux --debug) with ONION_DOMAIN and the token in a file, no HTTPS_DOMAIN",
+      seen.get("argv", [])[:4] == ["flutter", "build", "linux", "--debug"] and seen.get("defines") == {"ONION_DOMAIN": ONION, "API_TOKEN": TOKEN}
+      and "over Tor" in o, f"{seen.get('argv')} {seen.get('defines')} {o}")
+check("…the file only you can read, gone afterwards; the token on no command line and not printed",
+      seen.get("mode") == 0o600 and not os.path.exists(seen.get("dfile") or "/x") and TOKEN not in o
+      and all(TOKEN not in a for c in seen.get("calls", []) for a in c), o)
+check("req 217: then its place said ('has been built at', the binary's path) and the built app started — nothing else run",
+      "✓ the app has been built at:" in o and any(x.strip() == BIN for x in o.splitlines())
+      and seen.get("calls", [])[-1:] == [[BIN]] and len(seen.get("calls", [])) == 2, f"{seen.get('calls')} {o}")
+o, code = app_run(tor=True, make_bin=False)
+check("…a build that left no app: refused, nothing started", "no app was built" in str(code) and len(seen.get("calls", [])) == 1, str(code))
 o, code = app_run(tor=False)
 check("…no Tor here that gets into the Tor network: refused before the app starts, and says why", "no Tor on this computer" in str(code)
       and not seen.get("argv"), str(code))
+
+print("== 7. req 217: what you saved, typed back and compared; the token's checks")
+said7 = []
+seq = iter(["", "x"])
+check("typed back: Enter → skipped (None)", d.typed_back("onion address", ONION, lambda: next(seq), out=said7.append) is None and "skipped" in plain(said7[-1]))
+said7.clear(); seq = iter(["wrong", ONION.upper()])
+check("…a wrong one: ✗ invalid and asked again; then the right one (an onion in capitals too): ✓ valid",
+      d.typed_back("onion address", ONION, lambda: next(seq), out=said7.append) is True and "✗ invalid" in plain(said7[0]) and "✓ valid" in plain(said7[-1]), said7)
+n7 = [0]
+def never():
+    n7[0] += 1
+    return "wrong"
+check("…never right: asked 5 times at most, then False (a test's stand-in cannot loop)", d.typed_back("x", "y", never, out=lambda *a: None) is False and n7[0] == 5)
+keep7 = (d.read_box_token, getpass.getpass, __builtins__.input if hasattr(__builtins__, "input") else input)
+import builtins
+asked7 = []
+d.read_box_token = lambda key, ip: TOKEN
+getpass.getpass = lambda p="": asked7.append(("token", p)) or TOKEN
+builtins.input = lambda p="": asked7.append(("onion", p)) or ONION
+o7 = io.StringIO()
+try:
+    with contextlib.redirect_stdout(o7):
+        d.app_end(both, interactive=True)
+finally:
+    d.read_box_token, getpass.getpass, builtins.input = keep7
+L7 = plain(o7.getvalue()).splitlines()
+check("on a terminal: the token's line says 'in another terminal', asked hidden after 'store it in KeePass', then the commands",
+      [a[0] for a in asked7] == ["token", "onion"] and "in another terminal" in " ".join(L7) and "for verification" in asked7[0][1]
+      and L7.index("   ✓ valid") < next(i for i, x in enumerate(L7) if "./dash app --domain" in x), "\n".join(L7))
+check("…the onion asked again after 'Save it in KeePass', before the app over Tor", sum("✓ valid" in x for x in L7) == 2
+      and next(i for i, x in enumerate(L7) if x.strip() == "Save it in KeePass.") < len(L7) - 3, "\n".join(L7))
+o7 = io.StringIO()
+with contextlib.redirect_stdout(o7):
+    d.app_end(both, interactive=False)
+check("not on a terminal: nothing asked, the lines as app_lines has them", plain(o7.getvalue()) == "".join(plain(x) + "\n" for x in d.app_lines(both)))
+
+
+class FakeCurl:
+    def __init__(self, out):
+        self.out = out
+
+    def __call__(self, argv, input=None, **k):
+        self.argv, self.input = argv, input
+        return types.SimpleNamespace(returncode=0, stdout=self.out)
+
+
+keep7 = d.subprocess.run
+try:
+    for out7, want7, what in (('{"data":{"api":{"devices":[]}}}', True, "the server lists its devices: taken"),
+                              ('{"data":null,"errors":[{"message":"You must be authenticated to access this resource."}]}', False, "'must be authenticated': not taken"),
+                              ("<html>502</html>", None, "no answer from the API (a page of Cloudflare's): not known"), ("", None, "nothing: not known")):
+        f7 = FakeCurl(out7)
+        d.subprocess.run = f7
+        check(f"api_token_accepted — {what}", d.api_token_accepted("api.example.org", TOKEN) is want7)
+    check("…the token in curl's stdin, never on its command line", TOKEN not in " ".join(f7.argv) and TOKEN in f7.input and "-K" in f7.argv)
+    d.api_token_accepted("x" * 56 + ".onion", TOKEN, onion=True)
+    check("…an onion through Tor here", "--socks5-hostname" in d.subprocess.run.argv)
+finally:
+    d.subprocess.run = keep7
+
+
+def run_tok(token, ip="192.0.2.10", key=KEY, server=TOKEN):
+    keep = d.read_box_token
+    d.read_box_token = lambda k, i: server
+    o, code = io.StringIO(), 0
+    try:
+        with contextlib.redirect_stdout(o):
+            try:
+                d.run_token_check(types.SimpleNamespace(token=token, ip=ip, key=key))
+            except SystemExit as e:
+                code = e.code
+    finally:
+        d.read_box_token = keep
+    return plain(o.getvalue()), str(code)
+
+
+check("a run's --token \"$TOKEN\" left empty: refused, with the TOKEN line to run first", "run the TOKEN=" in run_tok("")[1])
+check("…the server's: goes on, nothing said", run_tok(TOKEN) == ("", "0"))
+check("…another one: refused", "is not the SelfPrivacy API token of the server" in run_tok("f" * 64)[1])
+check("…the server not reachable over SSH: goes on, said so", run_tok("f" * 64, server=None)[0].startswith("(the server's token could not be read"))
+check("…no --token at all: nothing looked at", run_tok(None, server="never") == ("", "0"))
+check("link(): not on a terminal, the path itself (a pipe, a log)", d.link("/a/b/c.apk") == "/a/b/c.apk")
 
 import shutil
 shutil.rmtree(tmp, ignore_errors=True)

@@ -4,7 +4,7 @@ one a build will run (req 180: dash's L3 run in the app flake's `.#linux` shell;
 Flutter) — without the app, Flutter, Nix or a box: a made-up app dir with made-up CMake caches, and `flutter` stood in
 for. Writes only in a temporary folder of its own.
   python3 tools/test_linux_build_dir.py ./dash"""
-import contextlib, importlib.machinery, importlib.util, io, os, re, sys, tempfile, types
+import contextlib, json, importlib.machinery, importlib.util, io, os, re, sys, tempfile, types
 
 sys.dont_write_bytecode = True   # no __pycache__ next to dash
 path = sys.argv[1] if len(sys.argv) > 1 else "./dash"
@@ -77,31 +77,42 @@ with tempfile.TemporaryDirectory() as TMP:
     msg, out, there = clear(app_with({"x64/debug": None}), HOST)
     check("a cache without CMAKE_CXX_COMPILER, clang++ known: kept (as before)", there and msg is None)
 
-    print("== 4. `./dash app` clears it before Flutter starts, then runs the same command as before")
-    saved = (d._flutter_app_dir, d.shutil.which, d.subprocess.run)
+    print("== 4. `./dash app` clears it before Flutter builds, then builds the app (req 217: flutter build linux --debug) and starts it")
+    saved = (d._flutter_app_dir, d.shutil.which, d.subprocess.run, d.api_token_accepted)
     try:
         for cached, gone in ((NIX, True), (HOST, False)):
             app = app_with({"x64/debug": cached})
             seen = {}
 
             def fake_run(argv, cwd=None, **kw):
-                seen.update(argv=argv, cwd=cwd, build_there=os.path.isdir(os.path.join(app, "build", "linux")))
+                if argv[:3] == ["flutter", "build", "linux"]:
+                    dfile = next((a.split("=", 1)[1] for a in argv if a.startswith("--dart-define-from-file=")), "")
+                    seen.update(argv=argv, cwd=cwd, build_there=os.path.isdir(os.path.join(app, "build", "linux")),
+                                defines=json.load(open(dfile)) if dfile else None)
+                    b = os.path.join(app, "build", "linux", "x64", "debug", "bundle", "selfprivacy")
+                    os.makedirs(os.path.dirname(b), exist_ok=True)
+                    open(b, "w").write("")
+                    os.chmod(b, 0o755)
+                else:
+                    seen["started"] = argv
                 return types.SimpleNamespace(returncode=0)
 
             d._flutter_app_dir = lambda: app
             d.shutil.which = lambda name: HOST if name == "clang++" else None
             d.subprocess.run = fake_run
+            d.api_token_accepted = lambda *a, **k: None   # (the server, stood in for: not asked)
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 d.cmd_app(types.SimpleNamespace(domain="api.example.org", token="t" * 64, apex=True))
             what = "an L3 run's (Nix) build dir" if gone else "a build dir of its own"
-            check(f"{what}: {'removed' if gone else 'kept'} before flutter runs", seen.get("build_there") is (not gone))
-            check(f"{what}: flutter run in the app dir, the same arguments", seen.get("cwd") == app and seen.get("argv") == [
-                "flutter", "run", "-d", "linux", "--dart-define=HTTPS_DOMAIN=api.example.org",
-                "--dart-define=HTTPS_APEX=1", "--dart-define=API_TOKEN=" + "t" * 64])
+            check(f"{what}: {'removed' if gone else 'kept'} before flutter builds", seen.get("build_there") is (not gone))
+            check(f"{what}: flutter build linux --debug in the app dir, the values in a file", seen.get("cwd") == app
+                  and seen.get("argv", [])[:4] == ["flutter", "build", "linux", "--debug"]
+                  and seen.get("defines") == {"HTTPS_DOMAIN": "api.example.org", "HTTPS_APEX": "1", "API_TOKEN": "t" * 64}, seen)
+            check(f"{what}: then the built app started", (seen.get("started") or [""])[0].endswith("/bundle/selfprivacy"), seen.get("started"))
             check(f"{what}: the token is not printed", "t" * 64 not in out.getvalue())
     finally:
-        d._flutter_app_dir, d.shutil.which, d.subprocess.run = saved
+        d._flutter_app_dir, d.shutil.which, d.subprocess.run, d.api_token_accepted = saved
 
     print("== 5. the L3 run uses the same function, with the `.#linux` shell's compiler")
     src = open(path).read()

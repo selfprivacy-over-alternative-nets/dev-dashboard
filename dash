@@ -1304,43 +1304,117 @@ def token_read_cmd(key, ip):
             f'root@{ip} "python3 -c \'import json;print(json.load(open(\\"/etc/selfprivacy/secrets.json\\"))[\\"api\\"][\\"token\\"])\'")"')
 
 
-def app_lines(mark):
-    """The last lines of a run that made a server reachable (req 201): the command that opens the app on THIS computer, then the
-    one that builds the app for an Android phone (.apk) — both for the address the step named, with the token read over SSH.
-    req 209: the server's onion address (`onion=` — the second way in, Tor) is named here and nowhere else in the run. req 214: with a
-    public address too, the app learns the onion from the server by itself (its top-right icon then chooses Internet or Tor), so the
-    two lines stay two; the onion's own lines are for a server without a public route (`--reach onion`), and a way back in when
-    the public one does not work."""
+INSTALL_LAST_STEP = 10   # the install chain's last step (tools/e2e_install_usb.sh: 10, the second way in): an install line's route goes on from it (req 217)
+
+
+def link(path, text=None):
+    """req 217: a path you can click — the terminal's hyperlink (OSC 8) to the folder it is in, with the whole path as its text, so it
+    can be copied as well; without a terminal (a pipe, a log) the path alone."""
+    text = text or path
+    if not sys.stdout.isatty():
+        return text
+    return f"\033]8;;file://{urllib.parse.quote(os.path.dirname(os.path.abspath(path)))}\033\\{text}\033]8;;\033\\"
+
+
+def app_sections(mark, ask=False):
+    """The last lines of a run that made a server reachable (req 201; req 217: as proposal3 has them) — [(lines, question)]: each part's
+    lines, then the question asked after them on a terminal (`ask`; None = none): "token" (the server's API token, typed back from
+    KeePass and compared with the server's), "onion" (the onion address, the same). One commands part — the token's line, then the app
+    on this computer, the phone's .apk, the integration test, all with that token as "$TOKEN" — and, with an onion address (req 209,
+    the second way in), its part: the address to save, and the app over Tor."""
     host, onion, ip, key = mark.get("host"), mark.get("onion"), mark.get("ip"), mark.get("key")
     if not ((host or onion) and ip and key):
         return []
     tok = token_read_cmd(key, ip)
-    out = [""]
+    head = lambda t: f"\n{STEP}== {t} =={OFF}"
+    cmd = lambda c: f"      {BOLD}{c}{OFF}"
+    lines = [head("Commands for this server (run from this folder)"),
+             f"   Get the server's SelfPrivacy API token (the app logs in with it) over ssh{', in another terminal,' if ask else ''} with:",
+             cmd(f"TOKEN={tok}"),
+             '   And store it in KeePass (echo "$TOKEN" shows it).']
+    out = [(lines, "token" if ask else None)]
+    lines = []
     if host:
         apex = "--apex" if mark.get("apex", "1") == "1" else "--no-apex"
-        out += [f"{BOLD}The SelfPrivacy app, for the server you just installed{OFF} (https://{host}) — run these from this folder:",
-                f"  {BOLD}1.{OFF} open it on this computer:",
-                f"     ./dash app --domain {host} {apex} --token {tok}",
-                f"  {BOLD}2.{OFF} build it for an Android phone (an .apk; the command says how to put it on the phone):",
-                f"     ./dash apk --domain {host} {apex} --token {tok}"]
-        if onion:
-            out += [f"{BOLD}The second way in, over Tor{OFF} — this server's onion address is {BOLD}{onion}{OFF}",
-                    "  Keep that address with the server's other details (your password manager): it reaches the server from anywhere,"
-                    " also when the first way in does not.",
-                    "  The app learns it from the server by itself: its icon top right then chooses Internet or Tor on each device"
-                    " (Tor running there — on a phone, Orbot).",
-                    f"{GREY}  Should the first way in not work at all: ./dash app --domain {onion} --token {tok}"
-                    f" opens the app over Tor straight away.{OFF}"]
-    elif onion:
-        out += [f"{BOLD}The SelfPrivacy app, for the server you just installed — over Tor{OFF}: its onion address is {BOLD}{onion}{OFF}",
-                "  Keep that address with the server's other details (your password manager): it reaches the server from anywhere.",
-                f"  {BOLD}1.{OFF} open the app with it on this computer (dash starts Tor here when it does not run):",
-                f"     ./dash app --domain {onion} --token {tok}",
-                f"  {BOLD}2.{OFF} build it for an Android phone (the phone needs Orbot — Tor for Android — running):",
-                f"     ./dash apk --domain {onion} --token {tok}"]
-    out += [f"{GREY}  {'They' if host and onion else 'Both'} read the server's API token over SSH, so run them on the network the server is on;"
-            f" elsewhere put the token from your password manager after --token. The .apk carries that token: put it on your own phone only.{OFF}"]
+        lines += ["   Build & run the app on this computer:", cmd(f'./dash app --domain {host} {apex} --token "$TOKEN"'),
+                  "   Build the Android app (.apk):", cmd(f'./dash apk --domain {host} {apex} --token "$TOKEN"')]
+    else:
+        lines += ["   Build & run the app on this computer, over Tor (dash starts Tor here when it does not run):",
+                  cmd(f'./dash app --domain {onion} --token "$TOKEN"'),
+                  "   Build the Android app (.apk; the phone needs Orbot — Tor for Android — running):",
+                  cmd(f'./dash apk --domain {onion} --token "$TOKEN"')]
+    lines += [f"   {AMBER}The .apk holds your token: put it on your OWN phone only.{OFF}"]
+    l3, setup = mark.get("l3"), mark.get("setup")
+    flags = " ".join(f"--{k} {mark[k]}" for k in ("reach", "name", "net") if mark.get(k))
+    if l3 == "run" and setup:
+        lines += ["", "   Integration test:",
+                  cmd(f'./dash run L3.connect.desktop --on {setup} {flags} --ip {ip} --key {key} --token "$TOKEN"')]
+    elif l3 == "report" and setup:
+        lines += ["", "   Integration test (by hand: drive the app with the command above, then log it):",
+                  cmd(f"./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on {setup} {flags} --ip {ip} --key {key}")]
+    out.append((lines, None))
+    if onion:
+        lines = [head("Second way in: Tor" if host else "Its way in: Tor"), "   onion:", f"   {BOLD}{onion}{OFF}", "   Save it in KeePass."]
+        out.append((lines, "onion" if ask else None))
+        if host:
+            out.append((["", "   Build & run the SelfPrivacy app on this computer, over Tor:",
+                         cmd(f'./dash app --domain {onion} --token "$TOKEN"')], None))
     return out
+
+
+def app_lines(mark):
+    """app_sections' lines, without its questions (a run that is not on a terminal shows these)."""
+    return [x for lines, _q in app_sections(mark) for x in lines]
+
+
+def read_box_token(key, ip):
+    """The server's SelfPrivacy API token, read over SSH with the install's key — kept in this run's memory only (never shown, never
+    written) to compare a token typed back with (req 217). None when it cannot be read (not on the server's network)."""
+    try:
+        r = subprocess.run(_ssh_base(key) + [f"root@{ip}", "jq -r .api.token /etc/selfprivacy/secrets.json"],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    t = r.stdout.strip()
+    return t if r.returncode == 0 and t and t != "null" else None
+
+
+def typed_back(what, want, ask, out=print, tries=5):
+    """req 217: what you saved in KeePass, typed (or pasted) back here and compared — True when it is the same, False when it never
+    was (asked `tries` times at most), None when skipped (blank). `want` the right value; `ask` the question (getpass for the token)."""
+    import hmac
+    for _ in range(tries):
+        try:
+            got = (ask() or "").strip()
+        except (EOFError, KeyboardInterrupt):
+            out("")
+            return None
+        if not got:
+            out(f"   {GREY}skipped — not verified{OFF}")
+            return None
+        if hmac.compare_digest(got.lower() if "onion" in what else got, want):   # (an onion address: in any case)
+            out(f"   {GREEN}✓ valid{OFF}")
+            return True
+        out(f"   {RED}✗ invalid{OFF} — not the {what} of this server (copied whole?). Again, or Enter to skip:")
+    return False
+
+
+def app_end(mark, interactive=None):
+    """The end of a run that made a server reachable: app_sections, and on a terminal its questions (req 217)."""
+    import getpass
+    interactive = (sys.stdin.isatty() and sys.stdout.isatty()) if interactive is None else interactive
+    for lines, q in app_sections(mark, ask=interactive):
+        for x in lines:
+            print(x)
+        if q == "token":
+            want = read_box_token(mark["key"], mark["ip"])
+            if want:
+                typed_back("SelfPrivacy API token", want, lambda: getpass.getpass(
+                    "   Now enter the SelfPrivacy API token for verification (hidden; Enter = skip): "))
+            else:
+                print(f"   {GREY}(the server's token could not be read over SSH to compare with — not verified){OFF}")
+        elif q == "onion":
+            typed_back("onion address", mark["onion"], lambda: input("   Enter it again for verification (Enter = skip): "))
 
 
 def full_install_cmd(ids, on, args, env):
@@ -3073,11 +3147,15 @@ def box_three_checks(stamp, live, gh, local_notes=(), same=None):
     return r
 
 
-def print_box_checks(entry_id, bc, out=None):
-    """The three looks of box_three_checks, one line each, under the step they are for."""
+def print_box_checks(entry_id, bc, out=None, step=None):
+    """The three looks of box_three_checks, one line each, under the step they are for (req 217: in an install line, a step of its
+    own — `step`, numbered on from the install's)."""
     out = out or print
     mark = {"ok": f"{GREEN}✓{OFF}", "note": f"{GREY}·{OFF}", "bad": f"{RED}✗{OFF}"}
-    out(f"{GREY}  {entry_id} — the server it runs against (req 212):{OFF}")
+    if step is not None:
+        out(f"\n{STEP}== {step}. Checking what actually was installed =={OFF}")
+    else:
+        out(f"{GREY}  {entry_id} — the server it runs against (req 212):{OFF}")
     for lv, who, text in bc["lines"]:
         out(f"    {who:<14} {mark[lv]} {text}")
 
@@ -3429,7 +3507,10 @@ def missing_local_cmd(cmd, run_dir):
     return None
 
 
-def run_entry(entry, config_label=None, net=None, method=None, record=False, server_log=None, shots=False, ip=None, extra_env=None, allow_dirty=False, reach=None, reach_name=None, cmd_full=None, vpn=None, finish=True):
+def run_entry(entry, config_label=None, net=None, method=None, record=False, server_log=None, shots=False, ip=None, extra_env=None, allow_dirty=False, reach=None, reach_name=None, cmd_full=None, vpn=None, finish=True, step=None):
+    # req 217: `step` — the install line's own number for this entry (its route after the install: INSTALL_LAST_STEP + 1). The entry
+    # then shows the short version, as the install does (_quiet below), its look at the server is that step ("11. Checking what
+    # actually was installed") and its own checks go on from the next number (SP_STEP).
     # Every run — `run`, `wrap`, `here`, the VM bring-up, the inner L3 recorder — first checks the matrix still
     # matches the setup diagram (req 183), so no result is ever filed under drifted axes.
     _gate = alignment_gate()
@@ -3659,7 +3740,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                 _ln.append(_mm_mgr["msg"])
             _gh = github_side(_lock)
             _bc = box_three_checks(_stamp, _live, _gh, local_notes=_ln, same=_api_same())
-            print_box_checks(entry["id"], _bc)
+            print_box_checks(entry["id"], _bc, step=step)
             base["box_stale"] = bool(_bc["changed"])
             base["box_newer"] = {"github": [{"pin": k, "server": h, "github": w} for k, h, w in _bc["newer"]],
                                  "github_ref": _gh.get("ref"), "github_why": _gh.get("why"), "local": _bc["local"]}
@@ -3811,7 +3892,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
             text = text.replace(v, "<redacted>")
         return _CFKEY_RE.sub("<redacted-cf>", _TSKEY_RE.sub("<redacted-tskey>", _EYJ_RE.sub("<redacted-eyJ>", _HEX64_RE.sub("<redacted-64hex>", text))))
 
-    _quiet = bool(RUNLOG) and entry.get("category") == "install"   # req 216: an install line's chain shows the short version
+    _quiet = bool(RUNLOG) and (entry.get("category") == "install" or step is not None)   # req 216: an install line's chain shows the short version (req 217: and its route)
     (detail if _quiet else print)(f"{BOLD}▶ {entry['id']}{OFF} {tags}  {GREY}{_redact(cmd)}{OFF}")
     rec_handle = start_recording(run_id) if record else None
     # env precedence: entry "env" defaults < the caller's shell env < CLI overrides (--ip/--env)
@@ -3834,6 +3915,8 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         run_env["SP_SETUP"] = method_tag   # so the installer / reach apply's next-steps suggest the matching --on
     if _quiet:   # req 216: the chain marks what is for the log only ("[sp-detail] …", below) and keeps no stick log of its own
         run_env["SP_RUN_LOG"] = RUNLOG.path
+    if step is not None:   # req 217: the route's own heading goes on from the install's numbers
+        run_env["SP_STEP"] = str(step + 1)
     if entry.get("category") == "reach":
         # every input is on the command line (req 172) — and a prompt could not show through the line relay
         run_env["SP_NONINTERACTIVE"] = "1"
@@ -3938,9 +4021,11 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     if app_to:
         rec["_app"] = app_to   # after the record is written: for the end of this run only (req 201)
     col = {"pass": GREEN, "slow": AMBER, "fail": RED}.get(status, GREY)
-    print(f"{col}{status}{OFF}  {entry['id']}  {fmt_dur(duration)}" + (f"  {RED}{err}{OFF}" if err else ""))
+    # req 217: in an install line a step that passed said so with its own ✓ lines — its result line and what it found are for the log
+    _said = detail if _quiet and status in ("pass", "slow") and not _forced else print
+    _said(f"{col}{status}{OFF}  {entry['id']}  {fmt_dur(duration)}" + (f"  {RED}{err}{OFF}" if err else ""))
     if found:
-        print(f"{GREY}  found on the LAN: {' '.join(f'{k}={v}' for k, v in found.items())} (recorded with the run){OFF}")
+        _said(f"{GREY}  found on the LAN: {' '.join(f'{k}={v}' for k, v in found.items())} (recorded with the run){OFF}")
     if from_cache:
         print(f"{GREY}  (cached: nix reused a prior build of this exact derivation — no VM ran this time){OFF}")
     if substituted:
@@ -4099,10 +4184,30 @@ def cmd_run(args):
         close_run_log()
 
 
+def run_token_check(args):
+    """req 217: a --token given to a run (the integration test's "$TOKEN") — empty: refused (the TOKEN=… line did not run in this terminal,
+    or its SSH read failed); not the server's (compared with the one on the server at --ip, read over SSH with --key): refused; the
+    server not reachable over SSH: not compared, said so."""
+    import hmac
+    tok = getattr(args, "token", None)
+    if tok is None:
+        return
+    if not tok.strip():
+        sys.exit(EMPTY_TOKEN)
+    if getattr(args, "ip", None) and getattr(args, "key", None):
+        want = read_box_token(args.key, args.ip)
+        if want is None:
+            print(f"{GREY}(the server's token could not be read over SSH at {args.ip} — --token not compared with it){OFF}")
+        elif not hmac.compare_digest(want, tok.strip()):
+            sys.exit(f"{RED}--token is not the SelfPrivacy API token of the server at {args.ip}{OFF} (another server's? an old one?) — "
+                     f"run the TOKEN=… line again, or take it from KeePass.")
+
+
 def _cmd_run(args):
     _gate = alignment_gate()   # once up front (req 183); run_entry checks again for its other callers
     if _gate:
         sys.exit(_gate)
+    run_token_check(args)   # req 217
     if wants_run_log(args, load_catalog()):   # req 216: the run's log, named first — the screen shows the short version
         heading("Log output at:")
         print(open_run_log())
@@ -4238,9 +4343,10 @@ def _cmd_run(args):
             results.append(None)
         else:
             _full = reach_cmd_full(_rid, args.on, _ip, _then["env"])
-            print(f"\n{BOLD}then{OFF} — make it reachable: {_rid} on the server at {_ip}\n  {_full}\n")
+            (detail if RUNLOG else print)(f"\n{BOLD}then{OFF} — make it reachable: {_rid} on the server at {_ip}\n  {_full}\n")   # (req 217: the log's)
             results.append(run_entry(_then["entry"], args.config, method=args.on, ip=_ip, extra_env=_then["env"],
-                                     allow_dirty=args.allow_dirty, reach=args.reach, reach_name=args.name, cmd_full=_full))
+                                     allow_dirty=args.allow_dirty, reach=args.reach, reach_name=args.name, cmd_full=_full,
+                                     step=INSTALL_LAST_STEP + 1))
     if _backup:   # req 205: the backups, on the server the chain found — whether or not the route after it passed
         _r0 = results[0] if results else None
         _bid, _ip = _backup["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
@@ -4253,7 +4359,7 @@ def _cmd_run(args):
             backblaze_after(_bid, None, kp=_kp)
         else:
             _full = backup_cmd_full(_bid, args.on, _ip, _backup["env"], args.keepass)
-            print(f"\n{BOLD}then{OFF} — the backups: {_bid} on the server at {_ip}\n  {_full}\n")
+            (detail if RUNLOG else print)(f"\n{BOLD}then{OFF} — the backups: {_bid} on the server at {_ip}\n  {_full}\n")
             _rb = run_entry(_backup["entry"], args.config, method=args.on, ip=_ip, extra_env=_backup["env"],
                             allow_dirty=args.allow_dirty, cmd_full=_full)
             results.append(_rb)
@@ -4264,17 +4370,18 @@ def _cmd_run(args):
     refused = sum(1 for r in results if not r)
     results = [r for r in results if r]
     ok = sum(1 for r in results if r["status"] == "pass")
-    print(f"\n{BOLD}Done.{OFF} {ok}/{len(results)} pass" + (f", {refused} not run" if refused else "") +
-          f". Data → {os.path.relpath(DATA, ROOT)}")
-    print("View:  ./dash serve   Publish:  ./dash publish")
+    # req 217: an install line where every step passed has said so, step by step — the count is for the log
+    _sum = detail if RUNLOG and _prep and not refused and ok == len(results) else print
+    _sum(f"\n{BOLD}Done.{OFF} {ok}/{len(results)} pass" + (f", {refused} not run" if refused else "") +
+         f". Data → {os.path.relpath(DATA, ROOT)}")
+    _sum("View:  ./dash serve   Publish:  ./dash publish")
     # req 201: a run that made a server reachable ends with the app's commands — this computer first, then the phone's .apk
     # (req 209: the install names the onion — its last step —, the route after it the public address: one set of commands for both)
     _app = {}
     for _r in results:
         if _r.get("_app") and _r["status"] in ("pass", "slow"):
             _app.update(_r["_app"])
-    for _l in app_lines(_app):
-        print(_l)
+    app_end(_app)
     # non-zero when anything was refused or did not complete, so `./dash run a && ./dash run b` stops there
     if refused or any(r["status"] not in ("pass", "slow") for r in results):
         sys.exit(1)
@@ -4583,15 +4690,69 @@ def app_args(args):
     return {"HTTPS_DOMAIN": args.domain, "API_TOKEN": args.token.strip(), **({"HTTPS_APEX": "1"} if args.apex else {})}
 
 
+EMPTY_TOKEN = (f"{RED}--token is empty{OFF} — run the TOKEN=… line first, in this terminal (it reads the token over SSH: on the server's "
+               f"network only); elsewhere put the token from KeePass after --token.")
+
+
+def api_token_accepted(domain, token, onion=False):
+    """req 217: whether the server at `domain` (the address the app talks to: https://<domain>/graphql) takes this API token — True,
+    False (it answers that the token is not one it knows), or None (it could not be asked from here). The token goes in a header that
+    curl reads from its stdin — never on a command line. An onion address goes through Tor here (127.0.0.1:9050)."""
+    c = ["curl", "-s", "--max-time", "60" if onion else "20", "-X", "POST", f"https://{domain}/graphql", "-H", "Content-Type: application/json",
+         "-d", json.dumps({"query": "{api{devices{creationDate}}}"}), "-K", "-"] + (["--socks5-hostname", "127.0.0.1:9050", "-k"] if onion else [])
+    hdr = 'header = "Authorization: Bearer %s"\n' % token.replace("\\", "\\\\").replace('"', '\\"')
+    try:
+        r = subprocess.run(c, input=hdr, capture_output=True, text=True, timeout=75)
+        body = json.loads(r.stdout or "null") or {}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    if isinstance(((body.get("data") or {}).get("api") or {}).get("devices"), list):
+        return True
+    return False if "auth" in json.dumps(body.get("errors") or "").lower() else None
+
+
+def check_token(args, defines):
+    """req 217: `./dash app` / `./dash apk` look whether the server takes the --token before anything is built — a wrong one ("$TOKEN" of
+    another server, an old one) stops here; one that cannot be checked from here (off the internet, no Tor for an onion) is said and
+    the build goes on."""
+    onion = defines.get("ONION_DOMAIN")
+    dom = onion or (args.domain if args.apex else f"api.{args.domain}")
+    if onion and not _tor_port_open():
+        print(f"{GREY}(no Tor on this computer: whether the server takes this token is not checked){OFF}")
+        return
+    v = api_token_accepted(dom, args.token.strip(), onion=bool(onion))
+    if v is False:
+        sys.exit(f"{RED}the server at {dom} does not take this --token{OFF} — it is not its SelfPrivacy API token (another server's? an old "
+                 f"one?). Run the TOKEN=… line again, or take it from KeePass.")
+    print(f"{GREEN}✓ token valid{OFF} (the server at {dom} takes it)" if v else
+          f"{GREY}(the server at {dom} could not be asked whether it takes this token — not checked){OFF}")
+
+
+def _tor_port_open(addr=("127.0.0.1", 9050)):
+    try:
+        with socket.create_connection(addr, timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+def app_binary(appdir, since=0):
+    """The app `flutter build linux --debug` made: build/linux/<arch>/debug/bundle/<its binary> (the newest, made at `since` or later)."""
+    got = [f for f in glob.glob(os.path.join(appdir, "build", "linux", "*", "debug", "bundle", "*"))
+           if os.path.isfile(f) and os.access(f, os.X_OK) and os.path.getmtime(f) >= since]
+    return max(got, key=os.path.getmtime) if got else None
+
+
 def cmd_app(args):
-    """Launch the SelfPrivacy Flutter app against the box's PUBLIC url — works FROM ANYWHERE (the app
-    reaches the box over the public tunnel, not the LAN). Every argument is EXPLICIT and REQUIRED
-    (--domain, --token, and --apex/--no-apex): no caching, no SSH auto-resolve, no silent defaults — so
-    the printed command is fully reproducible by anyone (reqs 1, 2, 4). The ONLY thing auto-found is the
-    local Flutter checkout dir (a derived local path, like resolve_flake finds the deploy flake)."""
+    """Build the SelfPrivacy Flutter app for this computer and start it, against the box's PUBLIC url — works FROM ANYWHERE (the app
+    reaches the box over the public tunnel, not the LAN). Every argument is EXPLICIT and REQUIRED (--domain, --token, and
+    --apex/--no-apex): no caching, no SSH auto-resolve, no silent defaults — so the printed command is fully reproducible by anyone
+    (reqs 1, 2, 4). The ONLY thing auto-found is the local Flutter checkout dir (a derived local path, like resolve_flake finds the
+    deploy flake). req 217: the token is looked at with the server first (check_token); the app is built (a debug build: the app sets
+    itself up from the values it was built with only in a debug build), its place said as a path you can click, then started — the
+    values reach Flutter in a file only you can read, removed afterwards (never on a command line)."""
     if not (args.token or "").strip():
-        sys.exit(f"{RED}--token is empty{OFF} — e.g. the $(ssh … secrets.json …) read failed (off the box's LAN?). "
-                 f"Pass the box's API token from your password manager.")
+        sys.exit(EMPTY_TOKEN)
     appdir = _flutter_app_dir()
     if not appdir:
         print(f"{RED}SelfPrivacy Flutter app not found locally (no selfprivacy.org.app/pubspec.yaml). Clone it first.{OFF}"); return
@@ -4602,14 +4763,30 @@ def cmd_app(args):
     if onion and not _ensure_tor():   # the app reaches an onion through Tor on this computer, at 127.0.0.1:9050
         sys.exit(f"{RED}no Tor on this computer that gets into the Tor network{OFF} — the app talks to an onion address through it "
                  f"(127.0.0.1:9050). Install it (sudo apt install tor) and run this again; on a network that keeps Tor out, use the https address.")
+    check_token(args, defines)
     clear_stale_linux_build(appdir, shutil.which("clang++") or "", "this computer's")
-    cmd = ["flutter", "run", "-d", "linux"] + [f"--dart-define={k}={v}" for k, v in defines.items()]
-    if onion:
-        print(f"{GREEN}launching the app → {BOLD}https://{defines['ONION_DOMAIN']}{OFF}{GREEN} over Tor (127.0.0.1:9050) — reachable from anywhere{OFF}")
-    else:
-        print(f"{GREEN}launching the app → {BOLD}https://{args.domain}{OFF}{GREEN} (apex={args.apex}) — reachable from anywhere{OFF}")
-    print(f"{GREY}  cd {appdir} && {' '.join(cmd[:5])} … (token hidden){OFF}")
-    subprocess.run(cmd, cwd=appdir)
+    work = os.path.join(os.path.expanduser("~/.cache/sp-app"), str(os.getpid()))
+    os.makedirs(work, exist_ok=True)
+    dfile = os.path.join(work, "app-defines.json")
+    with os.fdopen(os.open(dfile, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump(defines, f)
+    cmd = ["flutter", "build", "linux", "--debug", f"--dart-define-from-file={dfile}"]
+    to = f"https://{defines['ONION_DOMAIN']} over Tor (127.0.0.1:9050)" if onion else f"https://{args.domain} (apex={args.apex})"
+    print(f"{GREEN}building the app → {BOLD}{to}{OFF}")
+    print(f"{GREY}  cd {appdir} && {' '.join(cmd[:4])} --dart-define-from-file=<a file only you can read, removed afterwards>{OFF}")
+    start = time.time() - 1
+    sys.stdout.flush()
+    try:
+        code = subprocess.run(cmd, cwd=appdir).returncode
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    binary = app_binary(appdir, since=start)
+    if code != 0 or not binary:
+        sys.exit(f"{RED}no app was built{OFF} (flutter build linux: exit {code}) — the lines above say why.")
+    print(f"\n{GREEN}✓ the app has been built at:{OFF}\n   {link(binary)}")
+    print(f"{GREEN}launching it …{OFF} {GREY}(it holds the server's API token: it is yours only){OFF}")
+    sys.stdout.flush()
+    subprocess.run([binary], cwd=os.path.dirname(binary))
 
 
 # req 201: the phone's app. Flavor `nightly` = app id org.selfprivacy.app.nightly, so it installs next to SelfPrivacy's own app from a
@@ -4629,11 +4806,11 @@ def cmd_apk(args):
     build (lib/main.dart, kDebugMode). The values reach Flutter in a file only you can read — never on a command line — which is
     removed afterwards; the .apk itself carries them, the token too."""
     if not (args.token or "").strip():
-        sys.exit(f"{RED}--token is empty{OFF} — e.g. the $(ssh … secrets.json …) read failed (off the box's LAN?). "
-                 f"Pass the box's API token from your password manager.")
+        sys.exit(EMPTY_TOKEN)
     appdir = _flutter_app_dir()
     if not appdir:
         sys.exit(f"{RED}SelfPrivacy Flutter app not found locally (no selfprivacy.org.app/pubspec.yaml). Clone it first.{OFF}")
+    check_token(args, app_args(args))   # req 217: a token the server does not take stops before the build
     # its own folder on disk for this build's temporary files (/tmp is in memory here, and nix develop leaves a lot there)
     work = os.path.join(os.path.expanduser("~/.cache/sp-apk"), str(os.getpid()))
     os.makedirs(work, exist_ok=True)
@@ -4657,14 +4834,13 @@ def cmd_apk(args):
         shutil.rmtree(work, ignore_errors=True)
     if code != 0 or not os.path.isfile(apk) or os.path.getmtime(apk) < start:
         sys.exit(f"{RED}no .apk was built{OFF} (flutter build apk: exit {code}) — the lines above say why.")
-    print(f"\n{GREEN}✓ the .apk:{OFF} {BOLD}{apk}{OFF} ({os.path.getsize(apk) // 1_000_000} MB)")
+    print(f"\n{GREEN}✓ the .apk has been built at:{OFF}\n   {link(apk)}  ({os.path.getsize(apk) // 1_000_000} MB)")   # (req 217: a path you can click)
     print("Put it on the phone, either way:")
-    print(f"  a. with a USB cable, USB debugging on (the phone's Settings → About phone → tap Build number seven times → Developer"
-          f" options → USB debugging):\n       adb install -r {apk}" +
-          ("" if shutil.which("adb") else f"\n     {GREY}(no adb on this computer yet: sudo apt install adb){OFF}"))
-    print("  b. or copy the file to the phone and open it there; Android asks once to allow installing apps from where you opened it.")
-    print(f"{GREY}It shows as SelfPrivacy with the nightly icon, next to a SelfPrivacy app from a store, and connects to https://{onion or args.domain}"
-          f" when it first starts. The .apk carries the server's API token: put it on your own phone only.{OFF}")
+    print(f"  a. USB cable, USB debugging on (Settings → About phone → tap Build number 7 times → Developer options → USB debugging):"
+          f"\n       adb install -r {apk}" + ("" if shutil.which("adb") else f"\n     {GREY}(no adb on this computer yet: sudo apt install adb){OFF}"))
+    print("  b. or copy the file to the phone and open it there (Android asks once to allow installing apps from there).")
+    print(f"{GREY}It shows as SelfPrivacy with the nightly icon, next to a SelfPrivacy app from a store, and connects to https://{onion or args.domain}.{OFF}")
+    print(f"{AMBER}The .apk holds your token: put it on your OWN phone only.{OFF}")
     if onion:
         print(f"{AMBER}Over Tor: the phone needs Orbot (Tor for Android: Google Play, F-Droid or orbot.app) running before the app starts —"
               f" the app reaches the onion through Orbot's port 9050 on the phone.{OFF}")

@@ -73,8 +73,15 @@ INTERACTIVE=0; if { true >/dev/tty; } 2>/dev/null; then INTERACTIVE=1; fi
 [ "${SP_NONINTERACTIVE:-0}" = 1 ] && INTERACTIVE=0
 
 G=$'\e[32m'; C=$'\e[36m'; B=$'\e[1m'; R=$'\e[31m'; Y=$'\e[33m'; GR=$'\e[90m'; X=$'\e[0m'
-msg(){ printf '%s\n' "$*" >&2; }                                   # human output -> stderr (safe in --plan)
-say(){ printf '\n%s== %s ==%s\n' "$B" "$*" "$X" >&2; }
+# req 217: run by dash in an install line (its run log, SP_RUN_LOG) the step shows the short version: what only repeats what the
+# install's own steps showed goes into the run's log ("[sp-detail] " lines — dash puts them there), and a heading shows only once a
+# line under it does (say_quiet). On its own, or in any other run, everything shows, as before.
+BRIEF=""; [ -n "${SP_RUN_LOG:-}" ] && BRIEF=1
+HEAD=""   # a heading said with say_quiet that has not shown yet
+msg(){ if [ -n "$HEAD" ]; then printf '\n%s== %s ==%s\n' "$B" "$HEAD" "$X" >&2; HEAD=""; fi; printf '%s\n' "$*" >&2; }   # human output -> stderr (safe in --plan)
+say(){ HEAD=""; printf '\n%s== %s ==%s\n' "$B" "$*" "$X" >&2; }
+say_quiet(){ if [ -n "$BRIEF" ]; then HEAD="$*"; printf '[sp-detail] %s\n' "" "== $* ==" >&2; else say "$*"; fi; }
+detail(){ if [ -n "$BRIEF" ]; then printf '[sp-detail] %s\n' "$*" >&2; else msg "$*"; fi; }   # for the run's log only, in an install line
 ask(){ local p="$1" v=""; printf '%s' "$p" >&2; { read -r v </dev/tty; } 2>/dev/null || v=""; printf '%s' "$v"; }
 ask_secret(){ local p="$1" v=""; printf '%s' "$p" >&2; { read -rs v </dev/tty; } 2>/dev/null || v=""; printf '\n' >&2; printf '%s' "$v"; }   # typed or pasted, not shown
 need(){ local val="$1" flag="$2" prompt="$3"
@@ -92,7 +99,7 @@ ask_choice(){ local prompt="$1" err="$2"; shift 2; local a v
     for v in "$@"; do [ "$a" = "$v" ] && { printf '%s' "$a"; return; }; done
     msg "$err"
   done; }
-SSHO="-i ${KEY:-/dev/null} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 -o BatchMode=yes"
+SSHO="-i ${KEY:-/dev/null} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 -o BatchMode=yes"   # (LogLevel=ERROR: no "Warning: Permanently added …" for every look — req 217)
 box(){ ssh $SSHO "root@$IP" "$@"; }
 box_tty(){ ssh -t $SSHO "root@$IP" "$@"; }
 putfile(){ ssh $SSHO "root@$IP" "cat > '$1'"; }
@@ -217,7 +224,7 @@ recommend_method(){
 }
 
 # ══ shared question phase (Q3 transport first — it governs how the domain is handled) ══════════════
-say "public reachability — how will the box be reached from the internet?"
+say_quiet "public reachability — how will the box be reached from the internet?"
 WIZARD_DONE=0
 if [ -z "$METHOD" ] && [ "$INTERACTIVE" = 1 ]; then
   if [ "$EXPERT_MODE" = 1 ]; then run_wizard; else recommend_method; fi
@@ -322,12 +329,12 @@ fi
 # ══ apply: configure on the box ═════════════════════════════════════════════════════════════════
 [ "$CF_MODE" = "" ] && [ "$METHOD" = cloudflare ] && { [ -n "$DOMAIN" ] && CF_MODE=named || CF_MODE=quick; }
 
-say "0/4  checking the box @ $IP"
+say_quiet "0/4  checking the box @ $IP"
 box true 2>/dev/null || { msg "${R}can't ssh root@$IP with $KEY — is the box up and on this network?${X}"; exit 1; }
 box 'test -f /etc/selfprivacy/secrets.json' || { msg "${R}no /etc/selfprivacy/secrets.json — this isn't the installed system (maybe still the installer). Reboot into disk first.${X}"; exit 1; }
 BOX_DOMAIN=$(box "python3 -c \"import json;print(json.load(open('/etc/nixos/userdata.json'))['domain'])\" 2>/dev/null" | tr -d '\r'); [ -n "$BOX_DOMAIN" ] || BOX_DOMAIN="${DOMAIN:-selfprivacy.local}"
 TOKEN=$(box "python3 -c \"import json;print(json.load(open('/etc/selfprivacy/secrets.json'))['api']['token'])\" 2>/dev/null" | tr -d '\r')
-msg "${G}box ok${X} — internal domain ${B}$BOX_DOMAIN${X}"
+detail "${G}box ok${X} — internal domain ${B}$BOX_DOMAIN${X}"
 
 ensure_on_box(){ local attr="$1" bin="$2" unfree="$3"
   box "test -x /root/.nix-profile/bin/$bin" && { echo "/root/.nix-profile/bin/$bin"; return; }
@@ -360,7 +367,15 @@ print_app_cmd(){ local host="$1" app tok k="${KEY/#$HOME/\~}"; app=$(_appdir)
   if [ "${SP_APP_AT_END:-}" = 1 ]; then
     # Run by dash: the app's commands (this computer, then the phone's .apk) are the last lines of the whole run, after the
     # install's and this step's results (req 201) — dash takes this line, shows it nowhere and records it nowhere.
-    printf '[dash-app] host=%s apex=1 ip=%s key=%s\n' "$host" "$IP" "$k"
+    # req 217: … and so is the integration test's command — the line carries what it needs (setup=, then l3=run|report and the
+    # matrix row's flags, or l3=none)
+    local cfn0=0 l3=none r=""; [ "$CF_MODE" = named ] && cfn0=1
+    if reach_in_diagram "$METHOD"; then
+      reach_l3_wired "$METHOD" "$cfn0" && l3=run || l3=report
+      set -- $(reach_args "$METHOD" "$cfn0" "$DOMAIN"); while [ $# -gt 1 ]; do r="$r ${1#--}=$2"; shift 2; done
+    fi
+    printf '[dash-app] host=%s apex=1 ip=%s key=%s setup=%s l3=%s%s\n' "$host" "$IP" "$k" "$SETUP" "$l3" "$r"
+    return 0
   else
     # Lead with the `./dash app` command (works from anywhere; all args explicit) — that's the launcher.
     msg ""; msg "${GR}Open the app from anywhere (run from your dev-dashboard checkout; the token is read from the box over SSH on its LAN — elsewhere paste it from your password manager):${X}"
@@ -388,14 +403,16 @@ print_app_cmd(){ local host="$1" app tok k="${KEY/#$HOME/\~}"; app=$(_appdir)
 # URL from the laptop (which uses public DNS, unlike the box's MagicDNS) until it responds, with visible
 # progress and a generous ceiling, so a non-technical user just waits and never debugs DNS. (req 149)
 # Returns 0 when reachable, 1 on timeout. SP_REACH_TIMEOUT overrides the ceiling (seconds; default 600).
-wait_reachable(){ local host="$1" path="${2:-/}" t0=$SECONDS ceil=$(( SECONDS + ${SP_REACH_TIMEOUT:-600} )) n=0 code reason wait=10
-  msg "${GR}Checking it's reachable from anywhere on the internet. A brand-new address can take a couple of${X}"
-  msg "${GR}minutes to go live — this is automatic, just wait. Each check is shown below:${X}"
+wait_reachable(){ local host="$1" path="${2:-/}" t0=$SECONDS ceil=$(( SECONDS + ${SP_REACH_TIMEOUT:-600} )) n=0 code reason wait=10 most
+  # req 217: under a heading of its own (numbered on from the install's steps when dash gives SP_STEP), one line a look
+  most=$(( ${SP_REACH_TIMEOUT:-600} >= 120 ? ${SP_REACH_TIMEOUT:-600} / 60 : 0 )); [ "$most" -gt 0 ] && most="$most minutes" || most="${SP_REACH_TIMEOUT:-600} s"
+  say "${SP_STEP:+$SP_STEP. }Verify ${host#api.} is reachable from the internet (max $most)"
+  detail "${GR}   A brand-new address can take a few minutes to go live — this is automatic, just wait.${X}"
   while :; do
     n=$((n+1))
     curl -fsS -m 12 -o /dev/null "https://$host$path" 2>/dev/null; code=$?
     if [ "$code" = 0 ]; then
-      msg "${G}   ✓ check #$n (${B}$((SECONDS-t0))s${X}${G}): LIVE — https://$host responds from the public internet.${X}"; return 0; fi
+      msg "${G}   ✓ check #$n (${B}$((SECONDS-t0))s${X}${G}): https://$host is live${X}"; return 0; fi
     case "$code" in                                   # translate curl's exit code to a plain reason
       6)      reason="address not published yet (DNS)";;
       7)      reason="not accepting connections yet";;
@@ -418,7 +435,7 @@ wait_reachable(){ local host="$1" path="${2:-/}" t0=$SECONDS ceil=$(( SECONDS + 
 prove_public(){ [ "$INTERACTIVE" = 1 ] && return 0   # $2 (optional) = what to check when it isn't reachable
   wait_reachable "$1" /api/version || fail_later "https://$1/api/version not reachable from the internet${2:+ — $2}"; }
 
-say "3/4  configuring: $METHOD"
+say_quiet "3/4  configuring: $METHOD"
 case "$METHOD" in
   cloudflare)
     # req 193: a server installed from the USB stick runs the tunnel as a service of its own system (selfprivacy-cloudflared,
@@ -442,11 +459,11 @@ case "$METHOD" in
       if [ "$SP_TUNNEL" = 1 ]; then
         # the token goes over SSH on stdin into its root-only file; when the stick already brought this very token, nothing changes
         if printf 'TUNNEL_TOKEN=%s\n' "$CF_TUNNEL_TOKEN" | box 'umask 077; mkdir -p /etc/selfprivacy; cat > /etc/selfprivacy/cloudflared.env.new; if cmp -s /etc/selfprivacy/cloudflared.env.new /etc/selfprivacy/cloudflared.env; then rm -f /etc/selfprivacy/cloudflared.env.new; systemctl is-active --quiet selfprivacy-cloudflared || systemctl restart selfprivacy-cloudflared; echo same; else mv /etc/selfprivacy/cloudflared.env.new /etc/selfprivacy/cloudflared.env; systemctl restart selfprivacy-cloudflared; echo new; fi' | grep -q same; then
-          msg "${G}✓ the server already holds this tunnel token (it came with the stick); its tunnel service is left as it is.${X}"
+          detail "${G}✓ the server already holds this tunnel token (it came with the stick); its tunnel service is left as it is.${X}"
         else msg "the tunnel token is on the server now (/etc/selfprivacy/cloudflared.env, root only); its tunnel service was restarted with it."; fi
         CFU=selfprivacy-cloudflared
         _reg=""; for _ in $(seq 1 20); do box "systemctl is-active --quiet selfprivacy-cloudflared && journalctl -u selfprivacy-cloudflared --no-pager -n 200 2>/dev/null | grep -q 'Registered tunnel connection'" && { _reg=1; break; }; sleep 3; done
-        if [ -n "$_reg" ]; then msg "${G}✓ the tunnel runs as a service of the server (it comes back after a restart) and Cloudflare registered its connection.${X}"
+        if [ -n "$_reg" ]; then detail "${G}✓ the tunnel runs as a service of the server (it comes back after a restart) and Cloudflare registered its connection.${X}"
         else msg "${Y}the tunnel service did not connect to Cloudflare — a wrong or deleted token? ssh root@$IP journalctl -u selfprivacy-cloudflared${X}"; fail_later "cloudflared connector not connected"; fi
       else
       CFU=cloudflared-sp
@@ -768,4 +785,4 @@ EOF
   *) msg "${R}--method must be cloudflare | tailscale | ipv6 | ngrok | pinggy | localtunnel | router | none${X}"; exit 2;;
 esac
 if [ -n "$APPLY_FAILED" ]; then say "4/4  NOT done ($METHOD): $APPLY_FAILED"; exit 1; fi
-say "4/4  done ($METHOD)"
+if [ -n "$BRIEF" ]; then detail "== 4/4  done ($METHOD) =="; else say "4/4  done ($METHOD)"; fi   # (req 217: in an install line dash says it)

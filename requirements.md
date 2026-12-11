@@ -2303,3 +2303,41 @@
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
    `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.
+
+217. **An install line's screen from step 8 on: each check short, the commands at the end as the user wrote them (proposal2 + proposal3).**
+   - **Asked 2026-12-11**, after req 216 (which ends at the `====` line before step 8): *"Just fix the remainder of CLI output that is not yet
+     fixed"* — the user's `cli_cleanup/propoasal2.md` (steps 8–11) and `cli_cleanup/proposal3.md` (from the route to the end), *"per thing that
+     you write, be concise"*: no check, test or command dropped, each one said short; what only repeats an earlier step goes into the run's log.
+   - **Step 8** *VERIFY https works for: X* — *=== 2./3./4. Verify … ===*, the first check (*SelfPrivacy API token=<64 chars>*) right under it;
+     `# transport`, the first heading and the summary of a run that passed only in the log (`tools/verify_install_native_ethernet.py`, `runlog`).
+     **Step 9** *Verify Cloudflare tunnel runs from server*: *✓ Pass*. **Step 10** *Verify second way in: Tor — … (max 15 minutes)*: *10.a Verify
+     this device runs Tor* (Pass, or orange *NOT checked from this computer …*), *10.b Verify the server runs Tor* (*Pass: <short> reachable over
+     Tor from this computer*, or *… reachable* + orange *(according to the server's own output)*) — `tools/onion_lib.sh` `sp_onion_way [step]`.
+   - **Step 11** *Checking what actually was installed* (req 212's three looks): the install line runs its route with `run_entry(step=11)` —
+     short as the install (SP_RUN_LOG), its *▶*, *pass*, *then — make it reachable* lines in the log. **Step 12** (`SP_STEP`) *Verify X is
+     reachable from the internet (max 10 minutes)* — *✓ check #1 (0s): https://api.X is live*. The route's headings without news (*public
+     reachability*, *0/4*, *3/4*), *box ok*, the stick's tunnel token and tunnel lines (step 9 said it), the registrar's and Cloudflare's looks
+     when right (shown before the stick was written: `cf_settings`) and *4/4 done* only in the log; ssh's *Warning: Permanently added* gone
+     (`LogLevel=ERROR`). An install line where everything passed keeps *Done. N/N pass* and *View:* for the log.
+   - **The end** (`app_sections` / `app_end`): *== Commands for this server (run from this folder) ==* — *Get the server's SelfPrivacy API token
+     (the app logs in with it) over ssh with: TOKEN="$(ssh …)"*, *And store it in KeePass (echo "$TOKEN" shows it).*, on a terminal *Now enter
+     the SelfPrivacy API token for verification* (hidden; compared with the server's, read over SSH: *✓ valid* / *✗ invalid*, again; Enter skips;
+     5 times at most); *Build & run the app on this computer*, *Build the Android app (.apk)* and the integration test (the step's `[dash-app]`
+     line carries `setup= l3=run|report reach= name= net=`), all with `--token "$TOKEN"`; orange *The .apk holds your token: put it on your OWN
+     phone only.* Then *== Second way in: Tor ==* — *onion:*, the address, *Save it in KeePass.*, typed back for verification, *Build & run the
+     SelfPrivacy app on this computer, over Tor*.
+   - **The token is checked** before anything is built or run: `./dash app` / `./dash apk` ask the server the app talks to (`api_token_accepted`:
+     GraphQL with the token in curl's stdin; an onion through Tor here) — not taken: refused; not reachable: said, goes on; `./dash run … --token`
+     compares it with the server's at `--ip` over SSH; an empty one (the TOKEN line not run in this terminal) is refused with what to do.
+   - **`./dash app` builds, then starts:** `flutter build linux --debug` (the values in a 0600 file, never on a command line — before, the token
+     was on `flutter run`'s), *✓ the app has been built at:* and its path, a link to its folder (OSC 8) on a terminal; `./dash apk` the same
+     for the .apk.
+   - **Not done** (the user's question in proposal3, left open by them): an .apk without the token in it.
+   - **Verified** (2026-12-12, this laptop, uncommitted in worktree `cli-cleanup-p2` on top of req 216's): `test_short_end.py` (new),
+     `test_app_at_end.py`, `test_verify_lan.py`, `test_linux_build_dir.py`, `test_onion_reach.sh`, `test_ts_reach.sh`, `test_cf_reach.sh`, and
+     req 216's list. **NOT verified:** a real install line, the VirtualBox test (`tools/test_usb_vm.sh`, its strings updated), `./dash app`'s
+     build-then-start with a real Flutter, the questions at the end on a real terminal.
+   Code: `dash` (`run_entry` `step`, `print_box_checks`, `cmd_run`, `INSTALL_LAST_STEP`, `app_sections`, `app_lines`, `app_end`, `typed_back`,
+   `read_box_token`, `api_token_accepted`, `check_token`, `run_token_check`, `link`, `app_binary`, `cmd_app`, `cmd_apk`),
+   `tools/verify_install_native_ethernet.py`, `tools/onion_lib.sh`, `tools/e2e_install_usb.sh` (steps 8–10), `tools/add-cloudflare.sh`,
+   `tools/cf_lib.sh`.

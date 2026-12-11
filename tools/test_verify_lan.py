@@ -76,6 +76,21 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the token given in the environment (SP_API_TOKEN) → VERIFIED", r.returncode == 0 and "VERIFIED" in r.stdout and "token=<64 chars>" in r.stdout, r.stdout)
     argv = open(os.path.join(tmp, "argv.log")).read() if os.path.exists(os.path.join(tmp, "argv.log")) else ""
     check("…and it is on none of curl's command lines (curl reads the header from its input)", "graphql" in argv and TOKEN not in argv, argv)
+    # req 217: run by the install line (dash's run log): the checks under "Verify …" headings, what they are for in the log only
+    runlog_f = os.path.join(tmp, "run.log")
+    r = subprocess.run([sys.executable, VERIFY, "--transport", "https-lan", "--domain", "example.org", "--lan-ip", "127.0.0.1",
+                        "--lan-port", str(good.server_address[1])], capture_output=True, text=True, timeout=120,
+                       env={**os.environ, "SP_API_TOKEN": TOKEN, "SP_RUN_LOG": runlog_f})
+    o2, lg = r.stdout, (open(runlog_f).read() if os.path.exists(runlog_f) else "")
+    heads = [x for x in o2.splitlines() if x.startswith("===")]
+    check("req 217: in an install line — the three checks under their 'Verify' headings, the first line right under the step's",
+          r.returncode == 0 and heads == ["=== 2. Verify the server's certificate for example.org ===",
+                                          "=== 3. Verify the SelfPrivacy API answers for api.example.org at 127.0.0.1 ===",
+                                          "=== 4. Verify the API token is accepted ==="]
+          and o2.lstrip("\n").startswith("PASS domain=example.org lan-ip=127.0.0.1 SelfPrivacy API token=<64 chars>"), o2)
+    check("…all passed: no summary on the screen; '# transport', the first heading and VERIFIED in the run's log",
+          "VERIFIED" not in o2 and "# transport" not in o2 and "# transport = https-lan" in lg and "=== 1. required data present ===" in lg
+          and "VERIFIED" in lg and TOKEN not in lg, f"{o2}\n--- log:\n{lg}")
     port = good.server_address[1]
     good.shutdown(); good.server_close()
     rc, out = verify("example.org", port)

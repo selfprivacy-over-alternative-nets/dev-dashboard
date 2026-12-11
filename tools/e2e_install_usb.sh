@@ -423,9 +423,11 @@ json.dump(d, open("/etc/dev-test-build.json","w"))
 PY' || echo "   (warning: could not record running-system baseline)"
 sp_detail "   stamped."
 
-_where=""; [ "$TRANSPORT" = https ] && _where=" — on your home network: the server answers for $DOMAIN"
 printf '\n\n%s\n' "=========================================================="   # (req 216: the install is done; from here on, the checks of it)
-say "8. VERIFY over transport=$TRANSPORT$_where"
+# req 217: the checks of the installed server, each one short — what they are for stays in the run's log
+if [ "$TRANSPORT" = https ]; then say "8. VERIFY https works for: $DOMAIN"
+  sp_detail "   (on your home network: the server at its address here answers for $DOMAIN — nothing public is checked yet)"
+else say "8. VERIFY over transport=$TRANSPORT"; fi
 if [ "$TRANSPORT" = none ]; then
   echo "   TRANSPORT=none — install-only; skipping the live service verify."
   exit 0
@@ -440,13 +442,13 @@ TOKEN=$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' 2>/dev/null)
 # into the install) and accepts its token.
 SP_API_TOKEN="$TOKEN" python3 "$HERE/verify_install_native_ethernet.py" --transport https-lan --domain "$DOMAIN" --lan-ip "$IP"   # (the token: not on a command line)
 if [ -n "$CF_TUNNEL_TOKEN" ]; then   # the tunnel the stick's token started (req 193): it runs, and Cloudflare took the connection
-  say "9. the Cloudflare tunnel started with the server"
+  say "9. Verify Cloudflare tunnel runs from server"
   ok=""
   for _ in $(seq 1 30); do
     if box 'systemctl is-active --quiet selfprivacy-cloudflared && journalctl -u selfprivacy-cloudflared --no-pager -n 200 2>/dev/null | grep -q "Registered tunnel connection"' 2>/dev/null; then ok=1; break; fi
     sleep 4
   done
-  if [ -n "$ok" ]; then good "   the tunnel runs and Cloudflare registered its connection ✓ (its public names are set in Cloudflare's dashboard)"
+  if [ -n "$ok" ]; then sp_good "Pass"; sp_detail "   the tunnel runs and Cloudflare registered its connection (its public names are set at Cloudflare)"
   else
     echo "   the tunnel did not connect to Cloudflare — a wrong or deleted token? (ssh -i $KEY root@$IP journalctl -u selfprivacy-cloudflared)"
     echo "   The server itself is installed and verified on your home network. To give it the right token (dash asks it hidden and puts it on the server):"
@@ -458,21 +460,21 @@ fi
 # the server. Looked at there, then through Tor from this computer; the address itself is named only with the app's commands at the end
 # of the run. req 214: with --no-tor (TOR=off) there is no Tor on the server at all — looked at, and nothing else.
 if [ "$TOR" = off ]; then
-  say "10. the second way in: Tor — off (--no-tor)"
+  say "10. Verify second way in: Tor — off (--no-tor)"
   if box 'systemctl is-active --quiet tor || test -e /etc/systemd/system/tor.service' 2>/dev/null; then
     echo "   Tor runs on this server although the install line said --no-tor — its userdata.json: ssh -i $KEY root@$IP jq .tor /etc/nixos/userdata.json"
     exit 5
   fi
-  good "   no Tor on this server, as asked: https only ✓ (the app's Server ▸ Settings ▸ Onion service (Tor) switches it on)"
+  sp_good "no Tor on this server, as asked: https only (the app's Server ▸ Settings ▸ Onion service (Tor) switches it on)"
   [ -z "${tunnel_bad:-}" ] || exit 1
   exit 0
 fi
-say "10. the second way in: Tor — the server's onion address"
-orc=0; sp_onion_way || orc=$?   # (not `sp_onion_way; orc=$?`: under set -e a non-zero answer would end the chain right there)
+say "10. Verify second way in: Tor — the server's onion address (max $(( (${SP_TOR_BOOT:-150} + ${SP_ONION_WAIT:-600} + 3 * ${SP_ONION_LOOK:-40} + 59) / 60 )) minutes)"
+orc=0; sp_onion_way 10 || orc=$?   # (not `sp_onion_way; orc=$?`: under set -e a non-zero answer would end the chain right there)
 [ -z "${tunnel_bad:-}" ] || exit 1
 case "$orc" in
   0) ;;
-  3) echo "   (the server's side of it is right; the address is in the app's commands at the end of the run — try it where Tor works)" ;;
+  3) sp_detail "   (the server's side of it is right; the address is in the app's commands at the end of the run — try it where Tor works)" ;;
   # exit 5 = installed and verified, only the second way in does not answer: dash records the install as failed, and still runs the
   # route after it (the second way in never stands in the way of the first)
   *) exit 5 ;;

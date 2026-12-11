@@ -199,16 +199,16 @@ else fail "install: could not look at the partitions while it installed"; fi
 grep -q "the stick can come out of the server: it holds no credential any more and never installs again" "$log" && ok "chain: told by the stick that it wiped itself" || fail "chain: no word that the stick was wiped"
 grep -q -- "-- 4/6  nixos-install" "$log" && grep -q "installed; the server restarts from its own disk\|== installed:\|>>> Great — the stick is out\|>>> Great — the server restarts now" "$log" && ok "chain: the install's own output was followed to its end" || fail "chain: the install was not followed to the end"
 [ -n "$IP" ] && ok "chain: the installed server found by the key at $IP" || fail "chain: no [dash-found] IP"
-grep -q "== 8. VERIFY over transport=https" "$log" && ok "chain: stamped, and verified on the home network (the certificate is for example.org, the token is accepted)" || fail "chain: verify not reached"
+grep -q "== 8. VERIFY https works for: " "$log" && ok "chain: stamped, and verified on the home network (the certificate is for example.org, the token is accepted)" || fail "chain: verify not reached"
 # req 209: the second way in — the VM's Tor is on the real Tor network (its first card is NAT), and so is this computer's
 if [ -n "$NOTOR" ]; then   # req 214: --no-tor — the stick said Tor off, and the chain's last step looked that none runs
-  grep -q "Tor: off (--no-tor)" "$log" && grep -q "== 10. the second way in: Tor — off (--no-tor)" "$log" && grep -q "no Tor on this server, as asked" "$log" \
+  grep -q "Tor: off (--no-tor)" "$log" && grep -q "== 10. Verify second way in: Tor — off (--no-tor)" "$log" && grep -q "no Tor on this server, as asked" "$log" \
     && ok "chain: --no-tor — the stick said Tor off, and the last step found no Tor on the server" \
-    || fail "chain: --no-tor: $(sed -n '/== 10. the second way in/,$p' "$log" | head -3 | tr '\n' ' ')"
+    || fail "chain: --no-tor: $(sed -n '/== 10. Verify second way in/,$p' "$log" | head -3 | tr '\n' ' ')"
 else
-grep -q "== 10. the second way in: Tor" "$log" && grep -q "✓ the second way in works: the server answers over Tor, from anywhere" "$log" \
+grep -q "== 10. Verify second way in: Tor" "$log" && grep -q "✓ Pass: .* reachable over Tor from this computer" "$log" \
   && ok "chain: the second way in — the server's onion address answers through Tor from this computer, its token taken and a request without it refused" \
-  || fail "chain: the second way in (Tor): $(sed -n '/== 10. the second way in/,$p' "$log" | grep -E 'NOT checked|did not|FAIL|no second way|does not run|made no' | head -2 | tr '\n' ' ')"
+  || fail "chain: the second way in (Tor): $(sed -n '/== 10. Verify second way in/,$p' "$log" | grep -E 'NOT checked|did not|FAIL|no second way|does not run|made no' | head -2 | tr '\n' ' ')"
 fi
 # req 216: the installer asks for the stick before it restarts — so the firmware cannot start the stick again (before: BIOS did, PULL THE STICK OUT)
 [ -n "$taken" ] && [ -z "$pulled" ] && grep -q "Great — the stick is out\|Great — the server restarts now" "$log" \
