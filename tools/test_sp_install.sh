@@ -350,9 +350,9 @@ on(){   # <how many looks fail> <wifi device?> <stick wifi?> <SP_WIFI_WAIT>: wai
 out=$(on 0 no no 180)
 [ "$out" = "## Getting internet access"$'\n'"   ✓ online by cable"$'\n'"rc=0 state=starting" ] && ok "internet: a cable that answers at once — one line" || fail "internet at once: $out"
 out=$(on 2 no no 180)
-case "$out" in "## Getting internet access"$'\n'"   waiting for the internet — through this computer's network cable into your router"$'\n'"[sp-progress] 0 0 600 waiting for a network cable — 600 s"*"   ✓ online by cable"$'\n'"rc=0 state=starting") ok "internet: no wifi here — it waits for the cable, counting down its 10 minutes" ;; *) fail "internet by a late cable: $out" ;; esac
+case "$out" in "## Getting internet access"$'\n'"   waiting for the internet — through this computer's network cable into your router"$'\n'"[sp-progress] 0 0 600 Connecting through a network cable (600s remaining)"*"   ✓ online by cable"$'\n'"rc=0 state=starting") ok "internet: no wifi here — it waits for the cable, counting down its 10 minutes" ;; *) fail "internet by a late cable: $out" ;; esac
 out=$(on 30 yes yes 4)
-case "$out" in *"waiting for the internet — a network cable, or the wifi 'Home Wifi'"*"no internet over a cable — joining the wifi 'Home Wifi'"*"[sp-progress] "*" joining the wifi 'Home Wifi' — "*" s, then a wifi menu"*"== wifi: no internet: pick a wifi on this computer's screen, or plug in a network cable"*"   ✓ joined 'Home Wifi'"$'\n'"~ == installing: erasing /dev/sdz"*"rc=0 state=installing")
+case "$out" in *"waiting for the internet — a network cable, or the wifi 'Home Wifi'"*"no internet over a cable — joining the wifi 'Home Wifi'"*"[sp-progress] "*" Connecting through a network cable or wifi (whichever is quicker) ("*"s remaining)"*"== wifi: no internet: pick a wifi on this computer's screen, or plug in a network cable"*"   ✓ joined 'Home Wifi'"$'\n'"~ == installing: erasing /dev/sdz"*"rc=0 state=installing")
   ok "internet: the stick's wifi tried, then the wifi menu (state wifi), then back to installing once online — saying how" ;; *) fail "internet by wifi after the menu: $out" ;; esac
 [ -f "$T/nm-n/selfprivacy-wifi.nmconnection" ] && [ "$(stat -c %a "$T/nm-n/selfprivacy-wifi.nmconnection")" = 600 ] && ok "internet: the stick's wifi is a connection only root reads" || fail "internet: the stick's wifi connection"
 out=$(on 30 yes no 4)
@@ -422,13 +422,13 @@ O:== installed: on /dev/sdb - restarting from it:0"
     && ok "… and where colour cannot show (not a screen) every line passes as it is" || fail "the painter without colour changed a line: $out"
   # req 216: a detail dim, a heading, ✓ as "ok" (the font has none), the count redrawn on one line, the wifi and the stick left to the screen
   out=$( ( eval "$(sed -n '/^paint(){/,/^}/p' "$SPI")"; K_STEP=S:; K_OK=O:; K_WARN=W:; K_BAD=B:; K_B=H:; K_0=:0; K_DIM=D:
-          printf '%s\n' "~ nixos-install: a line" "## Getting internet access" "[sp-progress] 10 18 180 joining the wifi 'X' — 162 s, then a wifi menu" \
-            "[sp-progress] 20 36 180 joining the wifi 'X' — 144 s, then a wifi menu" "   ✓ joined 'X'" "✓ installed: SelfPrivacy" "== wifi: pick one" "== remove-stick: TAKE IT OUT" \
+          printf '%s\n' "~ nixos-install: a line" "## Getting internet access" "[sp-progress] 10 18 180 Connecting through a network cable or wifi (whichever is quicker) (162s remaining)" \
+            "[sp-progress] 20 36 180 Connecting through a network cable or wifi (whichever is quicker) (144s remaining)" "   ✓ joined 'X'" "✓ installed: SelfPrivacy" "== wifi: pick one" "== remove-stick: TAKE IT OUT" \
             "== countdown: ERASING sda — in 30 seconds. SWITCH THIS COMPUTER OFF NOW to stop." | paint ) | cat -v)
   want="D:nixos-install: a line:0
 
 H:== Getting internet access ==:0
-^M^[[K   H:joining the wifi 'X' - 162 s, then a wifi menu (10%):0^M^[[K   H:joining the wifi 'X' - 144 s, then a wifi menu (20%):0
+^M^[[K   H:Connecting through a network cable or wifi (whichever is quicker) (162s remaining):0^M^[[K   H:Connecting through a network cable or wifi (whichever is quicker) (144s remaining):0
    O:ok:0 joined 'X'
 O:ok installed: SelfPrivacy:0
 W:== countdown: ERASING sda - in 30 seconds. B:SWITCH THIS COMPUTER OFF NOW to stop.:0"

@@ -159,7 +159,7 @@ cat > "$T/follow216.txt" <<EOT
    ✓ erasing sdb in 30 s (switch the computer off to stop)
 ~ == installing: erasing /dev/sdb and installing SelfPrivacy for example.org on it
 ## Getting internet access
-[sp-progress] 10 18 180 joining the wifi 'Home Wifi' — 162 s, then a wifi menu
+[sp-progress] 10 18 180 Connecting through a network cable or wifi (whichever is quicker) (162s remaining)
 == wifi: no internet: pick a wifi on this computer's screen, or plug in a network cable
    ✓ joined 'Home Wifi'
 -- 4/6  nixos-install: downloads and builds the system (10 to 40 minutes)
@@ -182,7 +182,7 @@ want="[sp-detail]    == starting: reading what the stick was given
 [sp-detail]    == installing: erasing /dev/sdb and installing SelfPrivacy for example.org on it
 
 == Getting internet access ==
-[sp-progress] 10 18 180 joining the wifi 'Home Wifi' — 162 s, then a wifi menu
+[sp-progress] 10 18 180 Connecting through a network cable or wifi (whichever is quicker) (162s remaining)
    >>> no internet: pick a wifi on this computer's screen, or plug in a network cable
       ✓ joined 'Home Wifi'
    -- 4/6  nixos-install: downloads and builds the system (10 to 40 minutes)

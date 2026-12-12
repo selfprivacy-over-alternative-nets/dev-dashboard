@@ -2389,6 +2389,13 @@
      Tests: `test_install_args.py` (the questions and their order, the one line, no window in dash, `~`, blank / no folder / a checkout / a
      bad tag asked again, three tries, a database that is there), `test_backup.py` §16 (the real keepassxc-cli; the screen = the question
      and *✓ saved.*, the rest in a run log), `test_app_at_end.py`, `test_short_end.py`.
+   - **The internet wait's line, changed 2026-12-12** (the user, from the server's screen: *"Waiting for a network cable 170 s , then a wifi
+     menu (5%) — Make it: Connecting through a network cable or wifi (whichever is quicker) (170s remaining)"*): Manager
+     `installer/sp-install.sh` `wait_online` counts down with that one line the whole wait (before and after the stick's wifi is tried);
+     without a wifi to join — no stick wifi, or no wifi device — *Connecting through a network cable (Ns remaining)*. The server's
+     screen (`paint`) shows the line as it is, without *(N%)*; dash's bar on this computer keeps its own percent. The log lines around
+     it (*waiting for the internet — …*, *no internet over a cable — joining the wifi …*) are unchanged.
+     Tests: `test_sp_install.sh` (the waits, the painter), `test_install_lib.sh`'s sample (its *pins dir* fails on main as well).
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
    `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.
