@@ -24,6 +24,7 @@ Usage:
 Env: results are tagged env=ci when CI or GITHUB_ACTIONS is set, else env=local.
 """
 import argparse
+import contextlib
 import datetime
 import hashlib
 import glob
@@ -1397,23 +1398,28 @@ def link(path, text=None):
     return f"\033]8;;file://{urllib.parse.quote(os.path.dirname(os.path.abspath(path)))}\033\\{text}\033]8;;\033\\"
 
 
-def app_sections(mark, ask=False):
+def app_sections(mark, ask=False, saved=None, kp_path=None, kp_hint=None):
     """The last lines of a run that made a server reachable (req 201; req 217: as proposal3 has them) — [(lines, question)]: each part's
     lines, then the question asked after them on a terminal (`ask`; None = none): "token" (the server's API token, typed back from
     KeePass and compared with the server's), "onion" (the onion address, the same). One commands part — the token's line, then the app
     on this computer, the phone's .apk, the integration test, all with that token as "$TOKEN" — and, with an onion address (req 209,
-    the second way in), its part: the address to save, and the app over Tor."""
+    the second way in), its part: the address to save, and the app over Tor. req 216 (asked 2026-12-12: "Wouldn't it be better if the
+    command just says: Your keepass database for this setup is over here"): `saved` — what dash put into your KeePass database itself
+    ({"token": title, "onion": title}, keep_in_keepass): nothing to store or type back for those; `kp_path` that database — its own
+    part last, the folder (a link) and the file's name on lines of their own; `kp_hint` the database a line with --keepass would use."""
+    saved = saved or {}
     host, onion, ip, key = mark.get("host"), mark.get("onion"), mark.get("ip"), mark.get("key")
     if not ((host or onion) and ip and key):
         return []
     tok = token_read_cmd(key, ip)
     head = lambda t: f"\n{STEP}== {head_text(t)} =={OFF}"
     cmd = lambda c: f"      {BOLD}{c}{OFF}"
+    ask_tok = ask and not saved.get("token")
     lines = [head("Commands for this server (run from this folder)"),
-             f"   Get the server's SelfPrivacy API token (the app logs in with it) over ssh{', in another terminal,' if ask else ''} with:",
-             cmd(f"TOKEN={tok}"),
-             '   And store it in KeePass (echo "$TOKEN" shows it).']
-    out = [(lines, "token" if ask else None)]
+             f"   Get the server's SelfPrivacy API token (the app logs in with it) over ssh{', in another terminal,' if ask_tok else ''} with:",
+             cmd(f"TOKEN={tok}")]
+    lines += [] if saved.get("token") else ['   And store it in KeePass (echo "$TOKEN" shows it).']
+    out = [(lines, "token" if ask_tok else None)]
     lines = []
     if host:
         apex = "--apex" if mark.get("apex", "1") == "1" else "--no-apex"
@@ -1435,11 +1441,23 @@ def app_sections(mark, ask=False):
                   cmd(f"./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on {setup} {flags} --ip {ip} --key {key}")]
     out.append((lines, None))
     if onion:
-        lines = [head("Second way in: Tor" if host else "Its way in: Tor"), "   onion:", f"   {BOLD}{onion}{OFF}", "   Save it in KeePass."]
-        out.append((lines, "onion" if ask else None))
+        lines = [head("Second way in: Tor" if host else "Its way in: Tor"), "   onion:", f"   {BOLD}{onion}{OFF}"]
+        lines += [] if saved.get("onion") else ["   Save it in KeePass."]
+        out.append((lines, "onion" if ask and not saved.get("onion") else None))
         if host:
             out.append((["", "   Build & run the SelfPrivacy app on this computer, over Tor:",
                          cmd(f'./dash app --domain {onion} --token "$TOKEN"')], None))
+    if kp_path:
+        items = [w for k, w in (("token", "API token"), ("onion", "onion address")) if saved.get(k)]
+        lines = [head("Your KeePass database")]
+        lines += [f"   {GREEN}✓{OFF} The server's {' and its '.join(items)} {'are' if len(items) > 1 else 'is'} saved in it."] if items else []
+        lines += ["   Your KeePass database for this setup is here:",
+                  f"      {link(kp_path, os.path.dirname(os.path.abspath(kp_path)) + os.sep)}",
+                  f"      {os.path.basename(kp_path)}"]
+        out.append((lines, None))
+    elif kp_hint:
+        out.append(([f"\n   {GREY}(With --keepass {kp_hint} on the line, dash saves the token and the onion address there itself — "
+                     f"nothing to store or type back.){OFF}"], None))
     return out
 
 
@@ -1480,11 +1498,55 @@ def typed_back(what, want, ask, out=print, tries=5):
     return False
 
 
-def app_end(mark, interactive=None):
-    """The end of a run that made a server reachable: app_sections, and on a terminal its questions (req 217)."""
+def keep_in_keepass(mark, kp, read_token=None):
+    """req 216 (asked 2026-12-12: less to do by hand at the end): an install line with --keepass puts what you were to store and type
+    back into its database itself — the server's API token (read over SSH with the install's key) and its onion address, each a NEW
+    entry named by the run's start (KeePass.add reads it back; an entry is never changed). {"token": title, "onion": title} for what
+    was saved; what was not is asked as before. KeePass's own lines (the run's copy of the database) go to the run's log."""
+    saved = {}
+    if not (kp and mark.get("ip") and mark.get("key") and (mark.get("host") or mark.get("onion"))):
+        return saved
+    day, _, hm = kp.stamp.partition("_")
+    when = f"install of {day} {hm.replace('-', ':')[:5]}".strip()
+    tok = (read_token or read_box_token)(mark["key"], mark["ip"])
+    keys = f"the server at {mark['ip']}, its SSH key {mark['key']}"
+    for k, title, value, notes in (
+            ("token", f"SelfPrivacy API token ({when})", tok,
+             f"The SelfPrivacy app logs in to the server with it ({keys}). A new install makes a new one."),
+            ("onion", f"SelfPrivacy onion address ({when})", mark.get("onion"),
+             f"The server's second way in, over Tor: ./dash app --domain <this> ({keys}). A new install makes a new one.")):
+        if not value:
+            continue
+        with contextlib.redirect_stdout(_LogOnly()):
+            ok, why = kp.add(title, value, username=kp.server or "", notes=notes)
+        if ok:
+            saved[k] = title
+        else:
+            print(f"{AMBER}   could not save it in your KeePass database ({why}) — store it yourself, below{OFF}")
+    return saved
+
+
+class _LogOnly:
+    """A stdout for lines meant for the run's log only (printed where there is none)."""
+    def write(self, s):
+        if RUNLOG:
+            RUNLOG.feed(s)
+        else:
+            sys.__stdout__.write(s)
+        return len(s)
+
+    def flush(self):
+        pass
+
+
+def app_end(mark, interactive=None, kp=None, kp_hint=None):
+    """The end of a run that made a server reachable: app_sections, and on a terminal its questions (req 217). req 216: `kp` the
+    install line's KeePass database — the token and the onion address saved there by dash, its place said last; `kp_hint` the
+    database such a line would name (said when it has none)."""
     import getpass
     interactive = (sys.stdin.isatty() and sys.stdout.isatty()) if interactive is None else interactive
-    for lines, q in app_sections(mark, ask=interactive):
+    saved = keep_in_keepass(mark, kp) if kp else {}
+    for lines, q in app_sections(mark, ask=interactive, saved=saved, kp_path=kp.path if kp else None, kp_hint=kp_hint):
         for x in lines:
             print(x)
         if q == "token":
@@ -2109,6 +2171,54 @@ def state_refusals(entry_id, behind, dirty_repos, drift, pin_problems):
     return out
 
 
+def entry_checkouts(entry, setup=None):
+    """The project checkouts (catalog project_repos) an entry is checked on — None: all of them; [] none (server_side's are the
+    server's: req 212)."""
+    srv = server_side(entry, setup)
+    return [n for n in (entry_repos(entry) or []) if n not in srv] if entry_repos(entry) else None
+
+
+REPO_LABEL = {"manager": "Manager", "api": "API", "app": "App", "tests": "Tor tests"}
+
+
+def checkout_row(name):
+    """req 216 (asked 2026-12-12: "make that a proper check and give its 3 outputs (local, committed and github)"): one checkout as
+    git sees it now — its files changed and not committed, the commit it is on, GitHub's (its upstream, as just fetched), how many
+    commits it is behind / ahead of GitHub's."""
+    rel = (load_catalog().get("project_repos") or {}).get(name)
+    repo = os.path.normpath(os.path.join(ROOT, rel or "."))
+
+    def g(*a):
+        try:
+            return subprocess.run(["git", "-C", repo] + list(a), capture_output=True, text=True, timeout=20).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+    lr = g("rev-list", "--left-right", "--count", "HEAD...@{u}").split()
+    return {"name": name, "changed": len([x for x in g("status", "--porcelain").splitlines() if x.strip()]),
+            "head": g("rev-parse", "--short", "HEAD").strip() or "?", "up": g("rev-parse", "--short", "@{u}").strip(),
+            "ahead": int(lr[0]) if len(lr) == 2 else 0, "behind": int(lr[1]) if len(lr) == 2 else 0}
+
+
+def checkout_table(rows):
+    """The checkouts' check as the screen shows it: a row per checkout — local (changes not committed), committed (its commit),
+    GitHub (GitHub's commit: the same ✓, newer ✗, yours ahead ·)."""
+    def pad(t, n):
+        return t + " " * max(0, n - len(strip_ansi(t)))
+    lines = [f"   {GREY}{pad('', 10)}{pad('local', 20)}{pad('committed', 12)}GitHub{OFF}"]
+    for r in rows:
+        local = f"{GREEN}✓{OFF} no changes" if not r["changed"] else f"{RED}✗{OFF} {r['changed']} file{'s' if r['changed'] != 1 else ''} changed"
+        if not r["up"]:
+            gh = f"{AMBER}?{OFF} not on GitHub (no upstream)"
+        elif r["behind"]:
+            gh = f"{RED}✗{OFF} {r['up']} ({r['behind']} newer — git pull)"
+        elif r["ahead"]:
+            gh = f"{AMBER}·{OFF} {r['up']} (yours has {r['ahead']} more, not pushed)"
+        else:
+            gh = f"{GREEN}✓{OFF} {r['up']}"
+        lines.append(f"   {pad(REPO_LABEL.get(r['name'], r['name']), 10)}{pad(local, 20)}{pad(r['head'], 12)}{gh}")
+    return lines
+
+
 def entry_state(entry, extra_env=None, setup=None):
     """(behind, dirty repos, submodule drift, pin problems) of the checkouts an entry runs from — what state_refusals judges.
     () for an entry no gate applies to (a note, a manual step). req 212: a step against an installed server (`setup` a box) is
@@ -2116,10 +2226,10 @@ def entry_state(entry, extra_env=None, setup=None):
     state as a note, next to what the server and GitHub have (box_three_checks)."""
     if not ((entry.get("category") in ("test", "install") or bool(entry.get("level"))) and not entry.get("_no_gate")):
         return ()
-    srv = server_side(entry, setup)
-    names = [n for n in (entry_repos(entry) or []) if n not in srv] if entry_repos(entry) else None
+    names = entry_checkouts(entry, setup)
     if names == []:
         return ({}, [], [], [])
+    srv = server_side(entry, setup)
     lock = resolve_lock(extra_env, entry)
     repos = project_repo_states(names)
     pr = (load_catalog().get("project_repos") or {})
@@ -2153,12 +2263,13 @@ def run_plan(args, cat):
     return out
 
 
-def checks_first(args, cat, state=None, out=None):
+def checks_first(args, cat, state=None, out=None, table=False, row=None):
     """req 195: before a run asks anything (a KeePass password, the drive to erase, a wifi password, a tunnel token) and before
     its first long step, every entry it is going to run — the install AND the step after it — is checked against the state of
     this computer's checkouts, the way run_entry checks it when the entry starts. All reasons of all entries are printed at once.
     True when the run may go on. --allow-dirty skips this, as it forces those gates. `state(entry, env)` stands in for
-    entry_state in the test."""
+    entry_state in the test. req 216: `table` — the checkouts looked at, a row each (checkout_table: local · committed · GitHub),
+    shown whether or not they stop the run; `row(name)` stands in for checkout_row in the test."""
     if getattr(args, "allow_dirty", False):
         return True
     out = out or print
@@ -2167,11 +2278,19 @@ def checks_first(args, cat, state=None, out=None):
     if getattr(args, "to_usb", None):
         on, err = derive_install_setup(args.to_usb, getattr(args, "wifi", None), getattr(args, "on", None), cat)
         setup = None if err else on
+    blocks, names = [], []
     for e, env in run_plan(args, cat):
         st = state(e, env) if state else entry_state(e, env, setup=setup)
-        for block in (state_refusals(e["id"], *st) if st else []):
-            out("\n".join(block))
-            bad = True
+        if st:
+            ns = entry_checkouts(e, setup)
+            names += [n for n in (list(cat.get("project_repos") or {}) if ns is None else ns) if n not in names]
+        blocks += state_refusals(e["id"], *st) if st else []
+    if table and names:   # (after the looks above: they fetched from GitHub)
+        for line in checkout_table([(row or checkout_row)(n) for n in names]):
+            out(line)
+    for block in blocks:
+        out("\n".join(block))
+        bad = True
     if bad:
         out(f"{GREY}  (checked before anything was asked: nothing was typed, written or erased){OFF}")
     return not bad
@@ -4236,6 +4355,7 @@ def heading_plan(args, cat):
     known = {kv.split("=", 1)[0] for kv in getattr(args, "env", None) or []} | ({"WIFI_SSID"} if getattr(args, "wifi", None) else set())
     reach = next((e for e, _env in plan if e.get("category") == "reach"), None)
     n = 1 + 1   # Log output at: · USB drive preparation
+    n += 0 if getattr(args, "allow_dirty", False) else 1   # Checking this computer's checkouts against GitHub
     for e, _env in plan:
         if e.get("look_first") and e.get("reach") == "cloudflare" and e.get("api_setup"):
             n += 1   # Checking if your registrar settings … (cloudflare_first; Cloudflare's own part shows once it is set up — under its question's)
@@ -4249,6 +4369,8 @@ def heading_plan(args, cat):
         n += 2   # Checking what actually was installed · Verify … is reachable from the internet
     host, onion = bool(reach and reach.get("reach") != "onion"), not getattr(args, "no_tor", False)
     n += (1 if host or onion else 0) + (1 if onion else 0)   # Commands for this server · Second way in: Tor (app_sections)
+    if getattr(args, "keepass", None):
+        n += 1 + (1 if host or onion else 0)   # KeePass database (opened before the stick) · Your KeePass database (at the end)
     return n
 
 
@@ -4350,8 +4472,11 @@ def _cmd_run(args):
             HEADS = {"n": 0, "N": heading_plan(args, load_catalog())}
         heading("Log output at:")
         print(open_run_log())
-    doing("checking this computer's checkouts against GitHub")   # (req 216: a few silent seconds otherwise)
-    _ok = checks_first(args, load_catalog())
+    _table = bool(RUNLOG) and not getattr(args, "allow_dirty", False)
+    if _table:   # req 216: a check of its own, each checkout's three states shown
+        heading("Checking this computer's checkouts against GitHub")
+    doing("asking GitHub for its newest commits")   # (a few silent seconds otherwise)
+    _ok = checks_first(args, load_catalog(), table=_table)
     done_doing()
     if not _ok:   # req 195: the checkouts' state, for every step of this run, before any question
         sys.exit(1)
@@ -4379,11 +4504,16 @@ def _cmd_run(args):
     _kp = None
     if getattr(args, "keepass", None):   # req 193: the one password you type opens the database the run's secrets are read from
         _kp = KeePass(args.keepass, server=getattr(args, "domain", None) or _env_get(getattr(args, "env", None), "DOMAIN"))   # req 210
-        if _wants_backup and not os.path.exists(_kp.path):   # req 205: … made here when the backups' line names a new one
+        _usb = bool(getattr(args, "to_usb", None))
+        if _usb:   # req 216: an install line opens it now, with the other questions — its end writes the token and the onion there
+            heading("KeePass database")
+        if (_wants_backup or _usb) and not os.path.exists(_kp.path):   # req 205: … made here when the backups' line names a new one
             if not _kp.create():
                 sys.exit(1)
         elif _kp.problem():
             sys.exit(_kp.problem())
+        elif _usb and not _kp.open():
+            sys.exit(1)
     if (getattr(args, "to_usb", None) or getattr(args, "domain", None) or getattr(args, "wifi", None)
             or getattr(args, "disk", None)):   # req 190: a new user's install line
         _prep = install_run_prep(args, load_catalog())
@@ -4523,7 +4653,9 @@ def _cmd_run(args):
     for _r in results:
         if _r.get("_app") and _r["status"] in ("pass", "slow"):
             _app.update(_r["_app"])
-    app_end(_app)
+    _usb = bool(getattr(args, "to_usb", None))   # req 216: an install line's KeePass database gets the token and the onion address
+    app_end(_app, kp=_kp if _usb else None,
+            kp_hint=f"~/Documents/selfprivacy-{getattr(args, 'domain', None) or '<YOUR_DOMAIN>'}.kdbx" if _usb and not _kp else None)
     # non-zero when anything was refused or did not complete, so `./dash run a && ./dash run b` stops there
     if refused or any(r["status"] not in ("pass", "slow") for r in results):
         sys.exit(1)

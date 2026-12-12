@@ -71,6 +71,8 @@ and names it first; the tools it starts get it as `SP_RUN_LOG` (`tools/runlog.py
 **n/N** (`heading_plan`, `number_heading`; the chain's and the stick's are `CHAIN_HEADS` — a new `say` in the chain or `## ` in the installer
 goes there too, `test_install_args.py` says so); a wait is counted down (`sp_countdown` → `[sp-wait]` lines, drawn by `ProgressBar`). A plain
 `wait` inside `$(…)` spins for ever while the chain has a background job (bash 5.3): wait for your own children by their numbers.
+The checkouts' check shows a row per checkout (local · committed · GitHub: `checkout_table`); with `--keepass` an install line saves the
+server's API token and onion address in that database itself and ends by naming its folder and file (`keep_in_keepass`, `app_sections`).
 **dash checks before it asks (req 195):** `checks_first` puts every entry a line will run (the install AND the `--reach` step after
 it) through the checkout checks — behind / dirty / pin, worded in one place, `state_refusals` — before any question. A pin and a
 checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake

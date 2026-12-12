@@ -2320,10 +2320,24 @@
      place like the bar (`progress_mark`, `ProgressBar`), the line itself on a terminal of the chain's own, nothing in a pipe. Found on the
      way: in bash 5.3 a plain `wait` inside `$(…)` spins for ever while the script has a background job — the network sweep
      (`sp_sweep_by_key`) now waits for its own pings by number.
+     *"checking this computer's checkouts against GitHub … Make that a proper check and give its 3 outputs (local, committed and
+     github)"*: *== Checking this computer's checkouts against GitHub ==* and a row per checkout the line is checked on (Manager, the
+     API): *local* (✓ no changes / ✗ N files changed), *committed* (its commit), *GitHub* (✓ the same commit / ✗ newer — git pull / ·
+     yours has more, not pushed) — `checkout_row`, `checkout_table`, `checks_first(table=True)`; the reasons that stop the run below it, as
+     before. Elsewhere a clean state stays silent.
+     *"Wouldn't it be better if the command just says: Your keepass database for this setup is over here: <folder> (with filename
+     separate so I can go to the folder directly)? Then I have to do less manual work."*: an install line with `--keepass <FILE.kdbx>`
+     opens it before the stick is written (*== KeePass database ==*; made when it is not there: its password asked twice) and, at the end,
+     dash puts the server's API token (read over SSH) and its onion address there itself — new entries *SelfPrivacy API token (install of
+     <date> <time>)*, *SelfPrivacy onion address (…)*, read back (`keep_in_keepass`) — so nothing is stored or typed back by hand; the last
+     section, *== Your KeePass database ==*, says *✓ The server's API token and its onion address are saved in it.* and *Your KeePass
+     database for this setup is here:*, the folder (a link that opens it) and the file's name on lines of their own. Without `--keepass`:
+     as before, and one grey line says what it would do (`~/Documents/selfprivacy-<domain>.kdbx`, req 210's one database per server).
      Verified (2026-12-12, worktree `cli-cleanup`): `test_install_args.py` (with `SP_INSTALL_SH` = the installer), `test_short_end.py`,
      `test_cf_check.py`, `test_cf_api.py`, `test_ts_check.py`, `test_app_at_end.py`, `test_backup.py`, `test_verify_lan.py`,
      `test_linux_build_dir.py`, `test_onion_reach.sh`, `test_cf_reach.sh`, `test_ts_reach.sh`, `test_install_lib.sh` (all but *pins dir*);
-     `test_ts_api.py`'s 3 failures are the same on main before this. NOT verified: a real install line with these changes.
+     `test_ts_api.py`'s 3 failures are the same on main before this; `test_app_at_end.py` §8 (a real throwaway KeePass database).
+     NOT verified: a real install line with these changes.
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
    `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.

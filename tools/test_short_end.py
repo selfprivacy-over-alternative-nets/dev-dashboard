@@ -133,8 +133,8 @@ try:
           "then — make it reachable" not in o and "then — make it reachable" in lg and "./dash run reach.cloudflare-buy --on usb-0a --ip 198.51.100.7" in lg, o)
     check("everything passed: 'Done. 2/2 pass' and the View line in the run's log only", "Done." not in o and "View:" not in o
           and "Done. 2/2 pass" in lg and "View:  ./dash serve" in lg, o)
-    check("…then the commands for this server (req 216: an install line's headings numbered n/N — 20 for this line)",
-          re.search(r"== \d+/20 Commands for this server \(run from this folder\) ==", o) and "== 1/20 Log output at: ==" in o
+    check("…then the commands for this server (req 216: an install line's headings numbered n/N — 21 for this line)",
+          re.search(r"== \d+/21 Commands for this server \(run from this folder\) ==", o) and "== 1/21 Log output at: ==" in o
           and './dash app --domain api.example.org --apex --token "$TOKEN"' in o, o[-600:])
     ROUTE = "fail"
     o, lg = line_run()

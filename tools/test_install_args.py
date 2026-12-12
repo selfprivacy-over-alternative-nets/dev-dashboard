@@ -987,12 +987,29 @@ import re as _re, subprocess as _sp, types as _ty
 _cat = d.load_catalog()
 _line = lambda **k: _ty.SimpleNamespace(**{**dict(to_usb="/x", wifi=None, on=None, env=None, reach=None, name=None, backup=None,
                                                   no_tor=False, ids=None, domain="example.org"), **k})
-check("N of a line over Cloudflare with a wifi and Tor: 21 (the run log, the registrar, the drive, Cloudflare's and the wifi's "
-      "questions, the chain's 12, the route's 2, the commands and Tor at the end)",
-      d.heading_plan(_line(wifi="W", reach="cloudflare", name="buy"), _cat) == 21)
-check("…without the wifi 20; Tailscale 18; the install alone 15, with --no-tor 13",
+check("N of a line over Cloudflare with a wifi and Tor: 22 (the run log, the checkouts, the registrar, the drive, Cloudflare's and "
+      "the wifi's questions, the chain's 12, the route's 2, the commands and Tor at the end)",
+      d.heading_plan(_line(wifi="W", reach="cloudflare", name="buy"), _cat) == 22)
+check("…without the wifi 21; Tailscale 19; the install alone 16, with --no-tor 14; --allow-dirty (no checkouts' check) 21",
       [d.heading_plan(_line(reach="cloudflare", name="buy"), _cat), d.heading_plan(_line(reach="tailscale"), _cat),
-       d.heading_plan(_line(), _cat), d.heading_plan(_line(no_tor=True), _cat)] == [20, 18, 15, 13])
+       d.heading_plan(_line(), _cat), d.heading_plan(_line(no_tor=True), _cat),
+       d.heading_plan(_line(wifi="W", reach="cloudflare", name="buy", allow_dirty=True), _cat)] == [21, 19, 16, 14, 21])
+check("…with --keepass two more: the database opened before the stick, and where it is at the end (24); --no-tor and no route: 15",
+      d.heading_plan(_line(wifi="W", reach="cloudflare", name="buy", keepass="k.kdbx"), _cat) == 24
+      and d.heading_plan(_line(no_tor=True, keepass="k.kdbx"), _cat) == 15)
+_rows = {"manager": {"name": "manager", "changed": 0, "head": "4d5d51e", "up": "4d5d51e", "ahead": 0, "behind": 0},
+         "api": {"name": "api", "changed": 2, "head": "0930f0d", "up": "1a2b3c4", "ahead": 0, "behind": 3}}
+_out = []
+_ok = d.checks_first(plan_args, cat, state=lambda e, env: ({}, [], [], []), out=_out.append, table=True, row=lambda n: _rows[n])
+_t = d.strip_ansi("\n".join(_out))
+check("the checkouts' check (asked: \"a proper check … its 3 outputs (local, committed and github)\"): a row per checkout the line is "
+      "checked on — Manager, the API", _ok and [l.split()[0] for l in _t.splitlines()[1:]] == ["Manager", "API"]
+      and _t.splitlines()[0].split() == ["local", "committed", "GitHub"], _t)
+check("…local ✓ no changes / ✗ 2 files changed · committed: its commit · GitHub: ✓ the same / ✗ newer (git pull)",
+      "Manager   ✓ no changes        4d5d51e     ✓ 4d5d51e" in _t and "API       ✗ 2 files changed   0930f0d     ✗ 1a2b3c4 (3 newer — git pull)" in _t, _t)
+_out = []
+d.checks_first(plan_args, cat, state=lambda e, env: ({}, [], [], []), out=_out.append, row=lambda n: _rows[n])
+check("…shown only where asked (an install line's run log): elsewhere a clean state is still silent", _out == [], _out)
 _e2e = open(os.path.join(d.ROOT, "tools/e2e_install_usb.sh")).read()
 _said = [m.group(1) for m in _re.finditer(r'(?:^\s*|[;{|]\s*|then |else (?:echo; )?)say "([^"]*)"', _e2e, _re.M)]
 _said = [x.replace("${C_OK}✓${C_STEP}", "✓") for x in _said]

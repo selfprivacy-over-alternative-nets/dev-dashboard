@@ -436,6 +436,48 @@ check("…no --token at all: nothing looked at", run_tok(None, server="never") =
 check("link(): not on a terminal, the path itself (a pipe, a log)", d.link("/a/b/c.apk") == "/a/b/c.apk")
 
 import shutil
+print("\n== 8. req 216: an install line with --keepass — dash saves the token and the onion address there itself, and says where it is")
+import random, secrets as _secrets
+_kdir = tempfile.mkdtemp(prefix="dash-kp-")
+_onion = "".join(random.choice("abcdefghijklmnopqrstuvwxyz234567") for _ in range(56)) + ".onion"   # made up, here and now
+_tok = _secrets.token_hex(32)                                                                            # made up, here and now
+_mark = {"host": "api.example.org", "apex": "1", "onion": _onion, "ip": "192.0.2.10", "key": KEY}
+if shutil.which("keepassxc-cli"):
+    os.environ["SP_KEEPASS_PASSWORD"] = _secrets.token_hex(12)   # (a throwaway database's)
+    _kp = d.KeePass(os.path.join(_kdir, "selfprivacy-example.org.kdbx"), server="example.org", stamp="2026-12-12_00-26-27")
+    with contextlib.redirect_stdout(io.StringIO()):
+        _made = _kp.create()
+    _orig = d.read_box_token
+    d.read_box_token = lambda key, ip: _tok
+    o8 = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(o8):
+            d.app_end(_mark, interactive=True, kp=_kp)   # (on a terminal: nothing may be asked — input/getpass would fail here)
+    finally:
+        d.read_box_token = _orig
+        os.environ.pop("SP_KEEPASS_PASSWORD", None)
+    t8 = plain(o8.getvalue())
+    check("the token and the onion address: new entries of the server's database, named by the run's start, read back the same",
+          _made and _kp.get("SelfPrivacy API token (install of 2026-12-12 00:26)")[0] == _tok
+          and _kp.get("SelfPrivacy onion address (install of 2026-12-12 00:26)")[0] == _onion, t8)
+    check("…nothing to store or type back: no 'store it in KeePass', 'Save it in KeePass', no question, no 'in another terminal'",
+          "store it in KeePass" not in t8 and "Save it in KeePass" not in t8 and "for verification" not in t8 and "in another terminal" not in t8, t8)
+    check("…the end says where the database is: the folder (a line of its own) and the file's name under it",
+          "== Your KeePass database ==" in t8 and "✓ The server's API token and its onion address are saved in it." in t8
+          and f"   Your KeePass database for this setup is here:\n      {_kdir}{os.sep}\n      selfprivacy-example.org.kdbx" in t8, t8[-500:])
+    check("…the token is not on the screen (the onion address is, as before)", _tok not in o8.getvalue() and _onion in t8)
+else:
+    print("   (keepassxc-cli is not installed here: the KeePass part is not tried)")
+o8 = io.StringIO()
+with contextlib.redirect_stdout(o8):
+    d.app_end(_mark, interactive=False, kp_hint="~/Documents/selfprivacy-example.org.kdbx")
+t8 = plain(o8.getvalue())
+check("an install line without --keepass: as before, and one grey line says what --keepass would do",
+      "And store it in KeePass" in t8 and "With --keepass ~/Documents/selfprivacy-example.org.kdbx on the line, dash saves the token" in t8
+      and "Your KeePass database" not in t8, t8[-400:])
+shutil.rmtree(_kdir, ignore_errors=True)
+
+import shutil
 shutil.rmtree(tmp, ignore_errors=True)
 shutil.rmtree(app, ignore_errors=True)
 print("\nALL PASS" if ok else "\nSOME CHECKS FAILED")
