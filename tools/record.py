@@ -101,8 +101,23 @@ def prep_workspace():
         git(d, "checkout", "-q", "-f", "-B", branch, "origin/" + branch)
         git(d, "branch", "-q", "--set-upstream-to", "origin/" + branch, branch)
         git(d, "clean", "-q", "-fdx")
+        empty_gitlinks(d)
         heads[folder] = git(d, "rev-parse", "HEAD")
     return ws, heads
+
+
+def empty_gitlinks(repo):
+    """A submodule's folder in a workspace clone is left as a fresh clone has it: empty. (`git clean` keeps a repository
+    that sits there, and the install line's step 2 then refuses the clone as changed — the second `./dash record all`
+    ended there when the app was still cloned into the backend clone's submodule folder.)"""
+    for line in git(repo, "ls-files", "-s").splitlines():
+        mode, _sha, rest = line.split(" ", 2)
+        if mode != "160000":
+            continue
+        d = os.path.join(repo, rest.split("\t", 1)[1])
+        if os.path.isdir(d) and os.listdir(d):
+            shutil.rmtree(d)
+            os.makedirs(d)
 
 
 def short(folder):
@@ -262,10 +277,12 @@ APP_SIZE = "1280x720"                         # the app's own window size (linux
 
 
 def prep_app(ws):
-    """The app's code: the commit the backend repo pins, cloned from GitHub into its place in the workspace."""
+    """The app's code: the commit the backend repo pins, cloned from GitHub BESIDE the workspace's clones — never into the
+    backend clone's submodule folder: what a recording does to the app's checkout (packages, a build) would make that clone
+    a changed one, which the next install line refuses."""
     mgr = os.path.join(ws, REPOS[1][0])
     want = git(mgr, "rev-parse", "HEAD:" + APP_SUB)
-    d = os.path.join(mgr, APP_SUB)
+    d = os.path.join(ws, os.path.basename(APP_SUB))
     if not os.path.exists(os.path.join(d, ".git")):
         shutil.rmtree(d, ignore_errors=True)
         say("   cloning the app (selfprivacy.org.app) from GitHub …")

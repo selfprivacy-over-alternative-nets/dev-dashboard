@@ -2477,7 +2477,10 @@
    - **One command:** `./dash record all` (`tools/record.py`; `list` — what there is and which are made, `status` — which are older than
      GitHub's `main`, `index`, `<id> …`, `--keep-vm`). The list is `docs/recordings/scenarios.json`. Each recording is of the code **as it is
      on GitHub now**: dev-dashboard, the backend repo and the API are cloned side by side into `~/.cache/sp-rec/ws` at `origin/main`
-     (the install line itself insists on that: its step 2) — a change is in the videos once it is pushed.
+     (the install line itself insists on that: its step 2) — a change is in the videos once it is pushed. The app is cloned beside
+     them, never into the backend clone's submodule folder, and every clone is put back as a fresh one before each recording, its
+     submodule folders emptied (the second `./dash record all` ended at step 2 — *Manager ✗ 1 file changed* — while the app's
+     checkout, with its packages and build, still sat inside the backend clone).
    - **An install line's recording** (`kind: install`): the line is typed, letter by letter, into a real bash in a pty
      (`tools/rec_term.py` — an asciicast v2 file; a command's end and exit status come from a mark in the prompt that never reaches the
      file), with the answers a person gives (the KeePass database's folder, tag and password — the password made for this recording,

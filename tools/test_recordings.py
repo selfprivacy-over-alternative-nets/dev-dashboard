@@ -270,6 +270,34 @@ def test_record(tmp):
           "the checkouts' short names: backend, api, app")
 
 
+def test_workspace(tmp):
+    print("== record.py: a workspace clone stays one the install line takes ==")
+    from tools import record
+    g = lambda d, *a: subprocess.run(["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@example.org"] + list(a), capture_output=True, text=True)
+    sub, repo = os.path.join(tmp, "subsrc"), os.path.join(tmp, "wsrepo")
+    for d in (sub, repo):
+        os.makedirs(d)
+        g(d, "init", "-q")
+    open(os.path.join(sub, "f"), "w").write("1\n")
+    g(sub, "add", "f"); g(sub, "commit", "-q", "-m", "s")
+    sha = g(sub, "rev-parse", "HEAD").stdout.strip()
+    open(os.path.join(repo, "a"), "w").write("a\n")
+    g(repo, "add", "a"); g(repo, "update-index", "--add", "--cacheinfo", "160000,%s,deep/app" % sha); g(repo, "commit", "-q", "-m", "r")
+    os.makedirs(os.path.join(repo, "deep"), exist_ok=True)
+    subprocess.run(["git", "clone", "-q", sub, os.path.join(repo, "deep", "app")], capture_output=True)
+    open(os.path.join(repo, "deep", "app", "built"), "w").write("x\n")      # what an app recording leaves: packages, a build
+    before = g(repo, "status", "--porcelain").stdout.strip()
+    g(repo, "clean", "-q", "-fdx")
+    kept = os.path.exists(os.path.join(repo, "deep", "app", "built"))
+    record.empty_gitlinks(repo)
+    after = g(repo, "status", "--porcelain").stdout.strip()
+    check(before != "" and kept and after == "" and os.path.isdir(os.path.join(repo, "deep", "app")) and not os.listdir(os.path.join(repo, "deep", "app")),
+          "a submodule's folder that a recording filled is emptied — git clean alone keeps it, and the clone counts as changed (%r → %r)" % (before, after))
+    ws = os.path.join(tmp, "ws")
+    check(os.path.dirname(os.path.join(ws, os.path.basename(record.APP_SUB))) == ws and not os.path.basename(record.APP_SUB).startswith(record.REPOS[1][0]),
+          "the app is cloned beside the backend clone, not into it")
+
+
 def test_vm():
     print("== rec_vm.sh ==")
     vm = os.path.join(HERE, "rec_vm.sh")
@@ -360,6 +388,7 @@ def main():
         test_term(tmp)
         test_render(tmp)
         test_record(tmp)
+        test_workspace(tmp)
         test_vm()
         test_forward(tmp)
     finally:
