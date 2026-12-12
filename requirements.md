@@ -2229,7 +2229,8 @@
      start, with the very text the API would write, and its lock pins it like Nextcloud's: the configuration's own commit and content
      hash, `dir=sp-modules/monitoring` (the same source the stick carries: the install fetches nothing). The API's migration then finds
      it and adds no input; it still turns monitoring on, which the next rebuild does, as on every upstream server. The module does
-     nothing while it is off (all of it under `mkIf cfg.enable`).
+     nothing while it is off (all of it under `mkIf cfg.enable`). *(Changed by req 218: the installer turns monitoring on itself, so it
+     runs from the first start; the migration then finds nothing to do.)*
    - **Checks that keep it so (Manager):**
      - `checks.server-pins`: `server/flake.lock` pins every input of `server/flake.nix`; each `sp-module-<name>` sits at the
        configuration's own address with `dir=sp-modules/<name>` and its commit; monitoring and Nextcloud are there. Three broken copies
@@ -2392,3 +2393,32 @@
    `read_box_token`, `api_token_accepted`, `check_token`, `run_token_check`, `link`, `app_binary`, `cmd_app`, `cmd_apk`),
    `tools/verify_install_native_ethernet.py`, `tools/onion_lib.sh`, `tools/e2e_install_usb.sh` (steps 8–10), `tools/add-cloudflare.sh`,
    `tools/cf_lib.sh`.
+218. **A server installed from a stick shows its resource usage in the app from its first start: monitoring is on from the install.**
+   - **Asked 2026-12-12**, after *"Why can't I see the Resource usage in the flutter app?"* (answer: the stick installed the server with only
+     Nextcloud in `userdata.json`; the API's first start turned monitoring on there — upstream's migration `add_monitoring` — but nothing
+     rebuilt the server, so Prometheus never ran, the API answered *Prometheus is not running*, and the app, with no hosting provider to fall
+     back on (`server.provider` = `OTHER`), said *Could not load resource usage data.*): *"Yes make the monitoring work from the start. Don't do
+     vm now I am still manually testing."*
+   - **The installer** (Manager `backend/installer/sp-install.sh`, `userdata_file`) writes `"monitoring": { "enable": true, "location": <the
+     system's partition> }` next to Nextcloud — the location the migration would write (the root device's own name, as Nextcloud's); its log
+     line says *monitoring on*. The server then runs Prometheus (127.0.0.1:9001), node-exporter and cAdvisor from its first start; the module was
+     already pinned on the stick (req 215). The install downloads those three from cache.nixos.org as it does the rest of the system.
+     `backend/flake.nix` `spExampleUserdata` (the server VM tests, `nixosConfigurations.sp-server-example`) and `checks.server-no-tor` carry it
+     too. A server installed before this keeps monitoring off until its next rebuild (`systemctl start sp-nixos-rebuild`, or the app's
+     *Upgrade server*, which also updates every input).
+   - **The install line looks** (step 8, `tools/verify_install_native_ethernet.py` `--transport https-lan`): *=== 5. Verify the app's Resource
+     usage: the server's monitoring answers ===* — with the token, once the server takes it, it asks what the app's Server ▸ Resource usage asks
+     first (its `GetOverallCpuAndNetworkMetrics`, the CPU half). Values → *PASS*. *Prometheus is not running* (looked at for 30 s) or no values
+     in 150 s (until Prometheus has two samples, about a minute, the API's CPU query ends in its own error, *list index out of range* — looked at
+     again) → *FAIL* with what the app then shows, exit 4. `tools/e2e_install_usb.sh` then names where to look on the server, goes on with steps
+     9 and 10, and ends with exit 5 — as when only the second way in fails: dash records the install as failed and still runs the route.
+   - **Checks:** Manager `backend/tests/server_layout.sh` (the installer's own `lay_out_config`, evaluated, UEFI and BIOS): *monitoring on from the
+     start: Prometheus (127.0.0.1:9001), node-exporter, cAdvisor* — and with main's installer (before this) it FAILS there (*userdata.json None
+     None, the server [false, 9090, false, false]*). `backend/tests/server.py` (`checks.server`, a VM) gains *monitoring runs from the first start
+     and answers the app's Resource usage* (`server_lib.py` `monitoring_answers`: the three units, then the app's query until values, 4 minutes at
+     most) — **written, not run yet**: no VM while the user tests by hand (2026-12-12). `tools/test_verify_lan.py`: the stand-in's monitoring
+     answers (PASS), is off (exit 4, the app's words), has no data and then values (PASS), never has data (exit 4); a wrong token never asks it.
+   - **Not done yet:** `checks.server` and a whole VirtualBox install with a stick from this; the user's real server (installed before this) still
+     needs one rebuild for its charts.
+   Code: Manager `backend/installer/sp-install.sh`, `backend/flake.nix`, `backend/tests/{server_layout.sh,server.py,server_lib.py}`;
+   `tools/verify_install_native_ethernet.py`, `tools/e2e_install_usb.sh`, `dash` (comments on exit 5), `tools/test_verify_lan.py`.

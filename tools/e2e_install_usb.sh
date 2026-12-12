@@ -454,7 +454,15 @@ TOKEN=$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' 2>/dev/null)
 # req 192: right after the install nothing public is proven yet — the route's make-reachable step proves the way in from the
 # internet. Here: the server at its LAN address answers for api.$DOMAIN with a certificate made for $DOMAIN (the domain went
 # into the install) and accepts its token.
-SP_API_TOKEN="$TOKEN" python3 "$HERE/verify_install_native_ethernet.py" --transport https-lan --domain "$DOMAIN" --lan-ip "$IP"   # (the token: not on a command line)
+# req 218: … and answers what the app's Server ▸ Resource usage asks (the server's monitoring, on from its first start). When only that
+# does not answer (the verify's exit 4), the run goes on to the route and the second way in, and fails at its end (exit 5).
+lrc=0; SP_API_TOKEN="$TOKEN" python3 "$HERE/verify_install_native_ethernet.py" --transport https-lan --domain "$DOMAIN" --lan-ip "$IP" || lrc=$?   # (the token: not on a command line)
+case "$lrc" in
+  0) ;;
+  4) echo "   look on the server: ssh -i $KEY root@$IP 'jq .modules.monitoring /etc/nixos/userdata.json; systemctl status prometheus'"
+     monitoring_bad=1 ;;
+  *) exit "$lrc" ;;
+esac
 if [ -n "$CF_TUNNEL_TOKEN" ]; then   # the tunnel the stick's token started (req 193): it runs, and Cloudflare took the connection
   say "9. Verify Cloudflare tunnel runs from server"
   ok=""
@@ -481,6 +489,7 @@ if [ "$TOR" = off ]; then
   fi
   sp_good "no Tor on this server, as asked: https only (the app's Server ▸ Settings ▸ Onion service (Tor) switches it on)"
   [ -z "${tunnel_bad:-}" ] || exit 1
+  [ -z "${monitoring_bad:-}" ] || exit 5   # (req 218: installed and verified, only the resource usage does not answer)
   exit 0
 fi
 say "10. Verify second way in: Tor — the server's onion address (max $(( (${SP_TOR_BOOT:-150} + ${SP_ONION_WAIT:-600} + 3 * ${SP_ONION_LOOK:-40} + 59) / 60 )) minutes)"
@@ -493,3 +502,4 @@ case "$orc" in
   # route after it (the second way in never stands in the way of the first)
   *) exit 5 ;;
 esac
+[ -z "${monitoring_bad:-}" ] || exit 5   # (req 218: the same for the resource usage — the app works, without its charts)

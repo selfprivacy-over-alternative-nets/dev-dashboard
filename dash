@@ -4717,7 +4717,8 @@ def _cmd_run(args):
         _r0 = results[0] if results else None
         _rid, _ip = _then["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
         # (req 209: exit 5 = the chain installed and verified the server, and only the second way in, Tor, does not answer — the
-        # install is recorded as failed, and the route still runs: the second way in never stands in the way of the first)
+        # install is recorded as failed, and the route still runs: the second way in never stands in the way of the first.
+        # req 218: the same when only the resource usage, the server's monitoring, does not answer)
         if not (_r0 and (_r0["status"] in ("pass", "slow") or _r0.get("exit_code") == 5)):
             print(f"\n{AMBER}the install did not pass — {_rid} was not run.{OFF} Once the server is installed, make it reachable with "
                   f"(the secret is asked again):\n  {reach_cmd_full(_rid, args.on, '<BOX_LAN_IP>', _then['env'])}")
@@ -4734,7 +4735,8 @@ def _cmd_run(args):
     if _backup:   # req 205: the backups, on the server the chain found — whether or not the route after it passed
         _r0 = results[0] if results else None
         _bid, _ip = _backup["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
-        # (req 209: also after exit 5 — the server is installed and verified, only its second way in, Tor, did not answer)
+        # (req 209: also after exit 5 — the server is installed and verified, only its second way in, Tor, or (req 218) its resource
+        # usage did not answer)
         if not (_r0 and (_r0["status"] in ("pass", "slow") or _r0.get("exit_code") == 5) and _ip):
             print(f"\n{AMBER}the install did not pass — {_bid} was not run.{OFF} Once the server is installed, switch its backups on with "
                   f"(the Backblaze key is in your KeePass database now):\n  {backup_cmd_full(_bid, args.on, '<BOX_LAN_IP>', _backup['env'], args.keepass)}")

@@ -168,7 +168,7 @@ server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagra
 Without a stick or a box (req 190): `python3 tools/test_install_args.py ./dash` (the install flags: `--to-usb`, `--domain`, `--wifi`,
 the drive overview + confirm, the fresh key, the full command; req 192: the asked token — req 206: the API token —, `--reach` on an install),
 `python3 tools/test_cf_api.py ./dash` (req 206: the Cloudflare clicks against a stand-in Cloudflare API; req 211: the token form's link, filled in),
-`python3 tools/test_verify_lan.py` (the USB install's verify on your home network, against a stand-in HTTPS server) and `bash tools/test_install_lib.sh <installer.iso>` (the image
+`python3 tools/test_verify_lan.py` (the USB install's verify on your home network, against a stand-in HTTPS server; req 218: also the app's Resource usage — the server's monitoring) and `bash tools/test_install_lib.sh <installer.iso>` (the image
 re-mastered with the key, the read-back verify, discovery by key, the pins from git). The installer's key module lives in the
 backend repo: `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/sp-install-key.nix`.
 The self-installing stick (req 193): `bash tools/test_sp_install.sh [<installer.iso>]` (no stick, no server, no root: the block after the

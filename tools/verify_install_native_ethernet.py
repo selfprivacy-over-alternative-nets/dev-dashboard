@@ -12,7 +12,8 @@ Transports (--transport):
   https-lan         On your home network, right after an install (req 192): the server at --lan-ip answers for
                     api.<domain> with a certificate made for <domain> (the proof the domain went into the install)
                     and accepts the token. Nothing public is checked: how the world gets in is the route's part —
-                    its make-reachable step proves that.
+                    its make-reachable step proves that. With the token it also asks what the app's Server ▸ Resource
+                    usage asks (req 218): the server's monitoring must answer from its first start.
 
 Takes the required data up front, checks it's present + well-formed, then verifies against
 the target. Run it from OFF the LAN (e.g. mobile hotspot) to truly prove "from anywhere".
@@ -24,9 +25,10 @@ Usage:
   verify_install_native_ethernet.py --transport https-lan --domain example.com --lan-ip <BOX_LAN_IP> [--token <64hex>]
   (the token may come in the environment instead: SP_API_TOKEN=<64hex> — then it is on no command line)
 
-Exit 0 iff every REQUIRED check passes.
+Exit 0 iff every REQUIRED check passes. https-lan: exit 4 when only the resource usage does not answer (the server is installed and
+verified; the install line then still runs the route after it).
 """
-import argparse, ipaddress, json, os, re, shutil, socket, ssl, subprocess, sys
+import argparse, ipaddress, json, os, re, shutil, socket, ssl, subprocess, sys, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import runlog   # req 217: run by the install line (dash's run log, SP_RUN_LOG): the parts the screen does not need go into the log only
@@ -36,10 +38,12 @@ G="\033[32m"; R="\033[31m"; Y="\033[33m"; Z="\033[0m"
 _c = os.environ.get("SP_COLOR")
 if not (_c == "1" or (_c != "0" and sys.stdout.isatty() and not os.environ.get("NO_COLOR"))):
     G = R = Y = Z = ""
-fails=0; warns=0
+fails=0; warns=0; monfails=0
 def ok(m): print(f"{G}PASS{Z} {m}")
 def bad(m):
     global fails; fails+=1; print(f"{R}FAIL{Z} {m}")
+def monbad(m):   # (req 218: a FAIL of the resource usage only — the rest of the server can be right)
+    global monfails; monfails+=1; print(f"{R}FAIL{Z} {m}")
 def warn(m):
     global warns; warns+=1; print(f"{Y}WARN{Z} {m}")
 def sec(m): print(f"\n=== {m} ===")
@@ -192,11 +196,53 @@ def check_https_lan(domain, ip, token, api_sub, port=443):
     if token:
         no=graphql(base,"{api{devices{creationDate}}}",insecure=True,resolve=rs)
         yes=graphql(base,"{api{devices{creationDate}}}",token=token,insecure=True,resolve=rs)
+        taken=False
         try:
             (ok if "auth" in no.lower() else warn)("unauthenticated request rejected")
-            (ok if (json.loads(yes).get("data",{}).get("api",{}) or {}).get("devices") is not None else bad)("token accepted by the server")
+            taken=(json.loads(yes).get("data",{}).get("api",{}) or {}).get("devices") is not None
+            (ok if taken else bad)("token accepted by the server")
         except Exception as e: bad(f"token check: {e} ({yes[:100]})")
+        if taken: check_resource_usage(base,token,rs)   # (req 218: asked with the token — only once the server takes it)
     else: warn("no --token given; skipping auth check")
+
+# req 218: what the app's Server ▸ Resource usage asks first (its GetOverallCpuAndNetworkMetrics, the CPU half; no range = the last 20
+# minutes). The API answers "Prometheus is not running" when the server's monitoring is off — on a stick from before req 218 it was,
+# until the server's first rebuild — and the app then says "Could not load resource usage data.".
+RESOURCE_USAGE_QUERY=("{monitoring{cpuUsage(step:60){overallUsage{__typename ... on MonitoringQueryError{error}"
+                      " ... on MonitoringValues{values{value}}}}}}")
+
+def resource_usage(base, token, rs):
+    """('values', n) — the app gets its chart; ('down', error) — the API's own answer that monitoring does not run; ('no-data', what)
+    — Prometheus answers, without two samples yet (the API's CPU query then ends in "list index out of range", about a minute after
+    Prometheus starts) or something else went wrong on the way."""
+    raw=graphql(base,RESOURCE_USAGE_QUERY,token=token,insecure=True,resolve=rs)
+    try: a=json.loads(raw or "null") or {}
+    except ValueError: return "no-data", f"not JSON: {raw[:100]!r}"
+    u=(((a.get("data") or {}).get("monitoring") or {}).get("cpuUsage") or {}).get("overallUsage") or {}
+    if u.get("__typename")=="MonitoringValues": return "values", len(u.get("values") or [])
+    if u.get("__typename")=="MonitoringQueryError": return "down", u.get("error") or "(no message)"
+    errs=a.get("errors") or []
+    return "no-data", "; ".join(str(e.get("message", e)) for e in errs) if errs else (raw or "(no answer)")[:100]
+
+def check_resource_usage(base, token, rs):
+    sec("5. Verify the app's Resource usage: the server's monitoring answers")
+    wait=float(os.environ.get("SP_MONITORING_WAIT") or 150)   # (another only for the test)
+    every=float(os.environ.get("SP_MONITORING_EVERY") or 5)
+    start=time.monotonic(); said=False
+    while True:
+        kind,what=resource_usage(base,token,rs)
+        if kind=="values":
+            ok(f"(the API answers the app's CPU chart: {what} value(s) — Prometheus, node-exporter and cAdvisor run)"); return
+        took=time.monotonic()-start
+        if took>=(min(30,wait) if kind=="down" else wait): break
+        if not said:
+            runlog.detail(f"   (not yet: {what} — looked at again for up to {int(wait)} s)"); said=True
+        time.sleep(every)
+    if kind=="down":
+        monbad(f"the server's monitoring does not run — the API says \"{what}\": the app's Server ▸ Resource usage says "
+               f"\"Could not load resource usage data.\" (monitoring in its userdata.json, on since req 218, runs after a rebuild)")
+    else:
+        monbad(f"the server's monitoring gave no values in {int(wait)} s — {what}: the app's Server ▸ Resource usage stays empty")
 
 def check_onion(onion, token):
     socks=os.environ.get("SP_TOR_SOCKS") or "127.0.0.1:9050"   # (the app's; another only for a test)
@@ -238,10 +284,12 @@ def main():
     elif a.transport=="https-lan": check_https_lan(a.domain,a.lan_ip,a.token,a.api_sub,a.lan_port)
     else: check_onion(a.onion,a.token)
     label=f"install.native-ethernet [{a.transport}]"
-    if fails==0:   # (req 217: all passed — the PASS lines said it; the summary for the run's log only)
+    if fails==0 and monfails==0:   # (req 217: all passed — the PASS lines said it; the summary for the run's log only)
         runlog.detail("\n=== summary ===")
         runlog.detail(f"{G}{label}: VERIFIED{Z} ({warns} warning(s))"); return 0
     sec("summary")
-    print(f"{R}{label}: {fails} check(s) FAILED{Z} ({warns} warning(s))"); return 1
+    if fails==0:   # (req 218: installed and verified, only the resource usage does not answer)
+        print(f"{R}{label}: VERIFIED, except the resource usage{Z} ({warns} warning(s))"); return 4
+    print(f"{R}{label}: {fails + monfails} check(s) FAILED{Z} ({warns} warning(s))"); return 1
 
 if __name__=="__main__": sys.exit(main())
