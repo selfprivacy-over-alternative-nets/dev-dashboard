@@ -2466,3 +2466,70 @@
      needs one rebuild for its charts.
    Code: Manager `backend/installer/sp-install.sh`, `backend/flake.nix`, `backend/tests/{server_layout.sh,server.py,server_lib.py}`;
    `tools/verify_install_native_ethernet.py`, `tools/e2e_install_usb.sh`, `dash` (comments on exit 5), `tools/test_verify_lan.py`.
+219. **The recordings: the install line and the server's screen, and the app, filmed by one command — and made again whenever the code changes.**
+   - **Asked 2026-12-12:** *"ensure the 2 gifs (of host and server) of the CLI are recorded automatically for the various options in the
+     website, e.g. tailscale, or cloudflare or tor only etc. (For users and for the devs on what I actually built and how it all works
+     together)"*, *"show how the Flutter app is used (for the devs that need to see what changed)"*, *"If the code is changed, I want the videos
+     … to be automatically re-recordable so that the changes are always inspectable by just watching the videos … I will just run a manual
+     command to regen them all for the current commit"*, and: *"I don't want you to hallucinate or fake data, just use the CLI and flutter app
+     output as is, except for which data is used, don't use my private data for it, use dummy data. Set up virtual stuff/networks etc. if
+     you have to."* Where they show: flow_requirements.md FR170.
+   - **One command:** `./dash record all` (`tools/record.py`; `list` — what there is and which are made, `status` — which are older than
+     GitHub's `main`, `index`, `<id> …`, `--keep-vm`). The list is `docs/recordings/scenarios.json`. Each recording is of the code **as it is
+     on GitHub now**: dev-dashboard, the backend repo and the API are cloned side by side into `~/.cache/sp-rec/ws` at `origin/main`
+     (the install line itself insists on that: its step 2) — a change is in the videos once it is pushed.
+   - **An install line's recording** (`kind: install`): the line is typed, letter by letter, into a real bash in a pty
+     (`tools/rec_term.py` — an asciicast v2 file; a command's end and exit status come from a mark in the prompt that never reaches the
+     file), with the answers a person gives (the KeePass database's folder, tag and password — the password made for this recording,
+     typed where nothing echoes, in no file of the recording —, `ERASE`, *n* to the guided finish, which sets a real domain's DNS records)
+     and one thing done by hand, listed as that: the stick taken out of the server when the installer says so. The **server** is a
+     VirtualBox VM (`tools/rec_vm.sh`, the VM of `tools/test_usb_vm.sh`), switched on by the chain's own hook once the stick's image is
+     written (`SP_STICK_FILE`, `SP_STICK_READY`); its screen is filmed by VirtualBox's screenshot about twice a second from the moment it is
+     switched on (VirtualBox's own recording is black once Linux has the screen — seen, and kept out). No product code is changed for a
+     recording, and no line on either screen is the recorder's.
+   - **The app's recording** (`kind: app`, on the server the recording before it installed, which stays on for it): the app the backend
+     repo pins, cloned from GitHub, built as `./dash app` builds it for one server (`HTTPS_DOMAIN`, `API_TOKEN` — the token read from the
+     server over SSH with the install's key, handed to Flutter in a file only this user reads, removed afterwards), on an Xvfb screen of
+     its own that ffmpeg films, used by the project's integration tests (`flutter/<flow>_flow_test.dart`: connect, login, services,
+     nextcloud, menus). The video is each flow from the moment the app's window is on the screen until it closes; the minutes
+     between two flows (the next one being built) are left out, and the page says so. The app keeps its data in a folder of the
+     recording's (`XDG_DATA_HOME`), never this user's own app's. A flow goes on the moment its check holds — too fast to watch: while
+     it is filmed (`SHOT_HOLD_MS=1500`, read by every flow's `shot`; not set in dash's L3 runs) it waits that long on each screen it
+     has a check for. What the first recordings showed (2026-12-12): **connect** waited for *General information*, which a server with
+     its monitoring on (req 218) has below five usage charts, in a list that builds no widget for what is far below the window — the
+     flow now turns the mouse wheel to it (it failed after 90 s before; the app itself was connected); **users** waits for the
+     account `admin` the test VM is seeded with — a server just installed says *Nobody here*, so that flow is not part of this
+     recording (the menus flow shows the page).
+   - **Made up, and only this:** the domain `example.org`; the USB stick (a file; the recorded terminal's `lsblk -J` shows a *Generic
+     Flash Disk* at `/dev/sda` — every other question to lsblk gets the real answer); the home folder the line runs in
+     (`~/.cache/sp-rec/home`, new for every recording: its KeePass database, its SSH key, its installer image); the server (a VM with one
+     fixed MAC and, from VirtualBox's own DHCP server for as long as the VM exists, one fixed address on the host-only network); and, for
+     the app only, a forwarder on 127.0.0.1 (`tools/rec_forward.py`, `https_proxy` in front of the app's command) that takes a
+     connection asked for `example.org` or a name under it to the virtual server, the bytes as they are — nothing on this computer
+     changes, no root, and no user namespace (Ubuntu's AppArmor refuses one outside VS Code: the first app recording ended there,
+     "write failed /proc/self/uid_map"). Never the real install, a real domain or a real account: a route that needs a company's account
+     (Cloudflare, Tailscale) has no recording until it can run against something made up, and says so in the list.
+   - **Nothing re-timed:** the terminal's video has every pause as long as it was (`agg --idle-time-limit` far above any wait; the
+     renderer refuses a video whose length is not the recording's), the server's shows each picture from its moment to the next one's.
+     Only the small previews in the diagram are sped up, and say by how much. The player's speed is the browser's.
+   - **What is kept** (`tools/rec_render.py`): `media/recordings/<id>/` — `host.mp4`, `server.mp4` / `app.mp4` (H.264, a keyframe every
+     2 s), their `.preview.gif` and `.poster.png`, `host.cast` (the terminal as text), `recording.json` (the command, the commits, when,
+     how the line ended, what was typed and when each heading came, what is made up) — and `media/recordings/index.json` for the site.
+     **Never in git** (`media/` is ignored; the user: *I don't care if you can push the videos to github or not. I want them at least
+     locally*): on GitHub Pages and in a fresh clone the list says how to make them. A terminal's recording is text, so `record.py` looks
+     through `host.cast` with `scan_sensitive.py` and the private map and writes what it found into `recording.json`.
+   - **A recording that cannot be honest here is left out, not faked and not failed:** `needs: ["tor"]` (the default install line checks
+     the server's onion address through Tor on this computer) is made only where a page comes back through 127.0.0.1:9050; elsewhere
+     `./dash record all` says *left out*, why, and the command to make it later.
+   - **Memory** (an out-of-memory kill takes VS Code with it): the VM runs in a systemd scope of its own (its 4 GB + 3 GB, no swap),
+     the recorded terminal in one of 4 GB, the app's build in one of 8 GB; one VM at a time — refused while another VirtualBox VM or a
+     KVM guest runs. (2026-12-12: a second VM started inside the terminal's 4 GB scope got that scope killed, VirtualBox's service with
+     it. The VM has had its own scope since.) Run it as a unit: `systemd-run --user --unit sp-rec --working-directory="$PWD" ./dash
+     record all`.
+   - **Checks:** `python3 tools/test_recordings.py` (no VM, no app, no internet): the terminal recorder (typed, hidden — nowhere in the
+     file —, a heading, by hand, exit statuses, a waiting question readable at once, asked too often → stops), `frames` (pictures of two
+     sizes, each at its own time), `parts`, `term`, an app's dark window is not the empty screen, the made-up stick, the index, which
+     server stays on, Tor not there → left out, the scenarios against the setup diagram's toggles and nodes, `rec_vm.sh`'s refusals,
+     the forwarder (the name and names under it → the address given, others as asked, bytes unread, only CONNECT, its log holds no
+     address); `python3 tools/test_range_http.py`;
+     `checks/ui_recordings.py` (FR170).

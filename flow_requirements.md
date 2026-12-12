@@ -2220,6 +2220,39 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   **Checks:** `checks/ui_howto.py` — the deep link is the form as dash makes it, and the caption holds no 32-hex string but the
   Tunnel permission's public ID (never an account's); `tools/test_cf_api.py` — the how-to's link is dash's.
 
+- **FR170. The recordings play on the diagram's screens; a click opens them side by side.** (User, 2026-12-12: *I want A and B to be
+  displayed into the diagrams (ideally on the screens of the laptop and then if the user clicks on it/hovers over it, I want them to jump
+  up to the left and right half of the website as a pop up like window in the site itself (clicking the cli movie would cause it to
+  pause/play, and bottom should have a bar with a dot that can be dragged for fast forward backwards per gif.* requirements.md req 219
+  makes the recordings.) In a view a recording is OF, the laptop *Your computer* shows the install line's terminal and the laptop *Your
+  new private server* the server's own screen: each recording's small, sped-up preview (a GIF that loops), under the laptop's outline,
+  with a ▶ in the corner. **Which view:** the recording's own word, `docs/recordings/scenarios.json` → `show`:
+  `{"diagram": "setup-map", "when": {"method": ["usb"], "tor": ["off"]}, "screens": {"you": "host", "server": "server"}}` — `when` as a
+  node's; of several recordings that hold, the one naming the most toggles wins; a view no recording is of shows none (a screen never
+  plays another route's install). **The pointer over a screen** shows the same preview larger, with what it is, how much faster than
+  the recording it runs, and *click: watch it*. **A click** (a press and release on the spot; a drag stays the diagram's — the box moves,
+  the view pans) opens the **player** over the page: the videos side by side — the install line left, the server right — each with its
+  own ▶ button, bar (a dot to drag; the chapters as ticks on it) and time; a click on a video pauses / plays; *in step* (on by default)
+  keeps both on the recording's one clock — the server's video starts minutes into it and waits until then, saying why (*the server is
+  still switched off — the stick is being written*); dragging one bar moves the other to the same moment; with *in step* off each is
+  its own. Speed 1× 2× 4× 8× 16× is the browser's playback speed — the videos themselves are at the recording's speed; the player opens at the scenario's `speed` (an install: 8×, the app: 1×). Chapters (the
+  line typed, each `== n/N … ==` heading, each answer typed, *by hand: the stick is taken out of the server*) jump both; the header
+  says the command, when it was recorded, of which commits, and how the line ended; *goes with it* opens the recording that belongs to
+  it (the app on the server this line installed, and back); the notes say what is made up. Esc or × closes; the diagram's link is
+  untouched. **The app's recording** has one video; it is reached from the install's (*goes with it*) and from the list — the diagram
+  has no screen for it yet (the user: *I do not yet know exactly where the flutter app video should be displayed*). **The list:**
+  `recordings.html` (▶ in the bar, next to ◧): every recording by group, its previews, command, date and commits; a click opens the
+  player and puts `#rec=<id>` in the link (`;at=<seconds>`, `;paused`). **Not in the diagram's file, not in the static pictures:**
+  `flow.js` hands every laptop screen to `SPRecFlow.screen` (one line in `render`) and knows nothing else; `docs/gen_flow_svg.py` does not
+  mirror it (a recording is on the computer that made it — `media/` is not in git — and the pictures are in git). Without
+  `media/recordings/index.json` (GitHub Pages, a fresh clone) nothing changes in the diagram, and the list says how to make them.
+  **`./dash serve`** answers a video's Range requests now (`tools/range_http.py`; one thread per request): without them a browser cannot
+  move in a video. **Checks:** `checks/ui_recordings.py` (videos it makes itself; never reads or touches `media/recordings/`): the two
+  screens and whose preview, most-specific-wins, no recording → no screen, the hover, a drag opens nothing, the player (plays, the
+  server's video waits and joins, a click pauses both, dragging a bar moves the other, a chapter, *goes with it*, Esc, the link as it
+  was), the list and its links; `tools/test_range_http.py`. Code: `rec_flow.js`, `rec_player.js`, `rec_player.css`, `recordings.html`,
+  `flow.js` (`render`), `flow.html`, `dash` (`cmd_serve`).
+
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 
 The physical links and the tunnels used to be drawn as separate lines: e.g. on

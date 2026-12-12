@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SelfPrivacy — flow diagrams</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="rec_player.css">
   <style>
     html, body { height: 100%; overflow: hidden; }
     body { display: flex; flex-direction: column; }
@@ -188,6 +189,7 @@
 <body>
   <div class="bar">
     <a class="navicon" id="matrixlink" href="index.html" title="The test matrix — for the setup map: the cells of THIS view (FR117)">◧</a>
+    <a class="navicon" id="reclink" href="recordings.html" title="The recordings: the install line and the server's screen, as recorded (FR170)">▶</a>
     <h1><span class="dot">●</span> flow</h1>
     <span id="crumbs"></span>
     <span class="spacer"></span>
@@ -311,6 +313,8 @@
   <div id="status"></div>
   <div id="tooltip"></div>
 
+  <script src="rec_player.js"></script>   <!-- FR170: the recordings' player … -->
+  <script src="rec_flow.js"></script>     <!-- … and the recordings on the diagram's screens -->
   <script src="flow.js"></script>
 </body>
 </html>

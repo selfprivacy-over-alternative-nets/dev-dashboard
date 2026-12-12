@@ -45,10 +45,16 @@ void main() {
   final String display = Platform.environment['DISPLAY'] ?? ':99';
   final String shotSize = Platform.environment['SHOT_SIZE'] ?? '1280x800';
   int shotSeq = 0;
+  // When the app's screen is filmed (./dash record, req 219), a screen worth a picture stays this long: a flow goes on
+  // the moment its check holds, too fast to watch. Not set (dash's L3 runs): no wait.
+  final int shotHoldMs = int.tryParse(Platform.environment['SHOT_HOLD_MS'] ?? '') ?? 0;
 
   Future<void> shot(WidgetTester tester, String name) async {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 120));
+    }
+    if (shotHoldMs > 0) {
+      await tester.pump(Duration(milliseconds: shotHoldMs));
     }
     if (shotDir == null) return;
     final label = '${(++shotSeq).toString().padLeft(2, '0')}-$name';

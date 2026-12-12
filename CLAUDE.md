@@ -159,12 +159,42 @@ its `--check` refuse while a restore step still says *backup device* (or the *in
 Its matrix twin is per LEVEL: the `--vpn off|v6|pf|v6pf` flag of `dash` (requirements.md req 191): dash checks the Mullvad app on this computer, this computer's IPv6 way out and a WireGuard tunnel on
 the box, and never records an address.
 
+## The recordings (req 219, FR170)
+`./dash record all` makes them again, for the code that is on GitHub's `main` now (`./dash record list | status | index | <id> …`;
+the list: `docs/recordings/scenarios.json`). One recording = the real install line typed into a real terminal (`tools/rec_term.py`, a
+pty; the answers a person types are in the scenario's plan, the hidden one never reaches the file) against a VirtualBox VM as the
+server (`tools/rec_vm.sh`; the stick is a file — the chain's own `SP_STICK_FILE` / `SP_STICK_READY`), whose screen is filmed by
+screenshots twice a second; then the app (`kind: app`): the real debug build driven by `flutter/<flow>_flow_test.dart` on an Xvfb
+screen, against that same server (`tools/rec_forward.py` names the made-up domain for the app only — no hosts file, no namespace). `tools/rec_render.py` makes the videos, the small previews and the posters into
+`media/recordings/<id>/` — **never in git** (`media/` is ignored): a recording is of this computer's run. The site shows them in
+`recordings.html` and on the two laptops' screens of the setup diagram (`rec_flow.js`; which view shows which recording is the
+scenario's `show.when`), a click opens the player (`rec_player.js`: both videos side by side, on one clock).
+- **Made up, and only this:** the domain (`example.org`), the stick (lsblk's `-J` overview, a shim on the recorded terminal's PATH),
+  the home folder the line runs in (`~/.cache/sp-rec/home`, new for every recording), the server (a VM with one fixed MAC and one
+  fixed address on VirtualBox's host-only network). Nothing printed is written by the recorder; nothing is cut or re-timed (the app's
+  video leaves out the minutes between two flows, and says so). A terminal's recording is text: `record.py` looks through it with
+  `scan_sensitive.py` and the private map, and says what it found.
+- **Never record the real install**, a real domain, a real account. A route that needs a company's account (Cloudflare, Tailscale)
+  has no recording until it can run against something made up.
+- **Memory:** the VM runs in a systemd scope of its own (its memory + 3 GB), the terminal and the app's build in theirs; one VM at
+  a time (`rec_vm.sh` refuses while another VirtualBox VM or a KVM guest runs). Run it as a unit, so a VS Code reload does not end it:
+  `systemd-run --user --unit sp-rec --working-directory="$PWD" ./dash record all`.
+- **The app's flows when filmed:** every `flutter/*_flow_test.dart` waits `SHOT_HOLD_MS` on each screen it calls `shot` for (the
+  recorder sets 1500; dash's L3 runs do not set it). A flow for a recording must hold on the server the stick installs — no user
+  yet, monitoring on (long pages: scroll to what is checked) — not only on the test VM.
+- A new recording: an entry in `scenarios.json` (`line`, `answers` for questions only that line asks, `show`), then
+  `python3 tools/test_recordings.py` (the scenarios are checked against the diagram's toggles) and `./dash record <id>`.
+
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
 `parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
-`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py`, `ui_backup.py` (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
+`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py`, `ui_backup.py`, `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
 server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json` and `python3 tools/test_record_howto.py`. Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.
+The recorder's own parts (req 219), without a VM, the app or the internet: `python3 tools/test_recordings.py` (the terminal recorder — a
+hidden answer is nowhere in the file —, the three renderers, the made-up stick, the index, which server stays on for the app's recording,
+the scenarios against the diagram) and `python3 tools/test_range_http.py` (`./dash serve` answers a video's Range requests: without them a
+browser cannot move in a video).
 Without a stick or a box (req 190): `python3 tools/test_install_args.py ./dash` (the install flags: `--to-usb`, `--domain`, `--wifi`,
 the drive overview + confirm, the fresh key, the full command; req 192: the asked token — req 206: the API token —, `--reach` on an install),
 `python3 tools/test_cf_api.py ./dash` (req 206: the Cloudflare clicks against a stand-in Cloudflare API; req 211: the token form's link, filled in),

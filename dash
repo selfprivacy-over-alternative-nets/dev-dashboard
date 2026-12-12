@@ -5225,6 +5225,12 @@ def cmd_apk(args):
               f" the app reaches the onion through Orbot's port 9050 on the phone.{OFF}")
 
 
+def cmd_record(args):
+    """req 219: the recordings the site shows (recordings.html, and the screens in the setup diagram) made again — tools/record.py."""
+    from tools import record
+    sys.exit(record.main(list(args.what) + (["--keep-vm"] if args.keep_vm else [])))
+
+
 def cmd_serve(args):
     import http.server
     import urllib.parse
@@ -5272,7 +5278,9 @@ def cmd_serve(args):
             f.write(json.dumps(idx, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
         return idx
 
-    class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    from tools.range_http import RangeRequestMixin   # req 219: a part of a file when asked (a recording's bar is dragged)
+
+    class NoCacheHandler(RangeRequestMixin, http.server.SimpleHTTPRequestHandler):
         # Dev board changes constantly; a cached index.html/app.js mismatch (old HTML + new JS)
         # blanks the page. Tell the browser never to reuse a cached asset without revalidating.
         def end_headers(self):
@@ -5321,7 +5329,11 @@ def cmd_serve(args):
     print(f"Dashboard:    http://localhost:{port}/   (bind {host}; Ctrl+C to stop)")
     print(f"Test matrix:  http://localhost:{port}/matrix.html")
     print(f"Flow editor:  http://localhost:{port}/flow.html   (save-to-disk: {'ON' if writable else 'OFF'})")
-    http.server.HTTPServer((host, port), NoCacheHandler).serve_forever()
+    print(f"Recordings:   http://localhost:{port}/recordings.html   (made by: ./dash record all)")
+    # one thread per request (req 219): a browser keeps a video's connection open while it plays — the page's other files must not wait
+    srv = http.server.ThreadingHTTPServer((host, port), NoCacheHandler)
+    srv.daemon_threads = True
+    srv.serve_forever()
 
 
 def cmd_publish(args):
@@ -6751,6 +6763,15 @@ def main():
     s = sub.add_parser("serve")
     s.add_argument("port", nargs="?", type=int, default=8099)
     s.set_defaults(fn=cmd_serve)
+
+    rc = sub.add_parser("record", help="make the recordings again (req 219): the real install line typed into a real terminal, against a "
+                                       "virtual server whose screen is recorded too, with made-up values — list | status | index | all | <id> …")
+    rc.add_argument("what", nargs="+", metavar="list|status|index|all|<id>",
+                    help="list: the recordings there are and which are made. status: which are older than the code on GitHub. "
+                         "index: write media/recordings/index.json again. all: make every recording, one after the other. "
+                         "<id> …: make these (docs/recordings/scenarios.json)")
+    rc.add_argument("--keep-vm", dest="keep_vm", action="store_true", help="leave the last recording's virtual server running (to look at it)")
+    rc.set_defaults(fn=cmd_record)
 
     pub = sub.add_parser("publish")
     pub.add_argument("-m", "--message")

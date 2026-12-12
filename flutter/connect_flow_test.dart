@@ -13,6 +13,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -35,6 +36,34 @@ Future<bool> pumpUntil(
   return false;
 }
 
+/// As [pumpUntil], and between two looks the mouse wheel is turned over [page]: a list builds no widget for what is far
+/// below the window, and since a server has its monitoring on from the install (req 218) the usage charts are above the
+/// card this flow waits for. Once it is there it is brought into the window (what is filmed shows it).
+Future<bool> wheelUntil(
+  WidgetTester tester,
+  Finder finder, {
+  required Finder page,
+  Duration timeout = const Duration(seconds: 30),
+  Duration step = const Duration(milliseconds: 400),
+}) async {
+  final TestPointer wheel = TestPointer(7, PointerDeviceKind.mouse);
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(step);
+    if (finder.evaluate().isNotEmpty) {
+      await tester.ensureVisible(finder.first);
+      await tester.pump(const Duration(milliseconds: 800));
+      return true;
+    }
+    if (page.evaluate().isNotEmpty) {
+      final Offset at = tester.getCenter(page.first);
+      await tester.sendEventToBinding(wheel.hover(at));
+      await tester.sendEventToBinding(wheel.scroll(const Offset(0, 160)));
+    }
+  }
+  return false;
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   if (Platform.environment['FRAME_POLICY_LIVE'] == '1') {
@@ -47,10 +76,16 @@ void main() {
   final String display = Platform.environment['DISPLAY'] ?? ':99';
   final String shotSize = Platform.environment['SHOT_SIZE'] ?? '1280x800';
   int shotSeq = 0;
+  // When the app's screen is filmed (./dash record, req 219), a screen worth a picture stays this long: a flow goes on
+  // the moment its check holds, too fast to watch. Not set (dash's L3 runs): no wait.
+  final int shotHoldMs = int.tryParse(Platform.environment['SHOT_HOLD_MS'] ?? '') ?? 0;
 
   Future<void> shot(WidgetTester tester, String name) async {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 120));
+    }
+    if (shotHoldMs > 0) {
+      await tester.pump(Duration(milliseconds: shotHoldMs));
     }
     if (shotDir == null) return;
     final label = '${(++shotSeq).toString().padLeft(2, '0')}-$name';
@@ -92,8 +127,8 @@ void main() {
 
       // Honest proof of connection to the SERVER: real server information loads over the transport.
       // ServerTextDetailsCard shows "General information" once server details arrive (else "No data").
-      final serverInfo = await pumpUntil(tester, find.text('General information'),
-          timeout: const Duration(seconds: 90));
+      final serverInfo = await wheelUntil(tester, find.text('General information'),
+          page: find.byType(ServerDetailsPage), timeout: const Duration(seconds: 90));
       await shot(tester, 'server-details');
       expect(serverInfo, isTrue,
           reason: 'Server details never loaded ("General information" absent) within 90s — the app '

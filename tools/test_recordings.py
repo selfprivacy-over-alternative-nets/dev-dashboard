@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""The recorder's own parts (req 219), without a VM, a server, the app or the internet:
+
+    python3 tools/test_recordings.py
+
+  1. tools/rec_term.py   a real bash in a pty: a typed command, a typed answer, a hidden answer (never in the recording), a
+                         heading marked, something "done by hand", exit statuses, a question that waits is in the file at once,
+                         a question asked too often ends the recording
+  2. tools/rec_render.py `frames` (a server's screen from pictures of two sizes: each on the screen for its own time, none lost),
+                         `parts` (stretches of a screen recording, joined), `term` (when agg is here) — needs ffmpeg
+  3. tools/record.py     the made-up USB stick in lsblk's overview only, the index (where the site shows a recording is the
+                         scenario's word), which stretch of an app's recording shows its window, a server stays on exactly for the
+                         app recording that follows it, and every scenario in docs/recordings/scenarios.json is well formed
+  4. tools/rec_vm.sh     refuses what it must (no tag, an unknown argument)
+  5. tools/rec_forward.py  a made-up name and a name under it go to the address given, any other name where it was asked to go,
+                         the bytes pass both ways as they are, only CONNECT is answered, its log holds names and no address
+"""
+import json, os, shutil, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+sys.path.insert(0, REPO)
+bad = 0
+
+
+def check(cond, what):
+    global bad
+    print(("ok   " if cond else "FAIL ") + what)
+    bad += 0 if cond else 1
+
+
+def ff(*a):
+    return subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"] + list(a), capture_output=True, text=True)
+
+
+def colour_at(video, t):
+    """The video's picture at second t, as one (r, g, b)."""
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", "%.3f" % t, "-i", video, "-frames:v", "1", "-vf", "scale=1:1",
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    return tuple(p.stdout[:3]) if len(p.stdout) >= 3 else None
+
+
+def near(c, want):
+    return c is not None and all(abs(a - b) < 60 for a, b in zip(c, want))
+
+
+def test_term(tmp):
+    print("== rec_term.py: a real terminal, typed into ==")
+    hand = os.path.join(tmp, "hand-was-here")
+    plan = {"title": "a test", "commands": [
+        "read -p 'name? ' n; echo \"hi $n\"; python3 -c \"import getpass; print(len(getpass.getpass('secret: ')))\"; printf '== 1/2 a heading ==\\n'; echo TAKE IT OUT; sleep 1; false",
+        "true"],
+        "answers": [{"name": "the name", "expect": r"name\? $", "send": "demo"},
+                    {"name": "the secret", "expect": r"secret: $", "send": "s3cret-NEVER-shown", "hidden": True},
+                    {"name": "it is taken out", "expect": r"TAKE IT OUT", "run": ["touch", hand], "max": 1}],
+        "marks": [r"^== (.*) ==$"], "env": {"SP_TEST_VALUE": "from the plan"}}
+    pf, cast = os.path.join(tmp, "plan.json"), os.path.join(tmp, "t.cast")
+    with open(pf, "w") as f:
+        json.dump(plan, f)
+    p = subprocess.run([sys.executable, os.path.join(HERE, "rec_term.py"), "--out", cast, "--plan", pf, "--cols", "100", "--rows", "20", "--cwd", tmp, "--timeout", "60"],
+                       capture_output=True, text=True)
+    check(p.returncode == 0, "the recorder ends with exit 0 (%d) %s" % (p.returncode, (p.stderr or "").strip()[-200:]))
+    lines = open(cast, encoding="utf-8").read().splitlines()
+    head, ev = json.loads(lines[0]), [json.loads(x) for x in lines[1:]]
+    text = "".join(e[2] for e in ev)
+    check(head.get("version") == 2 and head.get("width") == 100 and head.get("height") == 20, "an asciicast v2 file of the size asked for")
+    check(all(ev[i][0] <= ev[i + 1][0] for i in range(len(ev) - 1)) and all(e[1] == "o" for e in ev), "its events are in order, output only")
+    check("hi demo" in text and "name? " in text, "the typed answer is in it, and what the program said to it")
+    check("s3cret-NEVER-shown" not in open(cast, encoding="utf-8").read(), "the hidden answer is nowhere in the recording")
+    check("\n18\r\n" in text or "18\r\n" in text, "the program did get the hidden answer (its length is printed)")
+    check("sp-rec-prompt" not in text and "\x1b]9999" not in text, "the recorder's own prompt mark is not in the recording")
+    m = json.load(open(cast + ".marks.json"))
+    check([c["exit"] for c in m["commands"]] == [1, 0], "each command's exit status is kept (%s)" % [c.get("exit") for c in m["commands"]])
+    check([x["text"] for x in m["lines"]] == ["1/2 a heading"], "the heading is marked, with its moment")
+    typed = {x["name"]: x["typed"] for x in m["answers"]}
+    check(typed == {"the name": "demo", "the secret": "(hidden)"}, "what was typed is listed — the hidden answer as (hidden)")
+    check(os.path.exists(hand) and [h["name"] for h in m["hands"]] == ["it is taken out"], "the thing done by hand was done, and is listed as that")
+    check("s3cret" not in open(cast + ".marks.json").read(), "the marks hold no hidden answer either")
+
+    # a question that waits for its answer is in the file while it waits (what stood still at "4:32" on 2026-12-12)
+    plan = {"commands": ["printf 'first\\n'; sleep 0.2; read -p 'Finish now? [Y/n] ' a"], "answers": [], "marks": []}
+    with open(pf, "w") as f:
+        json.dump(plan, f)
+    cast2 = os.path.join(tmp, "w.cast")
+    pr = subprocess.Popen([sys.executable, os.path.join(HERE, "rec_term.py"), "--out", cast2, "--plan", pf, "--cwd", tmp, "--timeout", "8"],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    seen = False
+    for _ in range(40):
+        time.sleep(0.15)
+        if os.path.exists(cast2) and "Finish now? [Y/n] " in open(cast2, encoding="utf-8").read():
+            seen = True
+            break
+    check(seen, "a question that waits is readable in the file within a few seconds")
+    rc = pr.wait(timeout=30)
+    check(rc == 4, "a question nobody answers ends the recording at its time limit (exit 4, got %d)" % rc)
+
+    # the same question again and again: answered at most `max` times, then the recording stops (no endless loop)
+    plan = {"commands": ["while true; do read -p 'again? ' a; done"], "answers": [{"name": "again", "expect": r"again\? $", "send": "x", "max": 2}], "marks": []}
+    with open(pf, "w") as f:
+        json.dump(plan, f)
+    p = subprocess.run([sys.executable, os.path.join(HERE, "rec_term.py"), "--out", os.path.join(tmp, "l.cast"), "--plan", pf, "--cwd", tmp, "--timeout", "30"],
+                       capture_output=True, text=True)
+    check(p.returncode == 3, "a question asked more often than its answer allows ends the recording (exit 3, got %d)" % p.returncode)
+
+
+def test_render(tmp):
+    print("== rec_render.py ==")
+    if not shutil.which("ffmpeg"):
+        print("skip (no ffmpeg on this computer)")
+        return
+    d, out = os.path.join(tmp, "f.d"), os.path.join(tmp, "out")
+    os.makedirs(d)
+    for name, size, col in (("000001.png", "640x480", "red"), ("000003.png", "1280x800", "lime"), ("000007.png", "1280x800", "blue")):
+        ff("-f", "lavfi", "-i", "color=c=%s:s=%s" % (col, size), "-frames:v", "1", "-update", "1", os.path.join(d, name))
+    lst = os.path.join(tmp, "s.frames")
+    with open(lst, "w") as f:   # red 1 s, green 3.5 s, blue 5.5 s
+        f.write("\n".join(["1000.0 000001.png", "1000.5 000001.png", "1001.0 000003.png", "1001.5 000003.png", "1004.0 000003.png",
+                           "1004.5 000007.png", "1005.0 000007.png", "1009.5 000007.png"]) + "\n")
+    p = subprocess.run([sys.executable, os.path.join(HERE, "rec_render.py"), "frames", "--list", lst, "--dir", d, "--out", out, "--name", "server", "--preview-seconds", "5"],
+                       capture_output=True, text=True)
+    check(p.returncode == 0, "frames: renders (%s)" % (p.stderr.strip()[-200:] or "ok"))
+    if p.returncode == 0:
+        j = json.loads(p.stdout.strip().splitlines()[-1])
+        mp4 = os.path.join(out, "server.mp4")
+        check(abs(j["seconds"] - 10.0) < 0.3 and (j["width"], j["height"]) == (1280, 800), "frames: the video is as long as the pictures span (%.1f s), 1280x800" % j["seconds"])
+        got = [colour_at(mp4, t) for t in (0.4, 2.0, 4.2, 4.9, 9.6)]
+        # the smaller picture sits in the middle of the frame, black around it: red, darker
+        check(got[0] is not None and got[0][0] > 60 and got[0][1] < 60 and near(got[1], (0, 255, 0)) and near(got[2], (0, 255, 0))
+              and near(got[3], (0, 0, 255)) and near(got[4], (0, 0, 255)),
+              "frames: every picture is on the screen at its own time — the first, smaller one too (%s)" % (got,))
+        check(all(os.path.getsize(os.path.join(out, x)) > 100 for x in ("server.preview.gif", "server.poster.png")), "frames: the preview and the poster are there")
+        keys = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", mp4], capture_output=True, text=True).stdout
+        kt = [float(x.split(",")[0]) for x in keys.splitlines() if ",K" in x]
+        check(len(kt) >= 4 and max(b - a for a, b in zip(kt, kt[1:])) <= 2.05, "a keyframe every 2 s at most: the bar can be dragged anywhere")
+    # parts: black 2 s, magenta 3 s, black 2 s — and the visible stretch of it
+    cap = os.path.join(tmp, "cap.mkv")
+    ff("-f", "lavfi", "-i", "color=c=black:s=320x240:d=2:r=12", "-f", "lavfi", "-i", "color=c=magenta:s=320x240:d=3:r=12", "-f", "lavfi", "-i", "color=c=black:s=320x240:d=2:r=12",
+       "-filter_complex", "[0][1][2]concat=n=3:v=1:a=0", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", cap)
+    from tools import record
+    span = record.visible(cap, 0.0, 7.0)
+    check(span is not None and abs(span[0] - 2.0) < 0.4 and abs(span[1] - 5.0) < 0.4, "the stretch of an app's recording that shows its window is found (%s)" % (span,))
+    check(record.visible(cap, 0.0, 1.5) is None, "a stretch with no window in it is not a part of the video")
+    dark = os.path.join(tmp, "dark.mkv")      # an app with a dark theme (#1c1b1f, darker: #121212) is a window, not the empty screen
+    ff("-f", "lavfi", "-i", "color=c=black:s=320x240:d=2:r=12", "-f", "lavfi", "-i", "color=c=0x121212:s=320x240:d=3:r=12", "-f", "lavfi", "-i", "color=c=black:s=320x240:d=2:r=12",
+       "-filter_complex", "[0][1][2]concat=n=3:v=1:a=0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p", dark)
+    dspan = record.visible(dark, 0.0, 7.0)
+    check(dspan is not None and abs(dspan[0] - 2.0) < 0.4 and abs(dspan[1] - 5.0) < 0.4, "a window with a dark theme is not taken for the empty screen (%s)" % (dspan,))
+    p = subprocess.run([sys.executable, os.path.join(HERE, "rec_render.py"), "parts", "--part", "%s:%.2f:%.2f" % (cap, span[0], span[1]), "--part", "%s:2.5:4.5" % cap,
+                        "--out", out, "--name", "app", "--preview-seconds", "5"], capture_output=True, text=True)
+    check(p.returncode == 0, "parts: renders (%s)" % (p.stderr.strip()[-200:] or "ok"))
+    if p.returncode == 0:
+        j = json.loads(p.stdout.strip().splitlines()[-1])
+        check(abs(j["seconds"] - (span[1] - span[0] + 2.0)) < 0.5 and near(colour_at(os.path.join(out, "app.mp4"), 1.0), (255, 0, 255)),
+              "parts: the stretches one after the other, nothing black between them (%.1f s)" % j["seconds"])
+    agg = shutil.which("agg") or (os.path.expanduser("~/.local/bin/agg") if os.access(os.path.expanduser("~/.local/bin/agg"), os.X_OK) else None)
+    cast = os.path.join(tmp, "t.cast")
+    if agg and os.path.exists(cast):
+        p = subprocess.run([sys.executable, os.path.join(HERE, "rec_render.py"), "term", "--cast", cast, "--out", out, "--name", "host", "--preview-seconds", "5"],
+                           capture_output=True, text=True)
+        check(p.returncode == 0, "term: the terminal's recording renders, not re-timed (%s)" % (p.stderr.strip()[-200:] or "ok"))
+    else:
+        print("skip term (no agg on this computer)")
+
+
+def test_record(tmp):
+    print("== record.py ==")
+    from tools import record
+    sc = record.load_scenarios()
+    ids = [r["id"] for r in sc["recordings"]]
+    check(len(ids) == len(set(ids)) and all(__import__("re").match(r"^[a-z0-9-]+$", i) for i in ids), "scenarios.json: every recording has its own id (%s)" % ", ".join(ids))
+    diagram = json.load(open(os.path.join(REPO, "docs", "diagrams", "setup-map.json")))
+    toggles = {t["id"]: [o["value"] if isinstance(o, dict) else o for o in t.get("options", [])] for t in diagram["meta"]["toggles"]}
+    nodes = {n["id"] for n in diagram["nodes"]}
+    ok = True
+    for r in sc["recordings"]:
+        kind = r.get("kind", "install")
+        ok &= kind in ("install", "app") and bool(r.get("title")) and bool(r.get("group"))
+        if kind == "install":
+            line = r["line"].format(stick=sc["stick"]["path"], domain=sc["domain"])
+            ok &= line.startswith("./dash run install --to-usb ") and sc["domain"] in line
+        else:
+            ok &= r.get("server") in ids and ids.index(r["server"]) < ids.index(r["id"]) and bool(r.get("flows"))
+            ok &= all(os.path.isfile(os.path.join(REPO, "flutter", f["flow"] + "_flow_test.dart")) and f.get("text") for f in r.get("flows", []))
+        for w in r.get("with", []):
+            ok &= w in ids
+        ok &= set(r.get("needs", [])) <= {"tor"}
+        show = r.get("show") or {}
+        for k, vals in (show.get("when") or {}).items():
+            ok &= k in toggles and all(v in toggles[k] for v in vals)
+        for node, pane in (show.get("screens") or {}).items():
+            ok &= node in nodes and pane in ("host", "server", "app")
+    check(ok, "scenarios.json: each is an install line or the app on an earlier one's server; `show` names toggles, values and screens the setup diagram has")
+    import glob
+    flows = sorted(glob.glob(os.path.join(REPO, "flutter", "*_flow_test.dart")))
+    held = [f for f in flows if "Platform.environment['SHOT_HOLD_MS']" in open(f).read() and "if (shotHoldMs > 0) {" in open(f).read()]
+    check(flows and held == flows, "every flow waits on a screen it has a check for when it is filmed (SHOT_HOLD_MS), and only then (%d of %d)" % (len(held), len(flows)))
+    check(sc["domain"] == "example.org", "the domain every recording uses is example.org")
+
+    # lsblk: only the overview is made up
+    rw = os.path.join(tmp, "rw")
+    os.makedirs(rw)
+    binp = record.lsblk_shim(rw, sc["stick"])
+    j = json.loads(subprocess.run([os.path.join(binp, "lsblk"), "-J", "-b", "-o", "NAME"], capture_output=True, text=True).stdout)
+    usb = [b for b in j["blockdevices"] if b.get("tran") == "usb"]
+    check(len(usb) == 1 and usb[0]["path"] == sc["stick"]["dev"] and usb[0]["children"][0]["mountpoints"] == [sc["stick"]["path"]],
+          "the recorded terminal's lsblk shows the made-up stick in its overview (-J)")
+    real = subprocess.run(["lsblk", "-dn", "-o", "NAME"], capture_output=True, text=True).stdout
+    check(subprocess.run([os.path.join(binp, "lsblk"), "-dn", "-o", "NAME"], capture_output=True, text=True).stdout == real,
+          "every other question to lsblk gets this computer's real answer")
+
+    # the index: recording.json says what was recorded, the scenario where the site shows it
+    out = os.path.join(tmp, "media")
+    keep = record.OUT, record.SCENARIOS
+    try:
+        record.OUT = out
+        for rid, show in (("usb-https", {"old": True}), ("zz-gone-from-the-scenarios", {"diagram": "setup-map"})):
+            os.makedirs(os.path.join(out, rid))
+            with open(os.path.join(out, rid, "recording.json"), "w") as f:
+                json.dump({"id": rid, "title": rid, "result": {"ok": True}, "panes": [], "show": show}, f)
+        os.makedirs(os.path.join(out, "no-recording-json-here"))
+        recs = record.write_index()
+        want = next(r for r in sc["recordings"] if r["id"] == "usb-https")
+        check([r["id"] for r in recs] == ["usb-https", "zz-gone-from-the-scenarios"], "the index lists what was recorded, in the scenarios' order, then the rest")
+        check(recs[0]["show"] == want.get("show", {}) and recs[0]["with"] == want.get("with", []) and recs[1]["show"] == {"diagram": "setup-map"},
+              "where a recording shows is the scenario's word as it is now; one the scenarios no longer name keeps its own")
+        check(json.load(open(os.path.join(out, "index.json")))["recordings"][0]["id"] == "usb-https", "index.json is written")
+    finally:
+        record.OUT, record.SCENARIOS = keep
+
+    # which server stays on: exactly for the app recording that follows it
+    calls = []
+    orig = record.record_install, record.record_app, record.remove_server, record.load_scenarios
+    tor_orig = record.tor_here
+    two = {"domain": "example.org", "stick": sc["stick"], "recordings": [
+        {"id": "s1", "title": "s1", "group": "g", "line": "x"}, {"id": "a1", "title": "a1", "group": "g", "kind": "app", "server": "s1", "flows": []},
+        {"id": "s2", "title": "s2", "group": "g", "line": "x"}]}
+    try:
+        record.record_install = lambda sc_, r, a: calls.append(("install", r["id"], a.keep_vm)) or True
+        record.record_app = lambda sc_, r, a: calls.append(("app", r["id"], a.keep_vm)) or True
+        record.remove_server = lambda rid: calls.append(("remove", rid))
+        record.load_scenarios = lambda: two
+        rc = record.main(["all"])
+        check(rc == 0 and calls == [("install", "s1", True), ("app", "a1", False), ("remove", "s1"), ("install", "s2", False)],
+              "all: a server stays on for the app's recording after it, is removed after that, and the next install starts alone (%s)" % calls)
+        calls.clear()
+        record.main(["s1"])
+        check(calls == [("install", "s1", False)], "one install alone: its server does not stay")
+        calls.clear()
+        record.main(["s1", "--keep-vm"])
+        check(calls == [("install", "s1", True)], "--keep-vm: the last recording's server stays")
+        calls.clear()
+        two["recordings"][0]["needs"] = ["tor"]
+        record.tor_here = lambda: False
+        rc = record.main(["all"])
+        check(rc == 0 and calls == [("install", "s2", False)],
+              "a recording that needs Tor, where Tor does not get out, is left out with the app's on its server — not made as a failure (%s)" % calls)
+        record.tor_here = lambda: True
+        calls.clear()
+        record.main(["s1"])
+        check(calls == [("install", "s1", False)], "where Tor works it is made")
+        del two["recordings"][0]["needs"]
+        calls.clear()
+        record.record_app = lambda sc_, r, a: (_ for _ in ()).throw(SystemExit("no server"))
+        rc = record.main(["a1"])
+        check(rc == 1 and calls == [("remove", "s1")], "an app recording that cannot start is a failed one, and leaves no server behind (%s)" % calls)
+    finally:
+        record.record_install, record.record_app, record.remove_server, record.load_scenarios = orig
+        record.tor_here = tor_orig
+    check(record.short("Manager-Ubuntu-SelfPrivacy-Over-Tor") == "backend" and record.short("selfprivacy-api") == "api" and record.short("selfprivacy.org.app") == "app",
+          "the checkouts' short names: backend, api, app")
+
+
+def test_vm():
+    print("== rec_vm.sh ==")
+    vm = os.path.join(HERE, "rec_vm.sh")
+    check(subprocess.run(["bash", "-n", vm]).returncode == 0, "its syntax is right")
+    p = subprocess.run(["bash", vm, "state"], capture_output=True, text=True)
+    check(p.returncode == 2 and "--tag" in p.stderr, "no --tag: refused")
+    p = subprocess.run(["bash", vm, "state", "--tag", "x", "--nonsense", "1"], capture_output=True, text=True)
+    check(p.returncode == 2 and "unknown argument" in p.stderr, "an unknown argument: refused")
+    src = open(vm).read()
+    check("MemoryMax=" in src and "MemorySwapMax=0" in src and "export HOME=" in src, "the VM starts in a scope of its own with a memory limit, with the recording person's own VirtualBox settings")
+    import re
+    check(not re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", src), "no address is written in it (the server's is the host-only network's own, read when it runs)")
+
+
+def test_forward(tmp):
+    import socket, socketserver, threading
+    print("== 5. tools/rec_forward.py")
+
+    class Echo(socketserver.BaseRequestHandler):
+        def handle(self):
+            while True:
+                d = self.request.recv(4096)
+                if not d:
+                    return
+                self.request.sendall(b"echo:" + d)
+
+    class S(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    echo = S(("127.0.0.1", 0), Echo)
+    threading.Thread(target=echo.serve_forever, daemon=True).start()
+    eport = echo.server_address[1]
+    pf, log = os.path.join(tmp, "fwd.port"), os.path.join(tmp, "fwd.log")
+    fwd = subprocess.Popen([sys.executable, os.path.join(HERE, "rec_forward.py"), "--under", "example.org=127.0.0.1", "--port-file", pf, "--log", log])
+    try:
+        for _ in range(50):
+            if os.path.isfile(pf) and open(pf).read().strip():
+                break
+            time.sleep(0.1)
+        port = int(open(pf).read())
+
+        def ask(first, then=None):
+            c = socket.create_connection(("127.0.0.1", port), timeout=10)
+            c.sendall(first.encode() + b"\r\n\r\n")
+            got = b""
+            while b"\r\n\r\n" not in got:
+                d = c.recv(4096)
+                if not d:
+                    break
+                got += d
+            back = None
+            if then is not None and b" 200 " in got.split(b"\r\n")[0]:
+                c.sendall(then)
+                back = c.recv(4096)
+            c.close()
+            return got.split(b"\r\n")[0].decode(), back
+
+        st, back = ask("CONNECT api.example.org:%d HTTP/1.1\r\nHost: api.example.org:%d" % (eport, eport), b"hello")
+        check(" 200 " in st and back == b"echo:hello", "a name under the made-up domain goes to the address given, the bytes pass both ways (%s, %r)" % (st, back))
+        st, back = ask("CONNECT example.org:%d HTTP/1.1" % eport, b"\x16\x03\x01\x00")
+        check(" 200 " in st and back == b"echo:\x16\x03\x01\x00", "the made-up domain itself too — bytes that are no text pass as they are")
+        st, back = ask("CONNECT localhost:%d HTTP/1.1" % eport, b"x")
+        check(" 200 " in st and back == b"echo:x", "any other name goes where it was asked to go")
+        st, _ = ask("CONNECT notexample.org.invalid:%d HTTP/1.1" % eport)
+        check(" 502 " in st, "a name that is nowhere: 502, not the named server (%s)" % st)
+        st, _ = ask("GET http://example.org/ HTTP/1.1")
+        check(" 405 " in st, "only CONNECT is answered (%s)" % st)
+        st, _ = ask("CONNECT example.org HTTP/1.1")
+        check(" 405 " in st, "a CONNECT without a port is refused (%s)" % st)
+        time.sleep(0.3)
+        text = open(log).read()
+        check(text.count("to the named server") == 2 and text.count("as asked") >= 1, "its log tells which connection went to the named server (%d) and which as asked" % text.count("to the named server"))
+        check("127.0.0.1" not in text, "its log holds names, never the address")
+        from tools import rec_forward as rf
+        check(rf.where("API.Example.Org.", [("example.org", "A")]) == "A" and rf.where("badexample.org", [("example.org", "A")]) is None,
+              "a name is under the domain only at a dot (badexample.org is not)")
+    finally:
+        fwd.terminate()
+        fwd.wait(timeout=10)
+        echo.shutdown()
+    check(fwd.returncode is not None, "it ends when told to")
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="sp-rec-test-", dir=os.path.expanduser("~/.cache"))
+    try:
+        test_term(tmp)
+        test_render(tmp)
+        test_record(tmp)
+        test_vm()
+        test_forward(tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("\nall good" if not bad else "\n%d check(s) FAILED" % bad)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

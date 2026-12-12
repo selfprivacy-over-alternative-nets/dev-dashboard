@@ -1849,6 +1849,7 @@
         const pg = pictoGeom(bx, lines);
         const sc = ICON_SCREEN[iconOf(n)], scr = sc && imgSrc(n.screen), k24 = pg.s / 24;   // FR127: a picture on the icon's screen (n.screen = "img:<key>"), under its outline
         if (scr) el("image", { href: scr, x: pg.x + sc[0] * k24, y: pg.y + sc[1] * k24, width: sc[2] * k24, height: sc[3] * k24, preserveAspectRatio: "xMidYMid meet", class: "nscreen" }, houses[n.id] ? gUnder : g).style.cursor = "pointer";
+        if (sc && window.SPRecFlow) window.SPRecFlow.screen(houses[n.id] ? gUnder : g, n.id, [pg.x + sc[0] * k24, pg.y + sc[1] * k24, sc[2] * k24, sc[3] * k24], S.id, S.toggle, render);   // FR170: a recording of this view plays on the screen (rec_flow.js; a click opens it) — not mirrored in docs/gen_flow_svg.py on purpose: a recording is on the computer that made it, the static pictures are in git
         const ic = drawIcon(houses[n.id] ? gUnder : g, iconOf(n), pg.x, pg.y, pg.s, pal.stroke);   // FR118: a gatehouse sits under its pipes
         if (NEW_SET && NEW_SET.has(n.id)) ic.classList.add("stepnew");   // FR125 (the icon lives outside the node's group)
         if (houses[n.id]) gatehouseUnder(houses[n.id]);

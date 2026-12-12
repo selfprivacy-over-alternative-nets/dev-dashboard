@@ -1,0 +1,122 @@
+{
+ "domain": "example.org",
+ "stick": {
+  "path": "/media/demo/USB-STICK",
+  "dev": "/dev/sda",
+  "vendor": "Generic",
+  "model": "Flash Disk",
+  "bytes": 15376318464
+ },
+ "notes": [
+  "Made up, and only this: the domain (example.org), the USB stick (a file: lsblk's overview shows a made-up \"Generic Flash Disk\") and the server (a VirtualBox VM on this computer, at a fixed address of VirtualBox's own network). Every line and every picture is the program's own."
+ ],
+ "recordings": [
+  {
+   "id": "usb-https",
+   "group": "Install from a USB stick",
+   "title": "Install from a USB stick — https only (--no-tor)",
+   "kind": "install",
+   "line": "./dash run install --to-usb {stick} --domain {domain} --no-tor",
+   "notes": [
+    "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+    "The server is reachable on the home network only: no route from the internet was asked for (no --reach). At the end the line asks whether to set a real domain's DNS records now — answered n: example.org is not ours."
+   ],
+   "show": {
+    "diagram": "setup-map",
+    "when": {
+     "method": [
+      "usb"
+     ],
+     "tor": [
+      "off"
+     ]
+    },
+    "screens": {
+     "you": "host",
+     "server": "server"
+    }
+   },
+   "with": [
+    "app-https"
+   ]
+  },
+  {
+   "id": "app-https",
+   "group": "The app",
+   "title": "The app on your computer, on the server just installed (https)",
+   "kind": "app",
+   "server": "usb-https",
+   "flows": [
+    {
+     "flow": "connect",
+     "text": "The app starts and connects: Server — its storage, its usage, its information"
+    },
+    {
+     "flow": "login",
+     "text": "More ▸ Devices: the token is accepted"
+    },
+    {
+     "flow": "services",
+     "text": "Services: the list loads"
+    },
+    {
+     "flow": "nextcloud",
+     "text": "Services ▸ Nextcloud"
+    },
+    {
+     "flow": "menus",
+     "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+    }
+   ],
+   "with": [
+    "usb-https"
+   ],
+   "show": {
+    "diagram": "setup-map",
+    "when": {
+     "method": [
+      "usb"
+     ],
+     "tor": [
+      "off"
+     ]
+    }
+   },
+   "notes": [
+    "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+    "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+    "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+    "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server."
+   ]
+  },
+  {
+   "id": "usb-tor",
+   "group": "Install from a USB stick",
+   "title": "Install from a USB stick — https and Tor (the default)",
+   "kind": "install",
+   "line": "./dash run install --to-usb {stick} --domain {domain}",
+   "needs": [
+    "tor"
+   ],
+   "show": {
+    "diagram": "setup-map",
+    "when": {
+     "method": [
+      "usb"
+     ],
+     "tor": [
+      "on"
+     ]
+    },
+    "screens": {
+     "you": "host",
+     "server": "server"
+    }
+   },
+   "notes": [
+    "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+    "The server's second way in, its onion address, is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. The onion address shown is the virtual server's, which no longer exists."
+   ]
+  }
+ ]
+}

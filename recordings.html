@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SelfPrivacy — recordings</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="rec_player.css">
+</head>
+<body>
+  <div class="bar">
+    <a class="navicon" href="flow.html" title="Flow diagrams" style="font-size:16px;padding:0 6px;color:var(--dim);text-decoration:none;">▦</a>
+    <h1><span class="dot">●</span> SelfPrivacy&nbsp;·&nbsp;recordings</h1>
+    <span class="spacer"></span>
+    <a href="index.html">test matrix</a>
+  </div>
+  <!-- FR170 / req 219: every recording tools/record.py made on this computer (media/recordings/, never in git). A click opens the
+       player: the install line left, the server's own screen right. A link can name one: recordings.html#rec=<id>[;at=<seconds>] -->
+  <div class="rec-page">
+    <p class="lead">What was built, as it runs: each recording is the real command typed into a real terminal, and the screen of the
+      server (or the app) it drives — recorded by a script, with made-up values (the domain is <b>example.org</b>, the server a
+      virtual machine). Nothing is edited or re-timed (the app's video leaves out the minutes between two of its flows); the small
+      pictures play sped up, the player says how much. They are made on the computer that shows them, never kept in git —
+      make them again for the code as it is on GitHub now: <code style="display:inline">./dash record all</code></p>
+    <div id="rec-list"></div>
+  </div>
+  <script src="rec_player.js"></script>
+  <script>
+    (function () {
+      const box = document.getElementById("rec-list");
+      function el(tag, attrs, kids) {
+        const e = document.createElement(tag);
+        for (const k in attrs || {}) { if (k === "text") e.textContent = attrs[k]; else if (k === "class") e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+        for (const c of kids || []) if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+        return e;
+      }
+      function fromHash() {
+        const m = /(?:^|[#;&])rec=([A-Za-z0-9_.-]+)/.exec(location.hash), at = /(?:^|[#;&])at=([0-9.]+)/.exec(location.hash);
+        if (m) SPRec.open(m[1], { at: at ? parseFloat(at[1]) : undefined, play: !/(?:^|[#;&])paused\b/.test(location.hash),
+          go: (id) => { location.hash = "rec=" + id; },
+          onClose: () => { history.replaceState(null, "", location.pathname + location.search); } });
+      }
+      // what there is to record (docs/recordings/scenarios.json, in git) and is not made here: named, with the command that makes it
+      function notMade(have) {
+        return fetch("docs/recordings/scenarios.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((sc) => {
+          const rest = ((sc && sc.recordings) || []).filter((r) => !have.includes(r.id));
+          if (!rest.length) return;
+          box.appendChild(el("div", { class: "rec-group", text: "Not made on this computer" }));
+          const list = el("div", { class: "rec-list" });
+          rest.forEach((r) => {
+            const line = r.line ? r.line.replace("{stick}", sc.stick.path).replace("{domain}", sc.domain) : "";
+            list.appendChild(el("div", { class: "rec-item rec-todo", id: "item-" + r.id }, [el("h3", { text: r.title }), line ? el("code", { text: line }) : null,
+              el("div", { class: "rec-meta" }, ["make it: ", el("b", { text: "./dash record " + (r.server ? r.server + " " : "") + r.id }),
+                (r.needs || []).includes("tor") ? "  ·  needs Tor on this computer to get into the Tor network" : ""])]));
+          });
+          box.appendChild(list);
+        });
+      }
+      SPRec.load().then((idx) => {
+        if (!idx.recordings.length) {
+          box.appendChild(el("p", { class: "rec-none", text: "No recording has been made on this computer yet (they are not kept in git). Make them: ./dash record all" }));
+          notMade([]);
+          return;
+        }
+        const groups = [];
+        idx.recordings.forEach((r) => { let g = groups.find((x) => x.name === (r.group || "Recordings")); if (!g) { g = { name: r.group || "Recordings", recs: [] }; groups.push(g); } g.recs.push(r); });
+        groups.forEach((g) => {
+          box.appendChild(el("div", { class: "rec-group", text: g.name }));
+          const list = el("div", { class: "rec-list" });
+          g.recs.forEach((r) => {
+            const thumbs = el("div", { class: "rec-thumbs", title: "open the player" });
+            r.panes.forEach((p) => thumbs.appendChild(el("figure", {}, [
+              el("img", { src: SPRec.url(r, p.gif || p.poster), alt: p.label, loading: "lazy" }),
+              el("figcaption", { text: p.label + " — " + SPRec.clock(p.seconds) + (p.speedup > 1 ? " (here " + Math.round(p.speedup) + "× faster)" : "") }),
+            ])));
+            thumbs.addEventListener("click", () => { location.hash = "rec=" + r.id; });
+            const facts = [];
+            if (r.recorded) facts.push("recorded " + r.recorded.replace("T", " ").replace(/:\d\dZ$/, " UTC"));
+            for (const k in r.commits || {}) facts.push(k + " " + String(r.commits[k]).slice(0, 7));
+            const meta = el("div", { class: "rec-meta" }, [r.result && r.result.text ? el("span", { class: r.result.ok ? "rec-ok" : "rec-bad", text: r.result.text + "  ·  " }) : null, facts.join("  ·  ")]);
+            // the view of the setup diagram this recording is of (its `show.when`): there it plays on the laptops' screens
+            const sh = r.show || {}, w = sh.when || {};
+            if (sh.screens) meta.appendChild(el("a", { class: "rec-indiagram", href: "flow.html#" + (sh.diagram || "setup-map") + Object.keys(w).map((k) => ";" + k + "=" + w[k][0]).join("") + ";step=all",
+              text: "  ·  in the diagram ▸" }));
+            list.appendChild(el("div", { class: "rec-item", id: "item-" + r.id }, [el("h3", { text: r.title }), r.command ? el("code", { text: r.command }) : null, thumbs, meta]));
+          });
+          box.appendChild(list);
+        });
+        notMade(idx.recordings.map((r) => r.id));
+        fromHash();
+      });
+      window.addEventListener("hashchange", () => { if (/rec=/.test(location.hash)) fromHash(); else SPRec.close(); });
+    })();
+  </script>
+</body>
+</html>
