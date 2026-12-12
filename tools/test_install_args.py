@@ -1059,25 +1059,39 @@ check("…step 10's two waits counted down on their own lines (10.a, 10.b)",
 check("…a plain `wait` inside $(…) would spin while the countdown runs (bash 5.3): the sweep waits for its own pings by number",
       "wait 2>/dev/null" not in open(_lib).read())
 
-print("\n== req 216: the KeePass database — named by you (selfprivacy_<date>_<name>.kdbx), kept where you choose, never in a push")
+print("\n== req 216: the KeePass database — named with your tag (selfprivacy_<domain>_<date>_<yourname>.kdbx), kept where you choose, never in a push")
 _kt = _tf.mkdtemp(prefix="dash-kpchoose-")
 _ax.register(_sh.rmtree, _kt, True)
 _DAY = "2026-12-12"
 
 
+_ASKED = []
+
+
 def _choose(answers, dialogs):
     a, w, said, seen = list(answers), list(dialogs), [], []
+    _ASKED.clear()
     def dlg(start, title):
         seen.append(start)
         return w.pop(0) if w else (None, "cancel")
-    got = d.choose_keepass("example.org", ask=lambda q: a.pop(0) if a else "", dialog=dlg, out=said.append, day=_DAY)
+    def ask(q):
+        _ASKED.append(q)
+        return a.pop(0) if a else ""
+    got = d.choose_keepass("example.org", ask=ask, dialog=dlg, out=said.append, day=_DAY)
     return got, d.strip_ansi("\n".join(said)), seen
 
 
-_want = os.path.join(_kt, "selfprivacy_2026-12-12_home.kdbx")
+_want = os.path.join(_kt, "selfprivacy_example_org_2026-12-12_home.kdbx")
 got, said, seen = _choose(["home"], [(_want, None)])
-check("your name for it, then the desktop's save window with ~/Documents/selfprivacy_<today>_<name>.kdbx filled in; the place chosen",
-      got == _want and seen and seen[0].endswith(os.sep + "selfprivacy_2026-12-12_home.kdbx") and "never inside a git checkout" in said, (got, seen, said))
+check("your tag for it, then the desktop's save window with ~/Documents/selfprivacy_<domain>_<today>_<yourname>.kdbx filled in; the place chosen",
+      got == _want and seen and seen[0].endswith(os.sep + "selfprivacy_example_org_2026-12-12_home.kdbx") and "never inside a git checkout" in said, (got, seen, said))
+check("…in the user's words (2026-12-12): all the server's passwords; the tag; the name it becomes on a line of its own, the domain's dots as _",
+      said.startswith("   All the server's passwords (its API token, its onion address, the keys this line asks) go into a KeePass database — "
+                      "never inside a git checkout, so it can never be pushed.\n"
+                      "   You can give a tag for that database filename (letters, digits, - or _); it becomes:\n"
+                      "   selfprivacy_example_org_2026-12-12_<yourname>.kdbx"), said)
+check("…and only the tag is typed: the question is the name's start, the tag goes right after it",
+      _ASKED[:1] == ["   selfprivacy_example_org_2026-12-12_"], _ASKED)
 got, said, _s = _choose(["my server!", "home"], [(_want, None)])
 check("…a name with other characters: said, asked again", got == _want and "only letters, digits, - and _" in said, said)
 got, said, _s = _choose(["home"], [(None, "cancel")])
@@ -1085,12 +1099,17 @@ check("…the window closed (Cancel): nothing written, the run stops", got is No
 got, said, _s = _choose(["", "x"], [])
 check("…no name (blank): nothing written", got is None and "aborted" in said, said)
 os.makedirs(os.path.join(_kt, "repo", ".git")); os.makedirs(os.path.join(_kt, "repo", "keys"))
-got, said, seen = _choose(["home"], [(os.path.join(_kt, "repo", "keys", "selfprivacy_2026-12-12_home.kdbx"), None), (_want, None)])
+got, said, seen = _choose(["home"], [(os.path.join(_kt, "repo", "keys", "selfprivacy_example_org_2026-12-12_home.kdbx"), None), (_want, None)])
 check("…a place inside a git checkout: refused (it could be pushed), the window again", got == _want and "inside the git checkout" in said
       and len(seen) == 2, said)
-got, said, _s = _choose(["home"], [(os.path.join(_kt, "keys.kdbx"), None), (os.path.join(_kt, "selfprivacy_2026-01-01_home.kdbx"), None), (_want, None)])
+got, said, _s = _choose(["home"], [(os.path.join(_kt, "keys.kdbx"), None), (os.path.join(_kt, "selfprivacy_example_org_2026-01-01_home.kdbx"), None),
+                                    (_want, None)])
 check("…a new file under another name, or another date: the format said, the window again",
-      got == _want and said.count("a new database is named selfprivacy_2026-12-12_<name>.kdbx") == 2, said)
+      got == _want and said.count("a new database is named selfprivacy_example_org_2026-12-12_<yourname>.kdbx") == 2, said)
+got, said, _s = _choose(["home"], [(os.path.join(_kt, "selfprivacy_example_com_2026-12-12_home.kdbx"), None),
+                                    (os.path.join(_kt, "selfprivacy_2026-12-12_home.kdbx"), None), (_want, None)])
+check("…another domain, or the name without its domain (before 2026-12-12's change): the format said, the window again",
+      got == _want and said.count("a new database is named selfprivacy_example_org_2026-12-12_<yourname>.kdbx") == 2, said)
 _old = os.path.join(_kt, "selfprivacy-example.org.kdbx")
 open(_old, "w").close()
 got, said, _s = _choose(["home"], [(_old, None)])
@@ -1107,7 +1126,7 @@ import contextlib as _cl, io as _io
 with _cl.redirect_stdout(_o):
     _made = d.KeePass(os.path.join(_kt, "secrets.kdbx"), ask_secret=lambda q: "x" * 20, cli=lambda *a: (0, "")).create()
 check("a new database by --keepass under another name: not made — the format said", _made is False and "selfprivacy_" in _o.getvalue()
-      and "_<name>.kdbx" in _o.getvalue(), _o.getvalue())
+      and "_<yourname>.kdbx" in _o.getvalue(), _o.getvalue())
 check("an install line without --keepass asks for it (choose_keepass) before the KeePass database is opened; the plan counts its two headings",
       "_ask_kp = _usb and not getattr(args, \"keepass\", None)" in open(path).read()
       and d.heading_plan(_line(wifi="W", reach="cloudflare", name="buy"), _cat) == 22)

@@ -2352,6 +2352,18 @@
      the name and place asked with stand-ins for the terminal and the window, the pre-push hook on a throwaway repository
      (`test_install_args.py`). NOT tried: the real save window (no window was opened on the user's screen by a test).
      NOT verified: a real install line with these changes.
+   - **Changed 2026-12-12, later** (the user, with the question on the screen of their install line): *"Make that: All the servers'
+     passwords (its API token, its onion address, the keys this line asks) go into a KeePass database — never inside a git checkout, so it
+     can never be pushed. You can give a tag for that database filename (letters, digits, - or _;) it becomes:
+     selfprivacy_<domain>_2026-12-12_<yourname>.kdbx … And let the user just type "yourname" in that name format."* — the domain is in
+     a new database's name, its dots as _: **selfprivacy_<domain, dots as _>_<date>_<yourname>.kdbx** (`kdbx_dom`, `kdbx_name`,
+     `kdbx_name_ok`: this domain, today's date in `choose_keepass`; `KeePass.create` and `--keepass`: the run's domain, any date). The
+     question is the user's three lines (*"All the server's passwords …"* — *server's*: one server's, as *its* says; *"You can give a
+     tag …; it becomes:"*; the name with `<yourname>` on a line of its own), then the name's start, `selfprivacy_<domain>_<date>_`, as the
+     prompt: the user types only the tag after it. Still required (blank: nothing written — req 216's *no default*). A database that is
+     there, under any name (the earlier `selfprivacy_<date>_<name>.kdbx` too), is opened as before.
+     Tests: `test_install_args.py` (the three lines, the prompt = the name's start, another domain / the name without its domain refused),
+     `test_backup.py`, `test_app_at_end.py`, `test_short_end.py`.
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
    `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.

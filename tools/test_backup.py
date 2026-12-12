@@ -513,11 +513,11 @@ with contextlib.redirect_stdout(o):
     nok3 = d.KeePass(os.path.join(TMP, "checkout", "state", "keys.kdbx"), ask_secret=lambda q: "x" * 20).create()
 check("…nor inside a git checkout (thrown away and cloned again; a file there can end up in a commit) — said where instead",
       nok3 is False and not os.path.exists(os.path.join(TMP, "checkout", "state", "keys.kdbx")) and "inside the git checkout" in o.getvalue()
-      and f"~/Documents/{d.kdbx_name('<name>')}" in o.getvalue(), o.getvalue())
+      and f"~/Documents/{d.kdbx_name('<yourname>')}" in o.getvalue(), o.getvalue())
 
 print("== 16. the real keepassxc-cli: the database made when there is none; the key added as a new entry, read back; one that is there never changed")
 if shutil.which("keepassxc-cli"):
-    db, pw = os.path.join(TMP, "selfprivacy_2026-12-10_t.kdbx"), "db-" + "password-made-up"   # (made up; 12+ characters, as dash asks of a new one)
+    db, pw = os.path.join(TMP, "selfprivacy_example_org_2026-12-10_t.kdbx"), "db-" + "password-made-up"   # (made up; 12+ characters, as dash asks of a new one)
 
     def kx(argv, inp):
         return subprocess.run(["keepassxc-cli"] + argv, input=inp, capture_output=True, text=True)
@@ -562,13 +562,13 @@ if shutil.which("keepassxc-cli"):
 
     print("== 16b. req 210: one database per server, and a dated copy of it after every run that writes to it")
     docs = os.path.join(TMP, "Documents"); os.makedirs(docs)
-    dba = os.path.join(docs, "selfprivacy_2026-12-10_a.kdbx")
+    dba = os.path.join(docs, "selfprivacy_a_example_org_2026-12-10_a.kdbx")
     o = io.StringIO()
     with contextlib.redirect_stdout(o):
         ka = d.KeePass(dba, server="a.example.org", stamp="2026-12-10_14-37-05")
         made_a = ka.create()
         add_a = ka.add("SelfPrivacy backups sp-a-example-org-0a1b2c3d", SECRET, notes="what it opens")
-    copy_a = os.path.join(docs, "selfprivacy_2026-12-10_a-runs", "selfprivacy_2026-12-10_a-2026-12-10_14-37-05.kdbx")
+    copy_a = os.path.join(docs, "selfprivacy_a_example_org_2026-12-10_a-runs", "selfprivacy_a_example_org_2026-12-10_a-2026-12-10_14-37-05.kdbx")
     marker = kx(["show", "-q", "-a", "UserName", dba, "SelfPrivacy server"], pw + "\n").stdout.strip()
     check("a new database names its server (the entry 'SelfPrivacy server', its user name the domain)",
           made_a is True and add_a == (True, None) and marker == "a.example.org", (made_a, add_a, marker, o.getvalue()))
@@ -587,8 +587,8 @@ if shutil.which("keepassxc-cli"):
         add_b = kb.add("Backblaze keyID", "x" * 25)
     check("another server's run with it: refused at open, nothing read or written, the database to use said",
           opened_b is False and add_b[0] is False and "the database of the server a.example.org" in o.getvalue()
-          and d.kdbx_name("<name>") in o.getvalue()
-          and not os.path.exists(os.path.join(docs, "selfprivacy_2026-12-10_a-runs", "selfprivacy_2026-12-10_a-2026-12-10_15-00-00.kdbx"))
+          and d.kdbx_name("<yourname>", domain="b.example.org") in o.getvalue()
+          and not os.path.exists(os.path.join(docs, "selfprivacy_a_example_org_2026-12-10_a-runs", "selfprivacy_a_example_org_2026-12-10_a-2026-12-10_15-00-00.kdbx"))
           and kx(["show", "-q", dba, "Backblaze keyID"], pw + "\n").returncode != 0, o.getvalue())
     o = io.StringIO()
     with contextlib.redirect_stdout(o):
@@ -596,15 +596,15 @@ if shutil.which("keepassxc-cli"):
         read_a2 = ka2.open() and ka2.get("SelfPrivacy backups sp-a-example-org-0a1b2c3d")[0]
     check("the same server's next run: opens (upper/lower case alike); a run that only reads makes no copy",
           read_a2 == SECRET and "the server a.example.org" in o.getvalue()
-          and sorted(os.listdir(os.path.join(docs, "selfprivacy_2026-12-10_a-runs"))) == ["selfprivacy_2026-12-10_a-2026-12-10_14-37-05.kdbx"],
+          and sorted(os.listdir(os.path.join(docs, "selfprivacy_a_example_org_2026-12-10_a-runs"))) == ["selfprivacy_a_example_org_2026-12-10_a-2026-12-10_14-37-05.kdbx"],
           o.getvalue())
     with contextlib.redirect_stdout(io.StringIO()):
         ka3 = d.KeePass(dba, server="a.example.org", stamp="2026-12-10_17-00-00")
         ka3.add("Backblaze keyID", "k" * 25)
     check("a later run that writes: its own copy next to the earlier one, which stays as that run left it",
-          sorted(os.listdir(os.path.join(docs, "selfprivacy_2026-12-10_a-runs"))) == [
-              "selfprivacy_2026-12-10_a-2026-12-10_14-37-05.kdbx", "selfprivacy_2026-12-10_a-2026-12-10_17-00-00.kdbx"]
-          and kx(["show", "-q", copy_a, "Backblaze keyID"], pw + "\n").returncode != 0, os.listdir(os.path.join(docs, "selfprivacy_2026-12-10_a-runs")))
+          sorted(os.listdir(os.path.join(docs, "selfprivacy_a_example_org_2026-12-10_a-runs"))) == [
+              "selfprivacy_a_example_org_2026-12-10_a-2026-12-10_14-37-05.kdbx", "selfprivacy_a_example_org_2026-12-10_a-2026-12-10_17-00-00.kdbx"]
+          and kx(["show", "-q", copy_a, "Backblaze keyID"], pw + "\n").returncode != 0, os.listdir(os.path.join(docs, "selfprivacy_a_example_org_2026-12-10_a-runs")))
     with contextlib.redirect_stdout(io.StringIO()):
         old = d.KeePass(db, server="real.example.org", stamp="2026-12-10_18-00-00")   # made above without a server (before req 210)
         add_old = old.add("SelfPrivacy backups sp-real-example-org-99887766", SECRET)
