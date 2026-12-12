@@ -15,7 +15,7 @@ loader = importlib.machinery.SourceFileLoader("dash", path)
 spec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(spec)
 loader.exec_module(d)
-os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never a save window on the screen)
+os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never its questions on the screen)
 import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 
 ok = True

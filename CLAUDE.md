@@ -113,8 +113,8 @@ never leaves this computer. Any ✗ = nothing written. The USB line is `… --do
 backup.backblaze --on <SETUP> --ip … --key … --env DOMAIN=…` on an installed server. By hand only: the account and its MASTER application
 key (how-to `b2-master-key`). `--keepass <FILE.kdbx>` is required with backups and made if missing (`KeePass.create`; never inside a git checkout) —
 one per server (req 210), a new one named `selfprivacy_<domain, dots as _>_<date>_<yourname>.kdbx` (req 216 — a USB install line without `--keepass`
-asks your tag for it (typed right after the name's start) and where; a new one's password 63+ characters, asked again on blank, in the desktop's save window (zenity / kdialog; typed without one); never inside a git checkout, and the
-pre-push hook refuses a KeePass file by name or by its first bytes; tests set `SP_KEEPASS_ASK=0`); the entry *SelfPrivacy server* names its domain and a run for another
+asks the folder (its path pasted; no save window), then only your tag, typed after the name's start; a new one's password 63+ characters,
+asked once, again on blank; never inside a git checkout, and the pre-push hook refuses a KeePass file by name or by its first bytes; tests set `SP_KEEPASS_ASK=0`); the entry *SelfPrivacy server* names its domain and a run for another
 server stops at open; after every write a run makes, a copy goes to `<name>-runs/<name>-<run start>.kdbx` next to it; the master
 key is read from it (*Backblaze keyID* / *Backblaze applicationKey*) or asked hidden and saved there once Backblaze accepts it
 (`b2_keep_master`, asks items `"keep": true`; `"stick": false`).

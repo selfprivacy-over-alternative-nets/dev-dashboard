@@ -523,18 +523,29 @@ if shutil.which("keepassxc-cli"):
         return subprocess.run(["keepassxc-cli"] + argv, input=inp, capture_output=True, text=True)
 
     asked = []
-    answers = iter(["", "short", pw + "-x", pw + "-x" + "y", pw, pw])   # blank · too short · two that differ · then right, twice
+    answers = iter(["", "short", pw])   # blank · too short · then right (asked once: pasted from the user's own KeePass)
     o = io.StringIO()
-    with contextlib.redirect_stdout(o):
-        made = d.KeePass(db, ask_secret=lambda q: asked.append(q) or next(answers)).create()
-    check("no database there: made — blank, then too short a one: asked again with 'please enter a valid password' (63+), not stopped; "
-          "two that differ asked again; yours only (0600)",
-          made is True and os.path.isfile(db) and stat.S_IMODE(os.stat(db).st_mode) == 0o600 and len(asked) == 6
-          and o.getvalue().count("please enter a valid password: at least 63 characters") == 2 and "(that one has 5)" in o.getvalue()
-          and "not the same" in o.getvalue() and pw not in o.getvalue() and "aborted" not in o.getvalue(), o.getvalue())
-    check("…before the question: keep its password in your original KeePass database, at least 63 characters, generated",
-          "Store this new database's password in your original KeePass database" in o.getvalue()
-          and "At least 63 characters: let that KeePass generate it" in o.getvalue(), o.getvalue())
+    _lp = os.path.join(TMP, "run16.log")
+    d.RUNLOG = d.RunLog(_lp)   # (as in an install line: what is not for the screen goes into the run's log)
+    try:
+        with contextlib.redirect_stdout(o):
+            made = d.KeePass(db, ask_secret=lambda q: asked.append(q) or next(answers)).create()
+    finally:
+        os.close(d.RUNLOG.fd); d.RUNLOG = None
+    sh, lg = d.strip_ansi(o.getvalue()), open(_lp).read()
+    check("no database there: made — blank, then too short a one: asked again with 'please enter a valid password (min 63 chars)', "
+          "not stopped; yours only (0600)",
+          made is True and os.path.isfile(db) and stat.S_IMODE(os.stat(db).st_mode) == 0o600 and len(asked) == 3
+          and sh.count("please enter a valid password (min 63 chars)") == 2 and "that one has 5" in sh
+          and pw not in sh and "aborted" not in sh, sh)
+    check("…short (the user, 2026-12-12: 'Way to verbose … That's it'): the question in the user's words, asked once, then '✓ saved.' — "
+          "nothing else on the screen",
+          asked[-1] == "   Specify password for that SelfPrivacy KeePass file (& store it in your own KeePass database) (min 63 chars): "
+          and sh.strip().splitlines()[-1].strip() == "✓ saved." and "there is no KeePass database" not in sh and "a copy of the database" not in sh
+          and "made ✓" not in sh, (asked, sh))
+    check("…what the screen leaves out is in the run's log: the database made, where, and the run's copy of it",
+          "there is no KeePass database at" in lg and f"KeePass database {db}: made ✓" in lg and "a copy of the database as this run leaves it" in lg
+          and pw not in lg, lg)
     blank_db, asked_b = os.path.join(TMP, "selfprivacy_example_org_2026-12-10_b.kdbx"), []
     o = io.StringIO()
     with contextlib.redirect_stdout(o):

@@ -2374,6 +2374,21 @@
      (`KDBX_MIN_PW`). Opening a database that is there is unchanged (any password; blank there still stops).
      Tests: `test_backup.py` §16 (the real keepassxc-cli: blank, short, two that differ, then made; blank for ever: 10 tries, nothing made;
      a 62-character SP_KEEPASS_PASSWORD refused), `test_app_at_end.py`, `test_install_args.py`.
+   - **Changed 2026-12-12, once more** (the user, with that section of their install line on the screen): *"Way to verbose"* — wanted:
+     *"All the server's passwords (its API token, its onion address, the keys this line asks) go into a KeePass database. /
+     selfprivacy_<domain>_2026-12-12_<something>.kdbx / Specify Password for that Selfprivacy Keepass file (& store it in your own keepass
+     database)(min 63 chars): / V saved. That's it. And don't type the filename twice, just let the user the name/tag in that format in
+     that one line. First ask the user the folder before it saves the filename or anything … Don't open the file browser, just let user
+     paste path in cli (The gui annoyed me)."* — `choose_keepass`: that one line, then *Folder for it (paste its path):* (it must exist, be
+     writable, lie outside every git checkout; `~` understood; the path of a `.kdbx` that is there = that database, no tag asked), then the
+     name's start `selfprivacy_<domain>_<date>_` as the prompt — the tag typed after it (`.kdbx` typed too is fine); blank or wrong: said,
+     asked again (3 tries). **No save window any more** (`save_dialog`, zenity / kdialog: gone). `KeePass.create`: the question in the
+     user's words, *(min 63 chars)*, **asked once** (pasted from the user's own KeePass, where it is kept — no second time), then *✓ saved.*;
+     *there is no KeePass database at …*, *made ✓ …* and the run's copy (*a copy of the database as this run leaves it …*) go to the run's
+     log only (`detail`; on the screen where there is no run log).
+     Tests: `test_install_args.py` (the questions and their order, the one line, no window in dash, `~`, blank / no folder / a checkout / a
+     bad tag asked again, three tries, a database that is there), `test_backup.py` §16 (the real keepassxc-cli; the screen = the question
+     and *✓ saved.*, the rest in a run log), `test_app_at_end.py`, `test_short_end.py`.
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
    `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.

@@ -838,7 +838,7 @@ def git_checkout_of(path):
 
 KDBX_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")   # req 216: your tag in a new database's name
 KDBX_MIN_PW = 63    # a new database's password, at least (the user, 2026-12-12) — KeePass.create
-KDBX_PW_TRIES = 10  # … asked again on blank / too short / not the same, this many times at most
+KDBX_PW_TRIES = 10  # … asked again on blank / too short, this many times at most
 
 
 def kdbx_dom(domain):
@@ -859,107 +859,66 @@ def kdbx_name_ok(base, domain=None, day=None):
     return re.fullmatch(rf"selfprivacy_{dom}_{on}_[A-Za-z0-9][A-Za-z0-9_-]{{0,39}}\.kdbx", base) is not None
 
 
-def save_dialog(start, title):
-    """The desktop's own "save as" window (GNOME's / KDE's, as a browser opens to save a file), with `start` (a folder + file name)
-    filled in: (path, None) — the place chosen; (None, "cancel"); (None, why) where there is no such window (no desktop: a server, ssh;
-    no zenity / kdialog), and the place is typed instead."""
-    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-        return None, "no desktop to open a window on"
-    for argv in (["zenity", "--file-selection", "--save", f"--title={title}", f"--filename={start}", "--file-filter=KeePass database | *.kdbx"],
-                 ["kdialog", "--title", title, "--getsavefilename", start, "*.kdbx"]):
-        if not shutil.which(argv[0]):
-            continue
-        try:
-            r = subprocess.run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        except OSError as e:
-            return None, f"{argv[0]} did not start ({e.strerror})"
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip(), None
-        return (None, "cancel") if r.returncode == 1 else (None, f"{argv[0]} ended with {r.returncode}")
-    return None, "no save window here (zenity or kdialog)"
-
-
-def choose_keepass(domain, ask=None, dialog=None, out=None, day=None, tries=3):
-    """req 216 (asked 2026-12-12: "forcefully ask user where to save it … the default file save window … fall back to: give path (and
-    verify it exists). Dictate the format like: selfprivacy_<date>_<allow user to give it manual tag/name>"; and the database must never
-    end up in a push): a USB install line that names no --keepass asks for its database — never a default place. Your tag for it
-    first (letters, digits, - and _), typed right after the name's start as it is shown (the user, later that day: "let the user just
-    type 'yourname' in that name format": selfprivacy_<domain, its dots as _>_<today>_<yourname>.kdbx), then where, in the desktop's save
-    window (save_dialog: ~/Documents/<that name> filled in) or, without one, typed: a folder that exists. A file that is there is your
-    database (opened, not made); a new one keeps the format, this domain, today's date, and lies outside any git checkout
-    (git_checkout_of — so it can never be committed). The path, or None
-    (said why; nothing written). `ask` (input) and `dialog` (save_dialog) stand in for the terminal and the window in the test."""
+def choose_keepass(domain, ask=None, out=None, day=None, tries=3):
+    """req 216: a USB install line that names no --keepass asks for its database — never a default place, never in a push. As the user
+    put it (2026-12-12, "Way to verbose … First ask the user the folder before it saves the filename or anything … Don't open the file
+    browser, just let user paste path in cli (The gui annoyed me) … don't type the filename twice, just let the user the name/tag in
+    that format in that one line"): one line on what goes in it; the folder, its path pasted (it must exist, be yours to write, and lie
+    outside every git checkout — git_checkout_of: a file there could be committed and pushed); then the name, the user typing only
+    their tag right after its start: selfprivacy_<domain, its dots as _>_<today>_<tag>.kdbx. A path to a .kdbx that is there, pasted
+    as the folder, is that database (opened, not made). Blank or wrong: said, asked again (`tries` times). The path, or None (said why;
+    nothing written). `ask` (input) stands in for the terminal in the test."""
     if ask is None and not sys.stdin.isatty():
         (out or print)(f"{RED}keepass{OFF}  no terminal to ask on where to keep this server's KeePass database — run the line in a "
                        f"terminal, or add --keepass <FILE.kdbx> (a new one is named {kdbx_name('<yourname>', domain=domain)}). Nothing written.")
         return None
     ask = ask or input
-    dialog = dialog or save_dialog
     out = out or print
     day = day or datetime.date.today().isoformat()
-    # (the user's words, 2026-12-12; the tag typed right after the name's start, which the line shows: the user types only their part)
-    out(f"   All the server's passwords (its API token, its onion address, the keys this line asks) go into a KeePass database — "
-        f"never inside a git checkout, so it can never be pushed.")
-    out(f"   You can give a tag for that database filename (letters, digits, - or _); it becomes:")
-    out(f"   {kdbx_name('<yourname>', day, domain)}")
-    tag = None
-    for _ in range(tries):
+
+    def answer(q):
         try:
-            t = (ask(f"   {kdbx_name('', day, domain)[:-len('.kdbx')]}") or "").strip()
-        except (EOFError, KeyboardInterrupt):
-            out("aborted — nothing written.")
+            return (ask(q) or "").strip()
+        except EOFError:
             return None
-        if not t:
-            out("aborted — nothing written.")
-            return None
-        if KDBX_TAG.match(t):
-            tag = t
-            break
-        out(f"{AMBER}   only letters, digits, - and _ (40 at most, starting with a letter or digit) — once more{OFF}")
-    if not tag:
-        out(f"{RED}keepass{OFF}  no tag given — nothing written.")
-        return None
-    name = kdbx_name(tag, day, domain)
-    start = os.path.join(os.path.expanduser("~/Documents") if os.path.isdir(os.path.expanduser("~/Documents")) else os.path.expanduser("~"), name)
-    typed = False
+
+    out("   All the server's passwords (its API token, its onion address, the keys this line asks) go into a KeePass database.")
+    folder = None
     for _ in range(tries):
-        path, why = (None, None) if typed else dialog(start, f"Where to keep {name} — this server's KeePass database")
-        if why == "cancel":
-            out("aborted — nothing written (the save window was closed).")
+        f = answer("   Folder for it (paste its path): ")
+        if f is None:
+            out("aborted — nothing written.")
             return None
-        if why or typed:
-            if not typed:
-                out(f"   {GREY}(no save window: {why} — type the folder instead){OFF}")
-            typed = True
-            try:
-                folder = (ask(f"   The folder to keep {name} in (it must exist): ") or "").strip()
-            except (EOFError, KeyboardInterrupt):
-                folder = ""
-            if not folder:
-                out("aborted — nothing written.")
-                return None
-            folder = os.path.abspath(os.path.expanduser(folder))
-            if not os.path.isdir(folder):
-                out(f"{AMBER}   there is no folder {folder} — once more{OFF}")
-                continue
-            path = os.path.join(folder, name)
-        path = os.path.abspath(os.path.expanduser(path))
-        if os.path.isfile(path):
-            out(f"   {path}: a database that is there — it is opened, not made")
-            return path
-        base, repo = os.path.basename(path), git_checkout_of(os.path.dirname(path))
-        if repo:
-            out(f"{AMBER}   {os.path.dirname(path)} is inside the git checkout {repo}: a database there could be committed and pushed. "
-                f"Another place, please.{OFF}")
-            continue
-        if not kdbx_name_ok(base, domain, day):
-            out(f"{AMBER}   a new database is named {kdbx_name('<yourname>', day, domain)} (e.g. {name}), not {base} — once more{OFF}")
-            continue
-        if not os.access(os.path.dirname(path), os.W_OK):
-            out(f"{AMBER}   {os.path.dirname(path)} is not writable for you — another place, please{OFF}")
-            continue
-        return path
-    out(f"{RED}keepass{OFF}  no place chosen — nothing written.")
+        p = os.path.abspath(os.path.expanduser(f)) if f else ""
+        repo = git_checkout_of(p if os.path.isdir(p) else os.path.dirname(p)) if p else None
+        if not f:
+            out(f"{AMBER}   please paste the path of a folder{OFF}")
+        elif repo:
+            out(f"{AMBER}   {p} is inside the git checkout {repo}: a database there could be pushed — another folder{OFF}")
+        elif os.path.isfile(p) and p.endswith(".kdbx"):
+            return p   # (a database that is there: yours — opened, not made)
+        elif not os.path.isdir(p):
+            out(f"{AMBER}   there is no folder {p} — once more{OFF}")
+        elif not os.access(p, os.W_OK):
+            out(f"{AMBER}   {p} is not writable for you — another folder{OFF}")
+        else:
+            folder = p
+            break
+    if not folder:
+        out(f"{RED}keepass{OFF}  no folder given — nothing written.")
+        return None
+    start = kdbx_name("", day, domain)[:-len(".kdbx")]
+    for _ in range(tries):
+        t = answer(f"   {start}")
+        if t is None:
+            out("aborted — nothing written.")
+            return None
+        if t.endswith(".kdbx"):
+            t = t[:-len(".kdbx")]
+        if KDBX_TAG.match(t):
+            return os.path.join(folder, kdbx_name(t, day, domain))
+        out(f"{AMBER}   a tag of letters, digits, - and _ (40 at most) — once more{OFF}")
+    out(f"{RED}keepass{OFF}  no tag given — nothing written.")
     return None
 
 
@@ -1047,12 +1006,14 @@ class KeePass:
     def create(self):
         """req 205 (asked 2026-12-10: "ensure it gets into the keepass database automatically without the user having to make
         one"): no database at `path` yet — dash makes a new, empty one there (keepassxc-cli db-create, the file yours only).
-        Its password — the one you type from then on — is asked twice, hidden (or SP_KEEPASS_PASSWORD). True once it is made
+        Its password — the one you type from then on — is asked hidden (or SP_KEEPASS_PASSWORD). True once it is made
         and open; False after a printed reason. A file that is there is never touched (that is open()).
         The user, 2026-12-12: "Don't stop on blank here, just tell user: please enter valid password. (Suggest user stores password for
         that keepass database in its original database, require at least 63 characters in length)" — blank or shorter than
         KDBX_MIN_PW: said, asked again (KDBX_PW_TRIES times at most: a stand-in that answers blank forever must not loop forever;
-        Ctrl-C stops); SP_KEEPASS_PASSWORD too must be that long for a new database."""
+        Ctrl-C stops); SP_KEEPASS_PASSWORD too must be that long for a new database. Later that day ("Way to verbose … Specify Password
+        for that Selfprivacy Keepass file (& store it in your own keepass database)(min 63 chars): … V saved. That's it"): asked once
+        (pasted from the user's own KeePass, where it is kept), "✓ saved." when made; the rest for the run's log (detail)."""
         if os.path.exists(self.path):
             return self.open()
         parent = os.path.dirname(self.path) or "."
@@ -1074,10 +1035,8 @@ class KeePass:
             print(f"{RED}keepass{OFF}  --keepass needs keepassxc-cli to make the database (Ubuntu: sudo apt install keepassxc)")
             return False
         given = os.environ.get("SP_KEEPASS_PASSWORD")
-        print(f"     there is no KeePass database at {self.path} yet: dash makes a new one there now. Its password is the one password "
-              "you type from now on — keep it safe: without it nothing in the database can be read.")
-        print(f"     Store this new database's password in your original KeePass database (the one you already use). At least "
-              f"{KDBX_MIN_PW} characters: let that KeePass generate it (its password generator), then paste it here.")
+        detail(f"     there is no KeePass database at {self.path} yet: dash makes a new one there now. Its password is the one password "
+               "you type from now on — keep it safe: without it nothing in the database can be read.")
         if given and len(given) < KDBX_MIN_PW:
             print(f"{RED}keepass{OFF}  SP_KEEPASS_PASSWORD is not a valid password for a new database: at least {KDBX_MIN_PW} characters "
                   f"(it has {len(given)}). Nothing written.")
@@ -1095,21 +1054,14 @@ class KeePass:
                     print(f"{RED}keepass{OFF}  no valid password in {KDBX_PW_TRIES} tries — nothing written.")
                     return False
                 try:
-                    pw = self._ask(f"Password for the NEW KeePass database {os.path.basename(self.path)} "
-                                   f"(hidden; at least {KDBX_MIN_PW} characters): ") or ""
+                    pw = self._ask(f"   Specify password for that SelfPrivacy KeePass file (& store it in your own KeePass database) "
+                                   f"(min {KDBX_MIN_PW} chars): ") or ""
                 except EOFError:
                     print("aborted — nothing written.")
                     return False
                 if len(pw) < KDBX_MIN_PW:
-                    print(f"{AMBER}  please enter a valid password: at least {KDBX_MIN_PW} characters"
-                          + (f" (that one has {len(pw)})" if pw else "") + f" — it guards every key in the database{OFF}")
-                    continue
-                try:
-                    again = self._ask("The same password again (hidden): ") or ""
-                except EOFError:
-                    again = None
-                if again != pw:
-                    print(f"{AMBER}  the two were not the same — once more{OFF}")
+                    print(f"{AMBER}   please enter a valid password (min {KDBX_MIN_PW} chars)"
+                          + (f" — that one has {len(pw)}" if pw else "") + OFF)
                     continue
             self._pw = pw
             code, _ = self._cli(["db-create", "-q", "-p", self.path], pw + "\n")   # (the password, then the same again, on stdin)
@@ -1118,8 +1070,9 @@ class KeePass:
                 return False
             os.chmod(self.path, 0o600)
             self._paths = []
-            print(f"     KeePass database {os.path.basename(self.path)}: made ✓ (dash puts in it what this run asks and makes"
-                  + (f"; the server {self.server}'s only" if self.server else "") + ")")
+            print(f"   {GREEN}✓{OFF} saved.")
+            detail(f"     KeePass database {self.path}: made ✓ (dash puts in it what this run asks and makes"
+                   + (f"; the server {self.server}'s only" if self.server else "") + ")")
             self._mark()
             self._keep_copy()
             return True
@@ -1166,8 +1119,8 @@ class KeePass:
         except OSError as e:
             print(f"{AMBER}     the copy of this run's database could not be made ({e.strerror}): {dst}{OFF}")
             return
-        if not self._copy:
-            print(f"     a copy of the database as this run leaves it: {dst} (same password; the newest copy is the latest run)")
+        if not self._copy:   # (req 216, "Way to verbose": the run's log only)
+            detail(f"     a copy of the database as this run leaves it: {dst} (same password; the newest copy is the latest run)")
         self._copy = dst
 
     def add(self, title, value, username="", notes=""):
@@ -4646,7 +4599,7 @@ def _cmd_run(args):
         sys.exit(f"{RED}backup{OFF}  the backups need your KeePass database: add --keepass <FILE.kdbx> — one per server (req 210), e.g. "
                  f"--keepass ~/Documents/{kdbx_name('<yourname>', domain=_dom)}. dash keeps your Backblaze key and the "
                  "backups' encryption key there (a new server needs that key to read them); a file that is not there yet is made — its "
-                 "password asked twice, hidden.")
+                 f"password ({KDBX_MIN_PW}+ characters) asked hidden.")
     if not backblaze_first(args, load_catalog()):   # req 205: … and, for backups to Backblaze, whether its API answers from here
         sys.exit(1)
     _prep = None

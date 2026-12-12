@@ -19,7 +19,7 @@ loader = importlib.machinery.SourceFileLoader("dash", path)
 spec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(spec)
 loader.exec_module(d)
-os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never a save window on the screen)
+os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never its questions on the screen)
 import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 bad = 0
 
@@ -1059,7 +1059,7 @@ check("…step 10's two waits counted down on their own lines (10.a, 10.b)",
 check("…a plain `wait` inside $(…) would spin while the countdown runs (bash 5.3): the sweep waits for its own pings by number",
       "wait 2>/dev/null" not in open(_lib).read())
 
-print("\n== req 216: the KeePass database — named with your tag (selfprivacy_<domain>_<date>_<yourname>.kdbx), kept where you choose, never in a push")
+print("\n== req 216: the KeePass database — the folder you paste, named with your tag (selfprivacy_<domain>_<date>_<yourname>.kdbx), never in a push")
 _kt = _tf.mkdtemp(prefix="dash-kpchoose-")
 _ax.register(_sh.rmtree, _kt, True)
 _DAY = "2026-12-12"
@@ -1068,59 +1068,47 @@ _DAY = "2026-12-12"
 _ASKED = []
 
 
-def _choose(answers, dialogs):
-    a, w, said, seen = list(answers), list(dialogs), [], []
+def _choose(answers):
+    a, said = list(answers), []
     _ASKED.clear()
-    def dlg(start, title):
-        seen.append(start)
-        return w.pop(0) if w else (None, "cancel")
     def ask(q):
         _ASKED.append(q)
         return a.pop(0) if a else ""
-    got = d.choose_keepass("example.org", ask=ask, dialog=dlg, out=said.append, day=_DAY)
-    return got, d.strip_ansi("\n".join(said)), seen
+    got = d.choose_keepass("example.org", ask=ask, out=said.append, day=_DAY)
+    return got, d.strip_ansi("\n".join(said))
 
 
 _want = os.path.join(_kt, "selfprivacy_example_org_2026-12-12_home.kdbx")
-got, said, seen = _choose(["home"], [(_want, None)])
-check("your tag for it, then the desktop's save window with ~/Documents/selfprivacy_<domain>_<today>_<yourname>.kdbx filled in; the place chosen",
-      got == _want and seen and seen[0].endswith(os.sep + "selfprivacy_example_org_2026-12-12_home.kdbx") and "never inside a git checkout" in said, (got, seen, said))
-check("…in the user's words (2026-12-12): all the server's passwords; the tag; the name it becomes on a line of its own, the domain's dots as _",
-      said.startswith("   All the server's passwords (its API token, its onion address, the keys this line asks) go into a KeePass database — "
-                      "never inside a git checkout, so it can never be pushed.\n"
-                      "   You can give a tag for that database filename (letters, digits, - or _); it becomes:\n"
-                      "   selfprivacy_example_org_2026-12-12_<yourname>.kdbx"), said)
-check("…and only the tag is typed: the question is the name's start, the tag goes right after it",
-      _ASKED[:1] == ["   selfprivacy_example_org_2026-12-12_"], _ASKED)
-got, said, _s = _choose(["my server!", "home"], [(_want, None)])
-check("…a name with other characters: said, asked again", got == _want and "only letters, digits, - and _" in said, said)
-got, said, _s = _choose(["home"], [(None, "cancel")])
-check("…the window closed (Cancel): nothing written, the run stops", got is None and "aborted" in said, said)
-got, said, _s = _choose(["", "x"], [])
-check("…no name (blank): nothing written", got is None and "aborted" in said, said)
+got, said = _choose([_kt, "home"])
+check("the folder first (its path pasted), then only the tag, typed after the name's start: the database's path",
+      got == _want and _ASKED == ["   Folder for it (paste its path): ", "   selfprivacy_example_org_2026-12-12_"], (got, _ASKED))
+check("…short (the user, 2026-12-12: 'Way to verbose'): one line before the questions, the name not written out twice",
+      said == "   All the server's passwords (its API token, its onion address, the keys this line asks) go into a KeePass database.", said)
+check("…no save window any more ('The gui annoyed me'): dash opens none", "save_dialog" not in open(path).read()
+      and "zenity" not in open(path).read() and "kdialog" not in open(path).read())
+got, said = _choose([_kt, "home.kdbx"])
+check("…the tag typed with .kdbx after it: the same name", got == _want, (got, said))
+_home = os.environ.get("HOME")
+os.environ["HOME"] = os.path.dirname(_kt)
+got, said = _choose(["~/" + os.path.basename(_kt), "home"])
+os.environ["HOME"] = _home
+check("…a folder given as ~/…: understood", got == _want, (got, said))
+got, said = _choose(["", os.path.join(_kt, "nope"), _kt, "my server!", "home"])
+check("…no folder (blank), one that is not there, a tag with other characters: each said, asked again — not stopped",
+      got == _want and "please paste the path of a folder" in said and "there is no folder" in said
+      and "a tag of letters, digits, - and _" in said and "aborted" not in said, said)
+got, said = _choose(["", "", ""])
+check("…no folder in three tries: nothing written", got is None and "no folder given — nothing written" in said, said)
+got, said = _choose([_kt, "", "", ""])
+check("…no tag in three tries: nothing written", got is None and "no tag given — nothing written" in said, said)
 os.makedirs(os.path.join(_kt, "repo", ".git")); os.makedirs(os.path.join(_kt, "repo", "keys"))
-got, said, seen = _choose(["home"], [(os.path.join(_kt, "repo", "keys", "selfprivacy_example_org_2026-12-12_home.kdbx"), None), (_want, None)])
-check("…a place inside a git checkout: refused (it could be pushed), the window again", got == _want and "inside the git checkout" in said
-      and len(seen) == 2, said)
-got, said, _s = _choose(["home"], [(os.path.join(_kt, "keys.kdbx"), None), (os.path.join(_kt, "selfprivacy_example_org_2026-01-01_home.kdbx"), None),
-                                    (_want, None)])
-check("…a new file under another name, or another date: the format said, the window again",
-      got == _want and said.count("a new database is named selfprivacy_example_org_2026-12-12_<yourname>.kdbx") == 2, said)
-got, said, _s = _choose(["home"], [(os.path.join(_kt, "selfprivacy_example_com_2026-12-12_home.kdbx"), None),
-                                    (os.path.join(_kt, "selfprivacy_2026-12-12_home.kdbx"), None), (_want, None)])
-check("…another domain, or the name without its domain (before 2026-12-12's change): the format said, the window again",
-      got == _want and said.count("a new database is named selfprivacy_example_org_2026-12-12_<yourname>.kdbx") == 2, said)
+got, said = _choose([os.path.join(_kt, "repo", "keys"), _kt, "home"])
+check("…a folder inside a git checkout: refused (it could be pushed), asked again", got == _want and "inside the git checkout" in said, said)
 _old = os.path.join(_kt, "selfprivacy-example.org.kdbx")
 open(_old, "w").close()
-got, said, _s = _choose(["home"], [(_old, None)])
-check("…a database that is there (any name): yours — opened, not made", got == _old and "it is opened, not made" in said, said)
-got, said, _s = _choose(["home", os.path.join(_kt, "nope"), _kt], [(None, "no desktop to open a window on")])
-check("…no save window (no desktop, no zenity): the folder typed — one that is not there asked again",
-      got == _want and "no save window: no desktop" in said and "there is no folder" in said, said)
-_env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-_r = _sp.run([sys.executable, "-c", f"import importlib.machinery as m; d = m.SourceFileLoader('d', {path!r}).load_module(); "
-              "print(d.save_dialog('/tmp/x.kdbx', 't'))"], capture_output=True, text=True, env=_env)
-check("save_dialog without a desktop: no window, said why (the folder is typed then)", "(None, 'no desktop to open a window on')" in _r.stdout, _r.stdout + _r.stderr)
+got, said = _choose([_old])
+check("…the path of a database that is there (any name), pasted as the folder: that one — opened, not made; no tag asked",
+      got == _old and len(_ASKED) == 1, (got, _ASKED))
 _o = io.StringIO()
 import contextlib as _cl, io as _io
 with _cl.redirect_stdout(_o):
