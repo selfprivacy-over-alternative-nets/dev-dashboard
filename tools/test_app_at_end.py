@@ -444,7 +444,7 @@ _onion = "".join(random.choice("abcdefghijklmnopqrstuvwxyz234567") for _ in rang
 _tok = _secrets.token_hex(32)                                                                            # made up, here and now
 _mark = {"host": "api.example.org", "apex": "1", "onion": _onion, "ip": "192.0.2.10", "key": KEY}
 if shutil.which("keepassxc-cli"):
-    os.environ["SP_KEEPASS_PASSWORD"] = _secrets.token_hex(12)   # (a throwaway database's)
+    os.environ["SP_KEEPASS_PASSWORD"] = _secrets.token_hex(32)   # (a throwaway database's; 64 characters: a new one needs 63+)
     _kp = d.KeePass(os.path.join(_kdir, "selfprivacy_example_org_2026-12-12_home.kdbx"), server="example.org", stamp="2026-12-12_00-26-27")
     with contextlib.redirect_stdout(io.StringIO()):
         _made = _kp.create()

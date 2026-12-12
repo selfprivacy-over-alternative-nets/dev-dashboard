@@ -837,6 +837,8 @@ def git_checkout_of(path):
 
 
 KDBX_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")   # req 216: your tag in a new database's name
+KDBX_MIN_PW = 63    # a new database's password, at least (the user, 2026-12-12) — KeePass.create
+KDBX_PW_TRIES = 10  # … asked again on blank / too short / not the same, this many times at most
 
 
 def kdbx_dom(domain):
@@ -1046,7 +1048,11 @@ class KeePass:
         """req 205 (asked 2026-12-10: "ensure it gets into the keepass database automatically without the user having to make
         one"): no database at `path` yet — dash makes a new, empty one there (keepassxc-cli db-create, the file yours only).
         Its password — the one you type from then on — is asked twice, hidden (or SP_KEEPASS_PASSWORD). True once it is made
-        and open; False after a printed reason. A file that is there is never touched (that is open())."""
+        and open; False after a printed reason. A file that is there is never touched (that is open()).
+        The user, 2026-12-12: "Don't stop on blank here, just tell user: please enter valid password. (Suggest user stores password for
+        that keepass database in its original database, require at least 63 characters in length)" — blank or shorter than
+        KDBX_MIN_PW: said, asked again (KDBX_PW_TRIES times at most: a stand-in that answers blank forever must not loop forever;
+        Ctrl-C stops); SP_KEEPASS_PASSWORD too must be that long for a new database."""
         if os.path.exists(self.path):
             return self.open()
         parent = os.path.dirname(self.path) or "."
@@ -1070,6 +1076,13 @@ class KeePass:
         given = os.environ.get("SP_KEEPASS_PASSWORD")
         print(f"     there is no KeePass database at {self.path} yet: dash makes a new one there now. Its password is the one password "
               "you type from now on — keep it safe: without it nothing in the database can be read.")
+        print(f"     Store this new database's password in your original KeePass database (the one you already use). At least "
+              f"{KDBX_MIN_PW} characters: let that KeePass generate it (its password generator), then paste it here.")
+        if given and len(given) < KDBX_MIN_PW:
+            print(f"{RED}keepass{OFF}  SP_KEEPASS_PASSWORD is not a valid password for a new database: at least {KDBX_MIN_PW} characters "
+                  f"(it has {len(given)}). Nothing written.")
+            return False
+        tries = 0
         while True:
             if given:
                 pw = given
@@ -1077,14 +1090,25 @@ class KeePass:
                 print(f"{RED}keepass{OFF}  no terminal to ask the new database's password on (it is asked hidden) — run this in a terminal")
                 return False
             else:
-                pw = self._ask(f"Password for the NEW KeePass database {os.path.basename(self.path)} (hidden; blank = stop): ") or ""
-                if not pw:
+                tries += 1
+                if tries > KDBX_PW_TRIES:
+                    print(f"{RED}keepass{OFF}  no valid password in {KDBX_PW_TRIES} tries — nothing written.")
+                    return False
+                try:
+                    pw = self._ask(f"Password for the NEW KeePass database {os.path.basename(self.path)} "
+                                   f"(hidden; at least {KDBX_MIN_PW} characters): ") or ""
+                except EOFError:
                     print("aborted — nothing written.")
                     return False
-                if len(pw) < 12:
-                    print(f"{AMBER}  at least 12 characters, please: it guards every key in the database — type another one{OFF}")
+                if len(pw) < KDBX_MIN_PW:
+                    print(f"{AMBER}  please enter a valid password: at least {KDBX_MIN_PW} characters"
+                          + (f" (that one has {len(pw)})" if pw else "") + f" — it guards every key in the database{OFF}")
                     continue
-                if (self._ask("The same password again (hidden): ") or "") != pw:
+                try:
+                    again = self._ask("The same password again (hidden): ") or ""
+                except EOFError:
+                    again = None
+                if again != pw:
                     print(f"{AMBER}  the two were not the same — once more{OFF}")
                     continue
             self._pw = pw

@@ -517,19 +517,37 @@ check("…nor inside a git checkout (thrown away and cloned again; a file there 
 
 print("== 16. the real keepassxc-cli: the database made when there is none; the key added as a new entry, read back; one that is there never changed")
 if shutil.which("keepassxc-cli"):
-    db, pw = os.path.join(TMP, "selfprivacy_example_org_2026-12-10_t.kdbx"), "db-" + "password-made-up"   # (made up; 12+ characters, as dash asks of a new one)
+    db, pw = os.path.join(TMP, "selfprivacy_example_org_2026-12-10_t.kdbx"), "db-" + "password-made-up" * 4   # (made up; 63+ characters, as dash asks of a new one)
 
     def kx(argv, inp):
         return subprocess.run(["keepassxc-cli"] + argv, input=inp, capture_output=True, text=True)
 
     asked = []
-    answers = iter(["short", pw + "-x", pw + "-x" + "y", pw, pw])        # too short · two that differ · then right, twice
+    answers = iter(["", "short", pw + "-x", pw + "-x" + "y", pw, pw])   # blank · too short · two that differ · then right, twice
     o = io.StringIO()
     with contextlib.redirect_stdout(o):
         made = d.KeePass(db, ask_secret=lambda q: asked.append(q) or next(answers)).create()
-    check("no database there: made — a short password refused, two that differ asked again; yours only (0600)",
-          made is True and os.path.isfile(db) and stat.S_IMODE(os.stat(db).st_mode) == 0o600 and len(asked) == 5
-          and "at least 12" in o.getvalue() and "not the same" in o.getvalue() and pw not in o.getvalue(), o.getvalue())
+    check("no database there: made — blank, then too short a one: asked again with 'please enter a valid password' (63+), not stopped; "
+          "two that differ asked again; yours only (0600)",
+          made is True and os.path.isfile(db) and stat.S_IMODE(os.stat(db).st_mode) == 0o600 and len(asked) == 6
+          and o.getvalue().count("please enter a valid password: at least 63 characters") == 2 and "(that one has 5)" in o.getvalue()
+          and "not the same" in o.getvalue() and pw not in o.getvalue() and "aborted" not in o.getvalue(), o.getvalue())
+    check("…before the question: keep its password in your original KeePass database, at least 63 characters, generated",
+          "Store this new database's password in your original KeePass database" in o.getvalue()
+          and "At least 63 characters: let that KeePass generate it" in o.getvalue(), o.getvalue())
+    blank_db, asked_b = os.path.join(TMP, "selfprivacy_example_org_2026-12-10_b.kdbx"), []
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        made_b = d.KeePass(blank_db, ask_secret=lambda q: asked_b.append(q) or "").create()
+    check("…a stand-in that answers blank for ever: asked 10 times, then stopped (no endless loop), nothing made",
+          made_b is False and len(asked_b) == 10 and "no valid password in 10 tries" in o.getvalue() and not os.path.exists(blank_db),
+          o.getvalue()[-300:])
+    os.environ["SP_KEEPASS_PASSWORD"] = "x" * 62
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        made_s = d.KeePass(blank_db).create()
+    check("…SP_KEEPASS_PASSWORD shorter than 63 for a new database: refused, nothing made",
+          made_s is False and "at least 63 characters (it has 62)" in o.getvalue() and not os.path.exists(blank_db), o.getvalue())
     check("…and it opens with that password", kx(["ls", "-q", db], pw + "\n").returncode == 0)
     os.environ["SP_KEEPASS_PASSWORD"] = pw
     o = io.StringIO()

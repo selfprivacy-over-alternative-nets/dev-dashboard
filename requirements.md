@@ -1642,7 +1642,7 @@
      the keepass database automatically without the user having to make one." So **`--keepass <FILE.kdbx>` is required** on any
      line that sets up backups (`--backup …` or `backup.*`; refused before anything is asked — the path is written out, as every
      value of a line); a file that is not there yet is **made** by dash (`KeePass.create`: keepassxc-cli `db-create`, the file
-     0600, a new password of at least 12 characters asked twice, hidden) — never inside a git checkout (checkouts are thrown
+     0600, a new password of at least 12 characters asked twice, hidden — *63 since 2026-12-12, req 216*) — never inside a git checkout (checkouts are thrown
      away and cloned again, memory `feedback-nothing-lasting-on-the-laptop`; and a file there can end up in a commit): it would
      hold the only key that opens the backups. The master key is read from the database, or — not in it
      yet — asked in the terminal (hidden, "dash puts it there itself") and **saved as soon as Backblaze accepts it**
@@ -2364,6 +2364,16 @@
      there, under any name (the earlier `selfprivacy_<date>_<name>.kdbx` too), is opened as before.
      Tests: `test_install_args.py` (the three lines, the prompt = the name's start, another domain / the name without its domain refused),
      `test_backup.py`, `test_app_at_end.py`, `test_short_end.py`.
+   - **Changed 2026-12-12, later still** (the user, after a blank answer to *Password for the NEW KeePass database … (hidden; blank =
+     stop)* ended their install line): *"Don't stop on blank here, just tell user: please enter valid password. (Suggest user stores password
+     for that keepass database in its original database, require at least 63 characters in length)."* — `KeePass.create`: before the
+     question *Store this new database's password in your original KeePass database (the one you already use). At least 63 characters: let
+     that KeePass generate it (its password generator), then paste it here.*; the question says *(hidden; at least 63 characters)*; blank or
+     shorter: *please enter a valid password: at least 63 characters (that one has N)*, asked again — 10 tries at most (`KDBX_PW_TRIES`: a
+     stand-in that answers blank for ever must not loop for ever), Ctrl-C stops. `SP_KEEPASS_PASSWORD` for a new database must be 63+ too
+     (`KDBX_MIN_PW`). Opening a database that is there is unchanged (any password; blank there still stops).
+     Tests: `test_backup.py` §16 (the real keepassxc-cli: blank, short, two that differ, then made; blank for ever: 10 tries, nothing made;
+     a 62-character SP_KEEPASS_PASSWORD refused), `test_app_at_end.py`, `test_install_args.py`.
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,
    `tools/e2e_install_usb.sh`, `catalog.json` (the asks' `heading` / `say` / `link_say` / `verify`); Manager `backend/installer/sp-install.sh`.
