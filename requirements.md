@@ -2331,12 +2331,25 @@
      dash puts the server's API token (read over SSH) and its onion address there itself — new entries *SelfPrivacy API token (install of
      <date> <time>)*, *SelfPrivacy onion address (…)*, read back (`keep_in_keepass`) — so nothing is stored or typed back by hand; the last
      section, *== Your KeePass database ==*, says *✓ The server's API token and its onion address are saved in it.* and *Your KeePass
-     database for this setup is here:*, the folder (a link that opens it) and the file's name on lines of their own. Without `--keepass`:
-     as before, and one grey line says what it would do (`~/Documents/selfprivacy-<domain>.kdbx`, req 210's one database per server).
+     database for this setup is here:*, the folder (a link that opens it) and the file's name on lines of their own.
+     *"Just pick a relative position where the keepass is stored by default (or better forcefully ask user where to save it) Ideally you
+     trigger the default file save window … fall back to: give path (and verify it exists). Dictate the format like:
+     selfprivacy_<date>_<allow user to give it manual tag/name>… Do you think I should allow a default? (I don't ever want the keepass
+     database to accidentally pushed)"* — **Decided (Claude, said to the user): no default place**; a USB install line without `--keepass`
+     always asks (`choose_keepass`): your name for it (letters, digits, - and _), then where — the desktop's save window (`save_dialog`:
+     zenity, else kdialog) with `~/Documents/selfprivacy_<today>_<name>.kdbx` filled in; without a desktop the folder is typed (it must
+     exist). A file that is there is your database (opened, never made again or replaced); a new one must keep the format and today's date
+     (`KDBX_NAME`; `KeePass.create` refuses any other name for a new one, `--keepass` too) and lie outside every git checkout. The chosen
+     path goes into the written-out line (`--keepass …`). Without a terminal the line stops there (add `--keepass`). Never pushed:
+     `.githooks/pre-push` refuses a commit holding a KeePass database — by its name (`.kdbx`, `.kdb`) or its first bytes (03 d9 a2 9a),
+     not skipped by `SP_PUSH_SCAN=0` — and `.gitignore` names `*.kdbx`, `*.kdb`. Tests that run an install line set `SP_KEEPASS_ASK=0`
+     (no database, never a window on the screen).
      Verified (2026-12-12, worktree `cli-cleanup`): `test_install_args.py` (with `SP_INSTALL_SH` = the installer), `test_short_end.py`,
      `test_cf_check.py`, `test_cf_api.py`, `test_ts_check.py`, `test_app_at_end.py`, `test_backup.py`, `test_verify_lan.py`,
      `test_linux_build_dir.py`, `test_onion_reach.sh`, `test_cf_reach.sh`, `test_ts_reach.sh`, `test_install_lib.sh` (all but *pins dir*);
-     `test_ts_api.py`'s 3 failures are the same on main before this; `test_app_at_end.py` §8 (a real throwaway KeePass database).
+     `test_ts_api.py`'s 3 failures are the same on main before this; `test_app_at_end.py` §8 (a real throwaway KeePass database);
+     the name and place asked with stand-ins for the terminal and the window, the pre-push hook on a throwaway repository
+     (`test_install_args.py`). NOT tried: the real save window (no window was opened on the user's screen by a test).
      NOT verified: a real install line with these changes.
    Code: `dash` (`RunLog`, `open_run_log`, `detail`, `heading`, `child_env`, `ask_secrets`, `wifi_check_here`, `wifi_first`, `install_run_prep`,
    `run_entry`), `tools/runlog.py`, `tools/registrar_check.py`, `tools/cf_check.py`, `tools/cf_api.py`, `tools/install_lib.sh`,

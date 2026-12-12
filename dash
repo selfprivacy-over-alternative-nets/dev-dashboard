@@ -836,6 +836,115 @@ def git_checkout_of(path):
         here = os.path.dirname(here)
 
 
+KDBX_NAME = re.compile(r"^selfprivacy_(\d{4}-\d{2}-\d{2})_([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.kdbx$")   # req 216: a new database's name
+KDBX_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
+
+
+def kdbx_name(tag, day=None):
+    """A new KeePass database's name, as the user dictated it (2026-12-12): selfprivacy_<date>_<your name for it>.kdbx."""
+    return f"selfprivacy_{day or datetime.date.today().isoformat()}_{tag}.kdbx"
+
+
+def save_dialog(start, title):
+    """The desktop's own "save as" window (GNOME's / KDE's, as a browser opens to save a file), with `start` (a folder + file name)
+    filled in: (path, None) — the place chosen; (None, "cancel"); (None, why) where there is no such window (no desktop: a server, ssh;
+    no zenity / kdialog), and the place is typed instead."""
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return None, "no desktop to open a window on"
+    for argv in (["zenity", "--file-selection", "--save", f"--title={title}", f"--filename={start}", "--file-filter=KeePass database | *.kdbx"],
+                 ["kdialog", "--title", title, "--getsavefilename", start, "*.kdbx"]):
+        if not shutil.which(argv[0]):
+            continue
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        except OSError as e:
+            return None, f"{argv[0]} did not start ({e.strerror})"
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip(), None
+        return (None, "cancel") if r.returncode == 1 else (None, f"{argv[0]} ended with {r.returncode}")
+    return None, "no save window here (zenity or kdialog)"
+
+
+def choose_keepass(domain, ask=None, dialog=None, out=None, day=None, tries=3):
+    """req 216 (asked 2026-12-12: "forcefully ask user where to save it … the default file save window … fall back to: give path (and
+    verify it exists). Dictate the format like: selfprivacy_<date>_<allow user to give it manual tag/name>"; and the database must never
+    end up in a push): a USB install line that names no --keepass asks for its database — never a default place. Your name for it
+    first (letters, digits, - and _), then where, in the desktop's save window (save_dialog: ~/Documents/selfprivacy_<today>_<name>.kdbx
+    filled in) or, without one, typed: a folder that exists. A file that is there is your database (opened, not made); a new one keeps
+    the format, today's date, and lies outside any git checkout (git_checkout_of — so it can never be committed). The path, or None
+    (said why; nothing written). `ask` (input) and `dialog` (save_dialog) stand in for the terminal and the window in the test."""
+    if ask is None and not sys.stdin.isatty():
+        (out or print)(f"{RED}keepass{OFF}  no terminal to ask on where to keep this server's KeePass database — run the line in a "
+                       f"terminal, or add --keepass <FILE.kdbx> (a new one is named {kdbx_name('<name>')}). Nothing written.")
+        return None
+    ask = ask or input
+    dialog = dialog or save_dialog
+    out = out or print
+    day = day or datetime.date.today().isoformat()
+    out(f"   This server's passwords (its API token, its onion address, the keys this line asks) go into a KeePass database of its own — "
+        f"never inside a git checkout, so it can never be pushed.")
+    tag = None
+    for _ in range(tries):
+        try:
+            t = (ask(f"   A name for it, for {domain} (letters, digits, - or _; it becomes selfprivacy_{day}_<name>.kdbx): ") or "").strip()
+        except (EOFError, KeyboardInterrupt):
+            out("aborted — nothing written.")
+            return None
+        if not t:
+            out("aborted — nothing written.")
+            return None
+        if KDBX_TAG.match(t):
+            tag = t
+            break
+        out(f"{AMBER}   only letters, digits, - and _ (40 at most, starting with a letter or digit) — once more{OFF}")
+    if not tag:
+        out(f"{RED}keepass{OFF}  no name given — nothing written.")
+        return None
+    name = kdbx_name(tag, day)
+    start = os.path.join(os.path.expanduser("~/Documents") if os.path.isdir(os.path.expanduser("~/Documents")) else os.path.expanduser("~"), name)
+    typed = False
+    for _ in range(tries):
+        path, why = (None, None) if typed else dialog(start, f"Where to keep {name} — this server's KeePass database")
+        if why == "cancel":
+            out("aborted — nothing written (the save window was closed).")
+            return None
+        if why or typed:
+            if not typed:
+                out(f"   {GREY}(no save window: {why} — type the folder instead){OFF}")
+            typed = True
+            try:
+                folder = (ask(f"   The folder to keep {name} in (it must exist): ") or "").strip()
+            except (EOFError, KeyboardInterrupt):
+                folder = ""
+            if not folder:
+                out("aborted — nothing written.")
+                return None
+            folder = os.path.abspath(os.path.expanduser(folder))
+            if not os.path.isdir(folder):
+                out(f"{AMBER}   there is no folder {folder} — once more{OFF}")
+                continue
+            path = os.path.join(folder, name)
+        path = os.path.abspath(os.path.expanduser(path))
+        if os.path.isfile(path):
+            out(f"   {path}: a database that is there — it is opened, not made")
+            return path
+        base, repo = os.path.basename(path), git_checkout_of(os.path.dirname(path))
+        if repo:
+            out(f"{AMBER}   {os.path.dirname(path)} is inside the git checkout {repo}: a database there could be committed and pushed. "
+                f"Another place, please.{OFF}")
+            continue
+        m = KDBX_NAME.match(base)
+        if not m or m.group(1) != day:
+            out(f"{AMBER}   a new database is named selfprivacy_{day}_<name>.kdbx (e.g. {name}), not {base} — once more{OFF}")
+            continue
+        if not os.access(os.path.dirname(path), os.W_OK):
+            out(f"{AMBER}   {os.path.dirname(path)} is not writable for you — another place, please{OFF}")
+            continue
+        return path
+    out(f"{RED}keepass{OFF}  no place chosen — nothing written.")
+    return None
+
+
 class KeePass:
     """Your KeePass database (`--keepass <file.kdbx>`, req 193): the ONE password you type. dash asks it once, hidden, opens the
     database with keepassxc-cli (the password goes to it on its stdin — never a command line, never a file) and reads the
@@ -846,7 +955,7 @@ class KeePass:
     tools/make_keepass_db.sh takes the same). The parameters after `path` exist so the test can stand in for the terminal and
     for keepassxc-cli.
     req 210 (asked 2026-12-10: several servers, each with its own credentials; see what the latest run left and an old value of
-    an earlier run): ONE DATABASE PER SERVER, e.g. ~/Documents/selfprivacy-<YOUR_DOMAIN>.kdbx. `server` is the run's domain: a
+    an earlier run): ONE DATABASE PER SERVER (req 216: named selfprivacy_<date>_<your name for it>.kdbx, chosen where on an install line). `server` is the run's domain: a
     database dash makes or writes to says whose it is (the entry "SelfPrivacy server", its user name the domain), and a run for
     another server stops at open() — its keys are never read for, or written next to, another server's. After every write a
     run makes, the database as the run left it is copied to <name>-runs/<name>-<the run's start>.kdbx next to it (`stamp`):
@@ -906,7 +1015,7 @@ class KeePass:
                     self._paths, self._pw = None, None
                     print(f"{RED}keepass{OFF}  {self.path} is the database of the server {owner}; this run is for {self.server}. One "
                           f"database per server, so that neither reads or overwrites the other's keys: --keepass "
-                          f"{os.path.join(os.path.dirname(self.path), 'selfprivacy-' + self.server + '.kdbx')} (dash makes it when it is "
+                          f"{os.path.join(os.path.dirname(self.path), kdbx_name('<name>'))} (dash makes it when it is "
                           "not there yet).")
                     return False
                 print(f"     KeePass database {name}: open ✓ ({len(self._paths)} entries"
@@ -925,9 +1034,6 @@ class KeePass:
         if os.path.exists(self.path):
             return self.open()
         parent = os.path.dirname(self.path) or "."
-        if not self.path.endswith(".kdbx"):
-            print(f"{RED}keepass{OFF}  --keepass {self.path}: no such file — dash makes a new database only under a name that ends in .kdbx")
-            return False
         if not os.path.isdir(parent):
             print(f"{RED}keepass{OFF}  --keepass {self.path}: there is no folder {parent}")
             return False
@@ -936,7 +1042,11 @@ class KeePass:
             print(f"{RED}keepass{OFF}  --keepass {self.path}: that is inside the git checkout {repo}. A checkout is thrown away and cloned "
                   "again, and a file in it can end up in a commit — with it would go the only key that opens the server's backups. "
                   "Name a place outside any checkout, one database per server, e.g. --keepass "
-                  f"~/Documents/selfprivacy-{self.server or '<YOUR_DOMAIN>'}.kdbx (and keep a copy of it, as of any password database).")
+                  f"~/Documents/{kdbx_name('<name>')} (and keep a copy of it, as of any password database).")
+            return False
+        if not KDBX_NAME.match(os.path.basename(self.path)):   # req 216: the user's format for a new one
+            print(f"{RED}keepass{OFF}  --keepass {self.path}: no such file — dash makes a new database only under a name like "
+                  f"{kdbx_name('<name>')} (letters, digits, - and _ for <name>)")
             return False
         if not self._cli_fn and not shutil.which("keepassxc-cli"):
             print(f"{RED}keepass{OFF}  --keepass needs keepassxc-cli to make the database (Ubuntu: sudo apt install keepassxc)")
@@ -1398,7 +1508,7 @@ def link(path, text=None):
     return f"\033]8;;file://{urllib.parse.quote(os.path.dirname(os.path.abspath(path)))}\033\\{text}\033]8;;\033\\"
 
 
-def app_sections(mark, ask=False, saved=None, kp_path=None, kp_hint=None):
+def app_sections(mark, ask=False, saved=None, kp_path=None):
     """The last lines of a run that made a server reachable (req 201; req 217: as proposal3 has them) — [(lines, question)]: each part's
     lines, then the question asked after them on a terminal (`ask`; None = none): "token" (the server's API token, typed back from
     KeePass and compared with the server's), "onion" (the onion address, the same). One commands part — the token's line, then the app
@@ -1406,7 +1516,7 @@ def app_sections(mark, ask=False, saved=None, kp_path=None, kp_hint=None):
     the second way in), its part: the address to save, and the app over Tor. req 216 (asked 2026-12-12: "Wouldn't it be better if the
     command just says: Your keepass database for this setup is over here"): `saved` — what dash put into your KeePass database itself
     ({"token": title, "onion": title}, keep_in_keepass): nothing to store or type back for those; `kp_path` that database — its own
-    part last, the folder (a link) and the file's name on lines of their own; `kp_hint` the database a line with --keepass would use."""
+    part last, the folder (a link) and the file's name on lines of their own."""
     saved = saved or {}
     host, onion, ip, key = mark.get("host"), mark.get("onion"), mark.get("ip"), mark.get("key")
     if not ((host or onion) and ip and key):
@@ -1455,9 +1565,6 @@ def app_sections(mark, ask=False, saved=None, kp_path=None, kp_hint=None):
                   f"      {link(kp_path, os.path.dirname(os.path.abspath(kp_path)) + os.sep)}",
                   f"      {os.path.basename(kp_path)}"]
         out.append((lines, None))
-    elif kp_hint:
-        out.append(([f"\n   {GREY}(With --keepass {kp_hint} on the line, dash saves the token and the onion address there itself — "
-                     f"nothing to store or type back.){OFF}"], None))
     return out
 
 
@@ -1539,14 +1646,13 @@ class _LogOnly:
         pass
 
 
-def app_end(mark, interactive=None, kp=None, kp_hint=None):
+def app_end(mark, interactive=None, kp=None):
     """The end of a run that made a server reachable: app_sections, and on a terminal its questions (req 217). req 216: `kp` the
-    install line's KeePass database — the token and the onion address saved there by dash, its place said last; `kp_hint` the
-    database such a line would name (said when it has none)."""
+    install line's KeePass database — the token and the onion address saved there by dash, its place said last."""
     import getpass
     interactive = (sys.stdin.isatty() and sys.stdout.isatty()) if interactive is None else interactive
     saved = keep_in_keepass(mark, kp) if kp else {}
-    for lines, q in app_sections(mark, ask=interactive, saved=saved, kp_path=kp.path if kp else None, kp_hint=kp_hint):
+    for lines, q in app_sections(mark, ask=interactive, saved=saved, kp_path=kp.path if kp else None):
         for x in lines:
             print(x)
         if q == "token":
@@ -4369,8 +4475,8 @@ def heading_plan(args, cat):
         n += 2   # Checking what actually was installed · Verify … is reachable from the internet
     host, onion = bool(reach and reach.get("reach") != "onion"), not getattr(args, "no_tor", False)
     n += (1 if host or onion else 0) + (1 if onion else 0)   # Commands for this server · Second way in: Tor (app_sections)
-    if getattr(args, "keepass", None):
-        n += 1 + (1 if host or onion else 0)   # KeePass database (opened before the stick) · Your KeePass database (at the end)
+    if getattr(args, "keepass", None) or os.environ.get("SP_KEEPASS_ASK") != "0":   # (always, but in a test's line without one)
+        n += 1 + (1 if host or onion else 0)   # KeePass database (chosen / opened before the stick) · Your KeePass database (at the end)
     return n
 
 
@@ -4492,21 +4598,27 @@ def _cmd_run(args):
     # req 205 (asked 2026-12-10): the backups' keys always end up in your KeePass database — so a backups' line names one, and
     # dash makes it when it is not there yet
     _wants_backup = bool(getattr(args, "backup", None)) or any(e.get("category") == "backup" for e, _ in run_plan(args, load_catalog()))
-    if _wants_backup and not getattr(args, "keepass", None):
+    _usb = bool(getattr(args, "to_usb", None))
+    # req 216: a USB install line always has a KeePass database of its own — named by you, kept where you choose (choose_keepass)
+    _ask_kp = _usb and not getattr(args, "keepass", None) and os.environ.get("SP_KEEPASS_ASK") != "0"   # (=0: a test's line without one)
+    if _wants_backup and not getattr(args, "keepass", None) and not _ask_kp:
         _dom = getattr(args, "domain", None) or _env_get(getattr(args, "env", None), "DOMAIN") or "<YOUR_DOMAIN>"
         sys.exit(f"{RED}backup{OFF}  the backups need your KeePass database: add --keepass <FILE.kdbx> — one per server (req 210), e.g. "
-                 f"--keepass ~/Documents/selfprivacy-{_dom}.kdbx. dash keeps your Backblaze key and the "
+                 f"--keepass ~/Documents/{kdbx_name('<name>')}. dash keeps your Backblaze key and the "
                  "backups' encryption key there (a new server needs that key to read them); a file that is not there yet is made — its "
                  "password asked twice, hidden.")
     if not backblaze_first(args, load_catalog()):   # req 205: … and, for backups to Backblaze, whether its API answers from here
         sys.exit(1)
     _prep = None
     _kp = None
+    if _usb and (_ask_kp or getattr(args, "keepass", None)):   # req 216: opened now, with the other questions — its end writes the
+        heading("KeePass database")                            # token and the onion address there
+    if _ask_kp:
+        args.keepass = choose_keepass(getattr(args, "domain", None) or "<YOUR_DOMAIN>")
+        if not args.keepass:
+            sys.exit(1)
     if getattr(args, "keepass", None):   # req 193: the one password you type opens the database the run's secrets are read from
         _kp = KeePass(args.keepass, server=getattr(args, "domain", None) or _env_get(getattr(args, "env", None), "DOMAIN"))   # req 210
-        _usb = bool(getattr(args, "to_usb", None))
-        if _usb:   # req 216: an install line opens it now, with the other questions — its end writes the token and the onion there
-            heading("KeePass database")
         if (_wants_backup or _usb) and not os.path.exists(_kp.path):   # req 205: … made here when the backups' line names a new one
             if not _kp.create():
                 sys.exit(1)
@@ -4653,9 +4765,7 @@ def _cmd_run(args):
     for _r in results:
         if _r.get("_app") and _r["status"] in ("pass", "slow"):
             _app.update(_r["_app"])
-    _usb = bool(getattr(args, "to_usb", None))   # req 216: an install line's KeePass database gets the token and the onion address
-    app_end(_app, kp=_kp if _usb else None,
-            kp_hint=f"~/Documents/selfprivacy-{getattr(args, 'domain', None) or '<YOUR_DOMAIN>'}.kdbx" if _usb and not _kp else None)
+    app_end(_app, kp=_kp if _usb else None)   # req 216: an install line's KeePass database gets the token and the onion address
     # non-zero when anything was refused or did not complete, so `./dash run a && ./dash run b` stops there
     if refused or any(r["status"] not in ("pass", "slow") for r in results):
         sys.exit(1)

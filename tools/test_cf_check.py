@@ -620,6 +620,7 @@ dash_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "dash
 loader = importlib.machinery.SourceFileLoader("dash", dash_path)
 d = importlib.util.module_from_spec(importlib.util.spec_from_loader("dash", loader))
 loader.exec_module(d)
+os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never a save window on the screen)
 import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 if not hasattr(d, "cloudflare_first"):
     check("dash looks at Cloudflare and the registrar before it asks (cloudflare_first)", False, "this dash has no cloudflare_first")

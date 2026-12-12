@@ -9,13 +9,8 @@ set -euo pipefail
 common=$(cd "$(git rev-parse --git-common-dir)" && pwd)
 scanner="$(dirname "$(dirname "$common")")/selfprivacy-context/tools/scan_sensitive.py"
 deny="$HOME/selfprivacy-private/redaction-map.txt"
-if [ "${SP_PUSH_SCAN:-1}" = 0 ]; then echo "[pre-push] scan skipped (SP_PUSH_SCAN=0)" >&2; exit 0; fi
-if [ ! -f "$scanner" ] || [ ! -f "$deny" ]; then
-  echo "[pre-push] no scanner or deny list on this machine — the push is not scanned for real values" >&2; exit 0
-fi
 zero=0000000000000000000000000000000000000000
-out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
-n=0
+commits=()
 while read -r _lref lsha _rref rsha; do
   [ "$lsha" = "$zero" ] && continue                                  # a branch deleted: nothing sent
   if [ "$rsha" = "$zero" ] || ! git cat-file -e "$rsha^{commit}" 2>/dev/null; then
@@ -23,12 +18,36 @@ while read -r _lref lsha _rref rsha; do
   else
     range=("$rsha..$lsha")
   fi
-  for c in $(git rev-list "${range[@]}"); do
-    n=$((n + 1))
-    { git log -1 --format=%B "$c"; git show --format= --no-color --unified=0 "$c" | grep '^+' | grep -v '^+++' || true; } > "$out/$c.txt"
-  done
+  while IFS= read -r c; do commits+=("$c"); done < <(git rev-list "${range[@]}")
 done
-[ "$n" = 0 ] && exit 0
+[ "${#commits[@]}" = 0 ] && exit 0
+# req 216 (2026-12-12: "I don't ever want the keepass database to accidentally pushed"): a KeePass database never leaves this
+# computer in a push — known by its name (.kdbx, .kdb) or by its first bytes (03 d9 a2 9a, KeePass 1 and 2), whatever its name.
+# Not skipped by SP_PUSH_SCAN=0, and with or without the scanner below.
+kp=""
+for c in "${commits[@]}"; do
+  while IFS=$'\t' read -r meta path; do
+    blob=$(awk '{print $4}' <<< "$meta")
+    case "${path,,}" in *.kdbx|*.kdb) kp+="  $(git log -1 --format=%h "$c") $path"$'\n'; continue ;; esac
+    magic=$(git cat-file blob "$blob" 2>/dev/null | head -c 4 | od -An -tx1 | tr -d ' \n' || true)
+    [ "$magic" != 03d9a29a ] || kp+="  $(git log -1 --format=%h "$c") $path (a KeePass database by its first bytes)"$'\n'
+  done < <(git diff-tree --no-commit-id -r --root --diff-filter=AMRC --raw "$c")
+done
+if [ -n "$kp" ]; then
+  printf '[pre-push] REFUSED: a commit of this push holds a KeePass database — it never goes into a repository:\n%s' "$kp" >&2
+  echo "           Take it out of the commit (git rm --cached <file>; amend or rebase), keep it outside every checkout." >&2
+  exit 1
+fi
+if [ "${SP_PUSH_SCAN:-1}" = 0 ]; then echo "[pre-push] scan skipped (SP_PUSH_SCAN=0)" >&2; exit 0; fi
+if [ ! -f "$scanner" ] || [ ! -f "$deny" ]; then
+  echo "[pre-push] no scanner or deny list on this machine — the push is not scanned for real values" >&2; exit 0
+fi
+out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
+n=0
+for c in "${commits[@]}"; do
+  n=$((n + 1))
+  { git log -1 --format=%B "$c"; git show --format= --no-color --unified=0 "$c" | grep '^+' | grep -v '^+++' || true; } > "$out/$c.txt"
+done
 if ! python3 "$scanner" --deny "$deny" "$out" >&2; then
   echo "[pre-push] REFUSED: a commit of this push holds a value from the deny list or a secret (see above; values masked)." >&2
   echo "           Take it out (and out of the commit, not just a later one), then push again." >&2

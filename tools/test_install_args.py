@@ -19,6 +19,7 @@ loader = importlib.machinery.SourceFileLoader("dash", path)
 spec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(spec)
 loader.exec_module(d)
+os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never a save window on the screen)
 import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 bad = 0
 
@@ -1057,6 +1058,73 @@ check("…step 10's two waits counted down on their own lines (10.a, 10.b)",
       and 'sp_countdown "${SP_ONION_WAIT:-600}" "${sb}Verify the server runs Tor {t}:"' in _onion)
 check("…a plain `wait` inside $(…) would spin while the countdown runs (bash 5.3): the sweep waits for its own pings by number",
       "wait 2>/dev/null" not in open(_lib).read())
+
+print("\n== req 216: the KeePass database — named by you (selfprivacy_<date>_<name>.kdbx), kept where you choose, never in a push")
+_kt = _tf.mkdtemp(prefix="dash-kpchoose-")
+_ax.register(_sh.rmtree, _kt, True)
+_DAY = "2026-12-12"
+
+
+def _choose(answers, dialogs):
+    a, w, said, seen = list(answers), list(dialogs), [], []
+    def dlg(start, title):
+        seen.append(start)
+        return w.pop(0) if w else (None, "cancel")
+    got = d.choose_keepass("example.org", ask=lambda q: a.pop(0) if a else "", dialog=dlg, out=said.append, day=_DAY)
+    return got, d.strip_ansi("\n".join(said)), seen
+
+
+_want = os.path.join(_kt, "selfprivacy_2026-12-12_home.kdbx")
+got, said, seen = _choose(["home"], [(_want, None)])
+check("your name for it, then the desktop's save window with ~/Documents/selfprivacy_<today>_<name>.kdbx filled in; the place chosen",
+      got == _want and seen and seen[0].endswith(os.sep + "selfprivacy_2026-12-12_home.kdbx") and "never inside a git checkout" in said, (got, seen, said))
+got, said, _s = _choose(["my server!", "home"], [(_want, None)])
+check("…a name with other characters: said, asked again", got == _want and "only letters, digits, - and _" in said, said)
+got, said, _s = _choose(["home"], [(None, "cancel")])
+check("…the window closed (Cancel): nothing written, the run stops", got is None and "aborted" in said, said)
+got, said, _s = _choose(["", "x"], [])
+check("…no name (blank): nothing written", got is None and "aborted" in said, said)
+os.makedirs(os.path.join(_kt, "repo", ".git")); os.makedirs(os.path.join(_kt, "repo", "keys"))
+got, said, seen = _choose(["home"], [(os.path.join(_kt, "repo", "keys", "selfprivacy_2026-12-12_home.kdbx"), None), (_want, None)])
+check("…a place inside a git checkout: refused (it could be pushed), the window again", got == _want and "inside the git checkout" in said
+      and len(seen) == 2, said)
+got, said, _s = _choose(["home"], [(os.path.join(_kt, "keys.kdbx"), None), (os.path.join(_kt, "selfprivacy_2026-01-01_home.kdbx"), None), (_want, None)])
+check("…a new file under another name, or another date: the format said, the window again",
+      got == _want and said.count("a new database is named selfprivacy_2026-12-12_<name>.kdbx") == 2, said)
+_old = os.path.join(_kt, "selfprivacy-example.org.kdbx")
+open(_old, "w").close()
+got, said, _s = _choose(["home"], [(_old, None)])
+check("…a database that is there (any name): yours — opened, not made", got == _old and "it is opened, not made" in said, said)
+got, said, _s = _choose(["home", os.path.join(_kt, "nope"), _kt], [(None, "no desktop to open a window on")])
+check("…no save window (no desktop, no zenity): the folder typed — one that is not there asked again",
+      got == _want and "no save window: no desktop" in said and "there is no folder" in said, said)
+_env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+_r = _sp.run([sys.executable, "-c", f"import importlib.machinery as m; d = m.SourceFileLoader('d', {path!r}).load_module(); "
+              "print(d.save_dialog('/tmp/x.kdbx', 't'))"], capture_output=True, text=True, env=_env)
+check("save_dialog without a desktop: no window, said why (the folder is typed then)", "(None, 'no desktop to open a window on')" in _r.stdout, _r.stdout + _r.stderr)
+_o = io.StringIO()
+import contextlib as _cl, io as _io
+with _cl.redirect_stdout(_o):
+    _made = d.KeePass(os.path.join(_kt, "secrets.kdbx"), ask_secret=lambda q: "x" * 20, cli=lambda *a: (0, "")).create()
+check("a new database by --keepass under another name: not made — the format said", _made is False and "selfprivacy_" in _o.getvalue()
+      and "_<name>.kdbx" in _o.getvalue(), _o.getvalue())
+check("an install line without --keepass asks for it (choose_keepass) before the KeePass database is opened; the plan counts its two headings",
+      "_ask_kp = _usb and not getattr(args, \"keepass\", None)" in open(path).read()
+      and d.heading_plan(_line(wifi="W", reach="cloudflare", name="buy"), _cat) == 22)
+_hook = os.path.join(d.ROOT, ".githooks", "pre-push")
+_g = os.path.join(_kt, "g")
+_git = lambda *a, **k: _sp.run(["git", "-C", _g, "-c", "user.email=t@t.invalid", "-c", "user.name=t"] + list(a), capture_output=True, text=True, **k)
+_sp.run(["git", "init", "-q", "-b", "main", _g], check=True)
+_git("commit", "-q", "--allow-empty", "-m", "base")
+_base = _git("rev-parse", "HEAD").stdout.strip()
+open(os.path.join(_g, "notes.bin"), "wb").write(bytes.fromhex("03d9a29a67fb4bb5") + b"made up")
+_git("add", "-f", "notes.bin"); _git("commit", "-q", "-m", "x")
+_head = _git("rev-parse", "HEAD").stdout.strip()
+_r = _sp.run(["bash", _hook, "origin"], input=f"refs/heads/main {_head} refs/heads/main {_base}\n", capture_output=True, text=True, cwd=_g,
+             env=dict(os.environ, SP_PUSH_SCAN="0"))
+check("the pre-push hook refuses a KeePass database in a commit — by its first bytes, whatever its name, even with SP_PUSH_SCAN=0",
+      _r.returncode == 1 and "notes.bin (a KeePass database by its first bytes)" in _r.stderr, _r.stderr)
+check("…and .gitignore keeps *.kdbx out of `git add`", "*.kdbx" in open(os.path.join(d.ROOT, ".gitignore")).read().split())
 
 print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
 sys.exit(1 if bad else 0)

@@ -15,6 +15,7 @@ loader = importlib.machinery.SourceFileLoader("dash", path)
 spec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(spec)
 loader.exec_module(d)
+os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never a save window on the screen)
 import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 
 ok = True
@@ -444,7 +445,7 @@ _tok = _secrets.token_hex(32)                                                   
 _mark = {"host": "api.example.org", "apex": "1", "onion": _onion, "ip": "192.0.2.10", "key": KEY}
 if shutil.which("keepassxc-cli"):
     os.environ["SP_KEEPASS_PASSWORD"] = _secrets.token_hex(12)   # (a throwaway database's)
-    _kp = d.KeePass(os.path.join(_kdir, "selfprivacy-example.org.kdbx"), server="example.org", stamp="2026-12-12_00-26-27")
+    _kp = d.KeePass(os.path.join(_kdir, "selfprivacy_2026-12-12_home.kdbx"), server="example.org", stamp="2026-12-12_00-26-27")
     with contextlib.redirect_stdout(io.StringIO()):
         _made = _kp.create()
     _orig = d.read_box_token
@@ -464,17 +465,10 @@ if shutil.which("keepassxc-cli"):
           "store it in KeePass" not in t8 and "Save it in KeePass" not in t8 and "for verification" not in t8 and "in another terminal" not in t8, t8)
     check("…the end says where the database is: the folder (a line of its own) and the file's name under it",
           "== Your KeePass database ==" in t8 and "✓ The server's API token and its onion address are saved in it." in t8
-          and f"   Your KeePass database for this setup is here:\n      {_kdir}{os.sep}\n      selfprivacy-example.org.kdbx" in t8, t8[-500:])
+          and f"   Your KeePass database for this setup is here:\n      {_kdir}{os.sep}\n      selfprivacy_2026-12-12_home.kdbx" in t8, t8[-500:])
     check("…the token is not on the screen (the onion address is, as before)", _tok not in o8.getvalue() and _onion in t8)
 else:
     print("   (keepassxc-cli is not installed here: the KeePass part is not tried)")
-o8 = io.StringIO()
-with contextlib.redirect_stdout(o8):
-    d.app_end(_mark, interactive=False, kp_hint="~/Documents/selfprivacy-example.org.kdbx")
-t8 = plain(o8.getvalue())
-check("an install line without --keepass: as before, and one grey line says what --keepass would do",
-      "And store it in KeePass" in t8 and "With --keepass ~/Documents/selfprivacy-example.org.kdbx on the line, dash saves the token" in t8
-      and "Your KeePass database" not in t8, t8[-400:])
 shutil.rmtree(_kdir, ignore_errors=True)
 
 import shutil

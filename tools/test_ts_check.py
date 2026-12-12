@@ -186,6 +186,7 @@ loader = importlib.machinery.SourceFileLoader("dash", path)
 dspec = importlib.util.spec_from_loader("dash", loader)
 d = importlib.util.module_from_spec(dspec)
 loader.exec_module(d)
+os.environ["SP_KEEPASS_ASK"] = "0"   # (req 216: an install line here chooses no KeePass database — never a save window on the screen)
 import tempfile as _tf, atexit as _ax, shutil as _sh; d.RUN_LOGS = _tf.mkdtemp(prefix="dash-run-logs-"); _ax.register(_sh.rmtree, d.RUN_LOGS, True)   # (req 216: never the real run logs)
 if not hasattr(d, "tailscale_first"):
     check("dash looks at Tailscale before it asks (tailscale_first)", False, "this dash has no tailscale_first")
