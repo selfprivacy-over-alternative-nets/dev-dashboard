@@ -27,12 +27,13 @@ They keep the layout of items that already exist (`checks/keep_layout.py`), so a
 A link without `;step=` opens a story at its last step; `;step=all` is the whole view (FR148).
 Step mode draws only the union of the steps' `show` lists: a box that is in no list (a warning box, the token note) never shows in a
 story — put it in the first step's list (FR160). In a story step the USB stick is a plan track that moves only under a runner on its line
-(FR159; the NT10 loop is the whole view's). A restore story's first step declares the backup device's vault of stamped copies (`archive`:
+(FR159; the NT10 loop is the whole view's) and burns once the server is built from it — a story that does not install from it (a restore) never
+draws it (FR172: the engine's rule, `stickInstalls`; no step script says so). A restore story's first step declares the backup device's vault of stamped copies (`archive`:
 the box, `keep`, the stamps oldest first) and sets `texts.snap`, the new copy's stamp; the plays use `get snap from server`, `put vault in
 snap`, `put snap in backupdev` (the oldest burns), `get snap from backupdev`, `take vault from snap` (FR161). The `tswarn` / `trywarn` texts
 and the backup devices' size are set in the JSON by hand (the scripts keep an existing item's label and layout).
 A step done by hand at a company's website names a how-to (`"howto": "<id>"`, FR162): `docs/howto/howto.json` holds its dated versions
-(the newest shows: login, deep link with `:account` — never an account ID —, the rows, *show how* = the picture on hover). A change at the
+(the newest shows: login, deep link with `:account` — never an account ID —, the rows, *show how* = the picture on hover; while such a step shows, *Your computer*'s screen shows that picture instead of the install line, FR171). A change at the
 site = a NEW version (v + 1, its date, its picture `docs/howto/<id>/<id>.v<N>.<date>.gif`), never an edit of an old one. Pictures:
 `tools/howto_schematic.py` (a schematic from the rows) or `tools/record_howto.py` (your own logged-in browser, secrets masked — look at
 every frame before committing). `checks/howto_check.py` and `tools/howto_docs_check.py` run weekly in `.github/workflows/howto-check.yml`.
@@ -188,8 +189,9 @@ scenario's `show.when`), a click opens the player (`rec_player.js`: both videos 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
 `parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
-`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py`, `ui_backup.py`, `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
-server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json` and `python3 tools/test_record_howto.py`. Pictures: `checks/frames_view.py`,
+`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py`, `ui_backup.py`, `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves, the how-to on your computer's screen) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
+server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json`, `python3 tools/test_record_howto.py` and
+`python3 checks/fr172_stick_burns.py` (FR172: in every USB story the stick burns once, when the server is built from it; restores never draw it). Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.
 The recorder's own parts (req 219), without a VM, the app or the internet: `python3 tools/test_recordings.py` (the terminal recorder — a
 hidden answer is nowhere in the file —, the three renderers, the made-up stick, the index, which server stays on for the app's recording,

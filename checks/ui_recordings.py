@@ -83,8 +83,42 @@ try:
         check(pop and not pop["hidden"] and "fx/host.gif" in pop["src"] and "install line" in pop["cap"] and "click" in pop["cap"] and pop["w"] > 300,
               "the pointer over a screen shows its preview larger, with what it is and that a click opens it")
         if OUT: pg.screenshot(path=OUT + "/rec-hover.png")
+        # FR171: your computer's screen opens over the left half of the page, the server's over the right half
+        VW = pg.viewport_size["width"]
+        rect = lambda sel: pg.evaluate("(s) => { const e = document.querySelector(s); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return {x: r.x, w: r.width, y: r.y, h: r.height, cls: e.className}; }", sel)
+        r = rect("#recpop")
+        check(r and r["x"] <= 20 and abs(r["x"] + r["w"] - VW / 2) <= 14 and r["y"] >= 0, f"FR171: your computer's screen opens over the LEFT half of the page ({r})")
+        sv_ = next(x for x in s if x["node"] == "server")
+        pg.mouse.move(sv_["x"] + sv_["w"] / 2, sv_["y"] + sv_["h"] / 2); pg.wait_for_timeout(400)
+        r = rect("#recpop")
+        check(r and abs(r["x"] - VW / 2) <= 14 and abs(r["x"] + r["w"] - VW) <= 20 and "fx/server.gif" in pg.evaluate("() => document.getElementById('recpop').firstChild.getAttribute('src')"),
+              f"FR171: the server's screen opens over the RIGHT half ({r})")
+        if OUT: pg.screenshot(path=OUT + "/rec-hover-server.png")
         pg.mouse.move(5, 300); pg.wait_for_timeout(200)
         check(pg.evaluate("() => document.getElementById('recpop').hidden"), "away from the screen it is gone")
+        # FR171: a step done by hand at a company's website (it names a how-to) shows the how-to on your computer's screen, not the
+        # install line — the pointer over it: the how-to's picture over the left half; "show how" still shows it above the caption
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=0")
+        hs = pg.evaluate("""() => [...document.querySelectorAll('.howscreen')].map((g) => ({node: g.closest('.node').getAttribute('data-id'), img: g.querySelector('image').getAttribute('href')}))""")
+        check(hs == [{"node": "you", "img": "docs/howto/ts-account-key/ts-account-key.v1.2026-12-09.gif"}] and not [x for x in screens() if x["node"] == "you"],
+              f"FR171: the account step shows the how-to's picture on your computer's screen, not the install line ({hs})")
+        g_ = pg.evaluate("() => { const r = document.querySelector('.howscreen').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; }")
+        pg.mouse.move(g_["x"], g_["y"]); pg.wait_for_timeout(400)
+        r = rect("#howpop")
+        check(r and "hp-half" in r["cls"] and r["x"] <= 20 and abs(r["x"] + r["w"] - VW / 2) <= 14 and "ts-account-key" in pg.evaluate("() => document.querySelector('#howpop img').getAttribute('src')"),
+              f"FR171: the pointer over it shows the how-to's picture over the left half ({r})")
+        if OUT: pg.screenshot(path=OUT + "/how-hover.png")
+        pg.mouse.move(5, 300); pg.wait_for_timeout(200)
+        check(rect("#howpop") is None, "away from it the picture is gone")
+        pg.hover("#stepcap .sc-hshow"); pg.wait_for_timeout(300)
+        r = rect("#howpop")
+        check(r and "hp-half" not in r["cls"] and r["y"] + r["h"] <= pg.evaluate("() => document.getElementById('stepcap').getBoundingClientRect().top") + 1,
+              f"FR162: 'show how' still shows it above the caption ({r})")
+        pg.mouse.move(5, 300); pg.wait_for_timeout(200)
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=1")
+        check(not pg.evaluate("() => document.querySelectorAll('.howscreen').length") and [x["rec"] for x in screens() if x["node"] == "you"] == ["fx-usb-notor"],
+              "FR171: the next step (no how-to) plays the install line on your computer's screen again")
+        go("setup-map;method=usb;tor=off;step=all")
         # a drag on the screen is the diagram's (the box moves or the view pans): no player
         pg.mouse.move(a["x"] + a["w"] / 2, a["y"] + a["h"] / 2); pg.mouse.down(); pg.mouse.move(a["x"] + 120, a["y"] + 90, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
         check(not pg.evaluate("() => !!document.querySelector('.rec-overlay')"), "a drag that starts on a screen opens nothing")

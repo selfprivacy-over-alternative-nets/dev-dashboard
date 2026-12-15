@@ -1193,7 +1193,18 @@
   // one step's end state is the next one's start state; mario fades in only at the story's first step (or with nothing to follow
   // on from), every runner fades out only at its last step; a step without a script lasts its `dur`. The plan runs ONCE
   // (repeatCount 1, frozen at its end); the next step takes over from there.
-  function actorPlan(step, epoly, start, first, last, boxAt, screenAt) {
+  // FR172: does this step install a server from the USB stick — ride the stick's line to the server, then build the server there?
+  const flatPlay = (l) => (l || []).flatMap((a) => a && Array.isArray(a.together) ? a.together.flatMap((b) => flatPlay([].concat(b))) : [a]);
+  function stickInstalls(s, usbE, epoly) {
+    let rode = false;
+    for (const a of flatPlay(s.play)) {
+      if (a.run != null) { const e = [].concat(a.run).map((id) => S.data.edges.find((x) => x.id === id)).find((x) => x && epoly[x.id] && epoly[x.id].length >= 2);
+        if (e && e.id === usbE.id) rode = !a.back; }
+      else if (rode && a.hammer != null && (a.at == null || String(a.at) === usbE.to)) return true;
+    }
+    return false;
+  }
+  function actorPlan(step, epoly, start, first, last, boxAt, screenAt, story) {   // (FR172: story = the story's steps)
     const edgeOf = (id) => S.data.edges.find((e) => e.id === id), st0 = (start && start.actors) || {};
     let T = first || !st0.mario ? ACT.FADE : 0, sc = null, nInst = 0;
     const W = {}, writes = [], ACTS = {}, reads = [], shown = [], burns = [], texts = { ...((start && start.texts) || {}), ...(step.texts || {}) };   // FR136: books looked up, things shown on boxes, texts from books (FR141: a step may set the texts of what is carried)
@@ -1250,9 +1261,13 @@
         wMove(inst, 0, 0, [q]); w.vis.push([0, null]); w.sc.push([0, 1]); AR.rows.push({ inst, slot: r.slot, stamp: r.stamp, inside: norm(r.inside), off: null }); }
     }
     // FR159: the USB stick — parked where the step before left it (at first: the start of its line); it rides the line under a runner
+    // FR172: a stick installs ONE server (its installer then overwrites the stick's secrets with a "used" mark): it is in a story only
+    // where the story installs from it (a step rides it to the server and builds the server there), and it burns once the server is built
+    // from it — the story goes on without it (the runners still go along its line)
     let STK = null;
     const usbE = S.data.edges.find((e) => e.kind === "usb" && epoly[e.id] && epoly[e.id].length >= 2);
-    if (usbE) { const inst = newInst("stick"), w = track(inst); STK = { e: usbE, inst, spot: start && start.stick ? start.stick : epoly[usbE.id][0] };
+    const GONE = !!usbE && !(start && start.stick) && (!!(start && start.stickGone) || (story ? !story.some((s) => stickInstalls(s, usbE, epoly)) : false));
+    if (usbE && !GONE) { const inst = newInst("stick"), w = track(inst); STK = { e: usbE, inst, spot: start && start.stick ? start.stick : epoly[usbE.id][0] };
       w.R = (typeof usbE.usbS === "number" ? usbE.usbS : USB_S) * (typeof usbE.lw === "number" ? usbE.lw : lineWidth(roleOf(usbE), usbE.kind));   // as the whole view's stick (NT10 / NT12)
       wMove(inst, 0, 0, [STK.spot]); w.vis.push([0, null]); w.sc.push([0, 1]); }
     if (start && start.scene) {   // FR129: the scene the step before left standing — as it was, the doors shut, the fire out
@@ -1281,7 +1296,7 @@
         for (let j = 1, c = 0; j < seq.length; j++) {   // each stretch that goes left or right turns it that way
           turn(R, T + (L ? c / L : 0) * dur, seq[j].x - seq[j - 1].x); c += Math.hypot(seq[j].x - seq[j - 1].x, seq[j].y - seq[j - 1].y); }
         R.runs.push([T, T + dur]);
-        if (STK && e.id === STK.e.id) { const Lp = polyLen(p); wMove(STK.inst, T + dur * (L ? (L - Lp) / L : 0), T + dur, p); STK.spot = p[p.length - 1]; }   // FR159: the stick rides its line with the runner (from when the runner is on it)
+        if (STK && STK.burnt == null && e.id === STK.e.id) { const Lp = polyLen(p); wMove(STK.inst, T + dur * (L ? (L - Lp) / L : 0), T + dur, p); STK.spot = p[p.length - 1]; STK.rode = !a.back; }   // FR159: the stick rides its line with the runner (from when the runner is on it); FR172: rode = it is at the server now; a burnt stick stays burnt
         T += dur; R.dist += L; R.kf.push([T, R.dist]);
         R.spot = p[p.length - 1]; R.at = a.back ? e.from : e.to;
       } else if (a.get != null && a.from != null) {   // FR136: a copy of what is shown on a box comes off it into its hand
@@ -1316,6 +1331,11 @@
         if (li) { const w = track(li); for (const t of blows) w.sc.push([t, 1.3], [t + 0.06, 1.75], [t + 0.3, 1.3]);   // the light flares with every blow…
           w.sc.push([blows.length ? blows[blows.length - 1] + 0.3 : t0, 1.3], [t1 - 0.05, 0.3]); w.vis[w.vis.length - 1][1] = t1; }   // …and sinks into the finished box
         T = t1;
+        if (STK && STK.rode && STK.burnt == null && R.at === STK.e.to) {   // FR172: the server is built from the stick — the stick burns where it is (the script goes on meanwhile)
+          const w = track(STK.inst), r = w.R || 6, q = STK.spot; STK.burnt = t1;
+          w.sc.push([t1 + 1.0, 1], [t1 + 2.2, 0.3]); w.vis[w.vis.length - 1][1] = t1 + 2.2;
+          burns.push({ box: { x: q.x - 2 * r, y: q.y - 3 * r, w: 4 * r, h: 4 * r }, t0: t1, t1: t1 + ACT.T.burn });
+        }
       } else if (a.appear != null) { const b = boxAt(String(a.appear)); if (!b || R.pts.length) continue;   // FR129: it comes out of a box (Yoshi, out of the Tailscale cloud)
         R.spot = a.foot ? { x: b.x + b.w / 2, y: b.y + b.h } : a.top ? { x: b.x + b.w / 2, y: b.y } : middle(b); R.at = String(a.appear);   // FR141: foot = at the box's bottom edge (Mario in front of your computer); FR153: top = on its top edge (the mole, out of the Mullvad badge)
         R.pts.push(R.spot); R.kf.push([0, 0]); R.op.push([T, 0], [T + ACT.T.scene, 1]); T += ACT.T.scene;
@@ -1456,8 +1476,9 @@
         kv.push([T, kvAt(kv, T)], [T + ACT.T.gate, a.open != null ? 1 : 0]); T += ACT.T.gate;
       } else if (typeof a.wait === "number") T += Math.max(0, a.wait);
     }
+    if (STK && STK.burnt != null) T = Math.max(T, STK.burnt + ACT.T.burn);   // FR172: the step lasts until the stick has burnt
     const all = ACTORS.map((who) => ACTS[who]).filter((R) => R && R.pts.length);
-    if (!all.length && !sc && !stored.length && !burns.length && !Object.keys(GT).length && !Object.keys(texts).length && !AR && !STK) return null;   // no runner, no scene, nothing stored on a screen, no gate, no texts, no archive and no stick in this step (FR145: texts are handed on even where no runner moves, e.g. a wifi view's first step)
+    if (!all.length && !sc && !stored.length && !burns.length && !Object.keys(GT).length && !Object.keys(texts).length && !AR && !STK && !GONE) return null;   // no runner, no scene, nothing stored on a screen, no gate, no texts, no archive and no stick in this step (FR145: texts are handed on even where no runner moves, e.g. a wifi view's first step)
     if (typeof step.dur === "number") T = Math.max(T, step.dur); else if (!(step.play || []).length) T = Math.max(T, ACT.STAND);   // standing time
     for (const R of all) R.kf.push([T, R.dist]);
     if (last) { for (const R of all) if (!R.gone) R.op.push([T, 1], [T + ACT.FADE, 0]); T += ACT.FADE; for (const R of all) R.kf.push([T, R.dist]); }
@@ -1467,7 +1488,8 @@
     for (const R of all) if (!R.gone) out.end.actors[R.who] = { spot: R.spot, at: R.at, face: R.facing, items: Object.keys(R.items).filter((id) => R.items[id].some((v) => v[1] == null)) };
     if (sc && sc.t1 == null) out.end.scene = { O: sc.g.O, inside: sc.inside.filter((v) => v.off == null).map((v) => ({ id: v.id, k: v.k, x: v.x, y: v.y, s: v.s })) };
     if (AR) out.end.archive = { at: AR.at, keep: AR.keep, fire: kvAt(AR.fire, T), rows: AR.rows.filter((r) => r.off == null).map((r) => ({ stamp: r.stamp, slot: r.slot, inside: r.inside })) };   // FR161: the vault as this step leaves it
-    if (STK) out.end.stick = STK.spot;   // FR159: where the stick is parked
+    if (STK && STK.burnt == null) out.end.stick = STK.spot;   // FR159: where the stick is parked
+    else if (STK || GONE) out.end.stickGone = true;   // FR172: burnt (or never in this story) — the next steps go on without it
     return out;
   }
   function drawActor(P, boxOf) {   // the plan, drawn: every animation runs once from the step's start (S.stepT0) and freezes at its end
@@ -1537,10 +1559,10 @@
         el("rect", { x: f(x), y: f(y), width: f(w), height: f(h), fill: (S.data.meta && S.data.meta.background) || "#0b0e14", mask: `url(#${id})` }, G);
       }
     }
-    for (const bn of P.burns || []) { const n = node(bn.at), b = n && boxOf[bn.at] && anchorBox(n, boxOf[bn.at]); if (!b) continue;   // FR140: flames over the box, which goes
-      const c = el("rect", { x: f(b.x - 2), y: f(b.y - 2), width: f(b.w + 4), height: f(b.h + 4), fill: (S.data.meta && S.data.meta.background) || "#0b0e14", opacity: 0 }, G);
-      const ck = keyed([[0, 0], [bn.t0 + 1.0, 0], [bn.t0 + 2.2, 1]]);
-      anim(c, { attributeName: "opacity", values: ck.map((v) => v[1]).join(";"), keyTimes: ck.map((v) => tk(v[0])).join(";") });
+    for (const bn of P.burns || []) { const n = bn.box ? null : node(bn.at), b = bn.box || (n && boxOf[bn.at] && anchorBox(n, boxOf[bn.at])); if (!b) continue;   // FR140: flames over the box, which goes
+      if (!bn.box) { const c = el("rect", { x: f(b.x - 2), y: f(b.y - 2), width: f(b.w + 4), height: f(b.h + 4), fill: (S.data.meta && S.data.meta.background) || "#0b0e14", opacity: 0 }, G);   // (FR172: a burning stick shrinks away itself — nothing to cover)
+        const ck = keyed([[0, 0], [bn.t0 + 1.0, 0], [bn.t0 + 2.2, 1]]);
+        anim(c, { attributeName: "opacity", values: ck.map((v) => v[1]).join(";"), keyTimes: ck.map((v) => tk(v[0])).join(";") }); }
       const FS = el("g", { transform: "scale(0)" }, el("g", { transform: `translate(${f(b.x + b.w / 2)} ${f(b.y + b.h)})` }, G));
       const fk = keyed([[0, 0], [bn.t0, 0], [bn.t0 + 0.6, 1], [bn.t0 + 1.4, 1.2], [bn.t1 - 0.8, 1], [bn.t1, 0]]), fs = b.h * 0.85 / 12;
       anim(FS, { attributeName: "transform", type: "scale", values: fk.map((v) => `${f(v[1])} ${f(v[1])}`).join(";"), keyTimes: fk.map((v) => tk(v[0])).join(";") });
@@ -1669,17 +1691,37 @@
     const screenAt = (id) => { const n = node(id), b = boxOf[id], q = n && ICON_SCREEN[iconOf(n)]; if (!b || !q || !isPictogram(n)) return null;   // FR138: its screen (the laptop's)
       const g = pictoGeom(b, labelOf(n).split("\n")), k = g.s / 24; return { x: g.x + q[0] * k, y: g.y + q[1] * k, w: q[2] * k, h: q[3] * k }; };
     let P = null, prev = null; const durs = [];
-    for (let k = 0; k <= S.step; k++) { P = actorPlan(st[k], epoly, prev, k === 0, k === st.length - 1, boxAt, screenAt); prev = P && P.end;
+    for (let k = 0; k <= S.step; k++) { P = actorPlan(st[k], epoly, prev, k === 0, k === st.length - 1, boxAt, screenAt, st); prev = P && P.end;
       durs.push(P ? P.T : (typeof st[k].dur === "number" ? st[k].dur : ACT.STAND)); }
     return { P, durs };
   }
-  function howPop(h, on) {   // FR162: the how-to's picture over the drawing, above the caption, while "show how" is hovered
+  // FR171: the step's how-to is done on YOUR computer — while a step names one, the laptop "Your computer" shows its picture on its screen
+  // (instead of the install line's recording, FR170); the pointer over it shows the picture over the left half of the page
+  const HOW_ON = "you";   // (mirrored in docs/gen_flow_svg.py HOW_ON)
+  const howOnScreen = (n) => { if (n.id !== HOW_ON || S.step == null) return null; const h = howOf(stepsNow()[S.step]); return h && h.image ? h : null; };
+  function howScreen(parent, h, [x, y, w, hh]) {
+    const grp = el("g", { class: "howscreen" }, parent);
+    el("rect", { x, y, width: w, height: hh, fill: "#000" }, grp);
+    el("image", { href: h.image, x, y, width: w, height: hh, preserveAspectRatio: "xMidYMid meet" }, grp);
+    el("title", {}, grp).textContent = `${h.title} — at ${h.site}, by hand (the pointer over it: larger)`;
+    grp.style.cursor = "zoom-in";
+  }
+  let howByScreen = false;   // the picture is up because the pointer is over the screen (not over "show how")
+  document.addEventListener("pointermove", (ev) => {
+    const t = ev.target && ev.target.closest ? ev.target.closest(".howscreen") : null, h = t && S.step != null ? howOf(stepsNow()[S.step]) : null;
+    if (h && h.image) { howByScreen = true; howPop(h, true, "left"); } else if (howByScreen) { howByScreen = false; howPop(null, false); }
+  }, true);
+  function howPop(h, on, side) {   // FR162: the how-to's picture over the drawing, above the caption, while "show how" is hovered (FR171: side "left" = over the left half)
     let p = $("howpop");
     if (!p) { p = document.createElement("div"); p.id = "howpop"; p.hidden = true; const im = document.createElement("img"), c = document.createElement("div");
       im.alt = "how to do it"; c.className = "hp-cap"; p.append(im, c); document.body.appendChild(p); }
     if (!on) { p.hidden = true; return; }
     const im = p.querySelector("img"); if (im.getAttribute("src") !== h.image) im.src = h.image;
     p.querySelector(".hp-cap").textContent = `${h.title} — ${h.imageKind === "schematic" ? "a schematic after " + h.site + "'s docs, not a screenshot" : "recorded in " + h.site + "'s dashboard, secrets masked"} · checked ${h.checked} · v${h.v}`;
+    p.classList.toggle("hp-half", side === "left");
+    if (side === "left") { p.style.bottom = ""; p.style.setProperty("--room", Math.max(160, window.innerHeight - 72) + "px"); p.hidden = false;
+      p.style.top = Math.max(12, Math.round((window.innerHeight - p.offsetHeight) / 2)) + "px"; return; }
+    p.style.top = "";
     const top = $("stepcap").getBoundingClientRect().top;
     p.style.bottom = Math.round(window.innerHeight - top + 8) + "px"; p.style.setProperty("--room", Math.max(160, Math.round(top - 60)) + "px"); p.hidden = false;
   }
@@ -1849,7 +1891,9 @@
         const pg = pictoGeom(bx, lines);
         const sc = ICON_SCREEN[iconOf(n)], scr = sc && imgSrc(n.screen), k24 = pg.s / 24;   // FR127: a picture on the icon's screen (n.screen = "img:<key>"), under its outline
         if (scr) el("image", { href: scr, x: pg.x + sc[0] * k24, y: pg.y + sc[1] * k24, width: sc[2] * k24, height: sc[3] * k24, preserveAspectRatio: "xMidYMid meet", class: "nscreen" }, houses[n.id] ? gUnder : g).style.cursor = "pointer";
-        if (sc && window.SPRecFlow) window.SPRecFlow.screen(houses[n.id] ? gUnder : g, n.id, [pg.x + sc[0] * k24, pg.y + sc[1] * k24, sc[2] * k24, sc[3] * k24], S.id, S.toggle, render);   // FR170: a recording of this view plays on the screen (rec_flow.js; a click opens it) — not mirrored in docs/gen_flow_svg.py on purpose: a recording is on the computer that made it, the static pictures are in git
+        const hw = sc && howOnScreen(n);   // FR171: a step done by hand at a company's website shows its how-to on your computer's screen — not the install line
+        if (hw) howScreen(houses[n.id] ? gUnder : g, hw, [pg.x + sc[0] * k24, pg.y + sc[1] * k24, sc[2] * k24, sc[3] * k24]);
+        else if (sc && window.SPRecFlow) window.SPRecFlow.screen(houses[n.id] ? gUnder : g, n.id, [pg.x + sc[0] * k24, pg.y + sc[1] * k24, sc[2] * k24, sc[3] * k24], S.id, S.toggle, render);   // FR170: a recording of this view plays on the screen (rec_flow.js; a click opens it) — not mirrored in docs/gen_flow_svg.py on purpose: a recording is on the computer that made it, the static pictures are in git
         const ic = drawIcon(houses[n.id] ? gUnder : g, iconOf(n), pg.x, pg.y, pg.s, pal.stroke);   // FR118: a gatehouse sits under its pipes
         if (NEW_SET && NEW_SET.has(n.id)) ic.classList.add("stepnew");   // FR125 (the icon lives outside the node's group)
         if (houses[n.id]) gatehouseUnder(houses[n.id]);

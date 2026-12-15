@@ -81,14 +81,22 @@
       pop.lastChild.textContent = pane.label + " — " + rec.title + (pane.speedup > 1 ? "  ·  this preview: " + Math.round(pane.speedup) + "× faster, " + R.clock(pane.seconds) + " in all" : "")
         + "  ·  click: watch it";
     }
+    // FR171: the screen of "Your computer" opens over the LEFT half of the page, the server's over the RIGHT half (as the player puts
+    // them side by side); a screen of any other box keeps the small popup next to the pointer
+    const side = HALF[(target.closest(".node") || { getAttribute: () => null }).getAttribute("data-id")] || null;
+    pop.classList.toggle("rp-half", !!side);
     pop.hidden = false;
     const bw = pop.offsetWidth || 500, bh = pop.offsetHeight || 340, m = 14;
     let px = ev.clientX + 18, py = ev.clientY + 18;
-    if (px + bw + m > innerWidth) px = ev.clientX - bw - 18;
-    if (py + bh + m > innerHeight) py = ev.clientY - bh - 18;
+    if (side) { px = side === "left" ? m : innerWidth / 2 + m / 2; py = (innerHeight - bh) / 2; }
+    else {
+      if (px + bw + m > innerWidth) px = ev.clientX - bw - 18;
+      if (py + bh + m > innerHeight) py = ev.clientY - bh - 18;
+    }
     pop.style.left = Math.max(m, px) + "px";
     pop.style.top = Math.max(m, py) + "px";
   }
+  const HALF = { you: "left", server: "right" };   // FR171: which half of the page a box's screen opens over
   const hit = (ev) => (ev.target && ev.target.closest ? ev.target.closest(".recscreen") : null);
   document.addEventListener("pointermove", (ev) => hover(hit(ev), ev), true);
   document.addEventListener("pointerleave", () => { if (pop) pop.hidden = true; }, true);

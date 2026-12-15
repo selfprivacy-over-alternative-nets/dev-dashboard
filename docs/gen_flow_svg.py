@@ -1292,7 +1292,30 @@ def scene_geo(O):   # where the ledge, the safes, the fire bowl and the shelf ar
     return g
 
 
-def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lambda i: None, entry_at=lambda i: "", screen_at=lambda i: None):   # one step's plan — mirrors flow.js actorPlan
+def flat_play(lst):   # FR172: a script's actions, the branches of a {"together": …} one after another — mirrors flow.js flatPlay
+    out = []
+    for a in lst or []:
+        if a and isinstance(a.get("together"), list):
+            for b in a["together"]:
+                out += flat_play(b if isinstance(b, list) else [b])
+        else:
+            out.append(a)
+    return out
+
+
+def stick_installs(s, usb_e, epoly, edges):   # FR172: does this step install a server from the USB stick (ride its line to the server, build it there)? — mirrors flow.js stickInstalls
+    by, rode = {e["id"]: e for e in edges}, False
+    for a in flat_play(s.get("play")):
+        if a.get("run") is not None:
+            e = next((by[i] for i in (a["run"] if isinstance(a["run"], list) else [a["run"]]) if i in by and len(epoly.get(i) or []) >= 2), None)
+            if e and e["id"] == usb_e["id"]:
+                rode = not a.get("back")
+        elif rode and a.get("hammer") is not None and (a.get("at") is None or str(a["at"]) == usb_e["to"]):
+            return True
+    return False
+
+
+def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lambda i: None, entry_at=lambda i: "", screen_at=lambda i: None, story=None):   # one step's plan — mirrors flow.js actorPlan (FR172: story = the story's steps)
     by = {e["id"]: e for e in edges}
     st0 = (start or {}).get("actors") or {}
     T = ACT["FADE"] if first or not st0.get("mario") else 0.0
@@ -1432,7 +1455,9 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             AR["rows"].append({"inst": inst, "slot": r["slot"], "stamp": r["stamp"], "inside": norm(r.get("inside")), "off": None})
     STK = None   # FR159: the USB stick — parked where the step before left it (at first: the start of its line); it rides the line under a runner
     usb_e = next((e for e in edges if e.get("kind") == "usb" and len(epoly.get(e["id"]) or []) >= 2), None)
-    if usb_e:
+    GONE = bool(usb_e) and not (start and start.get("stick")) and (bool(start and start.get("stickGone"))   # FR172: in a story only where it installs from it; burnt once it did
+                                                                   or (not any(stick_installs(s, usb_e, epoly, edges) for s in story) if story is not None else False))
+    if usb_e and not GONE:
         inst = new_inst("stick")
         w = track(inst)
         STK = {"e": usb_e, "inst": inst, "spot": start["stick"] if start and start.get("stick") else epoly[usb_e["id"]][0]}
@@ -1508,7 +1533,8 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
                 turn(R, T + (c / L if L else 0) * dur, seq[j][0] - seq[j - 1][0])
                 c += _dist(seq[j - 1], seq[j])
             R["runs"].append([T, T + dur])
-            if STK and e["id"] == STK["e"]["id"]:   # FR159: the stick rides its line with the runner (from when the runner is on it)
+            if STK and STK.get("burnt") is None and e["id"] == STK["e"]["id"]:   # FR159: the stick rides its line with the runner (from when the runner is on it)
+                STK["rode"] = not a.get("back")   # FR172: it is at the server now (a burnt stick stays burnt)
                 Lp = _poly_len(p)
                 w_move(STK["inst"], T + dur * ((L - Lp) / L if L else 0), T + dur, p)
                 STK["spot"] = p[-1]
@@ -1592,6 +1618,13 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
                 w["sc"] += [[blows[-1] + 0.3 if blows else t0, 1.3], [t1 - 0.05, 0.3]]   # …and sinks into the finished box
                 w["vis"][-1][1] = t1
             T = t1
+            if STK and STK.get("rode") and STK.get("burnt") is None and R["at"] == STK["e"]["to"]:   # FR172: the server is built from the stick — it burns where it is (the script goes on meanwhile)
+                w, q = track(STK["inst"]), STK["spot"]
+                r = w.get("R") or 6
+                STK["burnt"] = t1
+                w["sc"] += [[t1 + 1.0, 1], [t1 + 2.2, 0.3]]
+                w["vis"][-1][1] = t1 + 2.2
+                burns.append({"box": (q[0] - 2 * r, q[1] - 3 * r, 4 * r, 4 * r), "t0": t1, "t1": t1 + ACT["T"]["burn"]})
         elif a.get("appear") is not None:   # FR129: it comes out of a box (Yoshi, out of the Tailscale cloud)
             b = box_at(str(a["appear"]))
             if not b or R["pts"]:
@@ -1969,8 +2002,10 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             T += ACT["T"]["gate"]
         elif _num(a.get("wait")):
             T += max(0, a["wait"])
+    if STK and STK.get("burnt") is not None:   # FR172: the step lasts until the stick has burnt
+        T = max(T, STK["burnt"] + ACT["T"]["burn"])
     all_ = [ACTS[who] for who in ACTORS if who in ACTS and ACTS[who]["pts"]]
-    if not all_ and not sc and not stored and not burns and not GT and not texts and not AR and not STK:   # (no runner, no scene, nothing stored on a screen, no gate, no texts, no archive and no stick — FR145: texts are handed on even where no runner moves)
+    if not all_ and not sc and not stored and not burns and not GT and not texts and not AR and not STK and not GONE:   # (no runner, no scene, nothing stored on a screen, no gate, no texts, no archive and no stick — FR145: texts are handed on even where no runner moves)
         return None   # no runner and no scene in this step
     if _num(step.get("dur")):   # standing time
         T = max(T, step["dur"])
@@ -1997,8 +2032,10 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
         out["end"]["scene"] = {"O": sc["g"]["O"], "inside": [{"id": v["id"], "k": v["k"], "x": v["x"], "y": v["y"], "s": v["s"]} for v in sc["inside"] if v["off"] is None]}
     if AR:   # FR161: the vault as this step leaves it
         out["end"]["archive"] = {"at": AR["at"], "keep": AR["keep"], "fire": _kv_at(AR["fire"], T), "rows": [{"stamp": r["stamp"], "slot": r["slot"], "inside": r["inside"]} for r in AR["rows"] if r["off"] is None]}
-    if STK:   # FR159: where the stick is parked
+    if STK and STK.get("burnt") is None:   # FR159: where the stick is parked
         out["end"]["stick"] = STK["spot"]
+    elif STK or GONE:   # FR172: burnt (or never in this story) — the next steps go on without it
+        out["end"]["stickGone"] = True
     return out
 
 
@@ -2006,7 +2043,7 @@ def step_plans(steps_now, step, epoly, edges, box_at, entry_at=lambda i: "", scr
     P = prev = None
     durs = []
     for k in range(step + 1):
-        P = actor_plan(steps_now[k], epoly, edges, prev, k == 0, k == len(steps_now) - 1, box_at, entry_at, screen_at)
+        P = actor_plan(steps_now[k], epoly, edges, prev, k == 0, k == len(steps_now) - 1, box_at, entry_at, screen_at, steps_now)
         prev = P["end"] if P else None
         durs.append(P["T"] if P else (steps_now[k]["dur"] if _num(steps_now[k].get("dur")) else ACT["STAND"]))
     return {"P": P, "durs": durs}
@@ -2132,12 +2169,13 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
                          + anim(attributeName="r", values=";".join(_f4(v[1]) for v in rv), keyTimes=";".join(tk(v[0]) for v in rv)) + "</circle></mask>")
                 o.append(f'<rect {box} fill="{bg}" mask="url(#{mid})"/>')
     for bn in P.get("burns") or []:   # FR140: flames over the box, which goes
-        b = anchor_of(bn["at"])
+        b = bn.get("box") or anchor_of(bn["at"])
         if not b:
             continue
-        ck = keyed([[0, 0], [bn["t0"] + 1.0, 0], [bn["t0"] + 2.2, 1]])
-        o.append(f'<rect x="{_f4(b[0] - 2)}" y="{_f4(b[1] - 2)}" width="{_f4(b[2] + 4)}" height="{_f4(b[3] + 4)}" fill="{bg}" opacity="0">'
-                 + anim(attributeName="opacity", values=";".join(_f4(v[1]) for v in ck), keyTimes=";".join(tk(v[0]) for v in ck)) + "</rect>")
+        if not bn.get("box"):   # (FR172: a burning stick shrinks away itself — nothing to cover)
+            ck = keyed([[0, 0], [bn["t0"] + 1.0, 0], [bn["t0"] + 2.2, 1]])
+            o.append(f'<rect x="{_f4(b[0] - 2)}" y="{_f4(b[1] - 2)}" width="{_f4(b[2] + 4)}" height="{_f4(b[3] + 4)}" fill="{bg}" opacity="0">'
+                     + anim(attributeName="opacity", values=";".join(_f4(v[1]) for v in ck), keyTimes=";".join(tk(v[0]) for v in ck)) + "</rect>")
         fk = keyed([[0, 0], [bn["t0"], 0], [bn["t0"] + 0.6, 1], [bn["t0"] + 1.4, 1.2], [bn["t1"] - 0.8, 1], [bn["t1"], 0]])
         fs = b[3] * 0.85 / 12
         o.append(f'<g transform="translate({_f4(b[0] + b[2] / 2)} {_f4(b[1] + b[3])})"><g transform="scale(0)">'
@@ -2338,6 +2376,16 @@ def howto_all():
 def how_of(s):   # FR162: the step's how-to, its NEWEST version — mirrors flow.js howOf
     L = howto_all().get(s.get("howto")) if s.get("howto") else None
     return L[-1] if isinstance(L, list) and L else None
+
+
+HOW_ON = "you"   # FR171: the step's how-to is done on YOUR computer: its picture on that laptop's screen — mirrors flow.js HOW_ON
+
+
+def how_on_screen(n, steps_now, step):   # FR171: the how-to this step shows on a box's screen, or None — mirrors flow.js howOnScreen
+    if n.get("id") != HOW_ON or not isinstance(step, int) or not (0 <= step < len(steps_now)):
+        return None
+    h = how_of(steps_now[step])
+    return h if h and h.get("image") else None
 
 
 def how_rows(h):   # FR162: the block's rows (text, link) — mirrors flow.js howRows
@@ -2673,6 +2721,13 @@ def render(d):
                 k24 = s_ / 24
                 o.append(f'<image href="{html.escape(images[scr[4:]], quote=True)}" x="{ix + sc[0] * k24:.1f}" y="{iy + sc[1] * k24:.1f}" '
                          f'width="{sc[2] * k24:.1f}" height="{sc[3] * k24:.1f}" preserveAspectRatio="xMidYMid meet"/>')
+            hw = how_on_screen(n, steps_now, step) if sc and n["id"] not in houses else None
+            if hw:   # FR171: a step done by hand at a company's website shows its how-to on your computer's screen — mirrors flow.js howScreen
+                k24 = s_ / 24
+                sx, sy, sw_, sh_ = ix + sc[0] * k24, iy + sc[1] * k24, sc[2] * k24, sc[3] * k24
+                o.append(f'<g class="howscreen"><rect x="{sx:.1f}" y="{sy:.1f}" width="{sw_:.1f}" height="{sh_:.1f}" fill="#000"/>'
+                         f'<image href="{html.escape(hw["image"], quote=True)}" x="{sx:.1f}" y="{sy:.1f}" width="{sw_:.1f}" height="{sh_:.1f}" preserveAspectRatio="xMidYMid meet"/>'
+                         f'<title>{html.escape(hw["title"])} — at {html.escape(hw["site"])}, by hand</title></g>')
             if n["id"] not in houses:   # FR118: a gatehouse router was drawn under the pipes already
                 o.append(icon_svg(icon_of(n, state), ix, iy, s_, stroke, images))
             for i, ln in enumerate(lines):

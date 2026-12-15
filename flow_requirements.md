@@ -2251,7 +2251,33 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   screens and whose preview, most-specific-wins, no recording → no screen, the hover, a drag opens nothing, the player (plays, the
   server's video waits and joins, a click pauses both, dragging a bar moves the other, a chapter, *goes with it*, Esc, the link as it
   was), the list and its links; `tools/test_range_http.py`. Code: `rec_flow.js`, `rec_player.js`, `rec_player.css`, `recordings.html`,
-  `flow.js` (`render`), `flow.html`, `dash` (`cmd_serve`).
+  `flow.js` (`render`), `flow.html`, `dash` (`cmd_serve`). *Changed since:* the pointer over the screen of *Your computer* opens the preview
+  over the left half of the page, the server's over the right half; a step with a how-to shows the how-to on *Your computer* (FR171).
+- **FR171. Your computer's screen shows what you do in that step; its preview opens over half the page.** (User, 2026-12-15,
+  next_steps3.md F-A: *During the tailscale creating an account it shows a gif of the cli. However, instead it should show a gif of creating
+  the tailscale account.* F-B: *When I hover over the "Your computer" the gif doesn't occupy the left half of the screen, just a small popup
+  bit … Make those popups occupy the left- & right halves of the screen.*) **A step done by hand at a company's website** (it names a
+  how-to, FR162) is done on your computer: while such a step shows, the laptop *Your computer* (`you`, `HOW_ON`) shows the how-to's picture
+  on its screen (`howOnScreen` / `howScreen`, class `howscreen`) instead of the install line's recording (FR170) — e.g. the Tailscale
+  account step shows the account schematic; the next step (the install line) plays the recording again. The pointer over it shows the
+  how-to's picture over the **left half** of the page (`#howpop.hp-half`); *show how* in the caption still shows it above the caption.
+  Mirrored in `gen_flow_svg.py` (`HOW_ON`, `how_on_screen`: the picture on the screen; the hover is the editor's). **The recordings'
+  preview** (`#recpop`) of *Your computer*'s screen opens over the **left half** of the page, of the server's screen over the **right
+  half** (`rec_flow.js` `HALF`; as the player puts them side by side), vertically centred; a screen of any other box keeps the small popup
+  next to the pointer. Checks: `checks/ui_recordings.py` (both halves, the how-to on the screen, its hover, *show how*, the next step).
+- **FR172. The USB stick burns once it has installed the server.** (User, 2026-12-15, next_steps3.md F-G: *I think the usb is destroyed
+  after the first installation. So it should be set on fire.*) How the code works: the stick's installer (the backend's
+  `installer/sp-install.sh`, req 193) puts the credentials on the server's disk and overwrites the stick's block with a "used" mark — a
+  used stick holds no secret and never installs again. So in a story step (FR159) the stick **burns where it stands once the server is
+  built from it**: in the step that rides it to the server and hammers the server there (`stickInstalls` / `stick_installs`), flames
+  rise over it when the hammer stops (`burns` entry with a `box` and no cover — the line stays), its own picture shrinks and is gone 2.2 s
+  in, and the step lasts until the flames are out (3.2 s; the runners go on meanwhile). The steps after it hand on `end.stickGone`: the
+  runners still go along the USB line, without the stick. **A story that does not install from the stick** — the restores: the server
+  already stands, its stick burnt long ago — never draws it. A reinstall writes a new stick, which burns in its own install step. The
+  whole view's NT10 loop is unchanged. No step script and no step's JSON changed: it is the engine's rule (`actorPlan` / `actor_plan`
+  take the story's steps as their last argument). *Changes FR159:* the stick no longer rides back to your computer in the keep-the-key
+  and share steps. Mirrored in `gen_flow_svg.py`. Checks: `checks/fr172_stick_burns.py` (no server: every USB story's plans — burns once,
+  at the hammer's end, gone after; restores never; cable / wifi none), `checks/parity_steps.py` (both renderers alike).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

@@ -171,6 +171,7 @@
               border-radius: 6px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5); pointer-events: none; box-sizing: border-box; }
     #howpop img { display: block; width: 100%; max-height: var(--room, 60vh); object-fit: contain; border-radius: 3px; }
     #howpop .hp-cap { color: var(--dim); font: 11px/1.4 ui-sans-serif, system-ui, sans-serif; margin-top: 4px; }
+    #howpop.hp-half { left: 12px; right: auto; width: calc(50vw - 18px); }   /* FR171: from the screen of "Your computer": over the left half */
     #stepenter { position: absolute; right: 12px; bottom: 10px; z-index: 30; font: 12px ui-sans-serif, system-ui, sans-serif; }
     .pb-still { display: none; }   /* FR121: the phonebook's still cover, only when motion is reduced */
     @media (prefers-reduced-motion: reduce) { .pb-anim { display: none; } .pb-still { display: inline; } }
