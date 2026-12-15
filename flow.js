@@ -481,8 +481,7 @@
     const G = el("g", { class: "usb-trip" }, parent), mo = (g, path, kp) =>
       el("animateMotion", { dur: USB_T + "s", repeatCount: "indefinite", path, keyPoints: kp, keyTimes: USB_KT, calcMode: "linear" }, g);
     const sg = el("g", {}, G);   // the stick: waits while the light comes out, carries it over, waits, comes back empty
-    el("circle", { r: R, fill: "#0b0e14", stroke: "#c9d1d9", "stroke-width": 1.5 }, sg);
-    el("use", { href: "#ic-usb", x: -0.82 * R, y: -0.82 * R, width: 1.64 * R, height: 1.64 * R }, sg).style.color = "#c9d1d9";
+    el("use", { href: "#ic-usb", x: -0.82 * R, y: -0.82 * R, width: 1.64 * R, height: 1.64 * R }, sg).style.color = "#c9d1d9";   // FR174: the bare stick, no ring around it
     mo(sg, d(poly), "0;0;1;1;0;0");
     const lg = el("g", {}, G);   // the light (payload): computer centre → line start → line end → server centre
     el("circle", { r: 0.82 * R, fill: "#fff3a0", opacity: 0.35 }, lg); el("circle", { r: 0.36 * R, fill: "#fffbe0" }, lg);
@@ -1143,7 +1142,8 @@
     answer4: { book: true, color: "#9aa3ad", dx: 0, dy: -74 },   // FR149: the IPv4 address a book gives an IPv4-only phone (`lookup` … `as`) — its text from the step's texts
     jitsi:   { img: "jitsi", color: "#4aa3ff", dx: 0, dy: -40, tag: "Jitsi call" },   // FR136: the call — the Jitsi Meet logo on a blue badge
     snap:    { icon: "laptop", color: "#3fb950", dx: -26, dy: -18, tag: "backup", holds: "snap" },   // FR161: a stamped copy of the server's state — a small laptop (low on its left, clear of the vault) that holds the KeePass vault of that moment on its screen
-    stick:   { stick: true, color: "#c9d1d9" },   // FR159: the USB stick — parked at one end of its line, or riding it under a runner (never carried; drawn like the whole view's moving stick)
+    stick:   { stick: true, color: "#c9d1d9" },   // FR159: the USB stick — parked at one end of its line (FR174: a runner on its line carries it, upright, over its head)
+    cli:     { scroll: true, color: "#a371f7", dx: 0, dy: -40, tag: "the CLI" },   // FR173: the CLI, rolled up like a piece of paper (it packs into the install light and unrolls on the new server)
     olddomain: { text: "old: selfprivacy.tail1234.ts.net", color: "#8b949e", dx: 0, dy: -60 },   // FR139: the old machine's name, still at Tailscale
     oldip:   { text: "old machine's IP address:\n192.42.69.314", color: "#8b949e", dx: 0, dy: -100 },   // FR139: …and its address (above your own IP)
     vpnconf: { icon: "key", color: "#2dd4bf", dx: -14, dy: -32, tag: "VPN config" },   // FR153: the server's VPN configuration (a secret, kept in KeePass)
@@ -1168,14 +1168,15 @@
   // hinge side and where a runner stands to work it; the fire bowl; the shelf (left edge, size, where to stand, its boards); how
   // small things are inside a safe / on a board. OPEN = the door's x-scale when open (swung out past its hinge). FR132: the safes
   // a safe's width further right, the shelf big enough to read (it ends left of the pipe from the internet, at x ≈ 304).
-  const SCENE = { x0: -84, x1: 284, top: -72, h: 12, OPEN: -0.35, safe: { w: 44, h: 52, inset: 5, lock: 17 },
+  const SCENE = { x0: -84, x1: 284, top: -72, h: 12, OPEN: -0.35, safe: { w: 44, h: 52, inset: 5, lock: 17 }, L: { x: -44, w: 7 },   // FR175: the ladder up to the ledge (x of its middle, half its width)
     A: { x: 16, hinge: "l", mark: 0 }, B: { x: 78, hinge: "r", mark: 137 }, F: { x: -68 },
     S: { x: 160, w: 114, h: 72, mark: 148, rows: ["top", "bottom"] }, IN: { safe: 0.22, shelf: 0.8, icon: 0.8 } };
   const r1 = (v) => Math.floor(v * 10 + 0.5) / 10;
   const kvAt = (kv, t) => { let v = 0; for (let i = 0; i < kv.length; i++) { const [a, x] = kv[i]; if (a > t) { if (i) { const [b, y] = kv[i - 1];   // FR139: a key-framed value at t
     v = a > b ? +(y + (x - y) * (t - b) / (a - b)).toFixed(4) : x; } return v; } v = x; } return v; };   // tenths, halves up (Python: math.floor(v * 10 + 0.5) / 10)
   function sceneGeo(O) {   // where the ledge, the safes (keyhole, keyhole of the open door, inside, where to stand), the fire bowl and the shelf are
-    const s = SCENE.safe, top = O.y + SCENE.top, g = { O, top, x0: O.x + SCENE.x0, x1: O.x + SCENE.x1, fire: { x: O.x + SCENE.F.x, y: top } };
+    const s = SCENE.safe, top = O.y + SCENE.top, g = { O, top, x0: O.x + SCENE.x0, x1: O.x + SCENE.x1, fire: { x: O.x + SCENE.F.x, y: top },
+      ladder: { x: O.x + SCENE.L.x, y0: O.y + SCENE.top, y1: O.y } };   // FR175: from the ground (the company's box) up to the ledge
     for (const k of ["A", "B"]) {
       const x = O.x + SCENE[k].x, y = top - s.h, dw = s.w - 2 * s.inset, hx = SCENE[k].hinge === "l" ? x + s.inset : x + s.inset + dw, lock = { x: x + s.w / 2, y: y + s.lock };
       g[k] = { x, y, hx, dw, lock, open: { x: hx + SCENE.OPEN * (lock.x - hx), y: lock.y }, inside: { x: x + s.w / 2, y: y + s.h / 2 + 3 }, mark: { x: O.x + SCENE[k].mark, y: top } };
@@ -1267,8 +1268,12 @@
     let STK = null;
     const usbE = S.data.edges.find((e) => e.kind === "usb" && epoly[e.id] && epoly[e.id].length >= 2);
     const GONE = !!usbE && !(start && start.stick) && (!!(start && start.stickGone) || (story ? !story.some((s) => stickInstalls(s, usbE, epoly)) : false));
-    if (usbE && !GONE) { const inst = newInst("stick"), w = track(inst); STK = { e: usbE, inst, spot: start && start.stick ? start.stick : epoly[usbE.id][0] };
+    if (usbE && !GONE) { const inst = newInst("stick"), w = track(inst), pl = epoly[usbE.id], d0 = pl[pl.length - 1].x - pl[0].x >= 0 ? 1 : -1;
+      const sp = start && start.stick ? start.stick : pl[0];   // parked at the box's edge, where the line starts
+      const nearEnd = !!(start && start.stick) && Math.hypot(sp.x - pl[pl.length - 1].x, sp.y - pl[pl.length - 1].y) < Math.hypot(sp.x - pl[0].x, sp.y - pl[0].y);
+      STK = { e: usbE, inst, spot: sp };
       w.R = (typeof usbE.usbS === "number" ? usbE.usbS : USB_S) * (typeof usbE.lw === "number" ? usbE.lw : lineWidth(roleOf(usbE), usbE.kind));   // as the whole view's stick (NT10 / NT12)
+      w.rot.push([0, (nearEnd ? 90 : -90) * d0]);   // FR174: it lies flat, its plug toward the box it lies at
       wMove(inst, 0, 0, [STK.spot]); w.vis.push([0, null]); w.sc.push([0, 1]); }
     if (start && start.scene) {   // FR129: the scene the step before left standing — as it was, the doors shut, the fire out
       sc = { g: sceneGeo(start.scene.O), t0: 0, fadeIn: false, t1: null, doors: { A: [], B: [] }, lock: {}, fire: [], pops: [],
@@ -1296,7 +1301,16 @@
         for (let j = 1, c = 0; j < seq.length; j++) {   // each stretch that goes left or right turns it that way
           turn(R, T + (L ? c / L : 0) * dur, seq[j].x - seq[j - 1].x); c += Math.hypot(seq[j].x - seq[j - 1].x, seq[j].y - seq[j - 1].y); }
         R.runs.push([T, T + dur]);
-        if (STK && STK.burnt == null && e.id === STK.e.id) { const Lp = polyLen(p); wMove(STK.inst, T + dur * (L ? (L - Lp) / L : 0), T + dur, p); STK.spot = p[p.length - 1]; STK.rode = !a.back; }   // FR159: the stick rides its line with the runner (from when the runner is on it); FR172: rode = it is at the server now; a burnt stick stays burnt
+        if (STK && STK.burnt == null && e.id === STK.e.id) { const Lp = polyLen(p), t0 = T + dur * (L ? (L - Lp) / L : 0); STK.rode = !a.back;   // FR159 / FR174: the runner picks the stick up (it turns 90° clockwise, upright), carries it over its head — exactly in step with him — and lays it down at the far end, turned 90° clockwise again, its plug toward the box; it burns there (FR172: rode; a burnt stick stays burnt)
+          const w = track(STK.inst), wd = T + dur - t0, dxs = p[p.length - 1].x - p[0].x >= 0 ? 1 : -1;
+          const up = p.map((q) => ({ x: q.x, y: q.y - 34 })), down = { x: p[p.length - 1].x - 26 * dxs, y: p[p.length - 1].y + 12 };
+          const lead = wd > 0.8 ? Lp * 0.25 / wd : 0, mid = lead ? polyUpTo(polyFrom(up, lead), Lp - 2 * lead) : up;   // over his head from 0.25 s in to 0.25 s before the end: no drift
+          const hold = lead ? [[t0, t0 + 0.25, [mid[0]]], [t0 + 0.25, T + dur - 0.25, mid], [T + dur - 0.25, T + dur, [down]]]
+                            : [[t0, T + dur, up], [T + dur, T + dur, [down]]];
+          for (const [h0, h1, hp] of hold) { wMove(STK.inst, h0, h1, hp); if (STK.lit) wMove(STK.lit, h0, h1, hp.map((q) => ({ x: q.x, y: q.y - 24 }))); }   // FR173: the light rides on the stick
+          w.rot.push([t0, -90 * dxs], [t0 + 0.25, 0], [T + dur - 0.25, 0], [T + dur, 90 * dxs]);
+          (w.tagIv = w.tagIv || []).push([t0 + 0.1, T + dur - 0.1]);   // FR174: its name goes with it while it is carried
+          STK.spot = down; }
         T += dur; R.dist += L; R.kf.push([T, R.dist]);
         R.spot = p[p.length - 1]; R.at = a.back ? e.from : e.to;
       } else if (a.get != null && a.from != null) {   // FR136: a copy of what is shown on a box comes off it into its hand
@@ -1304,6 +1318,8 @@
         if (!v && id === "snap" && AR && String(a.from) === AR.at && R.spot) {   // FR161: a copy of the newest copy in the backup device's vault (the top slot), with what lies in it; its stamp comes along
           const row = AR.rows.filter((r) => r.off == null).sort((p, q) => p.slot - q.slot)[0];
           if (row) { const q = AR.g.slot(row.slot); v = { x: q.x, y: q.y, s: 1, inside: row.inside }; texts.snap = row.stamp; } }
+        if (!v && R.spot && ACT_ITEMS[id] && a.screen && screenAt) { const scr = screenAt(String(a.from));   // FR173: off the box's screen — from under its lower edge, so what plays there stays visible
+          if (scr) v = { x: scr.x + scr.w / 2, y: scr.y + scr.h + 3, s: 0.3 }; }
         if (!v && R.spot && ACT_ITEMS[id]) { const b = boxAt(String(a.from)); if (b) v = { ...middle(b), s: 0.3 }; }   // FR138: out of the box itself (the light, the copy)
         if (!v) continue;
         if (v.inside && v.inside.length) R.inside[id] = norm(v.inside).map((x) => ({ id: x.id, on: T + ACT.T.show, off: null, inside: x.inside }));   // FR138: the vault's copy holds what the vault holds (FR161: nested — the snap's vault with its key)
@@ -1348,7 +1364,9 @@
         T += ACT.T.scene;
       } else if (sc && ["O", "A", "B", "S"].includes(a.walk) && R.spot) {   // to a safe or the shelf, or back down to where the scene started
         const q = a.walk === "O" ? sc.g.O : a.walk === "S" ? sc.g.S.mark : sc.g[a.walk].mark;
-        goTo(R, { x: q.x, y: q.y }, Math.max(ACT.WALK, r1(Math.hypot(q.x - R.spot.x, q.y - R.spot.y) / ACT.V)));
+        const ld = sc.g.ladder, upL = R.spot.y > ld.y0 + 1 && q.y <= ld.y0 + 1, downL = R.spot.y <= ld.y0 + 1 && q.y > ld.y0 + 1;   // FR175: between the ground and the ledge it takes the ladder
+        const legs = upL ? [{ x: ld.x, y: ld.y1 }, { x: ld.x, y: ld.y0 }, q] : downL ? [{ x: ld.x, y: ld.y0 }, { x: ld.x, y: ld.y1 }, q] : [q];
+        for (const lq of legs) goTo(R, { x: lq.x, y: lq.y }, Math.max(ACT.WALK, r1(Math.hypot(lq.x - R.spot.x, lq.y - R.spot.y) / ACT.V)));
       } else if (a.put === "snap" && AR && String(a.in) === AR.at && R.spot && (R.items.snap || []).some((v) => v[1] == null)) {   // FR161: into the backup device's vault — on top; the older copies shift down a slot, the oldest falls into the fire, which flares
         const inst = instOf(R, "snap"), w = track(inst), t1 = T + 0.8, q0 = AR.g.slot(0), inner = live(R.inside.snap);
         delete R.inst.snap; drop(R, "snap", T); turn(R, T, q0.x - R.spot.x);
@@ -1372,7 +1390,8 @@
         const id = a.put, into = String(a.in || ""), [k, part] = into.split("."), lock = part === "lock" && sc && (k === "A" || k === "B");
         const h = lock ? null : holder(into), b = !lock && !h ? boxAt(into) : null;
         const scr = b && a.screen && screenAt ? screenAt(into) : null, slot = scr ? slotOn(scr, a.screen, id) : null;   // FR138: onto its screen, to stay
-        const to = lock ? sc.g[k].lock : h ? { x: h.at.x, y: h.at.y + sc.inside.filter((v) => v.k === into && v.off == null).length * 8 } : slot ? { x: slot.x, y: slot.y } : b ? middle(b) : null;
+        const dip = b && a.sink === "screen" && screenAt ? screenAt(into) : null;   // FR173: into what plays ON its screen (sinks in, nothing stays)
+        const to = lock ? sc.g[k].lock : h ? { x: h.at.x, y: h.at.y + sc.inside.filter((v) => v.k === into && v.off == null).length * 8 } : slot ? { x: slot.x, y: slot.y } : dip ? { x: dip.x + dip.w / 2, y: dip.y + dip.h / 2 } : b ? middle(b) : null;
         if (!to) continue;
         const keep = a.copy === true && !lock;   // FR132: {"copy": true} — a copy comes off what it holds and goes there; the runner keeps its own
         const inst = keep ? newInst(id) : instOf(R, id), w = track(inst), t0 = T + (keep ? 0.2 : 0), t1 = T + (lock ? 0.5 : keep ? 0.8 : 0.6);
@@ -1474,6 +1493,21 @@
       } else if ((a.open === "firewall" || a.close === "firewall" || a.open === "port" || a.close === "port") && a.of != null) {   // FR141: a gate of a gatehouse router worked by hand: it slides open (or shut) and stays so, into the next steps
         const house = String(a.of), gate = a.open != null ? a.open : a.close, hg = GT[house] = GT[house] || {}, kv = hg[gate] = hg[gate] || [];
         kv.push([T, kvAt(kv, T)], [T + ACT.T.gate, a.open != null ? 1 : 0]); T += ACT.T.gate;
+      } else if (a.pack != null && ACT_ITEMS[a.pack] && R.spot && (R.items[String(a.pack)] || []).some((v) => v[1] == null)) {   // FR173: what it holds shortens into the install light
+        const id = String(a.pack), inst = instOf(R, id), w = track(inst), t1 = T + 0.7;
+        delete R.inst[id]; drop(R, id, T);
+        wMove(inst, T, T, [hand(R, id)]); wMove(inst, T, t1, [hand(R, "light")]); w.vis.push([T, t1]); w.sc.push([T, 1], [t1, 0.15]);
+        carry(R, "light", t1 - 0.1); T = t1 + 0.1;
+      } else if (a.load && STK && R.spot && (R.items.light || []).some((v) => v[1] == null)) {   // FR173: the light is put onto the USB stick (only where the stick installs)
+        const inst = instOf(R, "light"), w = track(inst), t1 = T + 0.6;
+        delete R.inst.light; drop(R, "light", T); turn(R, T, STK.spot.x - R.spot.x);
+        wMove(inst, T, T, [hand(R, "light")]); wMove(inst, T, t1, [{ x: STK.spot.x, y: STK.spot.y - 24 }]); w.vis.push([T, null]); w.sc.push([T, 1]);
+        STK.lit = inst; T = t1;
+      } else if (a.unload && STK && STK.lit && R.spot) {   // FR173: at the far end the light comes off the stick, back into its hand
+        const inst = STK.lit, w = track(inst), t1 = T + 0.6;
+        wMove(inst, T, T, [{ x: STK.spot.x, y: STK.spot.y - 24 }]); wMove(inst, T, t1, [hand(R, "light")]);
+        if (w.vis.length) w.vis[w.vis.length - 1][1] = t1;
+        carry(R, "light", t1); STK.lit = null; T = t1;
       } else if (typeof a.wait === "number") T += Math.max(0, a.wait);
     }
     if (STK && STK.burnt != null) T = Math.max(T, STK.burnt + ACT.T.burn);   // FR172: the step lasts until the stick has burnt
@@ -1520,9 +1554,13 @@
         const q = look(g, v.id, IN.x, IN.y, IN.s, true, { inside: v.inside }); if (v.on != null) fadeIv(q, [[v.on, v.off == null ? null : v.off]]); else q.setAttribute("opacity", 1); } };
       if (it.icon) { const u = el("use", { href: "#ic-" + it.icon, x: -9, y: -9, width: 18, height: 18 }, g); u.style.color = it.color; if (it.holds === "snap") inside(SNAP.IN); }   // FR161: a snap holds the vault on its screen
       else if (it.light) { el("circle", { r: 9, fill: it.color, opacity: 0.35 }, g); el("circle", { r: 4.5, fill: "#fffbe0" }, g); }
-      else if (it.stick) { const r = box && box.r ? box.r : USB_S * 2;   // FR159: the USB stick, drawn like the whole view's moving stick (NT10)
-        el("circle", { r: f(r), fill: "#0b0e14", stroke: it.color, "stroke-width": 1.5 }, g);
-        el("use", { href: "#ic-usb", x: f(-0.82 * r), y: f(-0.82 * r), width: f(1.64 * r), height: f(1.64 * r) }, g).style.color = it.color; }
+      else if (it.stick) { const r = box && box.r ? box.r : USB_S * 2;   // FR159 / FR174: the USB stick — the big icon alone, no ring (its name is drawn by the track, so it never turns with it)
+        el("use", { href: "#ic-usb", x: f(-1.3 * r), y: f(-1.3 * r), width: f(2.6 * r), height: f(2.6 * r) }, g).style.color = it.color; }
+      else if (it.scroll) {   // FR173: the CLI, rolled up — a dark cylinder (a curled end) with two lines of terminal text
+        el("rect", { x: -13, y: -5, width: 26, height: 10, rx: 4, fill: "#1c1430", stroke: it.color, "stroke-width": 1.2 }, g);
+        el("ellipse", { cx: 13, cy: 0, rx: 3, ry: 5, fill: "#2a2040", stroke: it.color, "stroke-width": 1.2 }, g);
+        el("line", { x1: -10, y1: -1.5, x2: 2, y2: -1.5, stroke: "#3fb950", "stroke-width": 1.2 }, g);
+        el("line", { x1: -10, y1: 1.5, x2: -2, y2: 1.5, stroke: "#3fb950", "stroke-width": 1.2 }, g); }
       else if (it.vault) {   // FR135: a small safe — its inside, what lies in it, and its door (hinged left) with the KeePass logo as the lock
         const V = VAULT, iw = V.w - 2 * V.inset, ih = V.h - 2 * V.inset, lx = iw - V.lock - 2, ly = (ih - V.lock) / 2;
         el("rect", { x: -V.w / 2, y: -V.h / 2, width: V.w, height: V.h, rx: 3, fill: "#2d333b", stroke: it.color, "stroke-width": 1.5 }, g);
@@ -1608,6 +1646,9 @@
       else SG.setAttribute("opacity", so.length ? so[0][1] : 1);
       el("rect", { x: f(g.x0), y: f(g.top), width: f(g.x1 - g.x0), height: SCENE.h, fill: "#9a5523", stroke: "#5c2f0d", "stroke-width": 1.5 }, SG);   // the ledge (bricks)
       for (let x = g.x0 + 16; x < g.x1 - 4; x += 16) el("line", { x1: f(x), y1: f(g.top), x2: f(x), y2: f(g.top + SCENE.h), stroke: "#5c2f0d", "stroke-width": 1.5 }, SG);
+      const ld = g.ladder;   // FR175: the ladder from the company's box up to the ledge — so it is clear whose plateau (and whose safes) these are
+      for (const dx of [-SCENE.L.w, SCENE.L.w]) el("line", { x1: f(ld.x + dx), y1: f(ld.y0), x2: f(ld.x + dx), y2: f(ld.y1), stroke: "#8b5a2b", "stroke-width": 2.5 }, SG);
+      for (let y = ld.y0 + 8; y < ld.y1 - 2; y += 12) el("line", { x1: f(ld.x - SCENE.L.w), y1: f(y), x2: f(ld.x + SCENE.L.w), y2: f(y), stroke: "#8b5a2b", "stroke-width": 2 }, SG);
       for (const k of ["A", "B"]) { const q = g[k], dh = s.h - 2 * s.inset, x0 = SCENE[k].hinge === "l" ? 0 : -q.dw, kx = x0 + q.dw / 2, ky = s.lock - s.inset;
         el("rect", { x: f(q.x), y: f(q.y), width: s.w, height: s.h, rx: 4, fill: "#2d333b", stroke: "#c9d1d9", "stroke-width": 1.5 }, SG);
         el("rect", { x: f(q.x + s.inset), y: f(q.y + s.inset), width: q.dw, height: dh, fill: "#0b0e14" }, SG);   // inside
@@ -1642,6 +1683,8 @@
       look(RG, w.id, 0, 0, 1, true, { inside: w.inside, r: w.R }).setAttribute("opacity", 1);
       if (w.stamp) { const t = el("text", { x: 13, y: 3.5, "text-anchor": "start", fill: "#9aa3ad" }, RG);   // FR161: a copy's stamp, right of it in the vault
         Object.assign(t.style, { fontSize: "10px", paintOrder: "stroke", stroke: "#0b0e14", strokeWidth: "3px" }); t.textContent = w.stamp; }
+      if (w.tagIv && w.tagIv.length) { const r = w.R || 6, t = el("text", { x: 0, y: f(-1.3 * r - 6), "text-anchor": "middle", fill: "#c9d1d9", opacity: 0 }, IG);   // FR174: "USB stick" goes with the carried stick (outside the turn, so it stays level)
+        Object.assign(t.style, { fontSize: "10px", paintOrder: "stroke", stroke: "#0b0e14", strokeWidth: "3px" }); t.textContent = "USB stick"; fadeIv(t, w.tagIv); }
     };
     for (const inst in P.W) if (!P.W[inst].over) drawTrack(P.W[inst]);   // (FR135: what lands in a vault a runner holds goes over the runner)
     for (const A of P.actors) {   // the runners: along their paths, or standing where the step before left them
@@ -1855,7 +1898,7 @@
         if (dir === "from" || dir === "both") head(poly, "start");
         if (S.selEdge === e.id) selPoly = poly;
         const m = midOfPoly(poly); mx = m.x; my = m.y;
-        const badge = (kind !== "plain" && EDGE_ICON[kind]) || (role === "info" ? "doc" : null);   // FR90: info carries a document
+        const badge = (kind !== "plain" && kind !== "usb" && EDGE_ICON[kind]) || (role === "info" ? "doc" : null);   // FR90: info carries a document (FR174: a usb line's stick IS its badge)
         if (badge) {   // FR89: a large badge ON the line says what the arrow is
           el("circle", { cx: mx, cy: my, r: EBADGE / 2 + 5, fill: "#0b0e14", stroke: lineColor(e) || "#6e7681", "stroke-width": 2 }, g);
           const u = el("use", { href: "#ic-" + badge, x: mx - EBADGE / 2, y: my - EBADGE / 2, width: EBADGE, height: EBADGE }, g);
@@ -1865,7 +1908,8 @@
         if (kind === "usb" && S.step == null) usbTrip(g, poly, a, b, usbS(e) * lw);   // NT10 / NT12: stick radius = usbS × line width (FR159: in a story step the stick moves only with a runner — actorPlan)
       }
       const elab = labelOf(e);   // FR153: a line's label per view too (labelWhen, like a box's)
-      if (elab) { const t = el("text", aside ? { x: mx + aside, y: my + 4, "text-anchor": "start" }
+      const stickLab = kind === "usb" && S.step != null && !!stepsNow()[S.step] && stepsNow().some((s) => stickInstalls(s, e, epoly));   // FR174: in those steps the stick itself carries the name — no second "USB stick" standing still on the line
+      if (elab && !stickLab) { const t = el("text", aside ? { x: mx + aside, y: my + 4, "text-anchor": "start" }
           : { x: mx, y: my - (isTube(e) ? 18 : iconOnLine ? EBADGE / 2 + 12 : 4), "text-anchor": "middle" }, g);
         if (iconOnLine) t.setAttribute("class", "halo");
         t.textContent = elab; LABELS[e.id] = { x: +t.getAttribute("x"), y: +t.getAttribute("y"), anchor: t.getAttribute("text-anchor"), text: elab }; }
@@ -1897,7 +1941,7 @@
         const ic = drawIcon(houses[n.id] ? gUnder : g, iconOf(n), pg.x, pg.y, pg.s, pal.stroke);   // FR118: a gatehouse sits under its pipes
         if (NEW_SET && NEW_SET.has(n.id)) ic.classList.add("stepnew");   // FR125 (the icon lives outside the node's group)
         if (houses[n.id]) gatehouseUnder(houses[n.id]);
-        lines.forEach((ln, i) => { const t = el("text", { x: cx, y: pg.ty + i * 15, "text-anchor": "middle", class: "halo" }, g); t.textContent = ln; });
+        lines.forEach((ln, i) => { const t = el("text", { x: cx, y: n.labelPos === "top" ? hb.y - 8 - (lines.length - 1 - i) * 15 : pg.ty + i * 15, "text-anchor": "middle", class: "halo" }, g); t.textContent = ln; });   // FR176: labelPos "top" = the name stands on the icon
       } else if (n.nodeType === "phonebook") {   // FR119 / FR121: drawn as the DNS book; click area + selection = the closed book
         const B = bookGeom(n, bx), lt = bookLights(n, B, epoly);
         const wr = SP && SP.P && SP.P.writes.find((w) => w.book === n.id); if (wr) { if (!wr.light) lt.update = null; lt.write = wr; }   // FR129: a runner writes it in this step (FR141: or the server's own light brings the entry — the update light rides in first)

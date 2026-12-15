@@ -964,8 +964,7 @@ def usb_trip_svg(poly, a, b, R):   # R = moving stick radius (usbS × line width
     mo = lambda path, kp: (f'<animateMotion dur="{USB_T}s" repeatCount="indefinite" path="{path}" keyPoints="{kp}" '
                            f'keyTimes="{USB_KT}" calcMode="linear"/>')
     return ('<g class="usb-trip" pointer-events="none"><style>@media (prefers-reduced-motion: reduce){.usb-trip{display:none}}</style>'
-            f'<g><circle r="{f(R)}" fill="#0b0e14" stroke="#c9d1d9" stroke-width="1.5"/>'
-            f'<use href="#ic-usb" x="{f(-0.82 * R)}" y="{f(-0.82 * R)}" width="{f(1.64 * R)}" height="{f(1.64 * R)}" style="color:#c9d1d9"/>' + mo(d(poly), "0;0;1;1;0;0") + "</g>"
+            f'<g><use href="#ic-usb" x="{f(-0.82 * R)}" y="{f(-0.82 * R)}" width="{f(1.64 * R)}" height="{f(1.64 * R)}" style="color:#c9d1d9"/>' + mo(d(poly), "0;0;1;1;0;0") + "</g>"
             f'<g><circle r="{f(0.82 * R)}" fill="#fff3a0" opacity="0.35"/><circle r="{f(0.36 * R)}" fill="#fffbe0"/>'
             + mo(d([ca] + list(poly) + [cb]), f"0;{f(L0 / Lt)};{f((L0 + Lp) / Lt)};1;1;1")
             + f'<animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.5;0.55;1" dur="{USB_T}s" repeatCount="indefinite"/></g></g>')
@@ -1216,7 +1215,8 @@ ACT_ITEMS = {   # what a runner can carry: how it looks and where it sits above 
     "answer4": {"book": True, "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR149: the IPv4 address a book gives an IPv4-only phone (`lookup` … `as`) — its text from the step's texts
     "jitsi":   {"img": "jitsi", "color": "#4aa3ff", "dx": 0, "dy": -40, "tag": "Jitsi call"},   # FR136: the call — the Jitsi Meet logo on a blue badge
     "snap":    {"icon": "laptop", "color": "#3fb950", "dx": -26, "dy": -18, "tag": "backup", "holds": "snap"},   # FR161: a stamped copy of the server's state — a small laptop that holds the KeePass vault of that moment on its screen
-    "stick":   {"stick": True, "color": "#c9d1d9"},   # FR159: the USB stick — parked at one end of its line, or riding it under a runner (never carried)
+    "stick":   {"stick": True, "color": "#c9d1d9"},   # FR159: the USB stick — parked at one end of its line (FR174: a runner on its line carries it, upright, over its head)
+    "cli":     {"scroll": True, "color": "#a371f7", "dx": 0, "dy": -40, "tag": "the CLI"},   # FR173: the CLI, rolled up like a piece of paper (it packs into the install light and unrolls on the new server)
     "olddomain": {"text": "old: selfprivacy.tail1234.ts.net", "color": "#8b949e", "dx": 0, "dy": -60},   # FR139: the old machine's name, still at Tailscale
     "oldip":   {"text": "old machine's IP address:\n192.42.69.314", "color": "#8b949e", "dx": 0, "dy": -100},   # FR139: …and its address (above your own IP)
     "vpnconf": {"icon": "key", "color": "#2dd4bf", "dx": -14, "dy": -32, "tag": "VPN config"},   # FR153: the server's VPN configuration (a secret, kept in KeePass)
@@ -1244,7 +1244,7 @@ ACTORS = ["mario", "yoshi", "jazz", "cousin", "mole"]   # FR129: who acts — "w
 WALKERS = ["mario", "jazz", "cousin", "mole"]   # FR151: Tux, Big Buck Bunny, Ferris (FR153: and the mole) — their legs step between #ic-<who>-w1 / -w2 while they move (Yoshi only hops) — mirrors flow.js WALKERS
 # FR128 / FR129: the scene the runners work in (a brick ledge, the fire bowl, two safes side by side, a shelf with two boards) — mirrors flow.js SCENE
 # FR132: the safes a safe's width further right, the shelf big enough to read (it ends left of the pipe from the internet, at x ≈ 304)
-SCENE = {"x0": -84, "x1": 284, "top": -72, "h": 12, "OPEN": -0.35, "safe": {"w": 44, "h": 52, "inset": 5, "lock": 17},
+SCENE = {"x0": -84, "x1": 284, "top": -72, "h": 12, "OPEN": -0.35, "safe": {"w": 44, "h": 52, "inset": 5, "lock": 17}, "L": {"x": -44, "w": 7},   # FR175: the ladder up to the ledge (x of its middle, half its width)
          "A": {"x": 16, "hinge": "l", "mark": 0}, "B": {"x": 78, "hinge": "r", "mark": 137}, "F": {"x": -68},
          "S": {"x": 160, "w": 114, "h": 72, "mark": 148, "rows": ["top", "bottom"]}, "IN": {"safe": 0.22, "shelf": 0.8, "icon": 0.8}}
 _num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)   # JS typeof v === "number"
@@ -1276,7 +1276,8 @@ def _f4(v):   # a number the way flow.js writes +v.toFixed(4): up to 4 decimals,
 
 def scene_geo(O):   # where the ledge, the safes, the fire bowl and the shelf are — mirrors flow.js sceneGeo
     s, top = SCENE["safe"], O[1] + SCENE["top"]
-    g = {"O": O, "top": top, "x0": O[0] + SCENE["x0"], "x1": O[0] + SCENE["x1"], "fire": (O[0] + SCENE["F"]["x"], top)}
+    g = {"O": O, "top": top, "x0": O[0] + SCENE["x0"], "x1": O[0] + SCENE["x1"], "fire": (O[0] + SCENE["F"]["x"], top),
+         "ladder": {"x": O[0] + SCENE["L"]["x"], "y0": O[1] + SCENE["top"], "y1": O[1]}}   # FR175: from the ground (the company's box) up to the ledge
     for k in ("A", "B"):
         x, y, dw = O[0] + SCENE[k]["x"], top - s["h"], s["w"] - 2 * s["inset"]
         hx = x + s["inset"] if SCENE[k]["hinge"] == "l" else x + s["inset"] + dw
@@ -1460,7 +1461,12 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
     if usb_e and not GONE:
         inst = new_inst("stick")
         w = track(inst)
-        STK = {"e": usb_e, "inst": inst, "spot": start["stick"] if start and start.get("stick") else epoly[usb_e["id"]][0]}
+        pl = epoly[usb_e["id"]]
+        d0 = 1 if pl[-1][0] - pl[0][0] >= 0 else -1
+        sp = start["stick"] if start and start.get("stick") else pl[0]   # parked at the box's edge, where the line starts
+        near_end = bool(start and start.get("stick")) and _dist(sp, pl[-1]) < _dist(sp, pl[0])
+        STK = {"e": usb_e, "inst": inst, "spot": sp}
+        w["rot"].append([0, (90 if near_end else -90) * d0])   # FR174: it lies flat, its plug toward the box it lies at
         w["R"] = (usb_e["usbS"] if _num(usb_e.get("usbS")) else USB_S) * (usb_e["lw"] if _num(usb_e.get("lw")) else line_width(role_of(usb_e), usb_e.get("kind")))   # as the whole view's stick (NT10 / NT12)
         w_move(inst, 0, 0, [STK["spot"]])
         w["vis"].append([0, None])
@@ -1533,11 +1539,26 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
                 turn(R, T + (c / L if L else 0) * dur, seq[j][0] - seq[j - 1][0])
                 c += _dist(seq[j - 1], seq[j])
             R["runs"].append([T, T + dur])
-            if STK and STK.get("burnt") is None and e["id"] == STK["e"]["id"]:   # FR159: the stick rides its line with the runner (from when the runner is on it)
+            if STK and STK.get("burnt") is None and e["id"] == STK["e"]["id"]:   # FR159 / FR174: the runner picks the stick up (it turns 90° clockwise, upright), carries it over his head — exactly in step with him — and lays it down at the far end, turned 90° clockwise again, its plug toward the box; it burns there (FR172)
                 STK["rode"] = not a.get("back")   # FR172: it is at the server now (a burnt stick stays burnt)
+                w = track(STK["inst"])
                 Lp = _poly_len(p)
-                w_move(STK["inst"], T + dur * ((L - Lp) / L if L else 0), T + dur, p)
-                STK["spot"] = p[-1]
+                t0 = T + dur * ((L - Lp) / L if L else 0)
+                wd = T + dur - t0
+                dxs = 1 if p[-1][0] - p[0][0] >= 0 else -1
+                up = [(q[0], q[1] - 34) for q in p]
+                down = (p[-1][0] - 26 * dxs, p[-1][1] + 12)
+                lead = Lp * 0.25 / wd if wd > 0.8 else 0   # over his head from 0.25 s in to 0.25 s before the end: no drift
+                mid = _poly_upto(_poly_from(up, lead), Lp - 2 * lead) if lead else up
+                hold = ((t0, t0 + 0.25, [mid[0]]), (t0 + 0.25, T + dur - 0.25, mid), (T + dur - 0.25, T + dur, [down])) if lead \
+                    else ((t0, T + dur, up), (T + dur, T + dur, [down]))
+                for h0, h1, hp in hold:
+                    w_move(STK["inst"], h0, h1, hp)
+                    if STK.get("lit"):   # FR173: the light rides on the stick
+                        w_move(STK["lit"], h0, h1, [(q[0], q[1] - 24) for q in hp])
+                w["rot"] += [[t0, -90 * dxs], [t0 + 0.25, 0], [T + dur - 0.25, 0], [T + dur, 90 * dxs]]
+                w.setdefault("tagIv", []).append([t0 + 0.1, T + dur - 0.1])   # FR174: its name goes with it while it is carried
+                STK["spot"] = down
             T += dur
             R["dist"] += L
             R["kf"].append([T, R["dist"]])
@@ -1551,6 +1572,10 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
                     q = AR["g"]["slot"](rows[0]["slot"])
                     v = {"x": q[0], "y": q[1], "s": 1, "inside": rows[0]["inside"]}
                     texts["snap"] = rows[0]["stamp"]
+            if not v and R["spot"] and i in ACT_ITEMS and a.get("screen"):   # FR173: off the box's screen — from under its lower edge, so what plays there stays visible
+                scr = screen_at(str(a["from"]))
+                if scr:
+                    v = {"x": scr[0] + scr[2] / 2, "y": scr[1] + scr[3] + 3, "s": 0.3}
             if not v and R["spot"] and i in ACT_ITEMS:   # FR138: out of the box itself (the light, the copy)
                 b = box_at(str(a["from"]))
                 if b:
@@ -1655,7 +1680,12 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             T += ACT["T"]["scene"]
         elif sc and a.get("walk") in ("O", "A", "B", "S") and R["spot"]:   # to a safe or the shelf, or back down to where the scene started
             q = sc["g"]["O"] if a["walk"] == "O" else sc["g"]["S"]["mark"] if a["walk"] == "S" else sc["g"][a["walk"]]["mark"]
-            go_to(R, (q[0], q[1]), max(ACT["WALK"], _r1(_dist(R["spot"], q) / ACT["V"])))
+            ld = sc["g"]["ladder"]   # FR175: between the ground and the ledge it takes the ladder
+            up_l = R["spot"][1] > ld["y0"] + 1 and q[1] <= ld["y0"] + 1
+            down_l = R["spot"][1] <= ld["y0"] + 1 and q[1] > ld["y0"] + 1
+            legs = [(ld["x"], ld["y1"]), (ld["x"], ld["y0"]), q] if up_l else [(ld["x"], ld["y0"]), (ld["x"], ld["y1"]), q] if down_l else [q]
+            for lq in legs:
+                go_to(R, (lq[0], lq[1]), max(ACT["WALK"], _r1(_dist(R["spot"], lq) / ACT["V"])))
         elif a.get("put") == "snap" and AR and str(a.get("in")) == AR["at"] and R["spot"] and any(v[1] is None for v in R["items"].get("snap", [])):   # FR161: into the backup device's vault — on top; the older copies shift down a slot, the oldest falls into the fire, which flares
             inst = inst_of(R, "snap")
             w, t1, q0, inner = track(inst), T + 0.8, AR["g"]["slot"](0), live(R["inside"].get("snap"))
@@ -1719,7 +1749,8 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             b = box_at(into) if not lock and not h else None
             scr = screen_at(into) if b and a.get("screen") else None   # FR138: onto its screen, to stay
             slot = slot_on(scr, a["screen"], i) if scr else None
-            to = sc["g"][k]["lock"] if lock else (h["at"][0], h["at"][1] + len([v for v in sc["inside"] if v["k"] == into and v["off"] is None]) * 8) if h else (slot[0], slot[1]) if slot else middle(b) if b else None
+            dip = screen_at(into) if b and a.get("sink") == "screen" else None   # FR173: into what plays ON its screen (sinks in, nothing stays)
+            to = sc["g"][k]["lock"] if lock else (h["at"][0], h["at"][1] + len([v for v in sc["inside"] if v["k"] == into and v["off"] is None]) * 8) if h else (slot[0], slot[1]) if slot else (dip[0] + dip[2] / 2, dip[1] + dip[3] / 2) if dip else middle(b) if b else None
             if not to:
                 continue
             keep = a.get("copy") is True and not lock   # FR132: {"copy": true} — a copy comes off what it holds and goes there; the runner keeps its own
@@ -2000,6 +2031,40 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             kv = GT.setdefault(house, {}).setdefault(gate, [])
             kv += [[T, _kv_at(kv, T)], [T + ACT["T"]["gate"], 1 if a.get("open") is not None else 0]]
             T += ACT["T"]["gate"]
+        elif a.get("pack") is not None and a["pack"] in ACT_ITEMS and R["spot"] and any(v[1] is None for v in R["items"].get(str(a["pack"]), [])):   # FR173: what it holds shortens into the install light
+            i = str(a["pack"])
+            inst = inst_of(R, i)
+            w, t1 = track(inst), T + 0.7
+            R["inst"].pop(i, None)
+            drop(R, i, T)
+            w_move(inst, T, T, [hand(R, i)])
+            w_move(inst, T, t1, [hand(R, "light")])
+            w["vis"].append([T, t1])
+            w["sc"] += [[T, 1], [t1, 0.15]]
+            carry(R, "light", t1 - 0.1)
+            T = t1 + 0.1
+        elif a.get("load") and STK and R["spot"] and any(v[1] is None for v in R["items"].get("light", [])):   # FR173: the light is put onto the USB stick (only where the stick installs)
+            inst = inst_of(R, "light")
+            w, t1 = track(inst), T + 0.6
+            R["inst"].pop("light", None)
+            drop(R, "light", T)
+            turn(R, T, STK["spot"][0] - R["spot"][0])
+            w_move(inst, T, T, [hand(R, "light")])
+            w_move(inst, T, t1, [(STK["spot"][0], STK["spot"][1] - 24)])
+            w["vis"].append([T, None])
+            w["sc"].append([T, 1])
+            STK["lit"] = inst
+            T = t1
+        elif a.get("unload") and STK and STK.get("lit") and R["spot"]:   # FR173: at the far end the light comes off the stick, back into its hand
+            inst = STK["lit"]
+            w, t1 = track(inst), T + 0.6
+            w_move(inst, T, T, [(STK["spot"][0], STK["spot"][1] - 24)])
+            w_move(inst, T, t1, [hand(R, "light")])
+            if w["vis"]:
+                w["vis"][-1][1] = t1
+            carry(R, "light", t1)
+            STK["lit"] = None
+            T = t1
         elif _num(a.get("wait")):
             T += max(0, a["wait"])
     if STK and STK.get("burnt") is not None:   # FR172: the step lasts until the stick has burnt
@@ -2111,10 +2176,14 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
                 inside(SNAP["IN"])
         elif it.get("light"):
             o.append(f'<circle r="9" fill="{it["color"]}" opacity="0.35"/><circle r="4.5" fill="#fffbe0"/>')
-        elif it.get("stick"):   # FR159: the USB stick, drawn like the whole view's moving stick (NT10)
+        elif it.get("stick"):   # FR159 / FR174: the USB stick — the big icon alone, no ring (its name is drawn by the track, so it never turns with it)
             r = box["r"] if box and box.get("r") else USB_S * 2
-            o.append(f'<circle r="{_f4(r)}" fill="#0b0e14" stroke="{it["color"]}" stroke-width="1.5"/>'
-                     f'<use href="#ic-usb" x="{_f4(-0.82 * r)}" y="{_f4(-0.82 * r)}" width="{_f4(1.64 * r)}" height="{_f4(1.64 * r)}" style="color:{it["color"]}"/>')
+            o.append(f'<use href="#ic-usb" x="{_f4(-1.3 * r)}" y="{_f4(-1.3 * r)}" width="{_f4(2.6 * r)}" height="{_f4(2.6 * r)}" style="color:{it["color"]}"/>')
+        elif it.get("scroll"):   # FR173: the CLI, rolled up — a dark cylinder (a curled end) with two lines of terminal text
+            o.append(f'<rect x="-13" y="-5" width="26" height="10" rx="4" fill="#1c1430" stroke="{it["color"]}" stroke-width="1.2"/>'
+                     f'<ellipse cx="13" cy="0" rx="3" ry="5" fill="#2a2040" stroke="{it["color"]}" stroke-width="1.2"/>'
+                     '<line x1="-10" y1="-1.5" x2="2" y2="-1.5" stroke="#3fb950" stroke-width="1.2"/>'
+                     '<line x1="-10" y1="1.5" x2="-2" y2="1.5" stroke="#3fb950" stroke-width="1.2"/>')
         elif it.get("vault"):   # FR135: a small safe — its inside, what lies in it, and its door (hinged left) with the KeePass logo as the lock
             V = VAULT
             iw, ih = V["w"] - 2 * V["inset"], V["h"] - 2 * V["inset"]
@@ -2229,6 +2298,13 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
         while x < g["x1"] - 4:
             o.append(f'<line x1="{_f4(x)}" y1="{_f4(g["top"])}" x2="{_f4(x)}" y2="{_f4(g["top"] + SCENE["h"])}" stroke="#5c2f0d" stroke-width="1.5"/>')
             x += 16
+        ld = g["ladder"]   # FR175: the ladder from the company's box up to the ledge — so it is clear whose plateau (and whose safes) these are
+        for dx in (-SCENE["L"]["w"], SCENE["L"]["w"]):
+            o.append(f'<line x1="{_f4(ld["x"] + dx)}" y1="{_f4(ld["y0"])}" x2="{_f4(ld["x"] + dx)}" y2="{_f4(ld["y1"])}" stroke="#8b5a2b" stroke-width="2.5"/>')
+        ly = ld["y0"] + 8
+        while ly < ld["y1"] - 2:
+            o.append(f'<line x1="{_f4(ld["x"] - SCENE["L"]["w"])}" y1="{_f4(ly)}" x2="{_f4(ld["x"] + SCENE["L"]["w"])}" y2="{_f4(ly)}" stroke="#8b5a2b" stroke-width="2"/>')
+            ly += 12
         for k in ("A", "B"):
             q = g[k]
             dh = s["h"] - 2 * s["inset"]
@@ -2277,7 +2353,12 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
         o.append(look(w["id"], 0, 0, 1, True, opacity=1, box={"inside": w.get("inside"), "r": w.get("R")}))
         if w.get("stamp"):   # FR161: a copy's stamp, right of it in the vault
             o.append(f'<text x="13" y="3.5" text-anchor="start" fill="#9aa3ad" font-size="10"{HALO}>{html.escape(w["stamp"])}</text>')
-        o.append("</g></g></g>")
+        o.append("</g>")
+        if w.get("tagIv"):   # FR174: "USB stick" goes with the carried stick (outside the turn, so it stays level)
+            r = w.get("R") or 6
+            tc, ta = fade_kv(w["tagIv"])
+            o.append(f'<text x="0" y="{_f4(-1.3 * r - 6)}" text-anchor="middle" fill="#c9d1d9" font-size="10"{HALO} opacity="{0 if tc is None else tc}">{ta}USB stick</text>')
+        o.append("</g></g>")
     for w in P["W"].values():   # (FR135: what lands in a vault a runner holds goes over the runner)
         if not w.get("over"):
             track_svg(w)
@@ -2625,14 +2706,15 @@ def render(d):
             if _dir in ("from", "both"):
                 o.append(head(poly, "start"))
             mx, my = mid_of_poly(poly)
-            badge = EDGE_ICON.get(kind) or ("doc" if role == "info" else None)   # FR90: info carries a document
+            badge = (EDGE_ICON.get(kind) if kind != "usb" else None) or ("doc" if role == "info" else None)   # FR90: info carries a document (FR174: a usb line's stick IS its badge)
             if badge:   # FR89: a large badge ON the line says what the arrow is (mirrors flow.js)
                 o.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{EBADGE / 2 + 5:g}" fill="#0b0e14" stroke="{line_color(e) or "#6e7681"}" stroke-width="2"/>'
                          f'<use href="#ic-{badge}" x="{mx - EBADGE / 2:.1f}" y="{my - EBADGE / 2:.1f}" width="{EBADGE}" height="{EBADGE}" style="color:#c9d1d9"/>')
             if kind == "usb" and step is None:   # (FR159: in a story step the stick moves only with a runner — actor_plan)
                 o.append(usb_trip_svg(poly, a, b, (e["usbS"] if isinstance(e.get("usbS"), (int, float)) else USB_S) * lw))   # NT10 / NT12
         elab = label_of(e, state)   # FR153: a line's label per view too (labelWhen, like a box's) — mirrors flow.js
-        if elab:
+        stick_lab = kind == "usb" and isinstance(step, int) and steps_now and step < len(steps_now) and any(stick_installs(sx, e, epoly, edges) for sx in steps_now)   # FR174: in those steps the stick itself carries the name — no second "USB stick" standing still on the line
+        if elab and not stick_lab:
             dy = 18 if tube else (EBADGE / 2 + 12 if badge else 4)
             halo = HALO if badge else ""
             xy = f'x="{mx + aside:.1f}" y="{my + 4:.1f}" text-anchor="start"' if aside else f'x="{mx:.1f}" y="{my - dy:.1f}" text-anchor="middle"'
@@ -2730,8 +2812,10 @@ def render(d):
                          f'<title>{html.escape(hw["title"])} — at {html.escape(hw["site"])}, by hand</title></g>')
             if n["id"] not in houses:   # FR118: a gatehouse router was drawn under the pipes already
                 o.append(icon_svg(icon_of(n, state), ix, iy, s_, stroke, images))
+            hb = anc(n["id"])   # FR176: labelPos "top" = the name stands on the icon
             for i, ln in enumerate(lines):
-                o.append(f'<text x="{cx:.1f}" y="{ty + i * 15:.1f}" text-anchor="middle" font-size="12"{HALO} fill="{FG}">{html.escape(ln)}</text>')
+                ly_ = hb[1] - 8 - (len(lines) - 1 - i) * 15 if n.get("labelPos") == "top" else ty + i * 15
+                o.append(f'<text x="{cx:.1f}" y="{ly_:.1f}" text-anchor="middle" font-size="12"{HALO} fill="{FG}">{html.escape(ln)}</text>')
             if n.get("childDiagram"):
                 o.append(f'<text x="{bx[0] + bx[2] - 8:.0f}" y="{bx[1] + 14:.0f}" text-anchor="end" font-size="11" fill="{DIM}">⊕ open</text>')
             continue

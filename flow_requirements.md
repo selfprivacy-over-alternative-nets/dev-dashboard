@@ -2278,6 +2278,49 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   take the story's steps as their last argument). *Changes FR159:* the stick no longer rides back to your computer in the keep-the-key
   and share steps. Mirrored in `gen_flow_svg.py`. Checks: `checks/fr172_stick_burns.py` (no server: every USB story's plans — burns once,
   at the hammer's end, gone after; restores never; cable / wifi none), `checks/parity_steps.py` (both renderers alike).
+- **FR173. The Tailscale install step tells how the CLI reaches the server.** (User, 2026-12-15, next_steps3.md *## Tailscale flow*: *first
+  get the auth key … then the auth key should go into the CLI gif … The CLI gif should then be rolled up like a piece of paper and then the
+  cilinder should be shortend into the light that is put onto the usb stick, which is then unrolled into the cli gif on the target server.*)
+  (Re-done 2026-12-15 after the user's second look: *the CLI should not flash another screen — it runs the whole time; the key should go
+  into that CLI gif screen; nothing purple may stay on the server's screen.*) In `ts1` (checks/fr124_steps_apply.py) the **auth key sinks
+  into the CLI playing on *Your computer*'s screen** (`{"put": "key", "in": "you", "sink": "screen"}` — a put into a box may name
+  `sink: "screen"`: it lands in the middle of the icon's screen and is gone; the recording plays on, nothing covers it). A **rolled-up
+  copy of the CLI slides out from under the screen's lower edge** (`{"get": "cli", "from": "you", "screen": true}` — a get off a box may
+  source at its screen's lower edge; `cli` is a new carriable: a dark cylinder with a curled end and two lines of terminal text, tag
+  *the CLI*). The runner **packs** it into the install light (`{"pack": "cli"}`: it shrinks from its hand into the light), **lays** the
+  light onto the USB stick (`{"load": true}`: it lands on the parked stick and rides ON it for the whole trip; skipped where no stick
+  installs — the cable / wifi views keep the light in its hand), **takes it off** at the server (`{"unload": true}`), builds the server
+  out of it (the hammer, as before); then the delivered CLI is **taken out of the built server and sunk into its screen**
+  (`{"get": "cli", "from": "server"}` + `{"put": "cli", "in": "server", "sink": "screen"}` — it unrolls into the server's own screen and
+  nothing stays drawn over it), and the key comes back out of the delivered CLI (`{"get": "key", "from": "server"}`) for the Tailscale
+  scene. `actorPlan` / `actor_plan`: the three new branches sit between the gate and `wait` branches in both renderers; the loaded light's
+  track follows the stick's carry segments 24 px above it.
+- **FR174. The penguin carries the USB stick.** (User: *Instead of having the large usb stick cable icon and then the small usb stick icon
+  that goes up and down just make the penging move the large usb stick from left to right. Don't make the penguing stand on the stick, just
+  make it hold the large usb stick icon, with description usb stick still above it, carry it vertically. Don't put the circule around the
+  usb stick.*) (Re-done 2026-12-15 after the user's second look: *the stick must point left at your computer, turn 90° clockwise to travel
+  upright, turn 90° clockwise again into the server's side, start at the icon's edge, move exactly with the penguin, and its name must move
+  with it; it is the stick that burns, not the penguin.*) A usb line loses its **badge ring** (the EBADGE circle — the stick itself is the
+  line's sign now); the NT10 whole-view trip and the story stick lose the **circle around the icon**; the story stick is the **big icon**
+  (2.6 × its radius, the glyph's plug at its top). It **parks lying flat at the box's edge where its line starts, plug toward that box**
+  (pointing left at *Your computer*; parked mid-story it points at the box it was laid at). A runner on its line **picks it up — it turns
+  90° clockwise to upright — carries it 34 px over his head exactly in step with him** (the carry window is trimmed by the 0.25 s
+  pick-up/lay-down at each end and the path trimmed by the same fraction, so it never drifts off the penguin), and **lays it down turned
+  90° clockwise again, its plug into the far box's side**, a little under the line's end — so the FR172 burn flames stand on the stick,
+  clear of the penguin. Its name, **“USB stick”, is drawn by the track outside the turn** (level, above the stick) and **fades in only
+  while it is carried**, so it moves with it; in a story that installs from the stick the usb line's own mid-line label stands aside
+  (the whole view keeps it). `actorPlan` run branch keeps FR172: a burnt stick no longer rides, `rode` is set as before. Mirrored in
+  `gen_flow_svg.py` (`usb_trip_svg`, `look`, `track_svg`, the ride, the badge, the label).
+- **FR175. A ladder up to the company's plateau.** (User: *Give a ladder from tailscale company icon up to the platau with the vaults so
+  people understand the vault is from tailscale. and make the linux penginuin reach the platform via the ladder.*) The scene (FR128) gets a
+  **ladder** from the ground (where it was opened — the company's box) up to the ledge: `SCENE.L` (x −44 of the scene's origin, half-width
+  7), drawn as two rails with rungs after the ledge bricks, in both renderers. A `walk` between the ground and a ledge mark (`A`, `B`,
+  `S`, and back to `O`) now goes **via the ladder** — to its foot, straight up (or down), then along the ledge — for every runner
+  (Yoshi's phonebook trip in `ts2` takes it too).
+- **FR176. A computer's name stands on its icon.** (User: *I want the description "Your Computer" to be right above the top bezel
+  (basically standing on the laptop icon), instead of below it. Same for the backend.*) A pictogram node may say `labelPos: "top"`: its
+  label lines are drawn ending 8 px above the DRAWN icon's top (more lines stack upwards), instead of under it. Set on `you` and `server`
+  in `setup-map.json`; every other node is unchanged. Mirrored in `gen_flow_svg.py`.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

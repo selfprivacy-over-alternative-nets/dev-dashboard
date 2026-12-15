@@ -1979,6 +1979,7 @@
       "icon": "laptop",
       "id": "you",
       "label": "Your computer",
+      "labelPos": "top",
       "nodeType": "device",
       "w": 137,
       "x": 53,
@@ -1998,6 +1999,7 @@
       "icon": "laptop",
       "id": "server",
       "label": "Your new\nprivate server",
+      "labelPos": "top",
       "nodeType": "device",
       "screen": "img:selfprivacy",
       "w": 147,
@@ -3466,10 +3468,20 @@
       "label": "install",
       "play": [
         {
-          "get": [
-            "key",
-            "light"
-          ]
+          "in": "you",
+          "put": "key",
+          "sink": "screen"
+        },
+        {
+          "from": "you",
+          "get": "cli",
+          "screen": true
+        },
+        {
+          "pack": "cli"
+        },
+        {
+          "load": true
         },
         {
           "run": [
@@ -3478,8 +3490,24 @@
           ]
         },
         {
+          "unload": true
+        },
+        {
           "at": "server",
           "hammer": 3
+        },
+        {
+          "from": "server",
+          "get": "cli"
+        },
+        {
+          "in": "server",
+          "put": "cli",
+          "sink": "screen"
+        },
+        {
+          "from": "server",
+          "get": "key"
         },
         {
           "get": "ip"
@@ -4007,10 +4035,20 @@
       "label": "install again",
       "play": [
         {
-          "get": [
-            "key",
-            "light"
-          ]
+          "in": "you",
+          "put": "key",
+          "sink": "screen"
+        },
+        {
+          "from": "you",
+          "get": "cli",
+          "screen": true
+        },
+        {
+          "pack": "cli"
+        },
+        {
+          "load": true
         },
         {
           "run": [
@@ -4019,8 +4057,24 @@
           ]
         },
         {
+          "unload": true
+        },
+        {
           "at": "server",
           "hammer": 3
+        },
+        {
+          "from": "server",
+          "get": "cli"
+        },
+        {
+          "in": "server",
+          "put": "cli",
+          "sink": "screen"
+        },
+        {
+          "from": "server",
+          "get": "key"
         },
         {
           "get": "ip"

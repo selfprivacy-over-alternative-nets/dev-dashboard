@@ -95,9 +95,9 @@ with sync_playwright() as p:
     who = pg.evaluate("() => [...document.querySelectorAll('.actor use')].map(u => u.getAttribute('href')).filter(h => /mario|yoshi/.test(h))")
     still = pg.evaluate("() => { const u = document.querySelector('.actor use[href=\"#ic-mario\"]'), R = u && u.closest('.actor > g'); return !!R && !R.querySelector(':scope > animateMotion'); }")
     check(still and "#ic-yoshi" in who, f"step 2: Mario stands where step 1 left him, Yoshi comes out of the Tailscale cloud ({who})")
-    # FR129: in step 2 the book is written once — when Yoshi is there, 6.2 s into the step; no gate lights yet
+    # FR129: in step 2 the book is written once — when Yoshi is there, 8.9 s into the step (FR175: he takes the ladder down first); no gate lights yet
     b2 = pg.evaluate("() => { const a = document.querySelector('.node[data-id=\"tsbook\"] animate'); return [a && a.getAttribute('begin'), a && a.getAttribute('repeatCount'), document.getElementById('svg').getCurrentTime()]; }")
-    check(b2[0] is not None and abs(float(b2[0].rstrip("s")) - (b2[2] + 6.2)) < 0.4 and b2[1] == "1", f"step 2's book plays once, from when Yoshi writes it (begin {b2[0]}, step start {b2[2]:.2f} s + 6.2, repeatCount {b2[1]})")
+    check(b2[0] is not None and abs(float(b2[0].rstrip("s")) - (b2[2] + 8.9)) < 0.4 and b2[1] == "1", f"step 2's book plays once, from when Yoshi writes it (begin {b2[0]}, step start {b2[2]:.2f} s + 8.9, repeatCount {b2[1]})")
     check(pg.locator(".gatehouse .gh-anim").count() == 0, "step 2: no lights at the router's gates (nobody comes in yet)")
     go(1)
     check(pg.locator(".gatehouse .gh-anim").count() == 0 and pg.locator(".gatehouse").count() == 1, "step 1: the gates are drawn but no light goes through e_ts_up, none bounces off the fire wall")

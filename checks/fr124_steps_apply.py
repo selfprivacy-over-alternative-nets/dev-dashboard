@@ -42,7 +42,15 @@ d["steps"] = [
                 "HTTPS and Funnel in your tailnet and makes a one-time auth key for the server. It builds SelfPrivacy with a placeholder name "
                 "(selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers "
                 "itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
-     "play": [{"get": ["key", "light"]}, {"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"get": "ip"}, {"run": "e_ts_up"},
+     # FR173: the auth key sinks into the CLI playing on your computer's screen (which plays on); a rolled-up copy of the
+     # CLI slides out under the screen, shortens into the install light, which is laid onto the USB stick (where the stick
+     # installs); at the server the light comes off the stick, the server is built out of it, and the delivered CLI is
+     # taken out and unrolled into the new server's screen — the key comes back out of the delivered CLI
+     "play": [{"put": "key", "in": "you", "sink": "screen"}, {"get": "cli", "from": "you", "screen": True},
+              {"pack": "cli"}, {"load": True},
+              {"run": ["e_cable", "e_usb"]}, {"unload": True}, {"hammer": 3, "at": "server"},
+              {"get": "cli", "from": "server"}, {"put": "cli", "in": "server", "sink": "screen"},
+              {"get": "key", "from": "server"}, {"get": "ip"}, {"run": "e_ts_up"},
               # FR128 / FR129 / FR132: at Tailscale — a ledge with the fire bowl, two safes and a shelf with two boards; first a
               # copy of the IP goes on the shelf's bottom board (Mario keeps the IP); the auth key opens safe A and is thrown into
               # the fire; the own key from A opens safe B (two copies of the domain): one copy goes on the shelf's top board, the
