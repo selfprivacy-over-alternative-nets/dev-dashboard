@@ -83,22 +83,34 @@
                border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px;
                line-height: 1.45; box-shadow: 0 6px 20px rgba(0,0,0,.55); pointer-events: none; display: none; }
     #tooltip b { color: var(--blue); }
-    /* block-type key (FR82), top-right of the canvas */
-    #legend { position: absolute; top: 10px; right: 12px; z-index: 30; background: rgba(20,24,31,.88);
-              border: 1px solid var(--border); border-radius: 6px; padding: 5px 14px 9px 8px; box-sizing: border-box;
-              font: 11px ui-sans-serif, system-ui, sans-serif; color: var(--dim);
-              cursor: move; user-select: none; touch-action: none; }   /* FR110: drag to move, corner = reshape */
-    #legend.moving { opacity: .9; }
-    #legend.blocked { border-color: #e5484d; }
-    #legend .lgbody { display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; column-gap: 16px; }
-    #legend.sized .lgbody { height: 100%; }   /* a set height → sections flow into columns; labels wrap to the width */
-    #legend .lgsec { min-width: 0; }
-    #legend .lg span { white-space: normal; overflow-wrap: normal; }
-    #legend .lggrip { position: absolute; right: 1px; bottom: 1px; width: 11px; height: 11px; cursor: nwse-resize;
-                      background: linear-gradient(135deg, transparent 50%, var(--dim2) 50%); border-bottom-right-radius: 5px; }
-    #legend .lg { display: flex; align-items: center; gap: 7px; line-height: 20px; }
+    /* FR183: the side pane on the right (collapsible) — the warnings, the legend (minimal, top right: the warnings wrap
+       around it) and the step's explanation · commands · visual; the navigation is a bar of its own under it */
+    #sidepane { position: absolute; top: 8px; right: 8px; bottom: 8px; width: 380px; z-index: 30; display: flex; flex-direction: column; pointer-events: none; }
+    #sidepane.withnav { bottom: 54px; }
+    #sidepane > * { pointer-events: auto; }
+    #sp-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; background: rgba(20,24,31,.94); border: 1px solid var(--border); border-radius: 6px;
+               padding: 8px 10px 10px; box-sizing: border-box; font: 12px/1.45 ui-sans-serif, system-ui, sans-serif; color: var(--fg); }
+    #sp-body.legendonly { align-self: flex-end; background: none; border: 0; padding: 0; overflow: visible; }   /* only the key: just its small box, top right */
+    #sp-body.legendonly #legend { margin: 0; }
+    #sidetoggle { position: absolute; top: 0; left: -30px; width: 26px; height: 26px; padding: 0; font: 13px/24px ui-sans-serif, system-ui, sans-serif; text-align: center; }
+    #sidepane.collapsed { width: 0; }
+    #sidepane.collapsed #sp-body { display: none; }
+    /* the legend: the line colours only (FR179), small, in the pane's top-right corner — the warnings' text flows around it */
+    #legend { float: right; position: relative; z-index: 1; margin: 0 0 6px 8px; padding: 3px 7px 4px; background: #14181f; border: 1px solid var(--border); border-radius: 5px;
+              font: 10px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--dim); user-select: none; }
+    #legend .lgcap { font-size: 9px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim2); margin-bottom: 1px; }
+    #legend .lg { display: flex; align-items: center; gap: 5px; line-height: 15px; white-space: nowrap; cursor: help; }
     #legend svg { display: block; flex: none; }
-    #legend .lgcap { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim2); margin-top: 2px; }
+    /* the warnings (the red boxes): a heading, then a numbered list — left-aligned, a hanging indent, a bold first word (P-C) */
+    #warnings .warn { background: rgba(229,72,77,.10); border: 1px dashed #e5484d; border-radius: 5px; padding: 6px 9px 7px; margin-bottom: 8px; }
+    #warnings .warn:last-child { margin-bottom: 0; }
+    #warnings .wn-head { color: #ff7b7f; font-weight: 700; margin-bottom: 3px; }
+    #warnings .wn-head::before { content: "⚠ "; }
+    #warnings ol { margin: 0; padding-left: 20px; }
+    #warnings li { margin: 1px 0; padding-left: 2px; }
+    #warnings li::marker { color: #ff7b7f; font-size: 11px; }
+    #warnings li b { color: var(--fg); }
+    #warnings .wn-sep { clear: right; }
     /* contextual box for a selected arrow */
     /* FR114: icon picker */
     #iconpicker { position: absolute; z-index: 45; width: 330px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
@@ -132,20 +144,25 @@
     .stepnew { animation: stepfade .7s ease-out both; }   /* FR125: what a step adds fades in as the step starts */
     @keyframes stepfade { from { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .stepnew { animation: none; } }
-    /* FR124: the step caption, bottom-right of the canvas: what is going on in this step */
-    #stepcap { position: absolute; right: 12px; bottom: 10px; z-index: 30; width: 400px; max-width: calc(100% - 24px); background: rgba(20,24,31,.92);
-               border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px 9px; box-sizing: border-box;
-               font: 12px/1.45 ui-sans-serif, system-ui, sans-serif; color: var(--fg); user-select: none; }
+    /* FR124 (FR183): the step's text — in the side pane, split into Explanation · Commands · Visual */
+    #stepcap { margin-top: 8px; clear: right; }
+    #stepcap:first-child { margin-top: 0; }
     #stepcap .sc-head { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
     #stepcap .sc-head b { color: var(--fg); font-size: 12px; text-transform: none; letter-spacing: 0; flex: 1; }
-    /* FR154: the controls are the caption's last row, right-aligned, each button the same width — the caption is anchored
-       bottom-right and as wide in every step, so they never move, whatever the text above them: they can be smashed */
-    #stepcap .sc-ctl { display: flex; align-items: center; gap: 4px; margin-top: 8px; height: 22px; }
-    #stepcap .sc-ctl .sc-keys { flex: 1; min-width: 0; color: var(--dim); font-size: 10px; line-height: 11px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-    #stepcap .sc-ctl button { flex: none; width: 30px; height: 22px; padding: 0; text-align: center; font: 12px/20px ui-sans-serif, system-ui, sans-serif; }
+    #stepcap .sc-lab { color: var(--dim2); font-size: 9px; text-transform: uppercase; letter-spacing: .7px; margin: 8px 0 2px; border-top: 1px solid var(--border); padding-top: 5px; }
+    #stepcap .sc-body a { color: #58a6ff; }
+    #stepcap .sc-visual summary { color: var(--dim); cursor: pointer; font-size: 11px; margin-top: 5px; }
+    #stepcap .sc-visual div { color: var(--dim); font-size: 11px; margin-top: 3px; }
+    /* FR154 (FR183): the navigation — a bar of its own, bottom-right, under the pane; right-aligned, each button the same width,
+       so they never move, whatever the text above: they can be smashed */
+    #stepnav { position: absolute; right: 8px; bottom: 8px; z-index: 30; width: 380px; box-sizing: border-box; background: rgba(20,24,31,.94);
+               border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: 12px/1.45 ui-sans-serif, system-ui, sans-serif; color: var(--fg); user-select: none; }
+    #stepnav .sc-ctl { display: flex; align-items: center; gap: 4px; height: 22px; }
+    #stepnav .sc-ctl .sc-keys { flex: 1; min-width: 0; color: var(--dim); font-size: 10px; line-height: 11px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+    #stepnav .sc-ctl button { flex: none; width: 30px; height: 22px; padding: 0; text-align: center; font: 12px/20px ui-sans-serif, system-ui, sans-serif; }
     /* FR165: ⇤ back to step 0, left of ⏮ (the six others keep their pixels); the arrow is drawn larger to weigh as much as the media symbols,
        and the keys' hint (.sc-keys) takes two short lines in the room left — it no longer fits on one */
-    #stepcap .sc-ctl button.sc-first { font-size: 17px; }
+    #stepnav .sc-ctl button.sc-first { font-size: 17px; }
     #stepcap .sc-body { color: var(--fg); }
     /* FR137: the steps are run from here only — ⏮ ⏭ previous / next step, ✕ the whole view; double-click the text to edit it */
     #stepcap .sc-body.editable { cursor: text; }
@@ -180,7 +197,7 @@
     #howpop img { display: block; width: 100%; max-height: var(--room, 60vh); object-fit: contain; border-radius: 3px; }
     #howpop .hp-cap { color: var(--dim); font: 11px/1.4 ui-sans-serif, system-ui, sans-serif; margin-top: 4px; }
     #howpop.hp-half { left: 12px; right: auto; width: calc(50vw - 18px); }   /* FR171: from the screen of "Your computer": over the left half */
-    #stepenter { position: absolute; right: 12px; bottom: 10px; z-index: 30; font: 12px ui-sans-serif, system-ui, sans-serif; }
+    #stepenter { position: absolute; right: 8px; bottom: 8px; z-index: 30; font: 12px ui-sans-serif, system-ui, sans-serif; }
     .pb-still { display: none; }   /* FR121: the phonebook's still cover, only when motion is reduced */
     @media (prefers-reduced-motion: reduce) { .pb-anim { display: none; } .pb-still { display: inline; } }
     #edgepanel .ep-nest .val { width: 30px; }
@@ -257,8 +274,11 @@
         <g id="nodes"></g>
       </g>
     </svg>
-    <div id="legend" hidden></div>
-    <div id="stepcap" hidden></div>
+    <div id="sidepane" hidden>
+      <button id="sidetoggle" class="btn" title="hide the side pane (the drawing gets the room)">▸</button>
+      <div id="sp-body"><div id="legend" hidden></div><div id="warnings" hidden></div><div id="stepcap" hidden></div></div>
+    </div>
+    <div id="stepnav" hidden></div>
     <button id="stepenter" class="btn" hidden title="tell this view step by step">▶ step by step</button>
     <div id="iconpicker" hidden></div>
     <div id="edgepanel">

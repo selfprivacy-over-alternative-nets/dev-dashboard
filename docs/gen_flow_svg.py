@@ -317,7 +317,6 @@ NODE_TYPES = {
     "device": {"label": "(hardware) device", "rx": lambda b: 2, "sw": 3.5},
 }
 DOG = 14
-LEGEND_W = 360
 
 
 def dog_ear_svg(b, stroke, bg):   # folded "document" corner, top-right of an info block — mirrors flow.js drawDogEar
@@ -416,9 +415,9 @@ def chevron(poly, which, size, color, lw, fb):   # FR90: an OPEN "V" head = an a
 
 # FR103: the COLOUR of an action / information line says what it costs you (mirrors flow.js COST)
 COST = {
-    "paid": ("#e5484d", "costs money"),
-    "central": ("#f97316", "at a company you depend on (Cloudflare, Tailscale, DuckDNS…)"),
-    "free": ("#eab308", "free & in your own hands (e.g. your router)"),
+    "paid": ("#e5484d", "costs money", "costs money"),
+    "central": ("#f97316", "at a company you depend on (Cloudflare, Tailscale, DuckDNS…)", "a company"),
+    "free": ("#eab308", "free & in your own hands (e.g. your router)", "free, yours"),
 }
 
 
@@ -426,21 +425,76 @@ def line_color(e):   # an explicit colour still wins
     return e.get("color") or (COST[e["cost"]][0] if e.get("cost") in COST else None)
 
 
+LEG_W = 92   # FR183: the minimal key — mirrors flow.html #legend
+
+
 def legend_height():
-    return 6 + 14 + 20 * len(COST)
+    return 4 + 12 + 15 * len(COST) + 3
 
 
-def legend_svg(lx, ly):   # small key: ONLY the line colours (FR179 — the box-shape and line-type rows are gone); the live page draws the same overlay
-    out = [f'<g><rect x="{lx:g}" y="{ly:g}" width="{LEGEND_W}" height="{legend_height()}" rx="6" fill="#14181f" fill-opacity="0.88" stroke="#30363d"/>']
-    cy = ly + 6
-    out.append(f'<text x="{lx + 9:g}" y="{cy + 9:g}" font-size="9" letter-spacing="0.6" fill="#6e7681">LINE COLOUR — ACTIONS + INFO</text>')
-    cy += 14
-    for i, (k, (col, label)) in enumerate(COST.items()):   # FR103 (FR179: the samples drawn SOLID — the colour carries the meaning, never the dashing)
-        by = cy + i * 20
-        out.append(f'<line x1="{lx + 11:g}" y1="{by + 7.5:g}" x2="{lx + 41:g}" y2="{by + 7.5:g}" stroke="{col}" stroke-width="3"/>')
-        out.append(f'<text x="{lx + 49:g}" y="{by + 11.5:g}" font-size="11" fill="{DIM}">{html.escape(label)}</text>')
+def legend_svg(lx, ly):   # FR183: the line colours only (FR179), a short word each, the whole meaning in its title — mirrors flow.js buildLegend
+    out = [f'<g class="legend"><rect x="{lx:g}" y="{ly:g}" width="{LEG_W}" height="{legend_height()}" rx="5" fill="#14181f" stroke="#30363d"/>',
+           f'<text x="{lx + 7:g}" y="{ly + 12:g}" font-size="9" letter-spacing="0.6" fill="#484f58">LINE COLOUR</text>']
+    for i, (k, (col, label, short)) in enumerate(COST.items()):   # drawn SOLID: the colour carries the meaning (FR179)
+        by = ly + 16 + i * 15
+        out.append(f'<g><title>{html.escape(label)}</title><line x1="{lx + 8:g}" y1="{by + 7:g}" x2="{lx + 24:g}" y2="{by + 7:g}" stroke="{col}" stroke-width="3"/>'
+                   f'<text x="{lx + 29:g}" y="{by + 10.5:g}" font-size="10" fill="{DIM}">{html.escape(short)}</text></g>')
     out.append("</g>")
     return "".join(out)
+
+
+def is_warn(n, edges):   # FR183: a red information box no line touches is a WARNING — told in the side pane, not drawn — mirrors flow.js isWarn
+    return bool(n) and n.get("color") == "red" and n.get("nodeType") == "info" and not any(e.get("from") == n["id"] or e.get("to") == n["id"] for e in edges)
+
+
+def warn_parts(label):   # FR183: its first line the heading, then its points ("1. **Word** — text" / "• text"; a line that starts with neither
+    # goes on with the point before; or paragraphs between blank lines) — mirrors flow.js warnParts
+    L, items, open_ = str(label or "").split("\n"), [], False
+    for raw in L[1:]:
+        t = raw.strip()
+        if not t:
+            open_ = False
+            continue
+        m = re.match(r"^(?:•|-|\d+\.)\s+(.*)$", t)
+        if m:
+            items.append(m.group(1)); open_ = True
+        elif open_ and items:
+            items[-1] += " " + t
+        else:
+            items.append(t); open_ = True
+    out = []
+    for x in items:
+        m = re.match(r"^\*\*(.+?)\*\*\s*(?:—\s*)?(.*)$", x)
+        out.append({"b": m.group(1), "t": m.group(2)} if m else {"b": "", "t": x})
+    return {"head": (L[0] if L else "").strip(), "items": out}
+
+
+def rich_parts(txt):   # FR184: [text](https://…) in a caption = a link — mirrors flow.js richParts
+    out, i = [], 0
+    for m in re.finditer(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", txt or ""):
+        if m.start() > i:
+            out.append((txt[i:m.start()], ""))
+        out.append((m.group(1), m.group(2)))
+        i = m.end()
+    if i < len(txt or ""):
+        out.append((txt[i:], ""))
+    return out
+
+
+def plain_text(txt):   # FR184: a caption as it reads (a link's text only) — mirrors flow.js plainText
+    return "".join(t for t, _ in rich_parts(str(txt or "")))
+
+
+def wrap_words(words, widths):   # words → lines; line k is at most widths(k) characters
+    lines, cur = [], []
+    for w in words:
+        if cur and len(" ".join(x[0] for x in cur)) + 1 + len(w[0]) > widths(len(lines)):
+            lines.append(cur); cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        lines.append(cur)
+    return lines
 
 
 def trim_end(poly, which, length):   # shorten the last (or first) segment by length — mirrors flow.js trimEnd
@@ -2388,20 +2442,18 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
     return "".join(o)
 
 
-def caption_lines(s, state=None):   # FR124: the caption wrapped at 58 characters (FR167: as this view's choices word it)
-    words, lines, cur = reword(s.get("caption"), state).split(), [], ""
-    for w in words:
-        if cur and len(cur) + 1 + len(w) > 58:
-            lines.append(cur)
-            cur = w
-        else:
-            cur = (cur + " " + w).strip()
-    if cur:
-        lines.append(cur)
-    return lines
+CAP_CHARS = 56   # FR183: the explanation wraps here (12 px in the side pane)
 
 
-CMD_CHARS = 60   # FR152: a command line is cut here (monospace 10 px in the 400 px box); the whole command is in its title
+def caption_words(s, state=None):   # FR184: (word, link) pairs of the explanation, as this view's choices word it (FR167)
+    return [(w, href) for t, href in rich_parts(reword(s.get("caption"), state)) for w in t.split()]
+
+
+def caption_lines(s, state=None):   # FR124: the explanation wrapped (FR183: for the side pane), as it reads
+    return [" ".join(w for w, _ in ln) for ln in wrap_words(caption_words(s, state), lambda k: CAP_CHARS)]
+
+
+CMD_CHARS = 54   # FR152: a command line is cut here (monospace 10 px in the side pane, FR183); the whole command is in its title
 HOWTO_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "howto", "howto.json")   # FR162: the dated, versioned how-tos — mirrors flow.js HOWTO_FILE
 _HOWTO = {}
 
@@ -2427,7 +2479,7 @@ def how_rows(h):   # FR162: the block's rows (text, link) — mirrors flow.js ho
                {"k": "source", "text": f"source: {h['site']}'s docs", "href": h.get("source") or ""}])
 
 
-HOW_CHARS = 64   # FR162: a how-to row wraps here (11 px in the 400 px box)
+HOW_CHARS = 58   # FR162: a how-to row wraps here (11 px in the side pane, FR183)
 
 
 def how_lines(h):   # [(row, its wrapped lines)] — the head and the two links share the block's first / last line
@@ -2443,33 +2495,66 @@ def how_lines(h):   # [(row, its wrapped lines)] — the head and the two links 
     return out
 
 
-def how_height(h):
-    if not h:
-        return 0
-    rows = how_lines(h)
-    return 10 + 15 * (sum(len(ls) for r, ls in rows if r["k"] in ("head", "row")) + 1) + 6
+PANE_W = 380   # FR183: the side pane — mirrors flow.js PANE_W
+WARN_CHARS, WARN_HEAD = 52, 48   # a warning's point / heading wraps here (12 px; 22 px less for the number); beside the legend, LEG_W + 8 px less
+LEG_CHARS = 14
 
 
-def caption_height(s, state=None):
-    m = len(cmds_of(s, state or {}))
-    return 30 + 16 * len(caption_lines(s, state)) + how_height(how_of(s)) + (15 * m + 6 if m else 0)
+def warn_svg(n, x, y, beside, state):   # FR183: one warning — a dashed red card, its heading, its points numbered (a hanging indent) — mirrors flow.js drawWarnings
+    W, parts, rows = PANE_W - 20, warn_parts(label_of(n, state)), []
+    room = lambda k, full: full - (LEG_CHARS if y + 8 + 16 * k < beside else 0)
+    for ln in wrap_words([(w, "") for w in parts["head"].split()], lambda k: room(k, WARN_HEAD)):
+        rows.append(("head", None, " ".join(w for w, _ in ln)))
+    for i, it in enumerate(parts["items"], 1):
+        words = ([(w, "b") for w in it["b"].split()] + ([("—", "")] if it["b"] and it["t"] else [])) + [(w, "") for w in it["t"].split()]
+        for j, ln in enumerate(wrap_words(words, lambda k: room(len(rows) + k, WARN_CHARS))):
+            rows.append(("item", i if j == 0 else None, ln))
+    H = 12 + 16 * len(rows)
+    o = [f'<g class="warn" data-id="{html.escape(n["id"])}"><rect x="{x:.0f}" y="{y:.0f}" width="{W}" height="{H}" rx="5" fill="#e5484d" fill-opacity="0.10" stroke="#e5484d" stroke-dasharray="3 3"/>']
+    for k, (kind, num, ln) in enumerate(rows):
+        ty = y + 19 + 16 * k
+        if kind == "head":
+            o.append(f'<text x="{x + 9:.0f}" y="{ty:.0f}" font-size="12" font-weight="700" fill="#ff7b7f">{"⚠ " if k == 0 else ""}{html.escape(ln)}</text>')
+            continue
+        if num:
+            o.append(f'<text x="{x + 27:.0f}" y="{ty:.0f}" font-size="11" fill="#ff7b7f" text-anchor="end">{num}.</text>')
+        sp = "".join(f'<tspan{" font-weight=\"700\"" if b else ""}>{html.escape(w)}</tspan> ' for w, b in ln)
+        o.append(f'<text x="{x + 31:.0f}" y="{ty:.0f}" font-size="12" fill="{FG}">{sp.rstrip()}</text>')
+    o.append("</g>")
+    return "".join(o), H
 
 
-def caption_svg(s, i, x1, y1, state=None):   # FR124: the step's caption, a box bottom-right of the drawing (the editor shows the same text in #stepcap)
-    lines, cmds = caption_lines(s, state), cmds_of(s, state or {})
-    W, lh = 400, 16
-    H = caption_height(s, state)
-    x, y = x1 - W - 8, y1 - H - 8
-    o = [f'<g class="stepcap"><rect x="{x:.0f}" y="{y:.0f}" width="{W}" height="{H}" rx="6" fill="#14181f" fill-opacity="0.92" stroke="{DIM}"/>',
-         f'<text x="{x + 12:.0f}" y="{y + 17:.0f}" font-size="10" fill="{DIM}" letter-spacing="0.6">STEP {i}</text>',
-         f'<text x="{x + 58:.0f}" y="{y + 17:.0f}" font-size="12" fill="{FG}" font-weight="700">{html.escape(reword(s.get("title") or s.get("id", ""), state))}</text>']
-    for k, ln in enumerate(lines):
-        o.append(f'<text x="{x + 12:.0f}" y="{y + 36 + k * lh:.0f}" font-size="12" fill="{FG}">{html.escape(ln)}</text>')
-    h, hy = how_of(s), y + 38 + len(lines) * lh - 10
+def caption_svg(s, i, x, y, state=None):   # FR124 (FR183): the step's text in the side pane — its head, then Explanation · Commands · Visual (the editor: #stepcap)
+    W, lh, cmds, h, vis = PANE_W - 20, 16, cmds_of(s, state or {}), how_of(s), reword(s.get("visual") or "", state)
+    o = [f'<g class="stepcap">',
+         f'<text x="{x:.0f}" y="{y + 11:.0f}" font-size="10" fill="{DIM}" letter-spacing="0.6">STEP {i}</text>',
+         f'<text x="{x + 46:.0f}" y="{y + 11:.0f}" font-size="12" fill="{FG}" font-weight="700">{html.escape(reword(s.get("title") or s.get("id", ""), state))}</text>']
+    cy = y + 18
+    def lab(txt):
+        nonlocal cy
+        o.append(f'<line x1="{x:.0f}" y1="{cy + 4:.0f}" x2="{x + W:.0f}" y2="{cy + 4:.0f}" stroke="#30363d"/>'
+                 f'<text x="{x:.0f}" y="{cy + 16:.0f}" font-size="9" letter-spacing="0.7" fill="#484f58">{txt.upper()}</text>')
+        cy += 22
+    lab("Explanation")
+    for ln in wrap_words(caption_words(s, state), lambda k: CAP_CHARS):   # FR184: a link's words in blue, inside the link
+        sp = []
+        for w, href in ln:
+            sp.append(f'<a href="{html.escape(href)}" target="_blank"><tspan fill="#58a6ff">{html.escape(w)}</tspan></a>' if href else f'<tspan>{html.escape(w)}</tspan>')
+        o.append(f'<text x="{x:.0f}" y="{cy + 11:.0f}" font-size="12" fill="{FG}">{" ".join(sp)}</text>')
+        cy += lh
+    if cmds:
+        lab("Commands")
+    for c in cmds:   # FR152: one monospace line per command, cut with an ellipsis, the whole command in its title (the editor: a <pre> with a copy button)
+        cut = c if len(c) <= CMD_CHARS else c[:CMD_CHARS - 1] + "…"
+        o.append(f'<g class="stepcmd"><title>{html.escape(c)}</title><rect x="{x:.0f}" y="{cy:.0f}" width="{W}" height="14" rx="3" fill="#0b0e14" stroke="{DIM}"/>'
+                 f'<text x="{x + 4:.0f}" y="{cy + 11:.0f}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="{FG}">{html.escape(cut)}</text></g>')
+        cy += 17
+    if h or vis:
+        lab("Visual")
     if h:   # FR162: the how-to block — a dark box; each row a <g class="stephow"> with its text in a title and its link (the editor: links, the picture on hover)
         hh = how_height(h)
-        o.append(f'<rect class="stephowbox" x="{x + 12:.0f}" y="{hy + 4:.0f}" width="{W - 24}" height="{hh - 6}" rx="4" fill="#0b0e14" stroke="{DIM}"/>')
-        ly, fx = hy + 18, x + 20
+        o.append(f'<rect class="stephowbox" x="{x:.0f}" y="{cy:.0f}" width="{W}" height="{hh - 6}" rx="4" fill="#0b0e14" stroke="{DIM}"/>')
+        ly, fx = cy + 14, x + 8
         for r, ls in how_lines(h):
             col = DIM if r["k"] == "head" else ("#f2cc60" if r["k"] == "show" else ("#58a6ff" if r["href"] else FG))
             tx = "".join(f'<text x="{(fx if r["k"] != "source" else x + W / 2):.0f}" y="{(ly + j * 15) if r["k"] in ("head", "row") else ly:.0f}" font-size="{10 if r["k"] == "head" else 11}" fill="{col}">'
@@ -2478,14 +2563,36 @@ def caption_svg(s, i, x1, y1, state=None):   # FR124: the step's caption, a box 
             o.append(f'<g class="stephow" data-k="{r["k"]}" data-href="{html.escape(r["href"])}"><title>{html.escape(r["text"])}</title>{a0}{tx}{a1}</g>')
             if r["k"] in ("head", "row"):
                 ly += 15 * len(ls)
-        hy += hh
-    for k, c in enumerate(cmds):   # FR152: one monospace line per command, cut with an ellipsis, the whole command in its title (the editor: a <pre> with a copy button)
-        by = hy + 10 + k * 15
-        cut = c if len(c) <= CMD_CHARS else c[:CMD_CHARS - 1] + "…"
-        o.append(f'<g class="stepcmd"><title>{html.escape(c)}</title><rect x="{x + 12:.0f}" y="{by - 11:.0f}" width="{W - 24}" height="14" rx="3" fill="#0b0e14" stroke="{DIM}"/>'
-                 f'<text x="{x + 16:.0f}" y="{by:.0f}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="{FG}">{html.escape(cut)}</text></g>')
+        cy += hh
+    if vis:   # FR184: what the drawing shows, word for word — the live page opens it; here its title
+        o.append(f'<g class="stepvisual"><title>{html.escape(vis)}</title><text x="{x:.0f}" y="{cy + 12:.0f}" font-size="11" fill="{DIM}">▸ what the drawing shows</text></g>')
+        cy += 18
     o.append("</g>")
-    return "".join(o)
+    return "".join(o), cy - y
+
+
+def how_height(h):
+    if not h:
+        return 0
+    rows = how_lines(h)
+    return 10 + 15 * (sum(len(ls) for r, ls in rows if r["k"] in ("head", "row")) + 1) + 6
+
+
+def pane_svg(px, py, warns, step_s, step_i, legend, state):   # FR183: the side pane — the legend top right, the warnings flowing around it, the step's text
+    o, cy = [], py + 8
+    beside = (py + 8 + legend_height() + 4) if legend else py
+    for n in warns:
+        g, H = warn_svg(n, px + 10, cy, beside, state)
+        o.append(g); cy += H + 8
+    if step_s is not None:
+        cy = max(cy, beside + 4) if not warns else cy
+        g, H = caption_svg(step_s, step_i, px + 10, cy, state)
+        o.append(g); cy += H + 8
+    if legend:
+        o.append(legend_svg(px + PANE_W - 10 - LEG_W, py + 8))
+        cy = max(cy, beside + 4)
+    ph = cy - py + 2
+    return [f'<g class="sidepane"><rect x="{px:.0f}" y="{py:.0f}" width="{PANE_W}" height="{ph:.0f}" rx="6" fill="#14181f" fill-opacity="0.94" stroke="#30363d"/>'] + o + ["</g>"], ph
 
 
 def render(d):
@@ -2511,7 +2618,8 @@ def render(d):
     nodes = d.get("nodes", [])
     edges = d.get("edges", [])
     by_id = {n["id"]: n for n in nodes}
-    vis = [n for n in nodes if shown(n, state)]
+    warns = [n for n in nodes if shown(n, state) and is_warn(n, edges)]   # FR183: told in the side pane, not drawn
+    vis = [n for n in nodes if shown(n, state) and not is_warn(n, edges)]
     vis_ids = {n["id"] for n in vis}
     box = {n["id"]: rbox(n, by_id, vis_ids, state) for n in vis}
 
@@ -2522,11 +2630,10 @@ def render(d):
         x0, y0, x1, y1 = min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
     else:
         x0, y0, x1, y1 = 0, 0, 400, 200
-    if step is not None:
-        y1 += caption_height(steps_now[step], state) + 16   # FR124: the caption gets its own room below the drawing (FR152: and its command lines)
     used_costs = any(e.get("cost") in COST for e in edges)
-    if used_costs:
-        y0 -= legend_height() + 8   # room for the key above the content (top-right)
+    big_pane = bool(warns) or step is not None   # FR183: the side pane tells something — it stands right of the drawing
+    if used_costs and not big_pane:
+        y0 -= legend_height() + 8   # only the key: room for it above the content (top-right)
     w, h = int(round(x1 - x0)), int(round(y1 - y0))
 
     o = [
@@ -2538,6 +2645,7 @@ def render(d):
     ]
     bg = (d.get("meta") or {}).get("background") or "#0b0e14"   # read now: `d` is reused as a path string below
     _gy = (d.get("meta") or {}).get("ground")
+    ground_at = len(o) if isinstance(_gy, (int, float)) else None
     if isinstance(_gy, (int, float)):
         o.append(ground_svg(_gy, int(round(x0)), int(round(x1))))
     NEW = set(steps_now[step].get("show") or []) if step is not None else set()   # FR125: what this step adds fades in (mirrors flow.js NEW_SET)
@@ -2678,7 +2786,7 @@ def render(d):
             del o[mark:]
     o.extend(sleeves)
     top_line = min((y for pl in epoly.values() for _, y in pl), default=None)   # FR130: the legend goes above the highest line too
-    if top_line is not None and used_costs:
+    if top_line is not None and used_costs and not big_pane:
         y0n = top_line - pad - legend_height() - 8
         if int(round(y0n)) < int(round(y0)):   # grow the drawing upwards: the svg tag and the background follow
             y0, h = y0n, h + int(round(y0)) - int(round(y0n))
@@ -2793,9 +2901,19 @@ def render(d):
         s = steps_now[step]   # FR125: this step's runners follow on from the previous steps' (the end of one is the start of the next)
         if SP and SP["P"]:
             o.append(actor_svg(SP["P"], lambda nid: anc(nid) if nid in box else None, bg, images, labels))
-        o.append(caption_svg(s, step, x1, y1, state))
-    if used_costs:
-        o.append(legend_svg(x1 - LEGEND_W - 8, y0 + 8))
+    if big_pane:   # FR183: the side pane, right of the drawing — the drawing grows to hold it (the svg tag, the background, the ground follow)
+        px, py = x1 + 8, y0 + 8
+        g, ph = pane_svg(px, py, warns, steps_now[step] if step is not None else None, step, used_costs, state)
+        o.extend(g)
+        x1, y1 = px + PANE_W + 8, max(y1, py + ph + 8)
+        w, h = int(round(x1 - x0)), int(round(y1 - y0))
+        o[0] = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{int(round(x0))} {int(round(y0))} {w} {h}" '
+                f'width="{w}" height="{h}" font-family="ui-sans-serif, system-ui, sans-serif">')
+        o[2] = f'<rect x="{int(round(x0))}" y="{int(round(y0))}" width="{w}" height="{h}" fill="{bg}"/>'
+        if ground_at is not None:
+            o[ground_at] = ground_svg(_gy, int(round(x0)), int(round(x1)))
+    elif used_costs:
+        o.append(legend_svg(x1 - LEG_W - 8, y0 + 8))
     o.append("</svg>")
     return "\n".join(o) + "\n"
 

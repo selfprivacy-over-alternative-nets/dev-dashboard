@@ -25,6 +25,10 @@ python3 checks/req214_tor_apply.py docs/diagrams/setup-map.json
 ```
 They keep the layout of items that already exist (`checks/keep_layout.py`), so a re-run never undoes an editor change.
 A link without `;step=` opens a story at its last step; `;step=all` is the whole view (FR148).
+The page's right side is ONE collapsible pane (FR183, `#sidepane`; `pane_svg` in the static SVGs): the minimal legend at its top right,
+the warnings flowing round it — a red info box that no line touches (`isWarn` / `is_warn`) is a card there, never a box in the drawing —
+and a step's text in three parts: *Explanation* (`caption`), *Commands* (`cmd`/`cmdWhen`), *Visual* (the how-to + `visual`: what the
+moving figures show). The step controls are a bar of their own, `#stepnav` (checks press the buttons there).
 Step mode draws only the union of the steps' `show` lists: a box that is in no list (a warning box, the token note) never shows in a
 story — put it in the first step's list (FR160). In a story step the USB stick is a plan track that moves only under a runner on its line
 (FR159; the NT10 loop is the whole view's) and burns once the server is built from it — a story that does not install from it (a restore) never

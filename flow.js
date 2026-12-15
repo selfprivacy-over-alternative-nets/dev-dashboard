@@ -100,7 +100,7 @@
   }
   function node(id) { return S.data.nodes.find((n) => n.id === id); }
   function nodeAtWorld(wp) {   // topmost visible node whose box contains the world point (for edge-draw targeting)
-    const hit = S.data.nodes.filter(visible).filter((n) => { const b = rbox(n);
+    const hit = S.data.nodes.filter(drawn).filter((n) => { const b = rbox(n);
       return wp.x >= b.x && wp.x <= b.x + b.w && wp.y >= b.y && wp.y <= b.y + b.h; });
     return hit.length ? hit[hit.length - 1].id : null;
   }
@@ -141,6 +141,10 @@
   const sameGroup = (t, v) => (Array.isArray(t.sameLayout) && t.sameLayout.find((g) => g.includes(v))) || null;
   const viewKey = (st = S.toggle) => toggles().filter((t) => st[t.id] != null && t.inKey !== false).map((t) => `${t.id}=${(sameGroup(t, st[t.id]) || [st[t.id]])[0]}`).join(";");
   const visible = (o) => whenMatches(o.showWhen) && !(Array.isArray(o.hideIn) && o.hideIn.includes(viewKey())) && inStep(o);
+  // FR183: a WARNING — a red information box no line touches (tswarn, cfwarn, …; a red box a route's action runs through, like
+  // pfwarn, stays in the drawing) — is told in the side pane, as a numbered list, and is not drawn
+  const isWarn = (n) => !!n && n.color === "red" && n.nodeType === "info" && !S.data.edges.some((e) => e.from === n.id || e.to === n.id);
+  const drawn = (n) => visible(n) && !isWarn(n);
   // FR124: step mode — the d.steps whose showWhen matches are this view's story; step i shows only the union of the
   // `show` lists (box + line ids) of steps 0…i. null = the whole view. An item made while a step is on joins that step.
   const stepsNow = () => (S.data && Array.isArray(S.data.steps) ? S.data.steps.filter((s) => whenMatches(s.showWhen)) : []);
@@ -622,7 +626,11 @@
   const iconOf = (n) => { const l = lookOf(n); return (l && l.icon) || n.icon; };
   const colorOf = (n) => { const l = lookOf(n); return (l && l.color) || n.color; };
   const reword = (txt) => { let r = String(txt || ""); for (const o of chosenOpts()) for (const [a, b] of o.says || []) r = r.split(a).join(b); return r; };
-  const captionOf = (s) => reword(s.caption), titleOf = (s) => reword(s.title || s.id);
+  const captionOf = (s) => reword(s.caption), titleOf = (s) => reword(s.title || s.id), visualOf = (s) => reword(s.visual || "");   // FR184: s.visual = what the drawing shows, word for word
+  const richParts = (txt) => { const out = [], re = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g; let i = 0, m;   // FR184: [text](https://…) in a caption = a link
+    while ((m = re.exec(txt))) { if (m.index > i) out.push([txt.slice(i, m.index), ""]); out.push([m[1], m[2]]); i = m.index + m[0].length; }
+    if (i < txt.length) out.push([txt.slice(i), ""]); return out; };
+  const plainText = (txt) => richParts(String(txt || "")).map((p) => p[0]).join("");
   const labelOf = (n) => { const l = lookOf(n); if (l && l.label != null) return String(l.label);   // FR167: the look's label first
     const r = n.labelWhen ? pickWhen(n.labelWhen, "label") : null; return r != null ? r : String(n.label || ""); };   // FR149: a box's label per view (n.labelWhen, like entryWhen)
   function bookGeom(n, b) {   // the CLOSED book, centred above the label (lines attach to it)
@@ -661,9 +669,9 @@
   const isTube = (e) => roleOf(e) === "tunnel";
   // FR103: the COLOUR of an action / information line says what it costs you (money first, then dependence):
   const COST = {
-    paid:    { color: "#e5484d", label: "costs money" },
-    central: { color: "#f97316", label: "at a company you depend on (Cloudflare, Tailscale, DuckDNS…)" },
-    free:    { color: "#eab308", label: "free & in your own hands (e.g. your router)" },
+    paid:    { color: "#e5484d", label: "costs money", short: "costs money" },
+    central: { color: "#f97316", label: "at a company you depend on (Cloudflare, Tailscale, DuckDNS…)", short: "a company" },
+    free:    { color: "#eab308", label: "free & in your own hands (e.g. your router)", short: "free, yours" },
   };
   const lineColor = (e) => e.color || (COST[e.cost] && COST[e.cost].color) || null;   // an explicit colour still wins   // a tunnel is always drawn as the Mario pipe
   const DOG = 14;   // folded-corner size of an info block
@@ -771,88 +779,65 @@
     btn.addEventListener("mouseenter", () => showTip(btn)); btn.addEventListener("mouseleave", () => { $("tooltip").style.display = "none"; });
     btn.onclick = toggleAnchor; return btn;
   }
-  function buildLegend() {   // small key, top-right of the canvas: ONLY the line colours (FR179 — the box-shape and line-type rows are gone: the boxes and lines explain themselves)
+  function buildLegend() {   // FR183: a minimal key in the side pane's top-right corner: ONLY the line colours (FR179), a short word each (the whole meaning on hover)
     const host = $("legend");
     host.hidden = !S.data.edges.some((e) => COST[e.cost]); host.textContent = "";
-    const body = document.createElement("div"); body.className = "lgbody"; host.appendChild(body);
-    let sec = null;   // FR110: each caption + its rows is one section, so a reshaped legend wraps whole sections into columns
-    const row = (draw, label) => {
-      const r = document.createElement("div"); r.className = "lg";
-      const s = document.createElementNS(SVGNS, "svg"); s.setAttribute("width", 34); s.setAttribute("height", 18);
-      draw(s); const t = document.createElement("span"); t.textContent = label; r.append(s, t); sec.appendChild(r);
-    };
-    const cap = (txt) => { sec = document.createElement("div"); sec.className = "lgsec"; body.appendChild(sec);
-      const c = document.createElement("div"); c.className = "lgcap"; c.textContent = txt; sec.appendChild(c); };
-    if (!host.hidden) {   // FR103 (FR179: the samples drawn SOLID — the colour carries the meaning, never the dashing)
-      cap("line colour — actions + info");
-      for (const k of Object.keys(COST)) row((s) => {
-        el("line", { x1: 2, y1: 9, x2: 32, y2: 9, stroke: COST[k].color, "stroke-width": 3 }, s);
-      }, COST[k].label);
+    if (!host.hidden) {
+      const c = document.createElement("div"); c.className = "lgcap"; c.textContent = "line colour"; host.appendChild(c);
+      for (const k of Object.keys(COST)) {
+        const r = document.createElement("div"); r.className = "lg"; r.title = COST[k].label;
+        const sv = document.createElementNS(SVGNS, "svg"); sv.setAttribute("width", 18); sv.setAttribute("height", 8);
+        el("line", { x1: 1, y1: 4, x2: 17, y2: 4, stroke: COST[k].color, "stroke-width": 3 }, sv);   // drawn SOLID: the colour carries the meaning (FR179)
+        const t = document.createElement("span"); t.textContent = COST[k].short; r.append(sv, t); host.appendChild(r); }
     }
-    const grip = document.createElement("div"); grip.className = "lggrip"; grip.title = "Drag to reshape the legend (labels wrap; it stops where something would not fit) · double-click the legend = back to default";
-    host.appendChild(grip);
-    applyLegendGeom(recallLegend());
+    layoutPane();
   }
-  // FR110: the legend can be moved (drag it) and reshaped (drag its corner grip; labels wrap, sections flow into columns).
-  // Its spot + size are remembered per browser and per diagram (localStorage, like the FR94 view — never in the JSON).
-  // A reshape that would make anything not fit is blocked (the size stays at the last one that fit). Double-click = default.
-  const LEG_KEY = (id) => "flow.legend." + id;
-  function recallLegend() {
-    try { const g = JSON.parse(localStorage.getItem(LEG_KEY(S.id)) || "null");
-      if (g && [g.x, g.y].every((n) => typeof n === "number" && isFinite(n))) return g; } catch (_) {}
-    return null;
+  // FR183: the side pane — the view's warnings, the legend and the step's text; collapsible (remembered per browser)
+  const PANE_W = 380, PANE_KEY = "flow.pane.collapsed";
+  const paneCollapsed = () => { try { return localStorage.getItem(PANE_KEY) === "1"; } catch (_) { return false; } };
+  const warnsNow = () => (S.data ? S.data.nodes.filter((n) => isWarn(n) && visible(n)) : []);
+  function paneRoom() {   // what fit keeps free: the pane's width while it tells something (a warning, a step), else the legend's band at the top
+    if (!S.data || paneCollapsed()) return { right: 0, top: 0 };
+    if (warnsNow().length || (S.step != null && stepsNow()[S.step])) return { right: PANE_W + 16, top: 0 };
+    return { right: 0, top: S.data.edges.some((e) => COST[e.cost]) ? 62 : 0 };
   }
-  function storeLegend(g) { try { if (g) localStorage.setItem(LEG_KEY(S.id), JSON.stringify(g)); else localStorage.removeItem(LEG_KEY(S.id)); } catch (_) {} }
-  function legendFits() {
-    const b = $("legend").querySelector(".lgbody");
-    return !b || (b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1);
+  function warnParts(label) {   // FR183: a warning's text — the first line its heading; then its points: "1. **Word** — text" / "• text" lines (a line
+    // that starts with neither goes on with the point before), or paragraphs between blank lines — mirrors gen_flow_svg.py warn_parts
+    const L = String(label || "").split("\n"), items = []; let open = false;
+    for (const raw of L.slice(1)) {
+      const t = raw.trim();
+      if (!t) { open = false; continue; }
+      const m = /^(?:•|-|\d+\.)\s+(.*)$/.exec(t);
+      if (m) { items.push(m[1]); open = true; } else if (open && items.length) items[items.length - 1] += " " + t; else { items.push(t); open = true; }
+    }
+    return { head: (L[0] || "").trim(), items: items.map((x) => { const m = /^\*\*(.+?)\*\*\s*(?:—\s*)?(.*)$/.exec(x); return m ? { b: m[1], t: m[2] } : { b: "", t: x }; }) };
   }
-  function clampLegend() {   // keep it inside the canvas (window resized, or a spot remembered on a bigger screen)
-    const host = $("legend"), W = $("canvaswrap").clientWidth, Hc = $("canvaswrap").clientHeight;
-    if (!host.style.left) return;
-    const x = Math.max(0, Math.min(W - host.offsetWidth, parseFloat(host.style.left))), y = Math.max(0, Math.min(Hc - host.offsetHeight, parseFloat(host.style.top)));
-    host.style.left = x + "px"; host.style.top = y + "px";
+  function drawWarnings() {   // FR183: the view's warnings at the top of the side pane, the legend in their top-right corner
+    const host = $("warnings"), ws = warnsNow(); host.textContent = ""; host.hidden = !ws.length;
+    for (const n of ws) {
+      const { head, items } = warnParts(labelOf(n)), c = document.createElement("div"); c.className = "warn"; c.dataset.id = n.id;
+      const h = document.createElement("div"); h.className = "wn-head"; h.textContent = head; c.appendChild(h);
+      if (items.length) { const ol = document.createElement("ol");
+        for (const it of items) { const li = document.createElement("li");
+          if (it.b) { const b = document.createElement("b"); b.textContent = it.b; li.append(b, it.t ? " — " + it.t : ""); } else li.textContent = it.t;
+          ol.appendChild(li); }
+        c.appendChild(ol); }
+      host.appendChild(c); }
   }
-  function applyLegendGeom(g) {
-    const host = $("legend");
-    host.classList.toggle("sized", !!(g && g.w));
-    if (!g) { for (const k of ["left", "top", "right", "width", "height"]) host.style[k] = ""; return; }
-    host.style.right = "auto"; host.style.left = g.x + "px"; host.style.top = g.y + "px";
-    host.style.width = g.w ? g.w + "px" : ""; host.style.height = g.h ? g.h + "px" : "";
-    if (g.w && !legendFits()) { host.classList.remove("sized"); host.style.width = host.style.height = ""; }   // remembered shape no longer fits (more rows now)
-    clampLegend();
+  function layoutPane() {   // FR183: shown while it holds something; the navigation bar (or ▶ step by step) under it; collapsed or open
+    const pane = $("sidepane"), body = $("sp-body"), c = paneCollapsed();
+    const big = !$("warnings").hidden || !$("stepcap").hidden;
+    pane.hidden = $("legend").hidden && !big;
+    pane.classList.toggle("withnav", !$("stepnav").hidden || !$("stepenter").hidden);
+    pane.classList.toggle("collapsed", c);
+    body.classList.toggle("legendonly", !big);
+    const t = $("sidetoggle"); t.textContent = c ? "◂" : "▸";
+    t.title = c ? "show the side pane (the warnings, the legend, the step's text)" : "hide the side pane (the drawing gets the room)";
   }
-  (function legendDrag() {
-    const host = $("legend"); let d = null;
-    host.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0) return;
-      const r = host.getBoundingClientRect(), c = $("canvaswrap").getBoundingClientRect();
-      d = { resize: ev.target.classList.contains("lggrip"), sx: ev.clientX, sy: ev.clientY, x0: r.left - c.left, y0: r.top - c.top, w0: r.width, h0: r.height };
-      host.style.right = "auto"; host.style.left = d.x0 + "px"; host.style.top = d.y0 + "px";
-      if (d.resize) { host.classList.add("sized"); host.style.width = d.w0 + "px"; host.style.height = d.h0 + "px"; }
-      host.classList.add("moving"); host.setPointerCapture(ev.pointerId); ev.preventDefault(); ev.stopPropagation();
-    });
-    host.addEventListener("pointermove", (ev) => {
-      if (!d) return;
-      const dx = ev.clientX - d.sx, dy = ev.clientY - d.sy;
-      if (!d.resize) { host.style.left = d.x0 + dx + "px"; host.style.top = d.y0 + dy + "px"; clampLegend(); return; }
-      const pw = host.style.width, ph = host.style.height, nw = Math.max(60, d.w0 + dx) + "px", nh = Math.max(30, d.h0 + dy) + "px";
-      // blocked: try width and height separately (slide along the limit), else keep the last shape that fit
-      const fit = [[nw, nh], [nw, ph], [pw, nh]].find(([w, h]) => { host.style.width = w; host.style.height = h; return legendFits(); });
-      host.classList.toggle("blocked", !fit || fit[0] !== nw || fit[1] !== nh);
-      if (!fit) { host.style.width = pw; host.style.height = ph; }
-    });
-    const end = () => {
-      if (!d) return;
-      host.classList.remove("moving", "blocked");
-      const g = { x: Math.round(parseFloat(host.style.left)), y: Math.round(parseFloat(host.style.top)) };
-      if (host.classList.contains("sized")) { g.w = Math.round(host.offsetWidth); g.h = Math.round(host.offsetHeight); }
-      storeLegend(g); d = null;
-    };
-    host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
-    host.addEventListener("dblclick", () => { storeLegend(null); applyLegendGeom(null); status("legend back in its default spot and shape"); });
-    window.addEventListener("resize", clampLegend);
-  })();
+  $("sidetoggle").addEventListener("click", () => {
+    try { localStorage.setItem(PANE_KEY, paneCollapsed() ? "0" : "1"); } catch (_) {}
+    layoutPane(); fit(); viewMoved(); status(paneCollapsed() ? "side pane hidden — ◂ shows it again" : "side pane shown");
+  });
   function drawGround(parent, gy) {   // SMB brick ground strip (FR53)
     const x0 = -4000, W = 16000, H = 90, mortar = "#5c2f0d";
     el("rect", { x: x0, y: gy, width: W, height: H, fill: "#9a5523" }, parent);
@@ -1773,12 +1758,18 @@
     const top = $("stepcap").getBoundingClientRect().top;
     p.style.bottom = Math.round(window.innerHeight - top + 8) + "px"; p.style.setProperty("--room", Math.max(160, Math.round(top - 60)) + "px"); p.hidden = false;
   }
-  function drawStep(SP, boxOf) {   // the active step's caption (bottom-right) and its runners
-    const cap = $("stepcap"), st = stepsNow(), s = S.step != null && st[S.step];
+  function richText(host, txt) {   // FR184: a caption's [text](https://…) is a link; the rest plain text — mirrors gen_flow_svg.py rich_parts
+    host.textContent = "";
+    for (const [t, href] of richParts(txt)) {
+      if (!href) { host.append(t); continue; }
+      const a = document.createElement("a"); a.textContent = t; a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = href; host.appendChild(a); }
+  }
+  function drawStep(SP, boxOf) {   // the active step's text (the side pane, FR183) and its runners; its navigation is a bar of its own
+    const cap = $("stepcap"), nav = $("stepnav"), st = stepsNow(), s = S.step != null && st[S.step];
     $("stepenter").hidden = !!s || !st.length;   // FR137: the whole view of a story offers to tell it step by step
-    if (!s) { cap.hidden = true; S.capEdit = null; S.stepDur = 0; if ($("howpop")) $("howpop").hidden = true; return; }
+    if (!s) { cap.hidden = true; nav.hidden = true; S.capEdit = null; S.stepDur = 0; if ($("howpop")) $("howpop").hidden = true; layoutPane(); return; }
     if (S.capEdit !== s) {   // (left as it is while its text is being edited)
-      S.capEdit = null; cap.hidden = false; cap.textContent = ""; if ($("howpop")) $("howpop").hidden = true;
+      S.capEdit = null; cap.hidden = false; nav.hidden = false; cap.textContent = ""; nav.textContent = ""; if ($("howpop")) $("howpop").hidden = true;
       const head = document.createElement("div"); head.className = "sc-head";
       const no = document.createElement("span"); no.textContent = `step ${S.step}`;
       const title = document.createElement("b"); title.textContent = titleOf(s);
@@ -1792,13 +1783,20 @@
       const pl = btn(S.play ? "⏸" : "▶", (S.play ? "pause — everything stops where it is" : "play on, the steps one after another") + " (space)"); pl.onclick = togglePlay;   // FR125 / FR128
       const all = btn("✕", "the whole view (no steps)"); all.onclick = () => setStep(null);
       head.append(no, title); cap.appendChild(head);
-      const ctl = document.createElement("div"); ctl.className = "sc-ctl";   // FR154: the controls — the caption's last row (appended below, after the text)
-      const keys = document.createElement("span"); keys.className = "sc-keys"; keys.textContent = "space ⏯ · ← → 2 s\nhold ← → step";   // FR165: two lines
-      ctl.append(keys, first, prev, rw, pl, ff, next, all);
-      const body = document.createElement("div"); body.className = "sc-body"; body.textContent = captionOf(s); cap.appendChild(body);
+      const lab = (txt) => { const l = document.createElement("div"); l.className = "sc-lab"; l.textContent = txt; cap.appendChild(l); };   // FR183: the three parts, each under its name
+      lab("Explanation");
+      const body = document.createElement("div"); body.className = "sc-body"; richText(body, captionOf(s)); cap.appendChild(body);
       if (S.backend && captionOf(s) === (s.caption || "")) { body.classList.add("editable"); body.title = "double-click to edit · Enter keeps it, Esc drops it";   // FR137: the caption is edited in place (FR167: not where a toggle rewords it — edit it where it reads as written)
         body.ondblclick = (ev) => { ev.stopPropagation(); editCaption(body, s); }; }
-      const h = howOf(s);
+      const cmds = cmdsOf(s);
+      if (cmds.length) lab("Commands");
+      for (const c of cmds) {   // FR152: the step's commands, one monospace line each (written in full, scrolls sideways), with a copy button
+        const row = document.createElement("div"); row.className = "sc-cmd";
+        const pre = document.createElement("pre"); pre.textContent = c; pre.title = c;
+        const cp = btn("⧉", "copy this command"); cp.onclick = async () => { try { await navigator.clipboard.writeText(c); status("command copied"); } catch (_) { status("could not copy — select the line and copy it"); } };
+        row.append(pre, cp); cap.appendChild(row); }
+      const h = howOf(s), vis = visualOf(s);
+      if (h || vis) lab("Visual");
       if (h) {   // FR162: what to do at the company's website, by hand — dated and versioned; the picture shows on hover over "show how"
         const box = document.createElement("div"); box.className = "sc-how"; const foot = document.createElement("div"); foot.className = "sc-hfoot";
         for (const r of howRows(h)) {
@@ -1809,17 +1807,18 @@
             t.onmouseenter = () => howPop(h, true, "left"); t.onmouseleave = () => howPop(h, false); t.onfocus = t.onmouseenter; t.onblur = t.onmouseleave; }
           (r.k === "show" || r.k === "source" ? foot : box).appendChild(t); }
         box.appendChild(foot); cap.appendChild(box); }
-      for (const c of cmdsOf(s)) {   // FR152: the step's commands, one monospace line each (written in full, scrolls sideways), with a copy button
-        const row = document.createElement("div"); row.className = "sc-cmd";
-        const pre = document.createElement("pre"); pre.textContent = c; pre.title = c;
-        const cp = btn("⧉", "copy this command"); cp.onclick = async () => { try { await navigator.clipboard.writeText(c); status("command copied"); } catch (_) { status("could not copy — select the line and copy it"); } };
-        row.append(pre, cp); cap.appendChild(row); }
+      if (vis) {   // FR184: what the drawing shows, word for word (closed: the explanation above says it short)
+        const d = document.createElement("details"); d.className = "sc-visual"; const sm = document.createElement("summary"); sm.textContent = "what the drawing shows";
+        const tx = document.createElement("div"); tx.textContent = vis; d.append(sm, tx); cap.appendChild(d); }
       const o = S.backend && selObj();   // editing the story: the selected box or line in this step or not
       if (o) { const inS = (s.show || []).includes(o.id), foot = document.createElement("div"); foot.className = "sc-foot";
         const m = btn(inS ? "☑ in step" : "☐ in step", `${o.id}: ${inS ? "take out of" : "show from"} step ${S.step} on`); m.id = "stepmember";
         m.onclick = () => { s.show = inS ? s.show.filter((x) => x !== o.id) : [...(s.show || []), o.id]; markDirty(true); render(); };
         foot.appendChild(m); cap.appendChild(foot); }
-      cap.appendChild(ctl);   // FR154: last, so the text above never moves the buttons
+      const ctl = document.createElement("div"); ctl.className = "sc-ctl";   // FR154 (FR183): the controls — the navigation bar, apart from the text
+      const keys = document.createElement("span"); keys.className = "sc-keys"; keys.textContent = "space ⏯ · ← → 2 s\nhold ← → step";   // FR165: two lines
+      ctl.append(keys, first, prev, rw, pl, ff, next, all); nav.appendChild(ctl);
+      layoutPane();
     }
     // FR125: this step's runners follow on from the previous steps' (the end of one is the start of the next)
     S.stepDurs = SP ? SP.durs : [];   // FR128: every step's length so far (⏪ goes back into them)
@@ -1834,7 +1833,7 @@
     for (const k in LABELS) delete LABELS[k];   // FR147
     svg.style.background = (S.data.meta && S.data.meta.background) ? S.data.meta.background : "";
     if (S.data.meta && typeof S.data.meta.ground === "number") drawGround(gEdges, S.data.meta.ground);
-    const vis = S.data.nodes.filter(visible);
+    const vis = S.data.nodes.filter(drawn);   // FR183: (the warnings are in the side pane)
     const boxOf = {}; for (const n of vis) boxOf[n.id] = rbox(n);
     const sNow = S.step != null && stepsNow()[S.step];   // FR125: what this step adds fades in while the step starts
     NEW_SET = sNow && svg.getCurrentTime() - S.stepT0 < 0.8 ? new Set(sNow.show || []) : null;
@@ -1988,6 +1987,7 @@
     gEdges.appendChild(pbUnder);   // FR121: lights coming into a book slide UNDER it
     gNodes.appendChild(gFront);   // FR102: "front" lines go above the gate badges too (an arrowhead on a gate stays visible)
     gNodes.appendChild(pbOver);   // FR121: the answer leaves over everything
+    drawWarnings();   // FR183: the warnings, in the side pane
     drawStep(SP, boxOf);   // FR124: the active step's runners (over everything) and its caption
     // resize handles on the selected node — drag an edge (w/h) or a corner (diagonal)
     if (S.sel) { const sn = node(S.sel); if (sn && visible(sn) && boxOf[sn.id]) drawHandles(anchorBox(sn, boxOf[sn.id])); }   // FR99: on the icon
@@ -2198,7 +2198,7 @@
     const saved = S.toggle, nodes = {}, edges = {}, clash = new Map(), states = allStates();
     for (const st of states) {
       S.toggle = st;
-      const vis = S.data.nodes.filter(visible), box = {};
+      const vis = S.data.nodes.filter(drawn), box = {};
       for (const n of vis) { box[n.id] = rbox(n); (nodes[n.id] = nodes[n.id] || new Map()).set(geomKey(box[n.id]), box[n.id]); }
       for (const e of S.data.edges) {
         if (!visible(e)) continue;
@@ -2427,6 +2427,7 @@
   function editCaption(body, s) {   // FR137: a double-click on the caption edits it in place — Enter (or clicking away) keeps it, Esc drops it
     if (!S.backend || S.capEdit) return;
     S.capEdit = s; clearTimeout(S.playTimer); S.playTimer = null;   // the story waits while you type
+    body.textContent = s.caption || "";   // FR184: as written — a link as [text](https://…)
     body.contentEditable = "true"; body.focus(); getSelection().selectAllChildren(body);
     const done = (keep) => { if (S.capEdit !== s) return; S.capEdit = null; body.contentEditable = "false";
       const v = body.textContent.replace(/\s+/g, " ").trim();
@@ -2547,15 +2548,15 @@
     S.view.k = k; S.view.x = cx - r.left - wx * k; S.view.y = cy - r.top - wy * k; applyView(); viewMoved();
   }
   function fit() {
-    const vis = S.data.nodes.filter(visible);
+    const vis = S.data.nodes.filter(drawn);
     if (!vis.length) { S.view = { x: 40, y: 40, k: 1 }; applyView(); return; }
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const n of vis) { const b = rbox(n); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
       x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); }
-    const pad = 50, r = svg.getBoundingClientRect(), lg = $("legend");
-    const top = pad + (lg && !lg.hidden ? lg.offsetHeight + 4 : 0);   // FR82: keep the legend band clear of boxes
-    const k = Math.min(3, Math.max(0.2, Math.min((r.width - pad * 2) / (x1 - x0 || 1), (r.height - pad - top) / (y1 - y0 || 1))));
-    S.view.k = k; S.view.x = pad - x0 * k + (r.width - pad * 2 - (x1 - x0) * k) / 2;
+    const pad = 50, r = svg.getBoundingClientRect(), room = paneRoom();   // FR183: the side pane's room (FR82: or the legend's band) stays clear of boxes
+    const top = pad + room.top, W = r.width - room.right;
+    const k = Math.min(3, Math.max(0.2, Math.min((W - pad * 2) / (x1 - x0 || 1), (r.height - pad - top) / (y1 - y0 || 1))));
+    S.view.k = k; S.view.x = pad - x0 * k + (W - pad * 2 - (x1 - x0) * k) / 2;
     S.view.y = top - y0 * k + (r.height - pad - top - (y1 - y0) * k) / 2; applyView();
   }
 

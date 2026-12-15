@@ -2389,6 +2389,30 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   feedback folder, cli_cleanup/line_suggestions.html — the user chose **option 1**: *ok do option 1*.) `lineDash` (FR90): an `action`
   line is a firm, UNBROKEN line ending in its open "V" (its long dashes are gone); an `info` line keeps its round dots and slim
   arrowhead; links and tunnels are untouched. The colour stays the FR103 cost. Mirrored in `gen_flow_svg.py` (`line_dash`).
+- **FR183. One collapsible side pane on the right: legend, warnings, the step's text; the controls a bar of their own.** (User,
+  2026-12-15, next_steps5.md: *instead of having the 3 boxes 1 with warning, one with legend and one in bottom right for navigation, I
+  want just a small pane in the right of the page. It should be collapsible. The legend should be minimal in top right. Any warnings
+  should be in top left/center (with potentially a small outtake for the legend). The reviewed text should be split in explanation,
+  commands and visual. The navigation bar should be separate from the explanation bar.*) The editor draws **`#sidepane`** (380 px) along
+  the right edge; **▸ / ◂** at its top-left corner folds it away and back (remembered in `localStorage` `flow.pane.collapsed`; the
+  diagram is fitted into what the pane leaves free).
+  - **The legend** (FR179) is minimal: *line colour*, three solid swatches with one word each (*costs money* · *a company* · *free, yours*;
+    the full FR103 wording on hover), floated at the pane's top right. It is no longer a box of its own that can be dragged or sized
+    (FR110's drag and the stored `meta.legend` geometry are gone). With nothing else in the pane, the legend alone stands in the
+    top-right corner and the diagram keeps the whole width.
+  - **Warnings** are cards at the pane's top-left, flowing round the legend (the "outtake"). A WARNING is a red information box
+    (`color: red`, `nodeType: info`) that no line touches — today `tswarn`, `trywarn`, `cfwarn`, `duckwarn`, `tslife` (the red boxes a line
+    points at, `pfwarn` and `v6warn*`, stay in the drawing). Its label's first line is the card's heading, its numbered points a list,
+    each point's first word bold. It shows when it would have been drawn (its `showWhen`, in a story the steps' `show` lists — FR160),
+    but never as a box in the drawing.
+  - **The step's text** (in a story) is split in three: **Explanation** (the caption — `[text](https://…)` is a link — double-click
+    edits it, FR137), **Commands** (FR152's dash lines, copy on click) and **Visual** (FR162's how-to picture, and under *what the
+    drawing shows* the step's `visual`: what the moving figures do — its own words, kept apart from the explanation).
+  - **The controls** (⇤ ⏮ ⏪ ⏸ ⏩ ⏭ ✕, the clock, the in-step and speed buttons — FR128/FR137/FR154/FR165) are a separate bar,
+    **`#stepnav`**, under the pane.
+  Mirrored in `gen_flow_svg.py` (`pane_svg`, `warn_svg`, `caption_svg`, `legend_svg`; `is_warn`): a static SVG of a story step or of
+  a view with a warning gets the pane to the right of the drawing; the static SVG has no controls. `checks/parity_steps.py` compares the
+  warnings too; the UI checks press the controls in `#stepnav`.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

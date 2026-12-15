@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 42 780 228" width="780" height="228" font-family="ui-sans-serif, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 58 780 212" width="780" height="212" font-family="ui-sans-serif, system-ui, sans-serif">
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6e7681"/></marker><symbol id="ic-laptop" data-bbox="1.2 4.2 21.6 15.6" data-screen="4.8 5.8 14.4 8.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <rect x="4" y="5" width="16" height="10" rx="1"/><path d="M2 19h20l-1.5-2H3.5L2 19Z"/>
 </symbol><symbol id="ic-server" data-bbox="4.2 2.2 15.6 19.6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -179,7 +179,7 @@
   <path d="M5.6 18.6h8.4M5.6 20.4h8.4" stroke-width="1.1"/>
   <text x="17.2" y="20.9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="3.2" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">B2</text>
 </symbol></defs>
-<rect x="30" y="42" width="780" height="228" fill="#0b0e14"/>
+<rect x="30" y="58" width="780" height="212" fill="#0b0e14"/>
 <path d="M 250.0 198.0 L 328.2 198.0" fill="none" stroke="#eab308" stroke-width="3"/>
 <polyline points="318.0,205.2 330.0,198.0 318.0,190.8" fill="none" stroke="#eab308" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 520.0 196.0 L 598.2 196.0" fill="none" stroke="#eab308" stroke-width="3"/>
@@ -192,5 +192,5 @@
 <text x="425.0" y="207.0" text-anchor="middle" font-size="12" fill="#c9d1d9">(push closure)</text>
 <rect x="600" y="160" width="180" height="72" rx="26" ry="26" fill="#10231a" stroke="#3fb950" stroke-width="2"/>
 <text x="690.0" y="200.0" text-anchor="middle" font-size="12" fill="#c9d1d9">finish_box_setup</text>
-<g><rect x="442" y="50" width="360" height="80" rx="6" fill="#14181f" fill-opacity="0.88" stroke="#30363d"/><text x="451" y="65" font-size="9" letter-spacing="0.6" fill="#6e7681">LINE COLOUR — ACTIONS + INFO</text><line x1="453" y1="77.5" x2="483" y2="77.5" stroke="#e5484d" stroke-width="3"/><text x="491" y="81.5" font-size="11" fill="#6e7681">costs money</text><line x1="453" y1="97.5" x2="483" y2="97.5" stroke="#f97316" stroke-width="3"/><text x="491" y="101.5" font-size="11" fill="#6e7681">at a company you depend on (Cloudflare, Tailscale, DuckDNS…)</text><line x1="453" y1="117.5" x2="483" y2="117.5" stroke="#eab308" stroke-width="3"/><text x="491" y="121.5" font-size="11" fill="#6e7681">free &amp; in your own hands (e.g. your router)</text></g>
+<g class="legend"><rect x="710" y="66" width="92" height="64" rx="5" fill="#14181f" stroke="#30363d"/><text x="717" y="78" font-size="9" letter-spacing="0.6" fill="#484f58">LINE COLOUR</text><g><title>costs money</title><line x1="718" y1="89" x2="734" y2="89" stroke="#e5484d" stroke-width="3"/><text x="739" y="92.5" font-size="10" fill="#6e7681">costs money</text></g><g><title>at a company you depend on (Cloudflare, Tailscale, DuckDNS…)</title><line x1="718" y1="104" x2="734" y2="104" stroke="#f97316" stroke-width="3"/><text x="739" y="107.5" font-size="10" fill="#6e7681">a company</text></g><g><title>free &amp; in your own hands (e.g. your router)</title><line x1="718" y1="119" x2="734" y2="119" stroke="#eab308" stroke-width="3"/><text x="739" y="122.5" font-size="10" fill="#6e7681">free, yours</text></g></g>
 </svg>

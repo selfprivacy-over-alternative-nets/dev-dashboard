@@ -75,7 +75,7 @@ with sync_playwright() as p:
     for i in (0, 2, 3):
         go(f"setup-map;method=usb;net=0a;reach=tailscale;scenario=first;step={i};play=0"); check(rows() == [], f"Tailscale first, step {i}: no how-to block")
     go(BASE.format(m="usb", n=";net=0a", i=1)); show = pg.locator("#stepcap .sc-hshow"); show.hover(); pg.wait_for_timeout(300)
-    pg.evaluate("() => document.querySelector('#stepcap .sc-ctl button[title^=\"next step\"]').click()"); pg.wait_for_timeout(400)
+    pg.evaluate("() => document.querySelector('#stepnav .sc-ctl button[title^=\"next step\"]').click()"); pg.wait_for_timeout(400)
     check(pg.evaluate("() => document.getElementById('howpop').hidden"), "on to the next step: the picture goes with the block")
     r = pg.request.get("http://localhost:8099/" + H["image"]); check(r.status == 200 and r.headers.get("content-type", "").startswith("image/gif"), f"the picture is served ({r.status})")
     print("page errors:", errs, "| total problems:", bad + len(errs)); b.close()

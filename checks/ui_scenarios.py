@@ -37,7 +37,7 @@ with sync_playwright() as p:
         pg.locator("#stepenter").click(); pg.wait_for_timeout(300)
         t = pg.locator("#stepcap b").first.text_content() if pg.locator("#stepcap b").count() else None
         check(t == cap and ";step=0" in pg.evaluate("location.hash"), f"{label}: step by step starts with '{t}'")
-        pg.locator("#stepcap button", has_text="✕").click(); pg.wait_for_timeout(200)
+        pg.locator("#stepnav button", has_text="✕").click(); pg.wait_for_timeout(200)
     # FR143: the IPv6 views (both names) have the three scenarios too; each one's story starts with its own step 0
     for nm, caps in (("duckdns", ("Claim a DuckDNS name, keep the token", "The name and the token are still yours", "Back up to your backup device")),
                      ("buy", ("Buy a domain", "The domain is still yours", "Back up to your backup device"))):
@@ -52,7 +52,7 @@ with sync_playwright() as p:
             pg.locator("#stepenter").click(); pg.wait_for_timeout(300)
             t = pg.locator("#stepcap b").first.text_content() if pg.locator("#stepcap b").count() else None
             check(t == cap and ";step=0" in pg.evaluate("location.hash"), f"ipv6/{nm} {label}: step by step starts with '{t}'")
-            pg.locator("#stepcap button", has_text="✕").click(); pg.wait_for_timeout(200)
+            pg.locator("#stepnav button", has_text="✕").click(); pg.wait_for_timeout(200)
     # FR145 / FR146: the Cloudflare views (both names) have the three scenarios too
     for nm, caps in (("buy", ("Buy a domain, point it to Cloudflare", "Your domain and the API token are still yours", "Back up to your backup device")),
                      ("trycf", ("Install, with a placeholder name", "Install again", "Back up to your backup device"))):
@@ -66,7 +66,7 @@ with sync_playwright() as p:
             pg.locator("#stepenter").click(); pg.wait_for_timeout(300)
             t = pg.locator("#stepcap b").first.text_content() if pg.locator("#stepcap b").count() else None
             check(t == cap and ";step=0" in pg.evaluate("location.hash"), f"cloudflare/{nm} {label}: step by step starts with '{t}'")
-            pg.locator("#stepcap button", has_text="✕").click(); pg.wait_for_timeout(200)
+            pg.locator("#stepnav button", has_text="✕").click(); pg.wait_for_timeout(200)
     go("setup-map;method=cable;net=0a;reach=onion")   # FR152: .onion is the route without a story now
     g2 = pg.locator("#togglebar .tg", has_text="Scenario")   # (like Name in a Tailscale view: the group says "— n/a")
     check(g2.count() == 1 and g2.locator("button").count() == 0 and "n/a" in g2.text_content() and "scenario=" not in pg.evaluate("location.hash"),

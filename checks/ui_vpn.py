@@ -113,7 +113,7 @@ with sync_playwright() as p:
     check(pg.get_attribute("#matrixlink", "href").endswith(";vpn=pf"), "◧: OVPN Public IPv4 is level pf")
     pg.locator("#stepenter").click(); pg.wait_for_timeout(300)
     titles = []
-    for _ in range(9): titles.append(title()); pg.locator("#stepcap button", has_text="⏭").click(); pg.wait_for_timeout(150)
+    for _ in range(9): titles.append(title()); pg.locator("#stepnav button", has_text="⏭").click(); pg.wait_for_timeout(150)
     check(titles[2:7] == [f"OVPN: {OPT['pf-ovpn']['label'].split(' · ', 1)[1]}", "The server dials out: the tunnel is up", "The server writes its own entry", "Open the router's fire wall by hand",
                           "The phonebook: the tunnel's addresses"] and titles[8] == "Two friends open the link",
           f"OVPN with DuckDNS: 9 steps — the plan, the tunnel, the AAAA, the fire wall, the A by hand, share, friends ({titles})")
@@ -136,7 +136,7 @@ with sync_playwright() as p:
     check(";scenario=restore;backup=own;vpn=v6pf-hoppy" in hsh() and has("vpnsrv"), f"another scenario keeps the provider ({hsh()})")   # (FR167: a restore link names where the backups go)
     pg.locator("#stepenter").click(); pg.wait_for_timeout(300)
     check("through the tunnel" in pg.locator("#stepcap .sc-body").text_content(), "the restore story's backup goes out through the tunnel")
-    for _ in range(3): pg.locator("#stepcap button", has_text="⏭").click(); pg.wait_for_timeout(150)
+    for _ in range(3): pg.locator("#stepnav button", has_text="⏭").click(); pg.wait_for_timeout(150)
     check(title() == "The tunnel again: the same address" and ";step=3" in hsh(), f"…and ends with the tunnel again, no fire wall ('{title()}', {hsh()})")
     # old links name a level: they open a provider of that level
     for old, new in (("v6", "v6-mullvad"), ("mullvad", "v6-mullvad"), ("pf", "pf-ovpn"), ("v6pf", "v6pf-hoppy")):

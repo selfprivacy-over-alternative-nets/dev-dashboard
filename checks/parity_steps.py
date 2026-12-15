@@ -69,6 +69,7 @@ with sync_playwright() as p:
         pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#{h}", wait_until="networkidle"); pg.wait_for_timeout(300)
         js = pg.evaluate("""() => { const A = document.querySelector('.actor'), cap = document.getElementById('stepcap');
           return { nodes: [...document.querySelectorAll('#nodes > .node[data-id]')].map(g => g.getAttribute('data-id')).sort(),
+                   warns: [...document.querySelectorAll('#warnings .warn')].map(w => w.dataset.id),   // FR183: the warnings in the side pane
                    edges: [...document.querySelectorAll('.edge[data-edge]:not(.gatehouse)')].map(g => g.getAttribute('data-edge')).sort(),
                    anims: A ? [...A.querySelectorAll('animateMotion, animate, animateTransform')].map(a => [a.tagName, ...['attributeName','path','keyPoints','keyTimes','values','dur','type','repeatCount','fill','begin'].map(k => a.getAttribute(k) || '')]) : [],
                    cap: cap && !cap.hidden ? cap.querySelector('.sc-body').textContent : null, hash: location.hash,
@@ -79,7 +80,7 @@ with sync_playwright() as p:
                      .map(a => [a.tagName, ...['attributeName','values','keyTimes','dur','type','repeatCount','fill','begin'].map(k => a.getAttribute(k) || '')]) }; }""")   # (FR141: every book)
         G.default_state = lambda t, st=st: dict(st); svg = G.render(d)
         tog = G.full_state(d["meta"]["toggles"], {k: v for k, v in st.items() if k != "step"})
-        pn = sorted(x["id"] for x in d["nodes"] if G.shown(x, tog)); pset = set(pn)
+        pn = sorted(x["id"] for x in d["nodes"] if G.shown(x, tog) and not G.is_warn(x, d["edges"])); pset = set(pn)   # FR183: a warning is told in the side pane, not drawn
         E_ = {e["id"]: e for e in d["edges"]}
         def end_ok(on):   # FR118: a line ending ON a route's gate ("<pipe>:gate" / ":firewall") is drawn only where that route's gatehouse router is (flow.js gateOf → null, the SVG's pipe_spot_box → None)
             if not on or not on.endswith((":gate", ":firewall")): return True
@@ -87,7 +88,8 @@ with sync_playwright() as p:
         pe = sorted(e["id"] for e in d["edges"] if G.shown(e, tog) and e["from"] in pset and e["to"] in pset and end_ok(e.get("fromOn")) and end_ok(e.get("toOn")))
         pa = py_anims(svg)
         s_ = [s for s in d["steps"] if G.when_ok(s.get("showWhen"), tog)][step]
-        ok_vis = js["nodes"] == pn and js["edges"] == pe
+        pw = [n_ for n_ in re.findall(r'<g class="warn" data-id="([^"]+)"', svg)]   # FR183: the side pane's warnings, in the same order
+        ok_vis = js["nodes"] == pn and js["edges"] == pe and js["warns"] == pw == [x["id"] for x in d["nodes"] if G.shown(x, tog) and G.is_warn(x, d["edges"])]
         ok_cnt = len(js["anims"]) == len(pa)
         mism = []
         for i, (a, q) in enumerate(zip(js["anims"], pa)):
@@ -95,7 +97,7 @@ with sync_playwright() as p:
                or not close(nums(a[3]), nums(q[3]), 0.0011) or not close(nums(a[4]), nums(q[4]), 0.0011) or not close(nums(a[5]), nums(q[5]), 0.06) \
                or (a[10] != q[10] and abs((float(a[10].rstrip("s")) - (js["t0"] or 0) if a[10] else 0.0) - (float(q[10].rstrip("s")) if q[10] else 0.0)) > 0.002):   # (the same, or the editor's counted from the page's start)
                 mism.append((i, a[:2], q[:2]))
-        want_cap = G.reword(s_.get("caption"), tog)   # FR167: as this view's choices word it
+        want_cap = G.plain_text(G.reword(s_.get("caption"), tog))   # FR167: as this view's choices word it (FR184: a link reads as its text)
         ok_cap = (js["cap"] or "") == want_cap and (" ".join(G.caption_lines(s_, tog)) == want_cap)
         ok_hash = js["hash"].endswith(f";step={step}")
         pc = [html.unescape(t) for t in re.findall(r'<g class="stepcmd"><title>(.*?)</title>', svg)]   # FR152: the SVG's command lines carry the full command in a title
