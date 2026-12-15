@@ -702,14 +702,15 @@
   // window size). A load uses the saved view first, else this browser's remembered one (FR94), else ⤢ fit. While ⌖ is
   // anchored (FR104) the anchor spot moves along with your pan / zoom, so the anchor never snaps the view back.
   function currentView() {
-    const r = svg.getBoundingClientRect(), k = S.view.k;
-    return { cx: Math.round((r.width / 2 - S.view.x) / k * 10) / 10, cy: Math.round((r.height / 2 - S.view.y) / k * 10) / 10, k: Math.round(k * 1000) / 1000 };
+    const r = svg.getBoundingClientRect(), k = S.view.k, W = r.width - paneRoom().right;   // FR184: the centre of what the side pane leaves free, the zoom as
+    return { cx: Math.round((W / 2 - S.view.x) / k * 10) / 10, cy: Math.round((r.height / 2 - S.view.y) / k * 10) / 10, k: Math.round(k * r.width / W * 1000) / 1000 };   // across the whole width
   }
   function savedView() {   // the diagram's saved view as a pan/zoom for this window, or null
     const v = S.data && S.data.meta && S.data.meta.view;
     if (!v || ![v.cx, v.cy, v.k].every((n) => typeof n === "number" && isFinite(n)) || v.k < 0.2 || v.k > 3) return null;
-    const r = svg.getBoundingClientRect();
-    return { x: r.width / 2 - v.cx * v.k, y: r.height / 2 - v.cy * v.k, k: v.k };
+    // FR184: what the saved view showed across the whole width is shown in what the side pane leaves free (scaled, centred there — as ⤢ fit)
+    const r = svg.getBoundingClientRect(), W = r.width - paneRoom().right, k = v.k * W / r.width;
+    return { x: W / 2 - v.cx * k, y: r.height / 2 - v.cy * k, k };
   }
   function viewMoved() {   // the user panned / zoomed / fitted: unsaved change + keep an active anchor in step
     setDirty(true);
@@ -812,12 +813,20 @@
     }
     return { head: (L[0] || "").trim(), items: items.map((x) => { const m = /^\*\*(.+?)\*\*\s*(?:—\s*)?(.*)$/.exec(x); return m ? { b: m[1], t: m[2] } : { b: "", t: x }; }) };
   }
+  // FR184: in a story step, a warning that an EARLIER step brought in is folded to its heading (a click opens it — and folds it again), so
+  // the step's own text stays in sight; the step that brings it in shows it whole (its show list names it) — mirrors gen_flow_svg.py
+  const WOPEN = new Set();
+  const warnFolded = (n) => { const s = S.step != null && stepsNow()[S.step]; return !!s && !(s.show || []).includes(n.id) && !WOPEN.has(n.id); };
   function drawWarnings() {   // FR183: the view's warnings at the top of the side pane, the legend in their top-right corner
     const host = $("warnings"), ws = warnsNow(); host.textContent = ""; host.hidden = !ws.length;
     for (const n of ws) {
-      const { head, items } = warnParts(labelOf(n)), c = document.createElement("div"); c.className = "warn"; c.dataset.id = n.id;
+      const { head, items } = warnParts(labelOf(n)), c = document.createElement("div"), fold = warnFolded(n), s = S.step != null && stepsNow()[S.step];
+      c.className = "warn" + (fold ? " folded" : ""); c.dataset.id = n.id;
       const h = document.createElement("div"); h.className = "wn-head"; h.textContent = head; c.appendChild(h);
-      if (items.length) { const ol = document.createElement("ol");
+      if (s && !(s.show || []).includes(n.id)) {   // (from an earlier step: the heading folds / opens it)
+        h.classList.add("fold"); h.title = fold ? "an earlier step's warning — click to read it" : "click to fold it";
+        h.onclick = () => { if (fold) WOPEN.add(n.id); else WOPEN.delete(n.id); drawWarnings(); }; }
+      if (items.length && !fold) { const ol = document.createElement("ol");
         for (const it of items) { const li = document.createElement("li");
           if (it.b) { const b = document.createElement("b"); b.textContent = it.b; li.append(b, it.t ? " — " + it.t : ""); } else li.textContent = it.t;
           ol.appendChild(li); }

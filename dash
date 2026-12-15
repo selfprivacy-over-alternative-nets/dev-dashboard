@@ -2033,6 +2033,10 @@ def cmd_setups(args):
         rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "ts_step_cmds.py"), "--check", DIAGRAM_JSON])
         if rc:
             sys.exit(1)
+        # FR186: … and the Tor-only story's (the USB install line with --reach onion, the friend's L3 lines over Tor)
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "onion_step_cmds.py"), "--check", DIAGRAM_JSON])
+        if rc:
+            sys.exit(1)
         # FR153: the VPN toggle and its story are what their script writes — an earlier step script re-run without it
         # would leave both friends' last steps in the VPN view
         rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "fr153_vpn_steps_apply.py"), "--check", DIAGRAM_JSON])

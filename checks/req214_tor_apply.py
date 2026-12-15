@@ -32,7 +32,21 @@ TOGGLE = {
 }
 
 
+# FR184 (captions_proposal2.md, the user's text): what Tor means for you — a red box no line touches, so a warning card in the side pane
+# (FR183); shown where a stick installs with Tor On, and on the onion route, where Tor is the only way in (the tor toggle reads n/a there)
+TOR_POINTS = ("1. **Address** — a long onion address, made by your server\n"
+              "2. **Apps** — Tor Browser on a computer, Orbot on a phone\n"
+              "3. **Speed** — slower: full HD often plays, 4K usually stutters\n"
+              "4. **Harassment** — the security officers of your networks may call you to ask why you use Tor")
+TORINFO = {"id": "torinfo", "nodeType": "info", "color": "red", "x": 50, "y": -150, "w": 300, "h": 150,
+           "showWhen": {"method": ["usb"], "tor": ["on", None]},
+           "label": "Tor = the second way in\n" + TOR_POINTS,
+           "labelWhen": {"reach": {"onion": "Tor = the only way in\n" + TOR_POINTS + "\n5. **Only way** — without Tor nobody reaches your server"}}}
+
+
 def build(d):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from keep_layout import put
+    put(d["nodes"], json.loads(json.dumps(TORINFO)))
     tgs = d["meta"]["toggles"]
     ids = [t["id"] for t in tgs]
     if "tor" in ids:

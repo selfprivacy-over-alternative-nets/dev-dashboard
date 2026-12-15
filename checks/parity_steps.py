@@ -6,7 +6,7 @@ sys.path.insert(0, "docs"); import gen_flow_svg as G
 from playwright.sync_api import sync_playwright
 c = sorted(glob.glob("/nix/store/*playwright-chromium/chrome-linux64/chrome"))
 d = json.load(open("docs/diagrams/setup-map.json"))
-VIEWS = [("cable", "0a", "tailscale", None, i) for i in range(6)] + [("cable", "0a", "tailscale", None, i, sc) for sc in ("reinstall", "restore") for i in range(3)] \
+VIEWS = [("cable", "0a", "tailscale", None, i) for i in range(7)] + [("cable", "0a", "tailscale", None, i, sc) for sc in ("reinstall", "restore") for i in range(3)] \
         + [("vm", None, "tailscale", None, i, "restore") for i in range(3)] + [("usb", "0c", "tailscale", None, 0, "restore"), ("wifi", "0d", "tailscale", None, 1, "reinstall")] + [("wifi", "0d", "tailscale", None, 0), ("wifi", "0d", "tailscale", None, 1), ("usb", "0c", "tailscale", None, 1),
          ("vm", None, "tailscale", None, 1), ("vm", None, "tailscale", None, 2), ("vm", None, "tailscale", None, 3),
          ("vm", None, "tailscale", None, 4), ("vm", None, "tailscale", None, 5), ("wifi", "0d", "tailscale", None, 5), ("usb", "0c", "tailscale", None, 5)]   # FR136: Jazz in every kind of view
@@ -15,8 +15,8 @@ VIEWS += [("cable", "0a", "ipv6", nm, i) for nm in ("duckdns", "buy") for i in r
        + [("wifi", "0d", "ipv6", "duckdns", 3), ("usb", "0c", "ipv6", "buy", 5), ("vm", None, "ipv6", "duckdns", 3), ("vm", None, "ipv6", "duckdns", 0, "restore")]   # FR141–FR144: the IPv6 stories
 VIEWS += [("wifi", "0d", "ipv6", "duckdns", 4), ("wifi", "0d", "ipv6", "duckdns", 5), ("vm", None, "ipv6", "duckdns", 4), ("vm", None, "ipv6", "duckdns", 5)]   # FR149: the two friends (wifi) and the VM views' one friend
 VIEWS += [("wifi", "0d", "ipv6", "buy", 4), ("vm", None, "ipv6", "buy", 4), ("vm", None, "ipv6", "buy", 5)]   # FR150: the two friends with a bought domain (cable: above, usb: FR144's line) and the VM views' one friend
-VIEWS += [("cable", "0a", "cloudflare", "buy", i) for i in range(6)] + [("cable", "0a", "cloudflare", "buy", i, sc) for sc, n in (("reinstall", 2), ("restore", 3)) for i in range(n)] \
-       + [("cable", "0a", "cloudflare", "trycf", i) for i in range(5)] + [("cable", "0a", "cloudflare", "trycf", i, sc) for sc, n in (("reinstall", 3), ("restore", 4)) for i in range(n)] \
+VIEWS += [("cable", "0a", "cloudflare", "buy", i) for i in range(7)] + [("cable", "0a", "cloudflare", "buy", i, sc) for sc, n in (("reinstall", 2), ("restore", 3)) for i in range(n)] \
+       + [("cable", "0a", "cloudflare", "trycf", i) for i in range(6)] + [("cable", "0a", "cloudflare", "trycf", i, sc) for sc, n in (("reinstall", 3), ("restore", 4)) for i in range(n)] \
        + [("vm", None, "cloudflare", "buy", 5), ("wifi", "0d", "cloudflare", "trycf", 1), ("usb", "0c", "cloudflare", "buy", 2), ("vm", None, "cloudflare", "trycf", 0, "restore")]   # FR145–FR146: the Cloudflare stories
 VIEWS += [("usb", "0a", "portfwd", "duckdns", i) for i in range(6)] + [("cable", "0a", "portfwd", "buy", i) for i in range(6)] \
        + [("wifi", "0d", "portfwd", "duckdns", 1), ("vm", None, "portfwd", "duckdns", 5), ("usb", "0c", "portfwd", "buy", 2), ("vm", None, "portfwd", "buy", 1)]   # FR152: the port-forward stories, with their commands
@@ -34,6 +34,8 @@ VIEWS += [("cable", "0a", "tailscale", None, i, "restore", None, "b2") for i in 
        + [("cable", "0a", "ipv6", nm, i, "restore", None, "b2") for nm in ("duckdns", "buy") for i in (0, 2)] + [("vm", None, "ipv6", "duckdns", 0, "restore", None, "b2")] \
        + [("cable", "0a", "cloudflare", nm, i, "restore", None, "b2") for nm in ("buy", "trycf") for i in (0, 2)] \
        + [("cable", "0a", "ipv6", "duckdns", i, "restore", "v6-route64", "b2") for i in (0, 3)]   # FR167: where the backups go — Backblaze's look and words (and "own" named outright)
+VIEWS += [("usb", "0a", "onion", None, i) for i in range(5)] + [("usb", "0d", "onion", None, 0), ("usb", "0c", "onion", None, 4)] \
+       + [("usb", "0a", "tailscale", None, i) for i in (2, 4)] + [("usb", "0a", "cloudflare", "buy", i) for i in (3, 4)] + [("usb", "0a", "cloudflare", "trycf", i) for i in (0, 3)]   # FR184–FR186: the Tor box (Tor On), the keep steps, the onion story
 nums = lambda s: [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", s or "")]
 def close(a, b, tol): return len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
 ATTRS = ("attributeName", "path", "keyPoints", "keyTimes", "values", "dur", "type", "repeatCount", "fill", "begin")   # FR131: begin compared from the step's start
@@ -69,7 +71,7 @@ with sync_playwright() as p:
         pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#{h}", wait_until="networkidle"); pg.wait_for_timeout(300)
         js = pg.evaluate("""() => { const A = document.querySelector('.actor'), cap = document.getElementById('stepcap');
           return { nodes: [...document.querySelectorAll('#nodes > .node[data-id]')].map(g => g.getAttribute('data-id')).sort(),
-                   warns: [...document.querySelectorAll('#warnings .warn')].map(w => w.dataset.id),   // FR183: the warnings in the side pane
+                   warns: [...document.querySelectorAll('#warnings .warn')].map(w => w.dataset.id + (w.classList.contains('folded') ? ':folded' : '')),   // FR183: the warnings in the side pane (FR184: an earlier step's folded)
                    edges: [...document.querySelectorAll('.edge[data-edge]:not(.gatehouse)')].map(g => g.getAttribute('data-edge')).sort(),
                    anims: A ? [...A.querySelectorAll('animateMotion, animate, animateTransform')].map(a => [a.tagName, ...['attributeName','path','keyPoints','keyTimes','values','dur','type','repeatCount','fill','begin'].map(k => a.getAttribute(k) || '')]) : [],
                    cap: cap && !cap.hidden ? cap.querySelector('.sc-body').textContent : null, hash: location.hash,
@@ -88,8 +90,9 @@ with sync_playwright() as p:
         pe = sorted(e["id"] for e in d["edges"] if G.shown(e, tog) and e["from"] in pset and e["to"] in pset and end_ok(e.get("fromOn")) and end_ok(e.get("toOn")))
         pa = py_anims(svg)
         s_ = [s for s in d["steps"] if G.when_ok(s.get("showWhen"), tog)][step]
-        pw = [n_ for n_ in re.findall(r'<g class="warn" data-id="([^"]+)"', svg)]   # FR183: the side pane's warnings, in the same order
-        ok_vis = js["nodes"] == pn and js["edges"] == pe and js["warns"] == pw == [x["id"] for x in d["nodes"] if G.shown(x, tog) and G.is_warn(x, d["edges"])]
+        pw = [i_ + (":folded" if f_ else "") for f_, i_ in re.findall(r'<g class="warn( folded)?" data-id="([^"]+)"', svg)]   # FR183: the side pane's warnings, in the same order
+        ok_vis = js["nodes"] == pn and js["edges"] == pe and js["warns"] == pw == [x["id"] + ("" if x["id"] in (s_.get("show") or []) else ":folded")
+                                                                                  for x in d["nodes"] if G.shown(x, tog) and G.is_warn(x, d["edges"])]
         ok_cnt = len(js["anims"]) == len(pa)
         mism = []
         for i, (a, q) in enumerate(zip(js["anims"], pa)):
@@ -122,7 +125,7 @@ with sync_playwright() as p:
         ok_gh = js["gh"] == py_gh and (js["gh"] > 0) == want and js["ghm"] == py_ghm
         bad += not ok_gh
         bad += (not ok_vis) + (not ok_cnt) + len(mism) + (not ok_cap) + (not ok_hash)
-        print(f"{h}: items {'match' if ok_vis else 'MISMATCH js=' + str((js['nodes'], js['edges'])) + ' py=' + str((pn, pe))} ({len(pn)} boxes, {len(pe)} lines)"
+        print(f"{h}: items {'match' if ok_vis else 'MISMATCH js=' + str((js['nodes'], js['edges'], js['warns'])) + ' py=' + str((pn, pe, pw))} ({len(pn)} boxes, {len(pe)} lines)"
               f" | gate lights {js['gh']}/{py_gh} moves {js['ghm']}/{py_ghm} {'ok' if ok_gh else 'MISMATCH'}"
               f" | book anims {len(jb)}/{len(pa_b)} {'ok' if ok_book else 'MISMATCH'}"
               f" | runner anims {len(js['anims'])}/{len(pa)} {'match' if ok_cnt and not mism else 'MISMATCH ' + str(mism[:3])} | caption {'match' if ok_cap else 'MISMATCH'} | cmds {len(js['cmds'])}/{len(pc)}/{len(want_c)} {'ok' if ok_cmd else 'MISMATCH ' + str((js['cmds'], pc, want_c))} | hash {'ok' if ok_hash else js['hash']}")

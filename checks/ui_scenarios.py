@@ -19,7 +19,7 @@ with sync_playwright() as p:
     sc_.locator("button", has_text="Reinstall").click(); pg.wait_for_timeout(300)
     check(pg.evaluate("location.hash").endswith(";scenario=reinstall;step=2"), f"from the last step, Reinstall opens at its last step ({pg.evaluate('location.hash')})")
     for h_, last in (("setup-map;method=cable;net=0a;reach=ipv6;name=buy;scenario=first", 5), ("setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;scenario=restore", 4),
-                     ("setup-map;method=cable;net=0a;reach=cloudflare;name=buy;scenario=first", 5), ("setup-map;method=cable;net=0a;reach=cloudflare;name=trycf;scenario=first", 4)):
+                     ("setup-map;method=cable;net=0a;reach=cloudflare;name=buy;scenario=first", 6), ("setup-map;method=cable;net=0a;reach=cloudflare;name=trycf;scenario=first", 5)):   # (FR185: cfkeep, tckeep)
         go(h_)
         want_ = h_ + (";backup=own" if "scenario=restore" in h_ else "") + (";vpn=off" if "reach=ipv6" in h_ else "")   # FR153: a Direct IPv6 box view's link gets the VPN toggle's default written out (FR167: a restore view's, the Backup toggle's)
         check(pg.evaluate("location.hash") == f"#{want_};step={last}", f"{h_}: first sight = step {last} ({pg.evaluate('location.hash')})")

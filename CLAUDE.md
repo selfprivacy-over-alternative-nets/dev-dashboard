@@ -9,8 +9,8 @@ Two things live here:
    `flow_requirements.md` (FR#, in the order they were asked; a later entry can change an earlier one — see their
    *Changed since* lines).
 
-## The story steps (setup-map: Tailscale, Direct IPv6 with DuckDNS or a bought domain, Cloudflare with a bought domain or the quick tunnel, Port-forward with DuckDNS or a bought domain — the two direct routes also at each VPN level)
-They are written by scripts, run from this folder in this order (all eight, always — each one moves its own steps to the end, and a
+## The story steps (setup-map: Tailscale, Direct IPv6 with DuckDNS or a bought domain, Cloudflare with a bought domain or the quick tunnel, Port-forward with DuckDNS or a bought domain — the two direct routes also at each VPN level —, .onion = Tor only from a USB stick, FR186)
+They are written by scripts, run from this folder in this order (all nine, always — each one moves its own steps to the end, and a
 later one conditions what an earlier one wrote):
 
 ```
@@ -22,20 +22,24 @@ python3 checks/fr152_portfwd_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr153_vpn_steps_apply.py docs/diagrams/setup-map.json
 python3 checks/fr167_backup_apply.py docs/diagrams/setup-map.json
 python3 checks/req214_tor_apply.py docs/diagrams/setup-map.json
+python3 checks/fr186_onion_steps_apply.py docs/diagrams/setup-map.json
 ```
 They keep the layout of items that already exist (`checks/keep_layout.py`), so a re-run never undoes an editor change.
 A link without `;step=` opens a story at its last step; `;step=all` is the whole view (FR148).
 The page's right side is ONE collapsible pane (FR183, `#sidepane`; `pane_svg` in the static SVGs): the minimal legend at its top right,
 the warnings flowing round it — a red info box that no line touches (`isWarn` / `is_warn`) is a card there, never a box in the drawing —
 and a step's text in three parts: *Explanation* (`caption`), *Commands* (`cmd`/`cmdWhen`), *Visual* (the how-to + `visual`: what the
-moving figures show). The step controls are a bar of their own, `#stepnav` (checks press the buttons there).
+moving figures show). The step controls are a bar of their own, `#stepnav` (checks press the buttons there). In a story step a
+warning an earlier step brought in is folded to its heading (FR184). A caption is the user's reviewed text (FR184,
+`~/selfprivacy-private/feedback/cli_cleanup/captions_proposal*.md`): keep its words; what the figures do goes in `visual`.
 Step mode draws only the union of the steps' `show` lists: a box that is in no list (a warning box, the token note) never shows in a
 story — put it in the first step's list (FR160). In a story step the USB stick is a plan track that moves only under a runner on its line
 (FR159; the NT10 loop is the whole view's) and burns once the server is built from it — a story that does not install from it (a restore) never
 draws it (FR172: the engine's rule, `stickInstalls`; no step script says so). A restore story's first step declares the backup device's vault of stamped copies (`archive`:
 the box, `keep`, the stamps oldest first) and sets `texts.snap`, the new copy's stamp; the plays use `get snap from server`, `put vault in
-snap`, `put snap in backupdev` (the oldest burns), `get snap from backupdev`, `take vault from snap` (FR161). The `tswarn` / `trywarn` texts
-and the backup devices' size are set in the JSON by hand (the scripts keep an existing item's label and layout).
+snap`, `put snap in backupdev` (the oldest burns), `get snap from backupdev`, `take vault from snap` (FR161). The `tswarn` / `trywarn` / `tslife` texts
+are set by `checks/fr184_texts_apply.py` (a one-off; `cfwarn`'s by the fr145 script, `torinfo`'s by req214's), the backup devices' size
+in the JSON by hand (the scripts keep an existing item's layout).
 A step done by hand at a company's website names a how-to (`"howto": "<id>"`, FR162): `docs/howto/howto.json` holds its dated versions
 (the newest shows: login, deep link with `:account` — never an account ID —, the rows; *show how* is the caption's SMALL picture, large
 over the left half on hover — a how-to never takes the laptop's screen: the CLI recording plays from the story's first step on, FR171/

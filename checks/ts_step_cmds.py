@@ -15,7 +15,7 @@ from fr152_portfwd_steps_apply import when_by_setup, FLOWS, VM_REACH
 
 NAME = "selfprivacy.box"                  # the placeholder the server is built with (its public name comes from Tailscale)
 HOST = "selfprivacy.<TAILNET>.ts.net"     # what the app dials where the matrix says <HOST>
-STEPS = {"install": ("ts1", "tsr1"), "friend": ("ts3",)}   # the steps that run something: the installs (first and again), the friend's visit
+STEPS = {"install": ("tscli", "tsr1"), "friend": ("ts3",)}   # the steps that run something: the installs (first — FR184: its first step, the CLI — and again), the friend's visit
 
 
 def view_cmd(cmd):

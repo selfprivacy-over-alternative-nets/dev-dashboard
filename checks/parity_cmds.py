@@ -84,7 +84,7 @@ with sync_playwright() as p:
     # cell, the VM its install cell and the matrix's "not wired" words; the friend step = the L3 cells; every other step none (by hand)
     from ts_step_cmds import view_cmd as ts_view, NAME as TS_NAME
     for s in cat["setups"]:
-        for sc, ins_lbl, friend_lbl in (("first", "install", "friend"), ("reinstall", "install again", None)):
+        for sc, ins_lbl, friend_lbl in (("first", "cli", "friend"), ("reinstall", "install again", None)):   # FR184: the first install's line is its first step, the CLI
             st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "tailscale", "scenario": sc})
             steps = [x for x in d["steps"] if G.when_ok(x.get("showWhen"), st)]
             view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=tailscale;scenario={sc}"

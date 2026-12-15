@@ -15,7 +15,8 @@ tg = {"id": "scenario", "label": "Scenario", "default": "first",
       "optionsWhen": {"reach": {"tailscale": SC}}, "sameLayout": [SC],
       # FR155: why the toggle reads "— n/a" (hover): the routes with no story per scenario
       "naWhy": {"reach": {"portfwd": "Not available: only the first install is told for the port-forward route so far — its reinstall and restore stories are not drawn yet.",
-                          "onion": "Not available: the .onion route has no story yet, so there is nothing to tell per scenario."}}}
+                          "onion": "Not available: only the first install is told for the .onion route so far (Install › USB stick) — its reinstall and restore "
+                                   "stories are not drawn yet."}}}
 _tgs = d["meta"]["toggles"]   # (FR153: replaced IN PLACE — a view's key lists the toggles in their order, so a re-run must not move this one behind a later toggle)
 d["meta"]["toggles"] = [tg if t["id"] == "scenario" else t for t in _tgs] if any(t["id"] == "scenario" for t in _tgs) else _tgs + [tg]
 # a Tailscale view's key now ends in ;scenario=first (FR113 hideIn)

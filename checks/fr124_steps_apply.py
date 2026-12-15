@@ -32,26 +32,28 @@ d["steps"] = [
      # FR177 (next_steps4.md): the CLI plays on your computer's screen from here to the end; first thing, it makes your KeePass
      # database (req 216) — the vault it spits out, parked left of your computer, that every key of this install ends up in
      # (req 220) — and it tells you what to make at Tailscale and where (req 202)
-     "caption": "You start the install line on your computer; it runs on that screen from here to the end. First thing, it makes "
-                "your KeePass database — the vault beside your computer, under the one password you type — and tells you what to "
-                "make at Tailscale, and where.",
+     # FR184 (captions_proposal.md, the user's text): the explanation; the command is the install line (FR164 moved here from ts1)
+     "caption": "Start CLI installation on your computer with the command below.", "cmdWhen": CMDS["tscli"],
+     "visual": "The CLI plays on your computer's screen from here to the end. First it makes your KeePass vault: the vault slides "
+               "out of the screen and waits at the laptop's lower-left corner for every key of this install.",
      "play": [{"appear": "you", "foot": True}, {"get": "vault", "from": "you", "screen": True}, {"put": "vault", "beside": "you"}, {"wait": 0.6}]},
     {"id": "ts0", "showWhen": TS, "label": "account", "title": "Make a Tailscale account",
      "show": ["inet", "relayTS", "e_ts_run", "e4"],
      "howto": "ts-account-key",   # FR166: where to click at Tailscale, by hand — docs/howto/howto.json (dated, versioned; the newest shows; FR171: the caption's small picture, large on hover)
      # req 202: the only things done by hand at Tailscale — the account, and an API access token; dash sets up the rest with it
-     "caption": "You make a Tailscale account and, on its Keys page, an API access token — the small picture below shows where. "
-                "You paste it into the install line hidden; dash saves it in your KeePass database at the end of the run and reads "
-                "it from there next time. With that token dash sets up everything else at Tailscale itself.",
+     "caption": "You make a Tailscale account and get an [API access token](https://console.tailscale.com/admin/settings/keys).",
+     "visual": "You go to Tailscale along your line: the account ✓, and you come back with the API access token. The small picture "
+               "shows where to click.",
      "play": [{"run": "e4"}, {"pop": "account ✓"}, {"get": "key"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "ts1", "showWhen": TS, "label": "install", "title": "Install, then register at Tailscale",
-     "show": ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up"], "cmdWhen": CMDS["ts1"],
+     "show": ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up", "torinfo"],   # FR184: Tor's box (Tor On) from the install on
      # FR164 / req 198: what the command does before anything is written — it looks at Tailscale, then asks for the token;
      # req 202: with the token it sets the tailnet up and makes the server's one-time auth key itself
-     "caption": "dash looks at Tailscale first, then asks for your API access token (hidden: paste it from KeePass). With it dash switches on "
-                "HTTPS and Funnel in your tailnet and makes a one-time auth key for the server. It builds SelfPrivacy with a placeholder name "
-                "(selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers "
-                "itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
+     "caption": "The USB stick installs your SelfPrivacy server, which joins Tailscale with a one-time join key. Tailscale notes your "
+                "server's IP address and creates a sub-domain name for it. The stick is \"reformatted\" after the installation to prevent your secrets from leaking if you forget about the usb.",
+     "visual": "The join key sinks into the CLI. The install light rides the stick to the server, which is built out of it; the stick "
+               "burns. At Tailscale's ledge a copy of the IP address goes on the shelf; the join key opens safe A and goes into the fire; "
+               "the server's own key (the tunnel key) from A opens safe B: one copy of the name goes on the shelf, one comes home.",
      # FR173 (changed by FR177: no rolled-up CLI — nothing may cover a screen): the auth key sinks into the CLI playing on
      # your computer's screen (which plays on); the install light is laid onto the USB stick (where the stick installs); at
      # the server the light comes off the stick, the server is built out of it — and the key comes back out of the built server
@@ -72,34 +74,42 @@ d["steps"] = [
               {"walk": "O"}, {"run": "e_ts_up", "back": True}, {"put": "ip", "in": "server"}, {"wait": 1}]},
     {"id": "ts2", "showWhen": TS, "label": "phonebook", "title": "Tailscale writes the name in its phonebook",
      "show": ["tsbook", "e3"],
-     "caption": "Tailscale keeps its own DNS phonebook. Its helper takes your domain name and your server's IP address "
-                "from the shelf and writes them in. The name points to Tailscale's relay, which passes visitors on to your server.",
+     "caption": "Tailscale updates the DNS phonebook so people can find you through their relay, which tunnels visitors to your "
+                "SelfPrivacy server.",
+     "visual": "Tailscale's helper comes out of its cloud, takes the name and the IP address off the shelf, climbs to the DNS phonebook "
+               "and writes the entry.",
      # FR129 / FR132: Yoshi comes out of the Tailscale cloud, takes the domain and the IP off the shelf, climbs to the
      # phonebook and writes the entry; the scene from step 1 fades once Yoshi is down again
      "play": [{"who": "yoshi", "appear": "relayTS"}, {"who": "yoshi", "walk": "S"},
               {"who": "yoshi", "take": "domain", "from": "S.top"}, {"who": "yoshi", "take": "ip", "from": "S.bottom"},
               {"who": "yoshi", "walk": "O"}, {"scene": False}, {"who": "yoshi", "run": "e3"}, {"who": "yoshi", "write": "tsbook"},
               {"who": "yoshi", "run": "e3", "back": True}, {"who": "yoshi", "vanish": True}]},
-    {"id": "tskeep", "showWhen": TS, "label": "backup", "title": "dash keeps the server's keys in KeePass",
-     "show": [],
-     "caption": "The server keeps its own key (its ID file) — it goes in. Then dash reads the new server's keys over SSH — the API "
-                "token the app logs in with, the onion address — and locks them, with the install's SSH key and whatever you typed "
-                "during the run, in your KeePass database: the vault beside your computer. The next run reads them from there.",
+    {"id": "tskeep", "showWhen": TS, "label": "backup", "title": "The CLI keeps the server's keys in KeePass",
+     "show": ["tslife"],   # FR184: how the address stays the same — with this step (it was in no step's list)
+     "caption": "Tailscale stores the lock belonging to your tunnel key, along with your IP address and sub-domain name, so they can "
+                "always verify which SelfPrivacy server is yours, even after a restart. The CLI locks the keys to your new server in "
+                "your KeePass vault.",
+     "visual": "The tunnel key goes back into the server, which keeps it. A keyring with the server's keys (the app's API token, the "
+               "onion address, the install's SSH key) rides home into the vault at your computer's corner. Hover over the vault: what "
+               "it holds; a click: the whole list.",
      # FR177 / req 216 + 220: the own key goes into the server; the keyring (its API token, its onion address, the install's
      # SSH key) comes out of the built server, rides home and is locked into the parked vault
      "play": [{"put": "idkey", "in": "server"}, {"get": "keyring", "from": "server"},
               {"run": ["e_cable", "e_usb"], "back": True}, {"put": "keyring", "in": "vault"}, {"wait": 0.6}]},
     {"id": "tsshare", "showWhen": TS, "label": "share", "title": "Send your friend the link",
      "show": ["friend", "e_share", "e_sharevm"],
-     "caption": "You send your Tailscale address to a friend, for example in a chat message.",
+     # FR184: not the [SHARE] sentence — over Funnel only the app reaches the server (one name), not your cloud
+     "caption": "You send your friend the link.",
+     "visual": "The link travels along the dotted line to your friend's phone; your friend comes out of it and takes it.",
      # FR130: the line from your computer to the friend's phone; Mario carries the address over, Jazz (your friend) comes out of the
      # phone and takes it, and Mario goes home (FR148: all in this step, so the friend's step starts with your friend on the way)
      "play": [{"run": ["e_share", "e_sharevm"]}, {"who": "jazz", "appear": "friend"}, {"give": "domain", "to": "jazz"}, {"run": ["e_share", "e_sharevm"], "back": True}, {"wait": 0.4}]},
     {"id": "ts3", "showWhen": TS, "label": "friend", "title": "A friend opens the link",
      "show": ["friend", "e_friend", "e_ts_friend"], "visitors": True, "cmdWhen": CMDS["ts3"],   # FR126: someone comes in at the router's gates
-     "caption": "Your friend opens the Tailscale address to call you on Jitsi Meet. The phone looks the name up in the DNS "
-                "phonebook and gets the address it points to, then goes through the internet, Tailscale's relay and the tunnel "
-                "to your SelfPrivacy server, and the call comes back the same way.",
+     "caption": "Your friend opens the link and gets access. (The connection goes via the DNS phonebook to Tailscale to your "
+                "SelfPrivacy server (and back).)",
+     "visual": "Your friend looks the name up in the DNS phonebook, goes over the internet to Tailscale's relay and down the tunnel "
+               "to your server, and comes back with the movie, which then plays on the phone.",
      # FR136: Jazz (who got the address from Mario in the share step, FR148) goes over the internet to the book, which opens: the name
      # goes in, the ip on Yoshi's line comes out; back over the internet, via Tailscale down the tunnel to your server, where the
      # call (Jitsi Meet) shows up; Jazz takes a copy back through the tunnels to the phone, where it shows up too

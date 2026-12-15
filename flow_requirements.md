@@ -2413,6 +2413,38 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   Mirrored in `gen_flow_svg.py` (`pane_svg`, `warn_svg`, `caption_svg`, `legend_svg`; `is_warn`): a static SVG of a story step or of
   a view with a warning gets the pane to the right of the drawing; the static SVG has no controls. `checks/parity_steps.py` compares the
   warnings too; the UI checks press the controls in `#stepnav`.
+- **FR184. The reviewed texts: each step's Explanation, its Visual, and the red boxes.** (User, 2026-12-15: the captions shortened by hand
+  in the private `captions_proposal.md` — *look at how I reduced the text suggestions* — and the rest done in that style,
+  `captions_proposal2.md`, edited by the user; next_steps5.md: *The reviewed text should be split in explanation, commands and visual*.)
+  - **Explanation** = the user's text, word for word apart from typos (Tailscale `tscli`…`ts3`, Cloudflare `cf0`…`cf5`, the quick tunnel
+    `tc0`…`tc4`; the [STICK] sentence on each install, the [SHARE] sentence where your friend can reach your cloud). The Tailscale and
+    quick-tunnel share steps say *You send your friend the link.* instead of [SHARE]: there only the app's name is public (one name), so
+    co-editing in your own cloud is not what your friend gets. The account step links the API access token to Tailscale's Keys page
+    (Tailscale has no link that fills in a token's settings).
+  - **Visual** (`s.visual`, new) = what the moving figures do in that step, in plain words; the old long captions are gone (git keeps them).
+  - **The install line is the first step's command** in the Tailscale story (`tscli`, *Start CLI installation … with the command below*),
+    no longer the install step's (`checks/ts_step_cmds.py` `STEPS`, `parity_cmds.py`).
+  - **The red boxes** (warning cards, FR183) are numbered, a bold first word: `tswarn`, `tslife` (now shown with `tskeep`; its box-view
+    `hideIn` dropped — a card takes no room in the drawing), `trywarn` (+ *One name*) by `checks/fr184_texts_apply.py`, `cfwarn` by the
+    fr145 script, and a NEW `torinfo`, *Tor = the second way in* (Address · Apps · Speed · Harassment), by `req214_tor_apply.py`: shown on a
+    USB stick with Tor On (`showWhen` `tor: ["on", null]`) from the install step on (`ts1`, `cf3`, `tc0`); on the onion route it reads
+    *Tor = the only way in* with a fifth point, *Only way* (`labelWhen`).
+  - **A warning an earlier step brought in is folded** to its heading in a later step (a click opens it, and folds it again); the step
+    whose `show` list names it shows it whole — so a step's own text stays in sight. Mirrored in `gen_flow_svg.py` (`warn_svg(folded=)`).
+  - **A saved view (FR112) is shown in what the side pane leaves free**: scaled by its free width and centred there (`savedView`);
+    `currentView` stores it back as across the whole width, so a load and a save change nothing.
+- **FR185. The Cloudflare stories keep the server's keys in KeePass too** (captions_proposal2.md: *cfkeep*, *tckeep*). `cfkeep` (after
+  `cf3`: *The CLI locks the keys to your new server in your KeePass vault, next to your Cloudflare API token.*) and `tckeep` (after `tc2`)
+  play as `tskeep` (FR177): a keyring from the server rides home and is locked into the vault parked at your computer's lower-left corner.
+  So `cf1` parks the vault beside your computer (it put it on the screen) and `tc0` starts as `tscli` (the vault slides out of the CLI and
+  parks); the share steps after them start at home (no way home first). The Cloudflare first-install stories have 7 and 6 steps.
+- **FR186. The Tor-only story** (captions_proposal2.md, *Tor only*): Install › USB stick, Reach › .onion now tells `on0`…`on4` — the
+  install line `… --domain selfprivacy.box --reach onion` (*No account, no domain, no company, no nothing!*), the server makes its onion
+  address and announces it in the Tor network, the CLI keeps the keys, [SHARE] (Nextcloud has its own onion), and your friend comes in
+  with Tor Browser / Orbot through three relays and back with the movie — no DNS phonebook on the way. Written by
+  `checks/fr186_onion_steps_apply.py` (the ninth step script, after req214's), its commands by `checks/onion_step_cmds.py` (the matrix's
+  install cell + `--reach onion`, the `.onion · app over Tor` row's L3 cells; `./dash setups --check` runs its `--check`); its own share
+  line `e_shareon`. Other installs on the onion route have no story yet (the Scenario toggle's *n/a* says so).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

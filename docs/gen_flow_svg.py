@@ -2445,8 +2445,23 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
 CAP_CHARS = 56   # FR183: the explanation wraps here (12 px in the side pane)
 
 
-def caption_words(s, state=None):   # FR184: (word, link) pairs of the explanation, as this view's choices word it (FR167)
-    return [(w, href) for t, href in rich_parts(reword(s.get("caption"), state)) for w in t.split()]
+def caption_words(s, state=None):   # FR184: the explanation's words, as this view's choices word it (FR167): (text, [(piece, link)…]) — a
+    # word is what lies between spaces, so a link and the full stop right after it are ONE word (two pieces)
+    words, glue = [], False
+    for t, href in rich_parts(reword(s.get("caption"), state)):
+        toks = re.split(r"(\s+)", t)
+        for tok in toks:
+            if not tok:
+                continue
+            if tok.isspace():
+                glue = False
+                continue
+            if glue and words:
+                words[-1] = (words[-1][0] + tok, words[-1][1] + [(tok, href)])
+            else:
+                words.append((tok, [(tok, href)]))
+            glue = True
+    return words
 
 
 def caption_lines(s, state=None):   # FR124: the explanation wrapped (FR183: for the side pane), as it reads
@@ -2500,17 +2515,20 @@ WARN_CHARS, WARN_HEAD = 52, 48   # a warning's point / heading wraps here (12 px
 LEG_CHARS = 14
 
 
-def warn_svg(n, x, y, beside, state):   # FR183: one warning — a dashed red card, its heading, its points numbered (a hanging indent) — mirrors flow.js drawWarnings
+def warn_svg(n, x, y, beside, state, folded=False):   # FR183: one warning — a dashed red card, its heading, its points numbered (a hanging indent) — mirrors flow.js drawWarnings
+    # FR184: folded (an earlier step's warning, in a story step) = its heading only, with ▸
     W, parts, rows = PANE_W - 20, warn_parts(label_of(n, state)), []
     room = lambda k, full: full - (LEG_CHARS if y + 8 + 16 * k < beside else 0)
     for ln in wrap_words([(w, "") for w in parts["head"].split()], lambda k: room(k, WARN_HEAD)):
         rows.append(("head", None, " ".join(w for w, _ in ln)))
-    for i, it in enumerate(parts["items"], 1):
+    if folded:
+        rows[-1] = ("head", None, rows[-1][2] + " ▸")
+    for i, it in enumerate([] if folded else parts["items"], 1):
         words = ([(w, "b") for w in it["b"].split()] + ([("—", "")] if it["b"] and it["t"] else [])) + [(w, "") for w in it["t"].split()]
         for j, ln in enumerate(wrap_words(words, lambda k: room(len(rows) + k, WARN_CHARS))):
             rows.append(("item", i if j == 0 else None, ln))
-    H = 12 + 16 * len(rows)
-    o = [f'<g class="warn" data-id="{html.escape(n["id"])}"><rect x="{x:.0f}" y="{y:.0f}" width="{W}" height="{H}" rx="5" fill="#e5484d" fill-opacity="0.10" stroke="#e5484d" stroke-dasharray="3 3"/>']
+    H = (12 if not folded else 9) + 16 * len(rows)
+    o = [f'<g class="warn{" folded" if folded else ""}" data-id="{html.escape(n["id"])}"><rect x="{x:.0f}" y="{y:.0f}" width="{W}" height="{H}" rx="5" fill="#e5484d" fill-opacity="0.10" stroke="#e5484d" stroke-dasharray="3 3"/>']
     for k, (kind, num, ln) in enumerate(rows):
         ty = y + 19 + 16 * k
         if kind == "head":
@@ -2538,8 +2556,9 @@ def caption_svg(s, i, x, y, state=None):   # FR124 (FR183): the step's text in t
     lab("Explanation")
     for ln in wrap_words(caption_words(s, state), lambda k: CAP_CHARS):   # FR184: a link's words in blue, inside the link
         sp = []
-        for w, href in ln:
-            sp.append(f'<a href="{html.escape(href)}" target="_blank"><tspan fill="#58a6ff">{html.escape(w)}</tspan></a>' if href else f'<tspan>{html.escape(w)}</tspan>')
+        for _, pieces in ln:
+            sp.append("".join(f'<a href="{html.escape(href)}" target="_blank"><tspan fill="#58a6ff">{html.escape(w)}</tspan></a>' if href else f'<tspan>{html.escape(w)}</tspan>'
+                              for w, href in pieces))
         o.append(f'<text x="{x:.0f}" y="{cy + 11:.0f}" font-size="12" fill="{FG}">{" ".join(sp)}</text>')
         cy += lh
     if cmds:
@@ -2581,8 +2600,8 @@ def how_height(h):
 def pane_svg(px, py, warns, step_s, step_i, legend, state):   # FR183: the side pane — the legend top right, the warnings flowing around it, the step's text
     o, cy = [], py + 8
     beside = (py + 8 + legend_height() + 4) if legend else py
-    for n in warns:
-        g, H = warn_svg(n, px + 10, cy, beside, state)
+    for n in warns:   # FR184: in a story step, a warning an earlier step brought in is folded (the step's own show list does not name it)
+        g, H = warn_svg(n, px + 10, cy, beside, state, folded=step_s is not None and n["id"] not in (step_s.get("show") or []))
         o.append(g); cy += H + 8
     if step_s is not None:
         cy = max(cy, beside + 4) if not warns else cy

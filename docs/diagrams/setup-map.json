@@ -1302,6 +1302,30 @@
       },
       "so": 648,
       "to": "relayCF"
+    },
+    {
+      "_H": true,
+      "cost": "free",
+      "dir": "to",
+      "ef": 0,
+      "eo": -510.5,
+      "es": 78,
+      "from": "you",
+      "id": "e_shareon",
+      "kind": "plain",
+      "label": "you send your friend the link",
+      "role": "info",
+      "showWhen": {
+        "method": [
+          "usb"
+        ],
+        "reach": [
+          "onion"
+        ]
+      },
+      "so": -275,
+      "ss": -41,
+      "to": "friend"
     }
   ],
   "meta": {
@@ -1474,7 +1498,7 @@
         "label": "Scenario",
         "naWhy": {
           "reach": {
-            "onion": "Not available: the .onion route has no story yet, so there is nothing to tell per scenario.",
+            "onion": "Not available: only the first install is told for the .onion route so far (Install › USB stick) — its reinstall and restore stories are not drawn yet.",
             "portfwd": "Not available: only the first install is told for the port-forward route so far — its reinstall and restore stories are not drawn yet."
           }
         },
@@ -2386,7 +2410,7 @@
       "h": 210,
       "icon": "warn",
       "id": "trywarn",
-      "label": "Free quick tunnel = for TESTING only\n• random name — changes on every restart\n  (your friends' links stop working)\n• no uptime guarantee\n• max 200 requests at once (more → error)\n• no live push updates (SSE)\n• the free plan's limits too: 100 MB uploads, a\n  request cut off after 125 s, no UDP (Jitsi video)\n• no bandwidth / time cap published",
+      "label": "Free quick tunnel = for TESTING only\n1. **Random name** — a new one after every restart: send your friends the new link\n2. **No promise** — no uptime guarantee; at most 200 requests at once\n3. **Size** — uploads up to 100 MB\n4. **No video calls** — Jitsi's sound and video can't pass\n5. **One name** — the app only: no cloud., git., matrix. or meet.",
       "nodeType": "info",
       "showWhen": {
         "name": [
@@ -2425,7 +2449,7 @@
       "h": 285,
       "icon": "warn",
       "id": "tswarn",
-      "label": "Free Tailscale Funnel = at a company\n• needs a Tailscale account (Google/GitHub/… login)\n• Personal plan: free for up to 6 users, devices\n  unlimited; Standard $8 · Premium $18 a user/month\n• address: selfprivacy.<tailnet>.ts.net\n  (no own domain)\n• Funnel: still beta; dash switches it on\n• ONE name only → the app's API, not the\n  cloud. / git. / matrix. / meet. services\n• public ports 443 · 8443 · 10000 only, HTTPS only\n• bandwidth limited (no number published): not\n  for big files or video\n• a new name can take ~10 min to work\n• the relay passes your traffic on but can't\n  read it (the encryption ends on your server)",
+      "label": "Free Tailscale Funnel = at a company\n1. **Account** — a Tailscale login (Google, GitHub, …)\n2. **Price** — free up to 6 users, then $8–18 per user a month\n3. **Name** — a name under ts.net, never your own domain\n4. **One name** — the app only: no cloud., git., matrix. or meet. (for those, choose another route)\n5. **Speed** — limited: not for big files or movies\n6. **Privacy** — Tailscale can't read your traffic: it is unlocked only on your server",
       "nodeType": "info",
       "showWhen": {
         "reach": [
@@ -3160,12 +3184,9 @@
     {
       "color": "red",
       "h": 275,
-      "hideIn": [
-        "method=cable;net=0a;reach=tailscale;scenario=first"
-      ],
       "icon": "warn",
       "id": "tslife",
-      "label": "Keeping the same address\n• the key is used once; after that the\n  server proves who it is with its own\n  ID file on its disk (tailscaled.state)\n• reboot / new home ip: same machine,\n  same address — but today the tunnel\n  only comes back when you re-run the\n  finish step\n• reinstall wipes the ID file → a new\n  machine selfprivacy-1, old links stop\n  working: delete the old machine first\n  (fix planned: keep the ID file)\n• its login runs out after 180 days:\n  switch off key expiry on Tailscale's\n  Machines page",
+      "label": "Keeping the same address\n1. **Restart / move** — same server, same address\n2. **Reinstall** — say yes when the CLI offers to delete the old machine; else the name gets a \"-1\" and old links stop\n3. **180 days** — switch key expiry off on Tailscale's Machines page, or the server logs out",
       "nodeType": "info",
       "showWhen": {
         "reach": [
@@ -3357,7 +3378,7 @@
       "color": "red",
       "h": 262,
       "id": "cfwarn",
-      "label": "Free Cloudflare Tunnel = at a company\n• needs a Cloudflare account + a domain (€/yr)\n• the domain's nameservers move to Cloudflare:\n  its phonebook lives there from then on\n• Cloudflare ends the encryption: it can read\n  everything that passes\n• free plan: uploads max 100 MB; a request\n  is cut off after 125 s (error 524)\n• HTTPS only, no UDP: Jitsi's audio/video can't\n  go through the tunnel, only its web page\n• mostly video / big files: Cloudflare may limit\n  such a site (its terms)\n• a leaked API token can change your names:\n  delete it on Cloudflare's API Tokens page",
+      "label": "Free Cloudflare Tunnel = at a company\n1. **Domain** — you need to purchase a domain at a(nother) company (€/yr)\n2. **Account** — a (free) Cloudflare account\n3. **Privacy** — Cloudflare unlocks your traffic on the way: it can read everything that SelfPrivacy does not encrypt\n4. **Size** — uploads up to 100 MB; a slow request stops after 2 minutes\n5. **No video calls** — Jitsi's sound and video can't pass\n6. **Movies** — Cloudflare may slow down a site that is mostly video or big files",
       "nodeType": "info",
       "showWhen": {
         "name": [
@@ -3370,86 +3391,35 @@
       "w": 310,
       "x": 1295,
       "y": -150
+    },
+    {
+      "color": "red",
+      "h": 150,
+      "id": "torinfo",
+      "label": "Tor = the second way in\n1. **Address** — a long onion address, made by your server\n2. **Apps** — Tor Browser on a computer, Orbot on a phone\n3. **Speed** — slower: full HD often plays, 4K usually stutters\n4. **Harassment** — the security officers of your networks may call you to ask why you use Tor",
+      "labelWhen": {
+        "reach": {
+          "onion": "Tor = the only way in\n1. **Address** — a long onion address, made by your server\n2. **Apps** — Tor Browser on a computer, Orbot on a phone\n3. **Speed** — slower: full HD often plays, 4K usually stutters\n4. **Harassment** — the security officers of your networks may call you to ask why you use Tor\n5. **Only way** — without Tor nobody reaches your server"
+        }
+      },
+      "nodeType": "info",
+      "showWhen": {
+        "method": [
+          "usb"
+        ],
+        "tor": [
+          "on",
+          null
+        ]
+      },
+      "w": 300,
+      "x": 50,
+      "y": -150
     }
   ],
   "steps": [
     {
-      "caption": "You start the install line on your computer; it runs on that screen from here to the end. First thing, it makes your KeePass database — the vault beside your computer, under the one password you type — and tells you what to make at Tailscale, and where.",
-      "id": "tscli",
-      "label": "cli",
-      "play": [
-        {
-          "appear": "you",
-          "foot": true
-        },
-        {
-          "from": "you",
-          "get": "vault",
-          "screen": true
-        },
-        {
-          "beside": "you",
-          "put": "vault"
-        },
-        {
-          "wait": 0.6
-        }
-      ],
-      "show": [
-        "you",
-        "tswarn"
-      ],
-      "showWhen": {
-        "reach": [
-          "tailscale"
-        ],
-        "scenario": [
-          "first"
-        ]
-      },
-      "title": "Start the install line"
-    },
-    {
-      "caption": "You make a Tailscale account and, on its Keys page, an API access token — the small picture below shows where. You paste it into the install line hidden; dash saves it in your KeePass database at the end of the run and reads it from there next time. With that token dash sets up everything else at Tailscale itself.",
-      "howto": "ts-account-key",
-      "id": "ts0",
-      "label": "account",
-      "play": [
-        {
-          "run": "e4"
-        },
-        {
-          "pop": "account ✓"
-        },
-        {
-          "get": "key"
-        },
-        {
-          "back": true,
-          "run": "e4"
-        },
-        {
-          "wait": 0.8
-        }
-      ],
-      "show": [
-        "inet",
-        "relayTS",
-        "e_ts_run",
-        "e4"
-      ],
-      "showWhen": {
-        "reach": [
-          "tailscale"
-        ],
-        "scenario": [
-          "first"
-        ]
-      },
-      "title": "Make a Tailscale account"
-    },
-    {
-      "caption": "dash looks at Tailscale first, then asks for your API access token (hidden: paste it from KeePass). With it dash switches on HTTPS and Funnel in your tailnet and makes a one-time auth key for the server. It builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
+      "caption": "Start CLI installation on your computer with the command below.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -3503,6 +3473,83 @@
           }
         }
       },
+      "id": "tscli",
+      "label": "cli",
+      "play": [
+        {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [
+        "you",
+        "tswarn"
+      ],
+      "showWhen": {
+        "reach": [
+          "tailscale"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "Start the install line",
+      "visual": "The CLI plays on your computer's screen from here to the end. First it makes your KeePass vault: the vault slides out of the screen and waits at the laptop's lower-left corner for every key of this install."
+    },
+    {
+      "caption": "You make a Tailscale account and get an [API access token](https://console.tailscale.com/admin/settings/keys).",
+      "howto": "ts-account-key",
+      "id": "ts0",
+      "label": "account",
+      "play": [
+        {
+          "run": "e4"
+        },
+        {
+          "pop": "account ✓"
+        },
+        {
+          "get": "key"
+        },
+        {
+          "back": true,
+          "run": "e4"
+        },
+        {
+          "wait": 0.8
+        }
+      ],
+      "show": [
+        "inet",
+        "relayTS",
+        "e_ts_run",
+        "e4"
+      ],
+      "showWhen": {
+        "reach": [
+          "tailscale"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "Make a Tailscale account",
+      "visual": "You go to Tailscale along your line: the account ✓, and you come back with the API access token. The small picture shows where to click."
+    },
+    {
+      "caption": "The USB stick installs your SelfPrivacy server, which joins Tailscale with a one-time join key. Tailscale notes your server's IP address and creates a sub-domain name for it. The stick is \"reformatted\" after the installation to prevent your secrets from leaking if you forget about the usb.",
       "id": "ts1",
       "label": "install",
       "play": [
@@ -3642,7 +3689,8 @@
         "e_usb",
         "e_wifi",
         "e_scable",
-        "e_ts_up"
+        "e_ts_up",
+        "torinfo"
       ],
       "showWhen": {
         "reach": [
@@ -3652,10 +3700,11 @@
           "first"
         ]
       },
-      "title": "Install, then register at Tailscale"
+      "title": "Install, then register at Tailscale",
+      "visual": "The join key sinks into the CLI. The install light rides the stick to the server, which is built out of it; the stick burns. At Tailscale's ledge a copy of the IP address goes on the shelf; the join key opens safe A and goes into the fire; the server's own key (the tunnel key) from A opens safe B: one copy of the name goes on the shelf, one comes home."
     },
     {
-      "caption": "Tailscale keeps its own DNS phonebook. Its helper takes your domain name and your server's IP address from the shelf and writes them in. The name points to Tailscale's relay, which passes visitors on to your server.",
+      "caption": "Tailscale updates the DNS phonebook so people can find you through their relay, which tunnels visitors to your SelfPrivacy server.",
       "id": "ts2",
       "label": "phonebook",
       "play": [
@@ -3714,10 +3763,11 @@
           "first"
         ]
       },
-      "title": "Tailscale writes the name in its phonebook"
+      "title": "Tailscale writes the name in its phonebook",
+      "visual": "Tailscale's helper comes out of its cloud, takes the name and the IP address off the shelf, climbs to the DNS phonebook and writes the entry."
     },
     {
-      "caption": "The server keeps its own key (its ID file) — it goes in. Then dash reads the new server's keys over SSH — the API token the app logs in with, the onion address — and locks them, with the install's SSH key and whatever you typed during the run, in your KeePass database: the vault beside your computer. The next run reads them from there.",
+      "caption": "Tailscale stores the lock belonging to your tunnel key, along with your IP address and sub-domain name, so they can always verify which SelfPrivacy server is yours, even after a restart. The CLI locks the keys to your new server in your KeePass vault.",
       "id": "tskeep",
       "label": "backup",
       "play": [
@@ -3744,7 +3794,9 @@
           "wait": 0.6
         }
       ],
-      "show": [],
+      "show": [
+        "tslife"
+      ],
       "showWhen": {
         "reach": [
           "tailscale"
@@ -3753,10 +3805,11 @@
           "first"
         ]
       },
-      "title": "dash keeps the server's keys in KeePass"
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "The tunnel key goes back into the server, which keeps it. A keyring with the server's keys (the app's API token, the onion address, the install's SSH key) rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
     },
     {
-      "caption": "You send your Tailscale address to a friend, for example in a chat message.",
+      "caption": "You send your friend the link.",
       "id": "tsshare",
       "label": "share",
       "play": [
@@ -3798,10 +3851,11 @@
           "first"
         ]
       },
-      "title": "Send your friend the link"
+      "title": "Send your friend the link",
+      "visual": "The link travels along the dotted line to your friend's phone; your friend comes out of it and takes it."
     },
     {
-      "caption": "Your friend opens the Tailscale address to call you on Jitsi Meet. The phone looks the name up in the DNS phonebook and gets the address it points to, then goes through the internet, Tailscale's relay and the tunnel to your SelfPrivacy server, and the call comes back the same way.",
+      "caption": "Your friend opens the link and gets access. (The connection goes via the DNS phonebook to Tailscale to your SelfPrivacy server (and back).)",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -3947,7 +4001,8 @@
         ]
       },
       "title": "A friend opens the link",
-      "visitors": true
+      "visitors": true,
+      "visual": "Your friend looks the name up in the DNS phonebook, goes over the internet to Tailscale's relay and down the tunnel to your server, and comes back with the movie, which then plays on the phone."
     },
     {
       "caption": "You install again. The first install used up the server's one-time key, but dash makes a new one itself: all it needs is an API access token that is still valid. If yours has run out, you make a new one at Tailscale.",
@@ -4208,7 +4263,8 @@
         "e_usb",
         "e_wifi",
         "e_scable",
-        "e_ts_up"
+        "e_ts_up",
+        "torinfo"
       ],
       "showWhen": {
         "reach": [
@@ -13993,7 +14049,7 @@
       "title": "Open the fire wall again"
     },
     {
-      "caption": "First you buy a domain at a registrar (€/yr). Then, once by hand, you point it to Cloudflare's phonebook: make a free Cloudflare account, add the domain, and at the registrar replace its nameservers with Cloudflare's two. From then on Cloudflare's phonebook answers for your domain (the switch can take up to a day). Bought at Cloudflare itself, a domain points there from the start.",
+      "caption": "You buy a domain at a registrar and point your registrar to Cloudflare and store Cloudflare's two nameservers in the registrar (processing takes up to a day).",
       "id": "cf0",
       "label": "domain",
       "play": [
@@ -14053,10 +14109,11 @@
         "key": "tunnel token",
         "token": "API token"
       },
-      "title": "Buy a domain, point it to Cloudflare"
+      "title": "Buy a domain, point it to Cloudflare",
+      "visual": "You go to the registrar (a company): bought ✓. Then the nameservers move to Cloudflare, and your domain gets its entry in Cloudflare's DNS phonebook."
     },
     {
-      "caption": "In your Cloudflare account you make ONE API token, for your domain only, with three permissions: Cloudflare Tunnel, DNS, and reading the domain. dash shows a link to Cloudflare's form with the three already chosen: you pick your domain and create it. Cloudflare shows it once (cfat_…): you keep it in KeePass on your computer. That is the last click at Cloudflare: dash makes the rest with it.",
+      "caption": "You make ONE API token that the software uses to set up Cloudflare for you.",
       "howto": "cf-api-token",
       "id": "cf1",
       "label": "token",
@@ -14117,9 +14174,8 @@
           "run": "e4cf"
         },
         {
-          "in": "you",
-          "put": "vault",
-          "screen": true
+          "beside": "you",
+          "put": "vault"
         },
         {
           "wait": 0.6
@@ -14142,10 +14198,11 @@
           "first"
         ]
       },
-      "title": "Make one API token, keep it"
+      "title": "Make one API token, keep it",
+      "visual": "At Cloudflare's ledge safe A holds the API token: you take a copy, lock it in your KeePass vault and park the vault at your computer's lower-left corner. The small picture shows where to click."
     },
     {
-      "caption": "You run ONE line. dash asks for the API token first (hidden: paste it from KeePass) and makes the clicks with it through Cloudflare's API, before the stick is written: a tunnel for your server, its six routes (api, auth, cloud, git, matrix and meet, each to the server) and the six names, which Cloudflare's helper writes in its phonebook. The entries point to Cloudflare's relay, not to your server, so your home IP address never appears in public DNS. Then dash fetches the tunnel's own token. Something in the way (an earlier provider's record, an earlier server still connected) is changed only after your yes.",
+      "caption": "The API token is used to build the tunnel from your SelfPrivacy server to Cloudflare.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -14271,10 +14328,11 @@
           "first"
         ]
       },
-      "title": "One line: dash makes the tunnel and the names"
+      "title": "One line: dash makes the tunnel and the names",
+      "visual": "The CLI shows Cloudflare your API token along your line: Cloudflare makes the tunnel and its six routes (api, auth, cloud, git, matrix, meet), and its helper writes the six names in Cloudflare's DNS phonebook. The tunnel key comes home with you."
     },
     {
-      "caption": "The same line goes on: it bakes the domain into the install (the web server is built for api., cloud., … of exactly that name), puts the tunnel's token on the stick (your API token stays on your computer) and builds SelfPrivacy. Once your server is up it starts cloudflared with that token and dials out to Cloudflare, four connections it keeps open: the six names reach it at once. Nothing on your router opens.",
+      "caption": "The CLI puts your domain name and the tunnel key (not your API token) on the USB stick, which installs your SelfPrivacy server. The server then opens the tunnel to Cloudflare by itself. The stick is \"reformatted\" after the installation to prevent your secrets from leaking if you forget about the usb.",
       "id": "cf3",
       "label": "install",
       "play": [
@@ -14328,7 +14386,8 @@
         "relayCF",
         "e_cf_up",
         "inet",
-        "e_cf_run"
+        "e_cf_run",
+        "torinfo"
       ],
       "showWhen": {
         "name": [
@@ -14341,13 +14400,18 @@
           "first"
         ]
       },
-      "title": "The same line installs; the tunnel dials out"
+      "title": "The same line installs; the tunnel dials out",
+      "visual": "The install light, the domain and the tunnel key ride the stick to the server, which is built out of them; the stick burns. The server shows the tunnel key at Cloudflare: tunnel connected (4 connections out)."
     },
     {
-      "caption": "You send your friend the link, for example in a chat message.",
-      "id": "cf4",
-      "label": "share",
+      "caption": "The CLI locks the keys to your new server in your KeePass vault, next to your Cloudflare API token.",
+      "id": "cfkeep",
+      "label": "backup",
       "play": [
+        {
+          "from": "server",
+          "get": "keyring"
+        },
         {
           "back": true,
           "run": [
@@ -14355,6 +14419,34 @@
             "e_usb"
           ]
         },
+        {
+          "in": "vault",
+          "put": "keyring"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [],
+      "showWhen": {
+        "name": [
+          "buy"
+        ],
+        "reach": [
+          "cloudflare"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
+    },
+    {
+      "caption": "You invite someone to co-edit a document with you, live, in your own cloud, with a simple link.",
+      "id": "cf4",
+      "label": "share",
+      "play": [
         {
           "get": "domain"
         },
@@ -14399,10 +14491,11 @@
           "first"
         ]
       },
-      "title": "Send your friend the link"
+      "title": "Send your friend the link",
+      "visual": "The link travels along the dotted line to your friend's phone; your friend comes out of it and takes it."
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook and connects to the nearest Cloudflare data center, which ends the encryption with Cloudflare's own certificate, so Cloudflare can read everything that passes. It sends the request through a connection your server keeps open; nothing on your router opens. The tunnel is a service of the server: after a restart it dials out again by itself. Gap today: requests over 100 MB are refused.",
+      "caption": "Your friend opens the link and gets access. (The connection goes via the DNS phonebook to Cloudflare, which can read it, to your SelfPrivacy server (and back).)",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -14547,7 +14640,8 @@
         ]
       },
       "title": "A friend opens the link",
-      "visitors": true
+      "visitors": true,
+      "visual": "Your friend looks the name up in Cloudflare's DNS phonebook and goes to Cloudflare's relay, which reads everything that passes (the red note), then down the tunnel your server keeps open, and comes back with the movie."
     },
     {
       "caption": "You install again. Your domain stays in your Cloudflare account, and the API token comes out of KeePass on your computer (has it run out? Make a new one, as the first time: a minute).",
@@ -14985,7 +15079,7 @@
       "title": "Restore from the backup: a new tunnel, the same addresses"
     },
     {
-      "caption": "Nothing to make beforehand: no account, no domain, no key. The install command names Cloudflare's free quick tunnel (--reach cloudflare --name trycf) and builds SelfPrivacy with a placeholder name (selfprivacy.box): the public name doesn't exist yet.",
+      "caption": "Start CLI installation on your computer with the command below. No account and no domain needed: the USB stick installs your SelfPrivacy server. The stick is \"reformatted\" after the installation to prevent your secrets from leaking if you forget about the usb.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -15043,6 +15137,19 @@
       "label": "install",
       "play": [
         {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
           "get": "light"
         },
         {
@@ -15066,6 +15173,7 @@
       "show": [
         "you",
         "trywarn",
+        "torinfo",
         "server",
         "router",
         "e_cable",
@@ -15087,10 +15195,11 @@
       "texts": {
         "domain": "pink-owl-sky.trycloudflare.com"
       },
-      "title": "Install, with a placeholder name"
+      "title": "Install, with a placeholder name",
+      "visual": "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner. The install light rides the stick to the server, which is built with the placeholder name selfprivacy.box; the stick burns."
     },
     {
-      "caption": "At the end the installer installs cloudflared on the server and starts a quick tunnel, which dials out to Cloudflare. Cloudflare hands out a random name, pink-owl-sky.trycloudflare.com; the server writes it in its log, and the installer reads it from there and prints it. One name only: it points at the app's API.",
+      "caption": "Your server opens a quick tunnel to Cloudflare, which gives it a random sub-domain name (like pink-owl-sky.trycloudflare.com). The CLI shows it to you.",
       "id": "tc1",
       "label": "tunnel",
       "play": [
@@ -15133,10 +15242,11 @@
           "first"
         ]
       },
-      "title": "A quick tunnel, a random name"
+      "title": "A quick tunnel, a random name",
+      "visual": "Your server dials out to Cloudflare (quick tunnel ✓) and brings the random name home."
     },
     {
-      "caption": "Cloudflare writes the random name in its own phonebook: trycloudflare.com is Cloudflare's domain, and the entry points to Cloudflare's relay.",
+      "caption": "Cloudflare writes that name in its DNS phonebook so people can find you through their relay, which tunnels visitors to your SelfPrivacy server.",
       "id": "tc2",
       "label": "phonebook",
       "play": [
@@ -15184,13 +15294,18 @@
           "first"
         ]
       },
-      "title": "Cloudflare writes the random name"
+      "title": "Cloudflare writes the random name",
+      "visual": "Cloudflare's helper comes out of its cloud and writes the random name in its DNS phonebook."
     },
     {
-      "caption": "You send your friend the link, for example in a chat message.",
-      "id": "tc3",
-      "label": "share",
+      "caption": "The CLI locks the keys to your new server in your KeePass vault.",
+      "id": "tckeep",
+      "label": "backup",
       "play": [
+        {
+          "from": "server",
+          "get": "keyring"
+        },
         {
           "back": true,
           "run": [
@@ -15198,6 +15313,34 @@
             "e_usb"
           ]
         },
+        {
+          "in": "vault",
+          "put": "keyring"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [],
+      "showWhen": {
+        "name": [
+          "trycf"
+        ],
+        "reach": [
+          "cloudflare"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
+    },
+    {
+      "caption": "You send your friend the link.",
+      "id": "tc3",
+      "label": "share",
+      "play": [
         {
           "get": "domain"
         },
@@ -15242,10 +15385,11 @@
           "first"
         ]
       },
-      "title": "Send your friend the link"
+      "title": "Send your friend the link",
+      "visual": "The link travels along the dotted line to your friend's phone; your friend comes out of it and takes it."
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets a Cloudflare address from Cloudflare's phonebook. Cloudflare ends the encryption with its own *.trycloudflare.com certificate, so it can read the traffic, and passes the request through the connection your server keeps open. Limits: 200 requests at once, no live updates, no uptime guarantee. Gap today: every restart of the tunnel (a reboot, a crash) means a new random name, and after a reboot no tunnel until its make-reachable command (reach.cloudflare-trycf) runs again.",
+      "caption": "Your friend opens the link and gets access. (The connection goes via the DNS phonebook to Cloudflare, which can read it, to your SelfPrivacy server (and back).)",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -15399,7 +15543,8 @@
         ]
       },
       "title": "A friend opens the link",
-      "visitors": true
+      "visitors": true,
+      "visual": "Your friend looks the name up in Cloudflare's DNS phonebook and goes to Cloudflare's relay, which reads everything that passes (the red note), then down the tunnel your server keeps open, and comes back with the movie."
     },
     {
       "caption": "You install again, with the same command and the placeholder name as before. A new quick tunnel means a new name, as with any restart.",
@@ -18359,6 +18504,324 @@
         ]
       },
       "title": "A friend opens the link"
+    },
+    {
+      "caption": "Start CLI installation on your computer with the command below. No account, no domain, no company, no nothing! Just you and the Tor network. The stick is \"reformatted\" after the installation to prevent your secrets from leaking if you forget about the usb.",
+      "cmdWhen": {
+        "method": {
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach onion"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach onion"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach onion"
+              ]
+            }
+          }
+        }
+      },
+      "id": "on0",
+      "label": "install",
+      "play": [
+        {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
+          "get": "light"
+        },
+        {
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "at": "server",
+          "hammer": 3
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [
+        "you",
+        "server",
+        "router",
+        "e_cable",
+        "e_usb",
+        "e_wifi",
+        "e_scable",
+        "torinfo"
+      ],
+      "showWhen": {
+        "method": [
+          "usb"
+        ],
+        "reach": [
+          "onion"
+        ]
+      },
+      "texts": {
+        "domain": "abc…xyz.onion"
+      },
+      "title": "One line, nothing beforehand",
+      "visual": "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner. The install light rides the stick to the server, which is built out of it; the stick burns."
+    },
+    {
+      "caption": "Your server makes its own onion address (a name made from its own key, so nobody can take it) and announces it in the Tor network.",
+      "id": "on1",
+      "label": "onion",
+      "play": [
+        {
+          "from": "server",
+          "get": "domain"
+        },
+        {
+          "run": "e_tor_up"
+        },
+        {
+          "pop": "onion address announced ✓"
+        },
+        {
+          "back": true,
+          "run": "e_tor_up"
+        },
+        {
+          "copy": true,
+          "in": "server",
+          "put": "domain"
+        },
+        {
+          "wait": 0.4
+        }
+      ],
+      "show": [
+        "inet",
+        "tor",
+        "tn1",
+        "tn2",
+        "tn3",
+        "tn4",
+        "e_tor_up",
+        "e_tor_h1",
+        "e_tor_h2",
+        "e_tor_run",
+        "e_m1",
+        "e_m2",
+        "e_m3",
+        "v6block8"
+      ],
+      "showWhen": {
+        "method": [
+          "usb"
+        ],
+        "reach": [
+          "onion"
+        ]
+      },
+      "title": "The server makes its onion address",
+      "visual": "Your server takes its new onion address up its tunnel into the Tor network: announced ✓. No DNS phonebook: an onion address is found inside Tor."
+    },
+    {
+      "caption": "The CLI reaches your server through Tor and locks the keys to it in your KeePass vault.",
+      "id": "on2",
+      "label": "backup",
+      "play": [
+        {
+          "from": "server",
+          "get": "keyring"
+        },
+        {
+          "back": true,
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "in": "vault",
+          "put": "keyring"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [],
+      "showWhen": {
+        "method": [
+          "usb"
+        ],
+        "reach": [
+          "onion"
+        ]
+      },
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "A keyring with the server's keys (its onion address among them) rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
+    },
+    {
+      "caption": "You invite someone to co-edit a document with you, live, in your own cloud, with a simple link.",
+      "id": "on3",
+      "label": "share",
+      "play": [
+        {
+          "get": "domain"
+        },
+        {
+          "run": "e_shareon"
+        },
+        {
+          "appear": "friend",
+          "who": "jazz"
+        },
+        {
+          "give": "domain",
+          "to": "jazz"
+        },
+        {
+          "back": true,
+          "run": "e_shareon"
+        },
+        {
+          "wait": 0.4
+        }
+      ],
+      "show": [
+        "friend",
+        "e_shareon"
+      ],
+      "showWhen": {
+        "method": [
+          "usb"
+        ],
+        "reach": [
+          "onion"
+        ]
+      },
+      "title": "Send your friend the link",
+      "visual": "The link travels along the dotted line to your friend's phone; your friend comes out of it and takes it."
+    },
+    {
+      "caption": "Your friend opens the link in Tor Browser (on a phone: Orbot) and gets access. (The connection goes through several Tor relays to your SelfPrivacy server (and back); nobody on the way learns where your server is (unless you(r server) leak(s) data).)",
+      "cmdWhen": {
+        "method": {
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on usb-0a --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on usb-0c --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
+                "./dash run L3.addremove.desktop --on usb-0d --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+              ]
+            }
+          }
+        }
+      },
+      "id": "on4",
+      "label": "friend",
+      "play": [
+        {
+          "run": "e_friend",
+          "who": "jazz"
+        },
+        {
+          "back": true,
+          "run": "e_tor_run",
+          "who": "jazz"
+        },
+        {
+          "back": true,
+          "run": "e_tor_h2",
+          "who": "jazz"
+        },
+        {
+          "back": true,
+          "run": "e_tor_h1",
+          "who": "jazz"
+        },
+        {
+          "back": true,
+          "run": "e_tor_up",
+          "who": "jazz"
+        },
+        {
+          "in": "server",
+          "put": "answer",
+          "who": "jazz"
+        },
+        {
+          "at": "server",
+          "show": "jitsi",
+          "who": "jazz"
+        },
+        {
+          "from": "server",
+          "get": "jitsi",
+          "who": "jazz"
+        },
+        {
+          "run": "e_tor_up",
+          "who": "jazz"
+        },
+        {
+          "run": "e_tor_h1",
+          "who": "jazz"
+        },
+        {
+          "run": "e_tor_h2",
+          "who": "jazz"
+        },
+        {
+          "run": "e_tor_run",
+          "who": "jazz"
+        },
+        {
+          "back": true,
+          "run": "e_friend",
+          "who": "jazz"
+        },
+        {
+          "at": "friend",
+          "show": "jitsi",
+          "who": "jazz"
+        },
+        {
+          "wait": 1.5
+        }
+      ],
+      "show": [
+        "e_friend"
+      ],
+      "showWhen": {
+        "method": [
+          "usb"
+        ],
+        "reach": [
+          "onion"
+        ]
+      },
+      "title": "A friend opens the link with Tor",
+      "visitors": true,
+      "visual": "Your friend goes over the internet into the Tor network, hops from relay to relay down the tunnel to your server, and comes back the same way with the movie."
     }
   ]
 }
