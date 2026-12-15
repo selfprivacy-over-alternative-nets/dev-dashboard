@@ -282,7 +282,7 @@
   function lineWidth(role, kind) { return role === "action" ? 3 : role === "info" ? 2 : (kind === "cable" || kind === "lan" ? 3 : 2); }
   function lineDash(role, kind, lw) {
     if (role === "link") return kind === "wifi" ? "6 4" : "none";
-    if (role === "action") return `${lw * 3} ${lw * 2}`;
+    if (role === "action") return "none";   // FR182: an action is a firm, unbroken line — information trickles in dots
     if (role === "info") return `0.1 ${lw * 2.6}`;
     return null;
   }
@@ -654,13 +654,8 @@
     return { x: g.x + bb[0] * k, y: g.y + bb[1] * k, w: bb[2] * k, h: bb[3] * k };
   }
   const EBADGE = 30;   // FR89: size of the icon drawn on an arrow (cable / wifi / usb / tunnel / tor)
-  // FR90: four line types = what a line MEANS, told apart by PATTERN (colour stays the route's own, FR59).
-  const LINE_ROLES = {
-    link:   { label: "link — physically connected" },
-    tunnel: { label: "tunnel — a route carrying traffic" },
-    action: { label: "action — you do this, to that" },
-    info:   { label: "information going in / out" },
-  };
+  // FR90: four line types = what a line MEANS (link — physically connected · tunnel — a route carrying traffic ·
+  // action — you do this, to that · info — information going in / out), told apart by PATTERN (colour stays the route's own, FR59).
   const MEDIUM = { cable: 1, lan: 1, wifi: 1, usb: 1 };   // a link's physical medium (badge on the line)
   const roleOf = (e) => e.role || (e.kind === "pipe" ? "tunnel" : MEDIUM[e.kind] ? "link" : null);
   const isTube = (e) => roleOf(e) === "tunnel";
@@ -776,10 +771,9 @@
     btn.addEventListener("mouseenter", () => showTip(btn)); btn.addEventListener("mouseleave", () => { $("tooltip").style.display = "none"; });
     btn.onclick = toggleAnchor; return btn;
   }
-  function buildLegend() {   // small key, top-right of the canvas: box shapes (FR82) + line types (FR90), whichever are used
-    const host = $("legend"), used = new Set(S.data.nodes.map((n) => n.nodeType).filter((t) => NODE_TYPES[t]));
-    const usedR = S.data.edges.some((e) => roleOf(e));
-    host.hidden = !used.size && !usedR && !S.data.edges.some((e) => COST[e.cost]); host.textContent = "";
+  function buildLegend() {   // small key, top-right of the canvas: ONLY the line colours (FR179 — the box-shape and line-type rows are gone: the boxes and lines explain themselves)
+    const host = $("legend");
+    host.hidden = !S.data.edges.some((e) => COST[e.cost]); host.textContent = "";
     const body = document.createElement("div"); body.className = "lgbody"; host.appendChild(body);
     let sec = null;   // FR110: each caption + its rows is one section, so a reshaped legend wraps whole sections into columns
     const row = (draw, label) => {
@@ -789,24 +783,10 @@
     };
     const cap = (txt) => { sec = document.createElement("div"); sec.className = "lgsec"; body.appendChild(sec);
       const c = document.createElement("div"); c.className = "lgcap"; c.textContent = txt; sec.appendChild(c); };
-    if (used.size) {
-      cap("boxes");
-      for (const k of Object.keys(NODE_TYPES)) row((s) => {
-        const T = NODE_TYPES[k], b = { x: 1.5, y: 1.5, w: 31, h: 15 }, r = Math.min(T.rx(b), 7.5);
-        if (k === "device") { const u = el("use", { href: "#ic-laptop", x: 8, y: 0, width: 18, height: 18 }, s); u.style.color = "#8b949e"; return; }   // FR89: pictograms
-        const rc = el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: r, ry: r, fill: "#14181f", stroke: "#8b949e" }, s);
-        rc.style.strokeWidth = Math.min(T.sw, 2.5); if (T.dash) rc.style.strokeDasharray = T.dash;
-        if (k === "info") el("path", { d: `M ${b.x + b.w - 6} ${b.y} L ${b.x + b.w - 6} ${b.y + 6} L ${b.x + b.w} ${b.y + 6} Z`, fill: "#8b949e" }, s);
-      }, NODE_TYPES[k].label);
-    }
-    if (usedR) {
-      cap("lines");
-      for (const k of Object.keys(LINE_ROLES)) row((s) => drawLineSample(s, k), LINE_ROLES[k].label);
-    }
-    if (S.data.edges.some((e) => COST[e.cost])) {   // FR103
+    if (!host.hidden) {   // FR103 (FR179: the samples drawn SOLID — the colour carries the meaning, never the dashing)
       cap("line colour — actions + info");
       for (const k of Object.keys(COST)) row((s) => {
-        el("line", { x1: 2, y1: 9, x2: 32, y2: 9, stroke: COST[k].color, "stroke-width": 3, "stroke-dasharray": "7 4" }, s);
+        el("line", { x1: 2, y1: 9, x2: 32, y2: 9, stroke: COST[k].color, "stroke-width": 3 }, s);
       }, COST[k].label);
     }
     const grip = document.createElement("div"); grip.className = "lggrip"; grip.title = "Drag to reshape the legend (labels wrap; it stops where something would not fit) · double-click the legend = back to default";
@@ -873,17 +853,6 @@
     host.addEventListener("dblclick", () => { storeLegend(null); applyLegendGeom(null); status("legend back in its default spot and shape"); });
     window.addEventListener("resize", clampLegend);
   })();
-  function drawLineSample(s, role) {   // the legend's 34×18 picture of each FR90 line type
-    const C = "#8b949e";
-    if (role === "tunnel") { drawMarioPipe(s, [{ x: 4, y: 9 }, { x: 30, y: 9 }], C, 7); return; }
-    const w = lineWidth(role, "plain"), x2 = role === "link" ? 32 : role === "action" ? 31 : 24;
-    const l = el("line", { x1: 2, y1: 9, x2, y2: 9, stroke: C, "stroke-width": w }, s);
-    const dash = lineDash(role, "plain", w); if (dash && dash !== "none") l.setAttribute("stroke-dasharray", dash);
-    if (role === "info") l.setAttribute("stroke-linecap", "round");
-    if (role === "link") el("circle", { cx: 17, cy: 9, r: 4, fill: "#0b0e14", stroke: C, "stroke-width": 1.5 }, s);
-    if (role === "action") drawChevron(s, [{ x: 2, y: 9 }, { x: 32, y: 9 }], "end", 7, C, 2, { x: 1, y: 0 });
-    if (role === "info") drawArrowHead(s, [{ x: 2, y: 9 }, { x: 32, y: 9 }], "end", 8, C, { x: 1, y: 0 });
-  }
   function drawGround(parent, gy) {   // SMB brick ground strip (FR53)
     const x0 = -4000, W = 16000, H = 90, mortar = "#5c2f0d";
     el("rect", { x: x0, y: gy, width: W, height: H, fill: "#9a5523" }, parent);
@@ -1140,7 +1109,7 @@
     domain:  { text: "selfprivacy.tail1234.ts.net", color: "#f97316", dx: 0, dy: -60 },
     answer:  { book: true, color: "#9aa3ad", dx: 0, dy: -74 },   // FR136: the address a book gives for a name — its text comes from the book's entry
     answer4: { book: true, color: "#9aa3ad", dx: 0, dy: -74 },   // FR149: the IPv4 address a book gives an IPv4-only phone (`lookup` … `as`) — its text from the step's texts
-    jitsi:   { img: "jitsi", color: "#4aa3ff", dx: 0, dy: -40, tag: "Jitsi call" },   // FR136: the call — the Jitsi Meet logo on a blue badge
+    jitsi:   { img: "movie", color: "#4aa3ff", dx: 0, dy: -40, tag: "the movie" },   // FR136 (FR181: the movie your friend streams — a film icon on the blue badge, no longer Jitsi's logo)
     snap:    { icon: "laptop", color: "#3fb950", dx: -26, dy: -18, tag: "backup", holds: "snap" },   // FR161: a stamped copy of the server's state — a small laptop (low on its left, clear of the vault) that holds the KeePass vault of that moment on its screen
     stick:   { stick: true, color: "#c9d1d9" },   // FR159: the USB stick — parked at one end of its line (FR174: a runner on its line carries it, upright, over its head)
     keyring: { ring: true, color: "#facc15", dx: -14, dy: -34, tag: "the server's keys" },   // FR177: what the CLI reads off the built server at the end (its API token, its onion address, the install's SSH key), carried home into the KeePass vault
@@ -1586,7 +1555,7 @@
         if (src) el("image", { href: src, x: lx, y: ly, width: V.lock, height: V.lock }, D); else el("circle", { cx: lx + V.lock / 2, cy: ly + V.lock / 2, r: 3, fill: "#facc15" }, D);
         const dk = box && box.door ? keyed(box.door) : [];
         if (varies(dk)) anim(D, { attributeName: "transform", type: "scale", values: dk.map((v) => `${f(v[1])} 1`).join(";"), keyTimes: dk.map((v) => tk(v[0])).join(";") }); }
-      else if (it.img) {   // FR136: a logo on a blue badge (Jitsi Meet)
+      else if (it.img) {   // FR136: a logo on a blue badge (FR181: the movie)
         el("rect", { x: -9, y: -9, width: 18, height: 18, rx: 4, fill: "#1d76ba", stroke: "#c9d1d9", "stroke-width": 1 }, g);
         const src = imgSrc("img:" + it.img); if (src) el("image", { href: src, x: -7, y: -7, width: 14, height: 14 }, g); }
       const ov = P.texts && P.texts[id] != null ? P.texts[id] : null;   // FR141: a step's own text for a thing (FR145: a tag, like a text, only where the tag would show)
@@ -1936,7 +1905,7 @@
         if (dir === "from" || dir === "both") head(poly, "start");
         if (S.selEdge === e.id) selPoly = poly;
         const m = midOfPoly(poly); mx = m.x; my = m.y;
-        const badge = (kind !== "plain" && kind !== "usb" && EDGE_ICON[kind]) || (role === "info" ? "doc" : null);   // FR90: info carries a document (FR174: a usb line's stick IS its badge)
+        const badge = (kind !== "plain" && kind !== "usb" && EDGE_ICON[kind]) || null;   // FR174: a usb line's stick IS its badge (FR180: the info lines' document badge is gone)
         if (badge) {   // FR89: a large badge ON the line says what the arrow is
           el("circle", { cx: mx, cy: my, r: EBADGE / 2 + 5, fill: "#0b0e14", stroke: lineColor(e) || "#6e7681", "stroke-width": 2 }, g);
           const u = el("use", { href: "#ic-" + badge, x: mx - EBADGE / 2, y: my - EBADGE / 2, width: EBADGE, height: EBADGE }, g);

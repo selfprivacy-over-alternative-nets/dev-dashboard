@@ -377,13 +377,8 @@ def picto_geom(b, lines):   # FR89: icon fills the box above the label lines (mi
     return s, b[0] + (b[2] - s) / 2.0, y, y + s + 16
 
 
-# FR90: four line types = what a line MEANS, told apart by PATTERN (mirrors flow.js LINE_ROLES / roleOf).
-LINE_ROLES = {
-    "link": "link — physically connected",
-    "tunnel": "tunnel — a route carrying traffic",
-    "action": "action — you do this, to that",
-    "info": "information going in / out",
-}
+# FR90: four line types = what a line MEANS (link — physically connected · tunnel — a route carrying traffic ·
+# action — you do this, to that · info — information going in / out), told apart by PATTERN (mirrors flow.js roleOf).
 MEDIUM = ("cable", "lan", "wifi", "usb")
 
 
@@ -399,7 +394,7 @@ def line_dash(role, kind, lw):   # None = legacy look (wifi/tunnel/tor dashed)
     if role == "link":
         return "6 4" if kind == "wifi" else "none"
     if role == "action":
-        return f"{lw * 3:g} {lw * 2:g}"
+        return "none"   # FR182: an action is a firm, unbroken line — information trickles in dots
     if role == "info":
         return f"0.1 {lw * 2.6:g}"
     return None
@@ -431,72 +426,19 @@ def line_color(e):   # an explicit colour still wins
     return e.get("color") or (COST[e["cost"]][0] if e.get("cost") in COST else None)
 
 
-def legend_height(types, roles, costs=False):
-    h = 6
-    if types:
-        h += 14 + 20 * len(NODE_TYPES)
-    if roles:
-        h += 14 + 20 * len(LINE_ROLES)
-    if costs:
-        h += 14 + 20 * len(COST)
-    return h
+def legend_height():
+    return 6 + 14 + 20 * len(COST)
 
 
-def line_sample(role, x, y):   # the legend's 34x18 picture of each FR90 line type
-    C, cy = "#8b949e", y + 9
-    if role == "tunnel":
-        return mario_pipe_svg([(x + 4, cy), (x + 30, cy)], C, 7)
-    w = line_width(role, "plain")
-    x2 = x + (32 if role == "link" else 31 if role == "action" else 24)
-    dash = line_dash(role, "plain", w)
-    attrs = (f' stroke-dasharray="{dash}"' if dash and dash != "none" else "") + (' stroke-linecap="round"' if role == "info" else "")
-    out = f'<line x1="{x + 2:g}" y1="{cy:g}" x2="{x2:g}" y2="{cy:g}" stroke="{C}" stroke-width="{w:g}"{attrs}/>'
-    if role == "link":
-        out += f'<circle cx="{x + 17:g}" cy="{cy:g}" r="4" fill="#0b0e14" stroke="{C}" stroke-width="1.5"/>'
-    if role == "action":
-        out += chevron([(x + 2, cy), (x + 32, cy)], "end", 7, C, 2, (1, 0))
-    if role == "info":
-        out += arrow_head([(x + 2, cy), (x + 32, cy)], "end", 8, C, (1, 0))
-    return out
-
-
-def legend_svg(lx, ly, types, roles, costs=False):   # small key: box shapes (FR82) + line types (FR90); the live page draws the same overlay
-    out = [f'<g><rect x="{lx:g}" y="{ly:g}" width="{LEGEND_W}" height="{legend_height(types, roles, costs)}" rx="6" fill="#14181f" fill-opacity="0.88" stroke="#30363d"/>']
+def legend_svg(lx, ly):   # small key: ONLY the line colours (FR179 — the box-shape and line-type rows are gone); the live page draws the same overlay
+    out = [f'<g><rect x="{lx:g}" y="{ly:g}" width="{LEGEND_W}" height="{legend_height()}" rx="6" fill="#14181f" fill-opacity="0.88" stroke="#30363d"/>']
     cy = ly + 6
-    cap = lambda t, y: f'<text x="{lx + 9:g}" y="{y + 9:g}" font-size="9" letter-spacing="0.6" fill="#6e7681">{t}</text>'
-    rows = []
-    if types:
-        out.append(cap("BOXES", cy)); cy += 14
-        rows = list(NODE_TYPES.items())
-    for i, (k, T) in enumerate(rows):
-        bx, by = lx + 9, cy + i * 20
-        b = (bx, by, 31, 15)
-        r = min(T["rx"](b), 7.5)
-        dash = f' stroke-dasharray="{T["dash"]}"' if T.get("dash") else ""
-        if k == "device":   # FR89: devices are pictograms
-            out.append(f'<use href="#ic-laptop" x="{bx + 6.5:g}" y="{by - 1.5:g}" width="18" height="18" style="color:#8b949e"/>'
-                       f'<text x="{bx + 40:g}" y="{by + 11.5:g}" font-size="11" fill="{DIM}">{html.escape(T["label"])}</text>')
-            continue
-        out.append(f'<rect x="{bx:g}" y="{by:g}" width="31" height="15" rx="{r:g}" fill="#14181f" stroke="#8b949e" '
-                   f'stroke-width="{min(T["sw"], 2.5):g}"{dash}/>')
-        if k == "info":
-            ex = bx + 31
-            out.append(f'<path d="M {ex - 6:g} {by:g} L {ex - 6:g} {by + 6:g} L {ex:g} {by + 6:g} Z" fill="#8b949e"/>')
-        out.append(f'<text x="{bx + 40:g}" y="{by + 11.5:g}" font-size="11" fill="{DIM}">{html.escape(T["label"])}</text>')
-    cy += 20 * len(rows)
-    if roles:
-        out.append(cap("LINES", cy)); cy += 14
-        for i, (k, label) in enumerate(LINE_ROLES.items()):
-            by = cy + i * 20
-            out.append(line_sample(k, lx + 9, by - 1.5))
-            out.append(f'<text x="{lx + 49:g}" y="{by + 11.5:g}" font-size="11" fill="{DIM}">{html.escape(label)}</text>')
-        cy += 20 * len(LINE_ROLES)
-    if costs:   # FR103
-        out.append(cap("LINE COLOUR — ACTIONS + INFO", cy)); cy += 14
-        for i, (k, (col, label)) in enumerate(COST.items()):
-            by = cy + i * 20
-            out.append(f'<line x1="{lx + 11:g}" y1="{by + 7.5:g}" x2="{lx + 41:g}" y2="{by + 7.5:g}" stroke="{col}" stroke-width="3" stroke-dasharray="7 4"/>')
-            out.append(f'<text x="{lx + 49:g}" y="{by + 11.5:g}" font-size="11" fill="{DIM}">{html.escape(label)}</text>')
+    out.append(f'<text x="{lx + 9:g}" y="{cy + 9:g}" font-size="9" letter-spacing="0.6" fill="#6e7681">LINE COLOUR — ACTIONS + INFO</text>')
+    cy += 14
+    for i, (k, (col, label)) in enumerate(COST.items()):   # FR103 (FR179: the samples drawn SOLID — the colour carries the meaning, never the dashing)
+        by = cy + i * 20
+        out.append(f'<line x1="{lx + 11:g}" y1="{by + 7.5:g}" x2="{lx + 41:g}" y2="{by + 7.5:g}" stroke="{col}" stroke-width="3"/>')
+        out.append(f'<text x="{lx + 49:g}" y="{by + 11.5:g}" font-size="11" fill="{DIM}">{html.escape(label)}</text>')
     out.append("</g>")
     return "".join(out)
 
@@ -1213,7 +1155,7 @@ ACT_ITEMS = {   # what a runner can carry: how it looks and where it sits above 
     "domain":  {"text": "selfprivacy.tail1234.ts.net", "color": "#f97316", "dx": 0, "dy": -60},
     "answer":  {"book": True, "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR136: the address a book gives for a name — its text comes from the book's entry
     "answer4": {"book": True, "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR149: the IPv4 address a book gives an IPv4-only phone (`lookup` … `as`) — its text from the step's texts
-    "jitsi":   {"img": "jitsi", "color": "#4aa3ff", "dx": 0, "dy": -40, "tag": "Jitsi call"},   # FR136: the call — the Jitsi Meet logo on a blue badge
+    "jitsi":   {"img": "movie", "color": "#4aa3ff", "dx": 0, "dy": -40, "tag": "the movie"},   # FR136 (FR181: the movie your friend streams — a film icon on the blue badge, no longer Jitsi's logo)
     "snap":    {"icon": "laptop", "color": "#3fb950", "dx": -26, "dy": -18, "tag": "backup", "holds": "snap"},   # FR161: a stamped copy of the server's state — a small laptop that holds the KeePass vault of that moment on its screen
     "stick":   {"stick": True, "color": "#c9d1d9"},   # FR159: the USB stick — parked at one end of its line (FR174: a runner on its line carries it, upright, over its head)
     "keyring": {"ring": True, "color": "#facc15", "dx": -14, "dy": -34, "tag": "the server's keys"},   # FR177: what the CLI reads off the built server at the end (its API token, its onion address, the install's SSH key), carried home into the KeePass vault
@@ -2219,7 +2161,7 @@ def actor_svg(P, anchor_of, bg, images=None, labels=None):   # the plan, drawn: 
             if varies(dk):
                 o.append(anim(attributeName="transform", type="scale", values=";".join(f"{_f4(v[1])} 1" for v in dk), keyTimes=";".join(tk(v[0]) for v in dk)))
             o.append("</g></g>")
-        elif it.get("img"):   # FR136: a logo on a blue badge (Jitsi Meet)
+        elif it.get("img"):   # FR136: a logo on a blue badge (FR181: the movie)
             o.append('<rect x="-9" y="-9" width="18" height="18" rx="4" fill="#1d76ba" stroke="#c9d1d9" stroke-width="1"/>')
             src = images.get(it["img"])
             if src:
@@ -2582,11 +2524,9 @@ def render(d):
         x0, y0, x1, y1 = 0, 0, 400, 200
     if step is not None:
         y1 += caption_height(steps_now[step], state) + 16   # FR124: the caption gets its own room below the drawing (FR152: and its command lines)
-    used_types = [t for t in NODE_TYPES if any(n.get("nodeType") == t for n in nodes)]
-    used_roles = any(role_of(e) for e in edges)
     used_costs = any(e.get("cost") in COST for e in edges)
-    if used_types or used_roles or used_costs:
-        y0 -= legend_height(used_types, used_roles, used_costs) + 8   # room for the key above the content (top-right)
+    if used_costs:
+        y0 -= legend_height() + 8   # room for the key above the content (top-right)
     w, h = int(round(x1 - x0)), int(round(y1 - y0))
 
     o = [
@@ -2715,7 +2655,7 @@ def render(d):
             if _dir in ("from", "both"):
                 o.append(head(poly, "start"))
             mx, my = mid_of_poly(poly)
-            badge = (EDGE_ICON.get(kind) if kind != "usb" else None) or ("doc" if role == "info" else None)   # FR90: info carries a document (FR174: a usb line's stick IS its badge)
+            badge = EDGE_ICON.get(kind) if kind != "usb" else None   # FR174: a usb line's stick IS its badge (FR180: the info lines' document badge is gone)
             if badge:   # FR89: a large badge ON the line says what the arrow is (mirrors flow.js)
                 o.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{EBADGE / 2 + 5:g}" fill="#0b0e14" stroke="{line_color(e) or "#6e7681"}" stroke-width="2"/>'
                          f'<use href="#ic-{badge}" x="{mx - EBADGE / 2:.1f}" y="{my - EBADGE / 2:.1f}" width="{EBADGE}" height="{EBADGE}" style="color:#c9d1d9"/>')
@@ -2738,8 +2678,8 @@ def render(d):
             del o[mark:]
     o.extend(sleeves)
     top_line = min((y for pl in epoly.values() for _, y in pl), default=None)   # FR130: the legend goes above the highest line too
-    if top_line is not None and (used_types or used_roles or used_costs):
-        y0n = top_line - pad - legend_height(used_types, used_roles, used_costs) - 8
+    if top_line is not None and used_costs:
+        y0n = top_line - pad - legend_height() - 8
         if int(round(y0n)) < int(round(y0)):   # grow the drawing upwards: the svg tag and the background follow
             y0, h = y0n, h + int(round(y0)) - int(round(y0n))
             o[0] = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{int(round(x0))} {int(round(y0))} {w} {h}" '
@@ -2854,8 +2794,8 @@ def render(d):
         if SP and SP["P"]:
             o.append(actor_svg(SP["P"], lambda nid: anc(nid) if nid in box else None, bg, images, labels))
         o.append(caption_svg(s, step, x1, y1, state))
-    if used_types or used_roles or used_costs:
-        o.append(legend_svg(x1 - LEGEND_W - 8, y0 + 8, used_types, used_roles, used_costs))
+    if used_costs:
+        o.append(legend_svg(x1 - LEGEND_W - 8, y0 + 8))
     o.append("</svg>")
     return "\n".join(o) + "\n"
 

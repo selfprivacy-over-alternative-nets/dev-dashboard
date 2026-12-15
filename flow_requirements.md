@@ -2361,6 +2361,34 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the diagram's) opens **`docs/keepass.html`**: the whole list per install method, with the motivations. The page follows `dash`
   (`ask_secrets`, `keep_in_keepass` — req 216/220, `b2_keep_master` — req 205); a change there is a change here. The static SVG draws
   the parked vault but has no hover (as FR171's). Checks: `checks/ui_recordings.py` (the table on hover, gone after; the page served).
+- **FR179. The legend holds only the line colours, drawn solid.** (User, 2026-12-15, next_steps4.md *## Additional*: *The legend has
+  colour lines dashed, but that confuses me as I feel like the meaning is described since it is dashed, but actually the colour has the
+  meaning, so even though the lines are dashed in the plots, make the colour lines continuous.* And: *The boxes icon seems not used. …
+  the devices are devices. They don't need an icon that speaks for themselves. The lines link physically connected is not needed[,] the
+  line icons and usage indicate what it is. The tunnel explanation is also not needed. … in essence, I think only the colour lines are
+  still relevant. The rest of the legend can go.*) The legend (FR82/FR90/FR103/FR110) now has ONE section, *line colour — actions +
+  info* (FR103's three costs), its samples **solid** — the colour carries the meaning, never the dashing — and shows only where a view
+  has cost-coloured lines. The *boxes* and *lines* rows are gone (with them `drawLineSample` / `line_sample` and the `LINE_ROLES`
+  table; the four roles still exist — FR90's patterns on the lines themselves are untouched). Mirrored in `gen_flow_svg.py`
+  (`legend_svg`, `legend_height`). How an action and an information line should differ was decided the same day: FR182.
+- **FR180. The info lines' document badges are gone.** (User, 2026-12-15, next_steps4.md *## Additional*: *I think maybe the contract
+  Iconds should go (e.g. from cloudflare to dns phonebook and from your computer to friend phone).*) An `info` line no longer carries
+  the round `ic-doc` badge FR90 put on it (the "contract" look); its label now stands just above the line, as a plain line's does. A
+  physical line's badge (cable / wifi / tunnel / tor — FR89) and FR174 (a usb line's stick is its badge) are unchanged. Mirrored in
+  `gen_flow_svg.py`.
+- **FR181. The friend streams a movie, not a Jitsi call.** (User, 2026-12-15, next_steps4.md *## Additional*: *Yes change the jitsi to
+  stream movie icon.* — the background: on the real server Jitsi fails as soon as a second person joins, while Nextcloud streams full
+  HD, so the thing the friend fetches off the server is shown as a movie.) The `jitsi` plan item (FR136) keeps its id — every story's
+  plays still say `show`/`get`/`give jitsi` — but its look is now `meta.images.movie` (a screen with a play triangle, one white path on
+  the blue badge; `checks/fr181_movie_apply.py`, which also removes `meta.images.jitsi`) and its tag *the movie*. The steps' captions
+  still say "call you on Jitsi Meet" — their rewording is the captions proposal's, still pending the user's edit. Mirrored in
+  `gen_flow_svg.py` (`ACT_ITEMS`).
+- **FR182. An action line is solid; an information line stays dotted.** (User, 2026-12-15, next_steps4.md *## Additional*: *I would
+  like a difference between the --action and --information lines. Give 5 suggestions, show it in small dummy drawing so I can easily
+  decide.* Of the five proposals — solid vs dotted · thick vs thin · double line · wavy · half strength, dummy drawings in the private
+  feedback folder, cli_cleanup/line_suggestions.html — the user chose **option 1**: *ok do option 1*.) `lineDash` (FR90): an `action`
+  line is a firm, UNBROKEN line ending in its open "V" (its long dashes are gone); an `info` line keeps its round dots and slim
+  arrowhead; links and tunnels are untouched. The colour stays the FR103 cost. Mirrored in `gen_flow_svg.py` (`line_dash`).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 
