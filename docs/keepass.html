@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your KeePass database — what dash keeps in it, per install method</title>
+<style>
+  :root { --bg: #0b0e14; --fg: #c9d1d9; --dim: #8b949e; --border: #30363d; --gold: #f2cc60; --green: #3fb950; --red: #ff5c5c; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; margin: 0; padding: 24px; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 20px; } h2 { font-size: 16px; color: var(--gold); margin-top: 28px; border-top: 1px solid var(--border); padding-top: 16px; }
+  p, li { color: var(--fg); } .dim { color: var(--dim); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; }
+  th, td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; vertical-align: top; font-size: 13px; }
+  th { color: var(--dim); font-weight: 600; width: 11em; }
+  td b { color: var(--fg); } td .why { color: var(--dim); }
+  .in { color: var(--green); font-weight: 700; } .out { color: var(--red); font-weight: 700; }
+  code { background: #161b22; border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; font-size: 12px; }
+  footer { margin-top: 32px; color: var(--dim); font-size: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Your KeePass database — what dash keeps in it</h1>
+<p>An install line with <code>--keepass</code> uses <b>one database per server</b>: one file, opened by the <b>one password</b> you
+type (asked once per run). dash makes the file when it is not there yet and, after every write a run makes, lays a dated copy next to
+it (<code>‹name›-runs/</code>), so an earlier run's values stay readable. An entry is <b>never changed</b> — dash only adds new ones.</p>
+
+<h2>Every USB install, whatever the route</h2>
+<table>
+  <tr><th><span class="in">Put in by dash</span> at the end of the run</th><td>
+    <b>SelfPrivacy API token (install of …)</b> — the app logs in to the server with it; dash reads it off the new server over SSH.<br>
+    <b>SelfPrivacy onion address (install of …)</b> — the second way in, over Tor (every install unless <code>--no-tor</code>).<br>
+    <b>SelfPrivacy SSH key (install of …)</b> — your way in as root. The key pair is fastened to the entry (as attachments); the files
+    themselves stay in <code>~/.ssh/</code>. <span class="why">Lose this computer and this entry is the only copy.</span><br>
+    <b>Whatever you typed during the run</b> because the database did not hold it yet (see the routes below) — saved under the very
+    entry title dash reads, so the next run finds it instead of asking.</td></tr>
+  <tr><th><span class="in">Read from it</span> (you put it there once, or an earlier run did)</th><td>
+    <b>Wifi ‹network name›</b> — the wifi's password, when the stick goes online over wifi. Missing → asked hidden.</td></tr>
+  <tr><th><span class="out">Never in it</span>, on purpose</th><td>
+    <b>The database's own password</b> — it opens the vault; a vault cannot hold its own key. It lives only in your head (or your own
+    password manager).</td></tr>
+</table>
+
+<h2>Route: Tailscale</h2>
+<table>
+  <tr><th><span class="in">Read from it</span></th><td><b>Tailscale API access token</b> — dash sets your tailnet up with it
+    (HTTPS, Funnel, the old machine's clean-up). Missing → asked hidden, and saved at the run's end.</td></tr>
+  <tr><th><span class="out">Never in it</span></th><td><b>The server's auth key</b> — dash mints it with your API token: it works
+    <b>once</b>, for 6 hours, and dash withdraws it when the run ends. <span class="why">A saved copy would be a dead key;
+    a new run mints a fresh one.</span></td></tr>
+</table>
+
+<h2>Route: Cloudflare, your own domain</h2>
+<table>
+  <tr><th><span class="in">Read from it</span></th><td><b>Cloudflare API token</b> — dash makes the tunnel, its routes and its names
+    with it. Missing → asked hidden (dash shows the filled-in token form's link), and saved at the run's end.</td></tr>
+  <tr><th><span class="out">Never in it</span></th><td><b>The tunnel token</b> — dash fetches it with your API token and puts it on
+    the stick, which leaves it on the server. <span class="why">dash can fetch it again any time, so a copy here is only one more
+    place it could leak from.</span></td></tr>
+</table>
+
+<h2>Route: Cloudflare quick tunnel</h2>
+<table>
+  <tr><th><span class="in">Read from it</span></th><td class="dim">Nothing extra — the quick tunnel needs no account and no token.</td></tr>
+  <tr><th><span class="out">Never in it</span></th><td><b>The quick tunnel's address</b> — it is public (anyone who has it may visit),
+    and it changes when the tunnel restarts. <span class="why">Not a secret, and not durable: nothing worth keeping.</span></td></tr>
+</table>
+
+<h2>Routes: Direct IPv6 (DuckDNS or a bought domain) · Port forwarding</h2>
+<table>
+  <tr><th><span class="in">Read from it</span></th><td class="dim">Nothing extra — these routes go through your own router and
+    phonebook entries you set by hand at the company's site (the steps' how-tos show where).</td></tr>
+  <tr><th><span class="out">Never in it</span></th><td class="dim">Nothing is generated for them, so nothing is withheld either.</td></tr>
+</table>
+
+<h2>Route: Tor only</h2>
+<table>
+  <tr><th><span class="in">Put in by dash</span></th><td><b>SelfPrivacy onion address (install of …)</b> — here it is the only way in,
+    so losing it means losing the door. The API token and SSH key entries are made as on every install.</td></tr>
+</table>
+
+<h2>Backups to Backblaze B2 (<code>--backup backblaze</code>)</h2>
+<table>
+  <tr><th><span class="in">Read from it, or saved once accepted</span></th><td>
+    <b>Backblaze keyID</b> and <b>Backblaze applicationKey</b> — your account's <b>master</b> application key, made by hand once.
+    Missing → asked hidden and saved as soon as Backblaze accepts it.</td></tr>
+  <tr><th><span class="in">Put in by dash</span></th><td><b>SelfPrivacy backups ‹bucket›</b> — the backups' encryption key, read back
+    off the server. <span class="why">Without it a bucket full of backups is unreadable; with it a NEW server can adopt the old
+    server's backups.</span></td></tr>
+  <tr><th><span class="out">Never in it</span></th><td><b>The server's own bucket key</b> — dash mints it with the master key, for
+    that one bucket, and hands it to the server. <span class="why">Only the server needs it; one it never took is deleted when the
+    run ends. The master key can mint another.</span></td></tr>
+</table>
+
+<footer>
+  This page follows the code: <code>dash</code> — <code>ask_secrets</code> (what is read or asked), <code>keep_in_keepass</code>
+  (what is written at the end; req 216 + 220), <code>b2_keep_master</code> / <code>backblaze_after</code> (the backups' keys, req 205).
+  The setup diagram's KeePass vault links here (FR178). No real value appears on this page or in the diagram.
+</footer>
+</main>
+</body>
+</html>

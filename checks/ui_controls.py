@@ -116,7 +116,7 @@ with sync_playwright() as p:
     pg.keyboard.down("ArrowRight"); pg.wait_for_timeout(1650); pg.keyboard.up("ArrowRight"); pg.wait_for_timeout(1200)
     check(stepno() == 4, f"→ held 1.65 s: two steps on (step 4), and no more once let go ({hsh()})")
     open_(TS + ";step=0;play=0"); pg.keyboard.down("ArrowLeft"); pg.wait_for_timeout(650); pg.keyboard.up("ArrowLeft"); pg.wait_for_timeout(150)
-    check(stepno() == 5, f"← held in step 0 goes round to the last step, like ⏮ ({hsh()})")
+    check(stepno() == 6, f"← held in step 0 goes round to the last step, like ⏮ ({hsh()})")
     open_(TS + ";step=1"); pg.keyboard.down("ArrowRight"); pg.wait_for_timeout(650); pg.keyboard.up("ArrowRight"); pg.wait_for_timeout(300)
     check(stepno() == 2 and not clock()[0] and local() < 1.0, f"→ held while playing: step 2, playing from its start ({hsh()}, {local():.2f} s)")
     # the whole view (no step): the keys are left alone

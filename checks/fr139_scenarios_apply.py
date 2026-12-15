@@ -32,7 +32,7 @@ ARCHIVE = {"at": "backupdev", "keep": 3, "snaps": ["Nov 29 03:00", "Nov 30 03:00
 put(d["edges"], {"id": "e_backup", "from": "backupdev", "to": "inet", "kind": "pipe", "role": "tunnel", "color": "#8b949e", "label": "", "_H": True,   # out of its right side, into
                  "showWhen": when("restore")})   # the internet's left (clear of the label and of your friend's lookup line, which comes down into its top)
 # the first install is one scenario of three
-FIRST = ["ts0", "ts1", "ts2", "tskeep", "tsshare", "ts3"]
+FIRST = ["tscli", "ts0", "ts1", "ts2", "tskeep", "tsshare", "ts3"]   # FR177: the story starts with the CLI
 S = {s["id"]: s for s in d["steps"]}
 for i in FIRST:
     S[i]["showWhen"] = when("first")
@@ -45,7 +45,8 @@ r1[k] = {"scene": {**r1[k]["scene"], "S.top": "olddomain", "S.bottom": "oldip"}}
 r1[k + 1:k + 1] = [{"walk": "S"}, {"fire": True}, {"take": "olddomain", "from": "S.top"}, {"throw": "olddomain", "in": "F"},
                    {"take": "oldip", "from": "S.bottom"}, {"throw": "oldip", "in": "F"}]
 d["steps"] += [
-    {"id": "tsr0", "showWhen": when("reinstall"), "label": "token", "title": "A token that is still valid", "show": copy.deepcopy(S["ts0"]["show"]),
+    {"id": "tsr0", "showWhen": when("reinstall"), "label": "token", "title": "A token that is still valid",
+     "show": ["you", "tswarn"] + copy.deepcopy(S["ts0"]["show"]),   # FR177: the first story starts with tscli (you, tswarn); this story's first step is tsr0, so they go here (FR160)
      "howto": "ts-api-token",   # FR166 / req 202: the token part of ts0's how-to
      "caption": "You install again. The first install used up the server's one-time key, but dash makes a new one itself: all it needs is "
                 "an API access token that is still valid. If yours has run out, you make a new one at Tailscale.",

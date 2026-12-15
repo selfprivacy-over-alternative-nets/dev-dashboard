@@ -469,6 +469,44 @@ if shutil.which("keepassxc-cli"):
     check("…the token is not on the screen (the onion address is, as before)", _tok not in o8.getvalue() and _onion in t8)
 else:
     print("   (keepassxc-cli is not installed here: the KeePass part is not tried)")
+
+print("\n== 9. req 220: dash also saves the install's SSH key (the pair fastened to its entry) and what was typed during the run")
+if shutil.which("keepassxc-cli"):
+    _key9 = os.path.join(_kdir, "selfprivacy-example.org-20261215-0000_ed25519")
+    with open(_key9, "w") as f:   # stands in for the key pair: any two files (never a real key in a test)
+        f.write("made-up private half " + _secrets.token_hex(8) + "\n")
+    with open(_key9 + ".pub", "w") as f:
+        f.write("ssh-ed25519 MadeUpPublicHalf selfprivacy test\n")
+    _pw9 = os.environ["SP_KEEPASS_PASSWORD"] = _secrets.token_hex(32)
+    _kp9 = d.KeePass(os.path.join(_kdir, "selfprivacy_example_org_2026-12-15_home.kdbx"), server="example.org", stamp="2026-12-15_10-00-00")
+    with contextlib.redirect_stdout(io.StringIO()):
+        _made9 = _kp9.create()
+    d.TYPED_KEEPS[:] = [{"title": "Tailscale API access token", "value": "tskey-api-" + _secrets.token_hex(16), "what": "Tailscale API access token"}]
+    _tsval9 = d.TYPED_KEEPS[0]["value"]
+    _orig = d.read_box_token
+    d.read_box_token = lambda key, ip: _tok
+    o9 = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(o9):
+            d.app_end({**_mark, "key": _key9}, interactive=True, kp=_kp9)
+    finally:
+        d.read_box_token = _orig
+        os.environ.pop("SP_KEEPASS_PASSWORD", None)
+    t9 = plain(o9.getvalue())
+    check("the SSH key: a new entry (its password the public key), the key pair fastened to it and read back",
+          _made9 and _kp9.get("SelfPrivacy SSH key (install of 2026-12-15 10:00)")[0] == "ssh-ed25519 MadeUpPublicHalf selfprivacy test", t9)
+    _back9 = os.path.join(_kdir, "back9")
+    _r9 = subprocess.run(["keepassxc-cli", "attachment-export", "-q", _kp9.path,
+                          "SelfPrivacy SSH key (install of 2026-12-15 10:00)", os.path.basename(_key9), _back9],
+                         input=_pw9 + "\n", capture_output=True, text=True)
+    check("…the fastened private half is the file, byte for byte",
+          _r9.returncode == 0 and open(_back9).read() == open(_key9).read(), _r9.stderr)
+    check("what was typed (TYPED_KEEPS): saved under the ask's own title, and the list emptied",
+          _kp9.get("Tailscale API access token")[0] == _tsval9 and d.TYPED_KEEPS == [], t9)
+    check("…the end names both", "SSH key (your way in as root)" in t9 and "What you typed in this run (Tailscale API access token) is saved in it too" in t9, t9[-600:])
+    check("…no secret on the screen", _tsval9 not in o9.getvalue() and "MadeUpPublicHalf" not in o9.getvalue(), "")
+else:
+    print("   (keepassxc-cli is not installed here: not tried)")
 shutil.rmtree(_kdir, ignore_errors=True)
 
 import shutil

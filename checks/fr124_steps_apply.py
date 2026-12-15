@@ -27,12 +27,22 @@ if "e4" in E and E["e4"].get("so") != 648 and "bp" in E["e4"]:   # (the one-time
 if "e4" in E:
     E["e4"]["showWhen"] = {"method": ["cable", "wifi", "usb"], "reach": ["tailscale"]}   # every box view (in the VM view it would cut through the tslife note)
 d["steps"] = [
+    {"id": "tscli", "showWhen": TS, "label": "cli", "title": "Start the install line",
+     "show": ["you", "tswarn"],   # FR160: the plan's limits are in the picture from the first step on
+     # FR177 (next_steps4.md): the CLI plays on your computer's screen from here to the end; first thing, it makes your KeePass
+     # database (req 216) — the vault it spits out, parked left of your computer, that every key of this install ends up in
+     # (req 220) — and it tells you what to make at Tailscale and where (req 202)
+     "caption": "You start the install line on your computer; it runs on that screen from here to the end. First thing, it makes "
+                "your KeePass database — the vault beside your computer, under the one password you type — and tells you what to "
+                "make at Tailscale, and where.",
+     "play": [{"appear": "you", "foot": True}, {"get": "vault", "from": "you", "screen": True}, {"put": "vault", "beside": "you"}, {"wait": 0.6}]},
     {"id": "ts0", "showWhen": TS, "label": "account", "title": "Make a Tailscale account",
-     "show": ["you", "inet", "relayTS", "e_ts_run", "e4", "tswarn"],   # FR160: the plan's limits are in the picture from the first step on
-     "howto": "ts-account-key",   # FR166: where to click at Tailscale, by hand — docs/howto/howto.json (dated, versioned; the newest shows)
+     "show": ["inet", "relayTS", "e_ts_run", "e4"],
+     "howto": "ts-account-key",   # FR166: where to click at Tailscale, by hand — docs/howto/howto.json (dated, versioned; the newest shows; FR171: the caption's small picture, large on hover)
      # req 202: the only things done by hand at Tailscale — the account, and an API access token; dash sets up the rest with it
-     "caption": "First you make a Tailscale account and, on its Keys page, an API access token, which you keep in KeePass. "
-                "With that token dash sets up everything else at Tailscale itself.",
+     "caption": "You make a Tailscale account and, on its Keys page, an API access token — the small picture below shows where. "
+                "You paste it into the install line hidden; dash saves it in your KeePass database at the end of the run and reads "
+                "it from there next time. With that token dash sets up everything else at Tailscale itself.",
      "play": [{"run": "e4"}, {"pop": "account ✓"}, {"get": "key"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "ts1", "showWhen": TS, "label": "install", "title": "Install, then register at Tailscale",
      "show": ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up"], "cmdWhen": CMDS["ts1"],
@@ -42,14 +52,11 @@ d["steps"] = [
                 "HTTPS and Funnel in your tailnet and makes a one-time auth key for the server. It builds SelfPrivacy with a placeholder name "
                 "(selfprivacy.box): the public name comes from Tailscale. Once your server is up, dash hands it the key. That machine registers "
                 "itself at Tailscale, which keeps a copy of its IP address, and gets a domain name.",
-     # FR173: the auth key sinks into the CLI playing on your computer's screen (which plays on); a rolled-up copy of the
-     # CLI slides out under the screen, shortens into the install light, which is laid onto the USB stick (where the stick
-     # installs); at the server the light comes off the stick, the server is built out of it, and the delivered CLI is
-     # taken out and unrolled into the new server's screen — the key comes back out of the delivered CLI
-     "play": [{"put": "key", "in": "you", "sink": "screen"}, {"get": "cli", "from": "you", "screen": True},
-              {"pack": "cli"}, {"load": True},
+     # FR173 (changed by FR177: no rolled-up CLI — nothing may cover a screen): the auth key sinks into the CLI playing on
+     # your computer's screen (which plays on); the install light is laid onto the USB stick (where the stick installs); at
+     # the server the light comes off the stick, the server is built out of it — and the key comes back out of the built server
+     "play": [{"put": "key", "in": "you", "sink": "screen"}, {"get": "light"}, {"load": True},
               {"run": ["e_cable", "e_usb"]}, {"unload": True}, {"hammer": 3, "at": "server"},
-              {"get": "cli", "from": "server"}, {"put": "cli", "in": "server", "sink": "screen"},
               {"get": "key", "from": "server"}, {"get": "ip"}, {"run": "e_ts_up"},
               # FR128 / FR129 / FR132: at Tailscale — a ledge with the fire bowl, two safes and a shelf with two boards; first a
               # copy of the IP goes on the shelf's bottom board (Mario keeps the IP); the auth key opens safe A and is thrown into
@@ -73,13 +80,15 @@ d["steps"] = [
               {"who": "yoshi", "take": "domain", "from": "S.top"}, {"who": "yoshi", "take": "ip", "from": "S.bottom"},
               {"who": "yoshi", "walk": "O"}, {"scene": False}, {"who": "yoshi", "run": "e3"}, {"who": "yoshi", "write": "tsbook"},
               {"who": "yoshi", "run": "e3", "back": True}, {"who": "yoshi", "vanish": True}]},
-    {"id": "tskeep", "showWhen": TS, "label": "backup", "title": "Keep a copy of the server's own key",
+    {"id": "tskeep", "showWhen": TS, "label": "backup", "title": "dash keeps the server's keys in KeePass",
      "show": [],
-     "caption": "The server keeps its own key (its ID file). You keep a copy, locked in KeePass on your computer, so a "
-                "reinstall can come back as the same machine (planned: round0 R2). The Tailscale address comes along too.",
-     # FR130 / FR135: the own key goes into the server; a copy comes out into a KeePass vault (opened, then shut), carried home above its head
-     "play": [{"put": "idkey", "in": "server"}, {"get": "vault"}, {"open": "vault"}, {"copy": "idkey", "from": "server", "in": "vault"},
-              {"close": "vault"}, {"run": ["e_cable", "e_usb"], "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}]},   # FR138: it stays on the screen
+     "caption": "The server keeps its own key (its ID file) — it goes in. Then dash reads the new server's keys over SSH — the API "
+                "token the app logs in with, the onion address — and locks them, with the install's SSH key and whatever you typed "
+                "during the run, in your KeePass database: the vault beside your computer. The next run reads them from there.",
+     # FR177 / req 216 + 220: the own key goes into the server; the keyring (its API token, its onion address, the install's
+     # SSH key) comes out of the built server, rides home and is locked into the parked vault
+     "play": [{"put": "idkey", "in": "server"}, {"get": "keyring", "from": "server"},
+              {"run": ["e_cable", "e_usb"], "back": True}, {"put": "keyring", "in": "vault"}, {"wait": 0.6}]},
     {"id": "tsshare", "showWhen": TS, "label": "share", "title": "Send your friend the link",
      "show": ["friend", "e_share", "e_sharevm"],
      "caption": "You send your Tailscale address to a friend, for example in a chat message.",

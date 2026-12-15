@@ -2252,16 +2252,17 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   server's video waits and joins, a click pauses both, dragging a bar moves the other, a chapter, *goes with it*, Esc, the link as it
   was), the list and its links; `tools/test_range_http.py`. Code: `rec_flow.js`, `rec_player.js`, `rec_player.css`, `recordings.html`,
   `flow.js` (`render`), `flow.html`, `dash` (`cmd_serve`). *Changed since:* the pointer over the screen of *Your computer* opens the preview
-  over the left half of the page, the server's over the right half; a step with a how-to shows the how-to on *Your computer* (FR171).
+  over the left half of the page, the server's over the right half (FR171); a view whose own recording is not made yet plays the one
+  that differs only in `tor`, and a how-to never takes the screen (FR177).
 - **FR171. Your computer's screen shows what you do in that step; its preview opens over half the page.** (User, 2026-12-15,
   next_steps3.md F-A: *During the tailscale creating an account it shows a gif of the cli. However, instead it should show a gif of creating
   the tailscale account.* F-B: *When I hover over the "Your computer" the gif doesn't occupy the left half of the screen, just a small popup
   bit … Make those popups occupy the left- & right halves of the screen.*) **A step done by hand at a company's website** (it names a
-  how-to, FR162) is done on your computer: while such a step shows, the laptop *Your computer* (`you`, `HOW_ON`) shows the how-to's picture
-  on its screen (`howOnScreen` / `howScreen`, class `howscreen`) instead of the install line's recording (FR170) — e.g. the Tailscale
-  account step shows the account schematic; the next step (the install line) plays the recording again. The pointer over it shows the
-  how-to's picture over the **left half** of the page (`#howpop.hp-half`); *show how* in the caption still shows it above the caption.
-  Mirrored in `gen_flow_svg.py` (`HOW_ON`, `how_on_screen`: the picture on the screen; the hover is the editor's). **The recordings'
+  how-to, FR162): *(changed by FR177 — the user, next_steps4.md: the CLI gif just keeps playing; the how-to gif "should still be in the
+  bottom right steps as small icon and if you hover over it, it should get big")* the how-to never takes the laptop's screen (the CLI
+  recording plays on, FR170/FR177); instead the caption's *show how* row IS the how-to's **small picture** (`.sc-hthumb`, ≤ 52 px), and
+  the pointer over it shows the picture **large, over the left half** of the page (`#howpop.hp-half`; a click still opens the file).
+  The static SVG's caption keeps its *show how* text row. **The recordings'
   preview** (`#recpop`) of *Your computer*'s screen opens over the **left half** of the page, of the server's screen over the **right
   half** (`rec_flow.js` `HALF`; as the player puts them side by side), vertically centred; a screen of any other box keeps the small popup
   next to the pointer. Checks: `checks/ui_recordings.py` (both halves, the how-to on the screen, its hover, *show how*, the next step).
@@ -2293,8 +2294,11 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   out of it (the hammer, as before); then the delivered CLI is **taken out of the built server and sunk into its screen**
   (`{"get": "cli", "from": "server"}` + `{"put": "cli", "in": "server", "sink": "screen"}` — it unrolls into the server's own screen and
   nothing stays drawn over it), and the key comes back out of the delivered CLI (`{"get": "key", "from": "server"}`) for the Tailscale
-  scene. `actorPlan` / `actor_plan`: the three new branches sit between the gate and `wait` branches in both renderers; the loaded light's
-  track follows the stick's carry segments 24 px above it.
+  scene. `actorPlan` / `actor_plan`: the new branches sit between the gate and `wait` branches in both renderers; the loaded light's
+  track follows the stick's carry segments 24 px above it. *Changed by FR177* (the user, next_steps4.md: *The purple cli icon should not
+  exist*): the rolled-up CLI cylinder is gone — the `cli` carriable, the `pack` verb and the unroll into the server's screen were taken
+  out of both renderers. What stays: the key sinks into the CLI playing on the screen (`sink: "screen"`), the install light (`{"get":
+  "light"}` as before FR173) rides the stick (`load` / `unload`), and the key comes back out of the built server.
 - **FR174. The penguin carries the USB stick.** (User: *Instead of having the large usb stick cable icon and then the small usb stick icon
   that goes up and down just make the penging move the large usb stick from left to right. Don't make the penguing stand on the stick, just
   make it hold the large usb stick icon, with description usb stick still above it, carry it vertically. Don't put the circule around the
@@ -2316,11 +2320,44 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   **ladder** from the ground (where it was opened — the company's box) up to the ledge: `SCENE.L` (x −44 of the scene's origin, half-width
   7), drawn as two rails with rungs after the ledge bricks, in both renderers. A `walk` between the ground and a ledge mark (`A`, `B`,
   `S`, and back to `O`) now goes **via the ladder** — to its foot, straight up (or down), then along the ledge — for every runner
-  (Yoshi's phonebook trip in `ts2` takes it too).
+  (Yoshi's phonebook trip in `ts2` takes it too). *Changed since* (the user, next_steps4.md: *The ladder should be directly above
+  tailscale cloud … it should connect [the company's] icon with [the] platform — so just shift it to the right*): `SCENE.L.x` is 0 —
+  the ladder stands straight above the company's own icon, in both renderers.
 - **FR176. A computer's name stands on its icon.** (User: *I want the description "Your Computer" to be right above the top bezel
   (basically standing on the laptop icon), instead of below it. Same for the backend.*) A pictogram node may say `labelPos: "top"`: its
   label lines are drawn ending 8 px above the DRAWN icon's top (more lines stack upwards), instead of under it. Set on `you` and `server`
   in `setup-map.json`; every other node is unchanged. Mirrored in `gen_flow_svg.py`.
+- **FR177. The Tailscale story starts with the CLI; the KeePass vault comes out of it and the server's keys go back into it.** (User,
+  2026-12-15, next_steps4.md: *first comes: start the CLI … the host creates the keepass database at the start with the CLI …
+  [over SSH] more keys … are then added to the keepass database after the selfprivacy setup is verified … it is fine if simply the
+  installation gif of the CLI … is displayed at "Your computer" from the start … In earlier chats I was inconsistent in this, this is
+  final*; and, this chat: *the keepass database should be shown as something that [is] spat out by the cli (towards the left of the pc),
+  and … at the end of the building, a keyring goes back from the selfprivacy server through the "yourcomputer" into the keepass vault*.)
+  How the code works: dash makes (or opens) the database first thing (req 216) and fills it at the end, over SSH, once the server
+  stands (req 216 + req 220). So: **a new first step `tscli`** (*Start the install line*, checks/fr124_steps_apply.py; fr139's FIRST
+  list): the KeePass vault **slides out from under the laptop's screen** (`{"get": "vault", "from": "you", "screen": true}` — the CLI
+  spits it out) and is **parked at the laptop's lower-left corner** (`{"put": "vault", "beside": "you"}`, a new engine branch: a parked
+  thing joins `stored` with `beside: true` and stays into the next steps, like a screen's). *Make a Tailscale account* is the second
+  step. **`tskeep`** now tells the truth: the server's own key goes in, a **keyring** (new carriable `keyring`: a ring with three keys —
+  the server's API token, its onion address, the install's SSH key) **comes out of the built server, rides home and is locked into the
+  parked vault** (`{"put": "keyring", "in": "vault"}` finds the parked vault and lays it inside). The old tale — a vault conjured at
+  the server and left on the laptop's screen (FR135/FR138) — is gone from this story; the FR138 screen-slot machinery stays (the backup
+  stories use it). **The screen:** the CLI recording plays on *Your computer* from the first step to the end — a how-to never covers it
+  (changes FR171), and a view whose own recording is not made yet (the user's `tor=on` link: usb-tor was never recorded there) plays
+  the recording that differs **only in `tor`** instead of going black (`rec_flow.js` `pick`: an exact match always wins). The purple
+  rolled-up CLI is gone (changes FR173). The reinstall and restore scenarios are unchanged. Both renderers (`flow.js`,
+  `docs/gen_flow_svg.py`: the `beside` branch, the parked-vault put, `keyring`, `end.stored` carries `beside`). Checks:
+  `checks/parity_steps.py`, `checks/ui_steps.py` (the story is a step longer; the book times from the plan), `checks/ui_recordings.py`
+  (the CLI from step 0, the parked vault, the tor stand-in), `checks/ui_howto.py`, `checks/fr172_stick_burns.py`.
+- **FR178. The KeePass vault tells what lies in it.** (User, 2026-12-15: *when one hovers over the keypass icon … the above table should
+  pop up, and if one clicks it, one should go to the full table where for each installation method the list of things that are stored
+  (and not stored with short motivation of why they are not stored).*) The parked vault (FR177) carries an invisible hit area
+  (`.kp-hot`, editor only): **the pointer over it** opens `#kppop` — the table of what dash puts into the database (the server's API
+  token, its onion address, the install's SSH key, what you typed; with backups the Backblaze master key and the backups' encryption
+  key), what it only reads, and what never goes in, each with its why — and **a click** (press and release on the spot; a drag stays
+  the diagram's) opens **`docs/keepass.html`**: the whole list per install method, with the motivations. The page follows `dash`
+  (`ask_secrets`, `keep_in_keepass` — req 216/220, `b2_keep_master` — req 205); a change there is a change here. The static SVG draws
+  the parked vault but has no hover (as FR171's). Checks: `checks/ui_recordings.py` (the table on hover, gone after; the page served).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

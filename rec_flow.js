@@ -24,17 +24,19 @@
     return e;
   }
 
-  // the recording of this view, or null
+  // the recording of this view, or null. FR177: when no recording matches exactly, one that differs ONLY in `tor` stands in
+  // (the same install line but for --no-tor; its own title says so) — the CLI plays from the story's start either way, until
+  // that view's own recording is made (./dash record; the exact match always wins).
   function pick(diagram, toggle) {
-    let best = null, bestN = -1;
+    let best = null, bestN = -1, near = null, nearN = -1;
     for (const r of recs || []) {
       const s = r.show || {};
       if ((s.diagram || "setup-map") !== diagram || !s.screens) continue;
-      const w = s.when || {}, keys = Object.keys(w);
-      if (!keys.every((k) => (w[k] || []).includes(toggle[k]))) continue;
-      if (keys.length > bestN) { best = r; bestN = keys.length; }
+      const w = s.when || {}, keys = Object.keys(w), off = keys.filter((k) => !(w[k] || []).includes(toggle[k]));
+      if (!off.length && keys.length > bestN) { best = r; bestN = keys.length; }
+      else if (off.length === 1 && off[0] === "tor" && keys.length > nearN) { near = r; nearN = keys.length; }
     }
-    return best;
+    return best || near;
   }
 
   function paneOf(rec, nodeId) {

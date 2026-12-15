@@ -1144,6 +1144,34 @@ class KeePass:
         self._keep_copy()
         return True, None
 
+    def attach(self, title, name, path):
+        """req 220: the file at `path` fastened to the entry `title` as the attachment `name` (keepassxc-cli attachment-import) —
+        (True, None), or (False, why). It is read back (attachment-export, into a folder of this run only) before this says True."""
+        if not self.open():
+            return False, "the database did not open"
+        hits = [e for e in self._paths or [] if e.rsplit("/", 1)[-1].lower() == title.lower()]
+        if not hits:
+            return False, f'no entry titled "{title}" to fasten it to'
+        self._mark()
+        code, _ = self._cli(["attachment-import", "-q", self.path, hits[0], name, path])
+        if code != 0:
+            return False, "keepassxc-cli could not fasten it (is the database open with unsaved changes in KeePassXC?)"
+        import tempfile
+        back, tmp = None, tempfile.mkdtemp(prefix="dash-kp-back-")
+        try:
+            got = os.path.join(tmp, "back")
+            code, _ = self._cli(["attachment-export", "-q", self.path, hits[0], name, got])
+            if code == 0:
+                with open(got, "rb") as f:
+                    back = f.read()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        with open(path, "rb") as f:
+            if back != f.read():
+                return False, f'the file "{name}" was fastened, but does not read back the same'
+        self._keep_copy()
+        return True, None
+
     def get(self, title):
         """(the password of the entry with that title, its path) or (None, why). The title is matched whole, in any group, upper or
         lower case; the recycle bin does not count."""
@@ -1212,7 +1240,7 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
             got, where = kp.get(fill(a["keepass"]))
             if got is None:
                 print(f"     KeePass: {where} — it is asked instead" + (" (dash puts it there itself, once it is accepted)" if a.get("keep") else
-                      " (keep it there, as that entry's password, and dash reads it next time)"))
+                      " (dash saves what you type there itself, at the end of a run that succeeds)"))
             else:
                 v, why = chk(got) if chk else (got, None)
                 if not why and vfy:
@@ -1278,8 +1306,17 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
                 continue
             print(f"   {GREEN}✓{OFF} {what}: {len(v)} characters" + (f" — {said}" if said else ""))
             detail("     (for this run only — never printed, recorded or put on a command line)")
+            if kp and a.get("keepass") and not a.get("keep"):   # req 220: typed because the database lacked it — saved there at the
+                title = fill(a["keepass"])                      # end of a run that succeeds (keep_in_keepass), under the title dash reads
+                if not any(t["title"].lower() == title.lower() for t in TYPED_KEEPS):
+                    TYPED_KEEPS.append({"title": title, "value": v, "what": what})
         out = [kv for kv in out if not kv.startswith(k + "=")] + [f"{k}={v}"]
     return out
+
+
+# req 220: what was typed during this run because the KeePass database did not hold it yet ({title, value, what}) — saved into the
+# database by keep_in_keepass once the run made its server, so the next run reads it instead of asking. In this run's memory only.
+TYPED_KEEPS = []
 
 
 # ── req 216: the wifi's password, compared with the one this computer is connected to that wifi with ───────────────────────────
@@ -1551,9 +1588,11 @@ def app_sections(mark, ask=False, saved=None, kp_path=None):
             out.append((["", "   Build & run the SelfPrivacy app on this computer, over Tor:",
                          cmd(f'./dash app --domain {onion} --token "$TOKEN"')], None))
     if kp_path:
-        items = [w for k, w in (("token", "API token"), ("onion", "onion address")) if saved.get(k)]
+        items = [w for k, w in (("token", "API token"), ("onion", "onion address"), ("sshkey", "SSH key (your way in as root)")) if saved.get(k)]
         lines = [head("Your KeePass database")]
         lines += [f"   {GREEN}✓{OFF} The server's {' and its '.join(items)} {'are' if len(items) > 1 else 'is'} saved in it."] if items else []
+        typed = saved.get("typed") or []
+        lines += [f"   {GREEN}✓{OFF} What you typed in this run ({', '.join(typed)}) is saved in it too, and read from there next time."] if typed else []
         lines += ["   Your KeePass database for this setup is here:",
                   f"      {link(kp_path, os.path.dirname(os.path.abspath(kp_path)) + os.sep)}",
                   f"      {os.path.basename(kp_path)}"]
@@ -1601,8 +1640,11 @@ def typed_back(what, want, ask, out=print, tries=5):
 def keep_in_keepass(mark, kp, read_token=None):
     """req 216 (asked 2026-12-12: less to do by hand at the end): an install line with --keepass puts what you were to store and type
     back into its database itself — the server's API token (read over SSH with the install's key) and its onion address, each a NEW
-    entry named by the run's start (KeePass.add reads it back; an entry is never changed). {"token": title, "onion": title} for what
-    was saved; what was not is asked as before. KeePass's own lines (the run's copy of the database) go to the run's log."""
+    entry named by the run's start (KeePass.add reads it back; an entry is never changed). req 220 (asked 2026-12-15: "yes save the
+    ssh key and typed tokens in keepass"): also the install's SSH key (the key pair fastened to its entry) and every secret typed
+    during the run because the database lacked it (TYPED_KEEPS — under the ask's own `keepass` title, read next time). {"token":
+    title, "onion": title, "sshkey": title, "typed": [whats]} for what was saved; what was not is asked / said as before. KeePass's
+    own lines (the run's copy of the database) go to the run's log."""
     saved = {}
     if not (kp and mark.get("ip") and mark.get("key") and (mark.get("host") or mark.get("onion"))):
         return saved
@@ -1623,6 +1665,38 @@ def keep_in_keepass(mark, kp, read_token=None):
             saved[k] = title
         else:
             print(f"{AMBER}   could not save it in your KeePass database ({why}) — store it yourself, below{OFF}")
+    # req 220: the install's SSH key — the one way into the server as root; until now it lived only in ~/.ssh. The entry's
+    # password is the public key (one line); the key pair itself is fastened to the entry (attachment-import, read back).
+    if os.path.isfile(mark["key"]):
+        title = f"SelfPrivacy SSH key ({when})"
+        pub = ""
+        with contextlib.suppress(OSError):
+            with open(mark["key"] + ".pub") as f:
+                pub = (f.read().strip().splitlines() or [""])[0]
+        with contextlib.redirect_stdout(_LogOnly()):
+            ok, why = kp.add(title, pub or "(the key pair is fastened to this entry)", username=kp.server or "",
+                             notes=f"The install's SSH key: it opens the server at {mark['ip']} as root (ssh -i). dash made it for "
+                                   f"this install as {mark['key']}; the files fastened to this entry are that key pair — put them "
+                                   "back there (chmod 600) if this computer loses them. A new install makes a new one.")
+            for name in (os.path.basename(mark["key"]), os.path.basename(mark["key"]) + ".pub"):
+                p = os.path.join(os.path.dirname(mark["key"]), name)
+                if ok and os.path.isfile(p):
+                    ok, why = kp.attach(title, name, p)
+        if ok:
+            saved["sshkey"] = title
+        else:
+            print(f"{AMBER}   could not save the install's SSH key in your KeePass database ({why}) — it stays (only) as {mark['key']}{OFF}")
+    # req 220: what you typed during this run because the database did not hold it yet (ask_secrets, TYPED_KEEPS) — saved under
+    # the very title dash reads (the ask's `keepass`), so the next run finds it there instead of asking.
+    for t in list(TYPED_KEEPS):
+        with contextlib.redirect_stdout(_LogOnly()):
+            ok, why = kp.add(t["title"], t["value"], notes=f"Typed during the {when}; dash reads it from this entry next time.")
+        if ok:
+            saved.setdefault("typed", []).append(t["what"])
+            TYPED_KEEPS.remove(t)
+        else:
+            print(f'{AMBER}   could not save the {t["what"]} you typed in your KeePass database ({why}) — store it yourself, '
+                  f'as the password of an entry titled "{t["title"]}"{OFF}')
     return saved
 
 

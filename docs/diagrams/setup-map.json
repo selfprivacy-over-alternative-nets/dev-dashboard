@@ -3369,7 +3369,43 @@
   ],
   "steps": [
     {
-      "caption": "First you make a Tailscale account and, on its Keys page, an API access token, which you keep in KeePass. With that token dash sets up everything else at Tailscale itself.",
+      "caption": "You start the install line on your computer; it runs on that screen from here to the end. First thing, it makes your KeePass database — the vault beside your computer, under the one password you type — and tells you what to make at Tailscale, and where.",
+      "id": "tscli",
+      "label": "cli",
+      "play": [
+        {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [
+        "you",
+        "tswarn"
+      ],
+      "showWhen": {
+        "reach": [
+          "tailscale"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "Start the install line"
+    },
+    {
+      "caption": "You make a Tailscale account and, on its Keys page, an API access token — the small picture below shows where. You paste it into the install line hidden; dash saves it in your KeePass database at the end of the run and reads it from there next time. With that token dash sets up everything else at Tailscale itself.",
       "howto": "ts-account-key",
       "id": "ts0",
       "label": "account",
@@ -3392,12 +3428,10 @@
         }
       ],
       "show": [
-        "you",
         "inet",
         "relayTS",
         "e_ts_run",
-        "e4",
-        "tswarn"
+        "e4"
       ],
       "showWhen": {
         "reach": [
@@ -3473,12 +3507,7 @@
           "sink": "screen"
         },
         {
-          "from": "you",
-          "get": "cli",
-          "screen": true
-        },
-        {
-          "pack": "cli"
+          "get": "light"
         },
         {
           "load": true
@@ -3495,15 +3524,6 @@
         {
           "at": "server",
           "hammer": 3
-        },
-        {
-          "from": "server",
-          "get": "cli"
-        },
-        {
-          "in": "server",
-          "put": "cli",
-          "sink": "screen"
         },
         {
           "from": "server",
@@ -3692,7 +3712,7 @@
       "title": "Tailscale writes the name in its phonebook"
     },
     {
-      "caption": "The server keeps its own key (its ID file). You keep a copy, locked in KeePass on your computer, so a reinstall can come back as the same machine (planned: round0 R2). The Tailscale address comes along too.",
+      "caption": "The server keeps its own key (its ID file) — it goes in. Then dash reads the new server's keys over SSH — the API token the app logs in with, the onion address — and locks them, with the install's SSH key and whatever you typed during the run, in your KeePass database: the vault beside your computer. The next run reads them from there.",
       "id": "tskeep",
       "label": "backup",
       "play": [
@@ -3701,18 +3721,8 @@
           "put": "idkey"
         },
         {
-          "get": "vault"
-        },
-        {
-          "open": "vault"
-        },
-        {
-          "copy": "idkey",
           "from": "server",
-          "in": "vault"
-        },
-        {
-          "close": "vault"
+          "get": "keyring"
         },
         {
           "back": true,
@@ -3722,9 +3732,8 @@
           ]
         },
         {
-          "in": "you",
-          "put": "vault",
-          "screen": true
+          "in": "vault",
+          "put": "keyring"
         },
         {
           "wait": 0.6
@@ -3739,7 +3748,7 @@
           "first"
         ]
       },
-      "title": "Keep a copy of the server's own key"
+      "title": "dash keeps the server's keys in KeePass"
     },
     {
       "caption": "You send your Tailscale address to a friend, for example in a chat message.",
@@ -3960,11 +3969,11 @@
       ],
       "show": [
         "you",
+        "tswarn",
         "inet",
         "relayTS",
         "e_ts_run",
-        "e4",
-        "tswarn"
+        "e4"
       ],
       "showWhen": {
         "reach": [
@@ -4040,12 +4049,7 @@
           "sink": "screen"
         },
         {
-          "from": "you",
-          "get": "cli",
-          "screen": true
-        },
-        {
-          "pack": "cli"
+          "get": "light"
         },
         {
           "load": true
@@ -4062,15 +4066,6 @@
         {
           "at": "server",
           "hammer": 3
-        },
-        {
-          "from": "server",
-          "get": "cli"
-        },
-        {
-          "in": "server",
-          "put": "cli",
-          "sink": "screen"
         },
         {
           "from": "server",

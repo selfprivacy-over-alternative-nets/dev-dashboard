@@ -2536,3 +2536,21 @@
      the forwarder (the name and names under it → the address given, others as asked, bytes unread, only CONNECT, its log holds no
      address); `python3 tools/test_range_http.py`;
      `checks/ui_recordings.py` (FR170).
+
+220. **An install line with `--keepass` also saves the install's SSH key and what you typed during the run.** (Asked 2026-12-15,
+     after "Does it also save the tailscale api key …?": *yes save the ssh key and typed tokens in keepass.*) Until now the one way
+     into the server as root — `~/.ssh/selfprivacy-<domain>-<when>_ed25519`, made by the run, no passphrase — lived only in that
+     folder (a lost laptop = a lost server), and a token typed because the database lacked it was typed again next run.
+   - **The SSH key:** `keep_in_keepass` adds the entry *SelfPrivacy SSH key (install of …)* — its password the public key's one
+     line, its notes where the files live and that `ssh -i` opens the server as root — and fastens the key pair to it
+     (`KeePass.attach`: `keepassxc-cli attachment-import`, read back with `attachment-export` into a folder of this run only
+     before it counts as saved).
+   - **What was typed:** an ask answered by hand while `--keepass` gave a database (the Tailscale API access token, the Cloudflare
+     API token, a wifi's password — any ask with a `keepass` title and no `keep` of its own) is remembered in this run's memory
+     (`TYPED_KEEPS`) and saved by `keep_in_keepass` once the run made its server — under the ask's own `keepass` title, so the
+     next run reads it instead of asking. The ask's "not in KeePass" line says so. Nothing is saved by a run that fails or is cut
+     short; what could not be saved is named, with the entry title to use by hand.
+   - **The end** (`app_sections`, its *Your KeePass database* part) lists the SSH key and the typed values among what is saved.
+   - **Checks:** `tools/test_app_at_end.py` §9 (the real keepassxc-cli on a throwaway database: the entry, the fastened pair byte
+     for byte, the typed title, the end's lines, no secret on the screen), `tools/test_install_args.py` (what typing with a
+     database records, once per title).

@@ -1143,7 +1143,7 @@
     jitsi:   { img: "jitsi", color: "#4aa3ff", dx: 0, dy: -40, tag: "Jitsi call" },   // FR136: the call — the Jitsi Meet logo on a blue badge
     snap:    { icon: "laptop", color: "#3fb950", dx: -26, dy: -18, tag: "backup", holds: "snap" },   // FR161: a stamped copy of the server's state — a small laptop (low on its left, clear of the vault) that holds the KeePass vault of that moment on its screen
     stick:   { stick: true, color: "#c9d1d9" },   // FR159: the USB stick — parked at one end of its line (FR174: a runner on its line carries it, upright, over its head)
-    cli:     { scroll: true, color: "#a371f7", dx: 0, dy: -40, tag: "the CLI" },   // FR173: the CLI, rolled up like a piece of paper (it packs into the install light and unrolls on the new server)
+    keyring: { ring: true, color: "#facc15", dx: -14, dy: -34, tag: "the server's keys" },   // FR177: what the CLI reads off the built server at the end (its API token, its onion address, the install's SSH key), carried home into the KeePass vault
     olddomain: { text: "old: selfprivacy.tail1234.ts.net", color: "#8b949e", dx: 0, dy: -60 },   // FR139: the old machine's name, still at Tailscale
     oldip:   { text: "old machine's IP address:\n192.42.69.314", color: "#8b949e", dx: 0, dy: -100 },   // FR139: …and its address (above your own IP)
     vpnconf: { icon: "key", color: "#2dd4bf", dx: -14, dy: -32, tag: "VPN config" },   // FR153: the server's VPN configuration (a secret, kept in KeePass)
@@ -1168,7 +1168,7 @@
   // hinge side and where a runner stands to work it; the fire bowl; the shelf (left edge, size, where to stand, its boards); how
   // small things are inside a safe / on a board. OPEN = the door's x-scale when open (swung out past its hinge). FR132: the safes
   // a safe's width further right, the shelf big enough to read (it ends left of the pipe from the internet, at x ≈ 304).
-  const SCENE = { x0: -84, x1: 284, top: -72, h: 12, OPEN: -0.35, safe: { w: 44, h: 52, inset: 5, lock: 17 }, L: { x: -44, w: 7 },   // FR175: the ladder up to the ledge (x of its middle, half its width)
+  const SCENE = { x0: -84, x1: 284, top: -72, h: 12, OPEN: -0.35, safe: { w: 44, h: 52, inset: 5, lock: 17 }, L: { x: 0, w: 7 },   // FR175: the ladder up to the ledge (x of its middle, half its width; at 0 = straight above the company's own icon, so it is clear whose plateau this is)
     A: { x: 16, hinge: "l", mark: 0 }, B: { x: 78, hinge: "r", mark: 137 }, F: { x: -68 },
     S: { x: 160, w: 114, h: 72, mark: 148, rows: ["top", "bottom"] }, IN: { safe: 0.22, shelf: 0.8, icon: 0.8 } };
   const r1 = (v) => Math.floor(v * 10 + 0.5) / 10;
@@ -1386,12 +1386,24 @@
         wMove(inst, T, T, [hand(R, id)]); wMove(inst, T, t1, [{ x: h.x + IN.x, y: h.y + IN.y }]); w.vis.push([T, t1]); w.sc.push([T, 1], [t1, IN.s]); w.over = true; w.inside = inner;
         (R.inside[into] = R.inside[into] || []).push({ id, on: t1, off: null, inside: inner });
         T = t1 + 0.1;
+      } else if (a.put != null && a.beside != null && ACT_ITEMS[a.put] && R.spot) {   // FR177: parked on the ground beside a box (the KeePass vault left of Your computer), where it stays, into the next steps
+        const id = String(a.put), b = boxAt(String(a.beside));
+        if (!b) continue;
+        const [iw, ih] = itemSize(id), to = { x: b.x + iw / 2 - 6, y: b.y + b.h - ih / 2 };   // at the box's lower-left corner (a spot further left would fall out of a tight step's fit)
+        const inst = instOf(R, id), w = track(inst), t1 = T + 0.8;
+        delete R.inst[id]; drop(R, id, T); turn(R, T, to.x - R.spot.x);
+        wMove(inst, T, T, [hand(R, id)]); wMove(inst, T, t1, [to]); w.vis.push([T, t1]); w.sc.push([T, 1]);
+        const inside = (R.inside[id] || []).filter((v) => v.off == null).map((v) => v.id);
+        stored.push({ id, at: String(a.beside), x: to.x, y: to.y, s: 1, beside: true, inside, on: t1, off: null });
+        shown.push({ id, at: String(a.beside), x: to.x, y: to.y, s: 1, inside });
+        T = t1 + 0.1;
       } else if (a.put != null && ACT_ITEMS[a.put] && R.spot) {   // into a keyhole ("A.lock"), a safe or onto a shelf board ("B", "S.top"), or into a box ("server")
         const id = a.put, into = String(a.in || ""), [k, part] = into.split("."), lock = part === "lock" && sc && (k === "A" || k === "B");
         const h = lock ? null : holder(into), b = !lock && !h ? boxAt(into) : null;
+        const pk = !lock && !h && ACT_ITEMS[into] ? stored.find((v) => v.id === into && v.off == null && v.beside) : null;   // FR177: into the parked vault
         const scr = b && a.screen && screenAt ? screenAt(into) : null, slot = scr ? slotOn(scr, a.screen, id) : null;   // FR138: onto its screen, to stay
         const dip = b && a.sink === "screen" && screenAt ? screenAt(into) : null;   // FR173: into what plays ON its screen (sinks in, nothing stays)
-        const to = lock ? sc.g[k].lock : h ? { x: h.at.x, y: h.at.y + sc.inside.filter((v) => v.k === into && v.off == null).length * 8 } : slot ? { x: slot.x, y: slot.y } : dip ? { x: dip.x + dip.w / 2, y: dip.y + dip.h / 2 } : b ? middle(b) : null;
+        const to = lock ? sc.g[k].lock : h ? { x: h.at.x, y: h.at.y + sc.inside.filter((v) => v.k === into && v.off == null).length * 8 } : pk ? { x: pk.x + VAULT.IN.x, y: pk.y + VAULT.IN.y } : slot ? { x: slot.x, y: slot.y } : dip ? { x: dip.x + dip.w / 2, y: dip.y + dip.h / 2 } : b ? middle(b) : null;
         if (!to) continue;
         const keep = a.copy === true && !lock;   // FR132: {"copy": true} — a copy comes off what it holds and goes there; the runner keeps its own
         const inst = keep ? newInst(id) : instOf(R, id), w = track(inst), t0 = T + (keep ? 0.2 : 0), t1 = T + (lock ? 0.5 : keep ? 0.8 : 0.6);
@@ -1400,6 +1412,10 @@
         wMove(inst, t0, t1, [to]);
         if (lock) { w.sc.push([t1, 0.8]); w.rot.push([t1, 0], [T + ACT.T.put, 90]); sc.lock[k] = inst; T += ACT.T.put; }
         else if (h) { const s = inScale(id, h.safe); w.sc.push([t1, s]); w.vis[w.vis.length - 1][1] = t1; sc.inside.push({ id, k: into, inst, on: t1, off: null, x: to.x, y: to.y, s }); T += keep ? ACT.T.copy : ACT.T.putIn; }
+        else if (pk) { w.sc.push([t1, VAULT.IN.s]); w.vis[w.vis.length - 1][1] = t1;   // FR177: it lies in the parked vault from now on
+          const ni = [...(pk.inside || []), id]; pk.off = t1;
+          stored.push({ ...pk, inside: ni, on: t1, off: null }); shown.push({ id: pk.id, at: pk.at, x: pk.x, y: pk.y, s: pk.s, inside: ni });
+          T += keep ? ACT.T.copy : ACT.T.putIn; }
         else if (slot) { const inside = (R.inside[id] || []).filter((v) => v.off == null).map((v) => v.id);   // FR138: it lies on the screen from now on
           w.sc.push([t1, slot.s]); w.vis[w.vis.length - 1][1] = t1; stored.push({ id, at: into, x: to.x, y: to.y, s: slot.s, inside, on: t1, off: null });
           shown.push({ id, at: into, x: to.x, y: to.y, s: slot.s, inside }); T += keep ? ACT.T.copy : ACT.T.putIn; }
@@ -1493,11 +1509,6 @@
       } else if ((a.open === "firewall" || a.close === "firewall" || a.open === "port" || a.close === "port") && a.of != null) {   // FR141: a gate of a gatehouse router worked by hand: it slides open (or shut) and stays so, into the next steps
         const house = String(a.of), gate = a.open != null ? a.open : a.close, hg = GT[house] = GT[house] || {}, kv = hg[gate] = hg[gate] || [];
         kv.push([T, kvAt(kv, T)], [T + ACT.T.gate, a.open != null ? 1 : 0]); T += ACT.T.gate;
-      } else if (a.pack != null && ACT_ITEMS[a.pack] && R.spot && (R.items[String(a.pack)] || []).some((v) => v[1] == null)) {   // FR173: what it holds shortens into the install light
-        const id = String(a.pack), inst = instOf(R, id), w = track(inst), t1 = T + 0.7;
-        delete R.inst[id]; drop(R, id, T);
-        wMove(inst, T, T, [hand(R, id)]); wMove(inst, T, t1, [hand(R, "light")]); w.vis.push([T, t1]); w.sc.push([T, 1], [t1, 0.15]);
-        carry(R, "light", t1 - 0.1); T = t1 + 0.1;
       } else if (a.load && STK && R.spot && (R.items.light || []).some((v) => v[1] == null)) {   // FR173: the light is put onto the USB stick (only where the stick installs)
         const inst = instOf(R, "light"), w = track(inst), t1 = T + 0.6;
         delete R.inst.light; drop(R, "light", T); turn(R, T, STK.spot.x - R.spot.x);
@@ -1516,7 +1527,7 @@
     if (typeof step.dur === "number") T = Math.max(T, step.dur); else if (!(step.play || []).length) T = Math.max(T, ACT.STAND);   // standing time
     for (const R of all) R.kf.push([T, R.dist]);
     if (last) { for (const R of all) if (!R.gone) R.op.push([T, 1], [T + ACT.FADE, 0]); T += ACT.FADE; for (const R of all) R.kf.push([T, R.dist]); }
-    const out = { T, W, scene: sc, writes, reads, texts, last, stored, burns, bounces, gates: GT, archive: AR, end: { actors: {}, scene: null, texts, stored: stored.filter((v) => v.off == null).map((v) => ({ id: v.id, at: v.at, x: v.x, y: v.y, s: v.s, inside: v.inside })),
+    const out = { T, W, scene: sc, writes, reads, texts, last, stored, burns, bounces, gates: GT, archive: AR, end: { actors: {}, scene: null, texts, stored: stored.filter((v) => v.off == null).map((v) => ({ id: v.id, at: v.at, x: v.x, y: v.y, s: v.s, inside: v.inside, ...(v.beside ? { beside: true } : {}) })),
       gates: Object.fromEntries(Object.entries(GT).map(([h, hg]) => [h, Object.fromEntries(Object.entries(hg).map(([gn, kv]) => [gn, kvAt(kv, T)]))])) },   // FR141: how the gates are left
       actors: all.map((R) => ({ who: R.who, pts: R.pts, L: polyLen(R.pts), kf: R.kf, runs: R.runs, acts: R.acts, pops: R.pops, items: R.items, doors: R.doors, inside: R.inside, face: R.face, op: R.op })) };
     for (const R of all) if (!R.gone) out.end.actors[R.who] = { spot: R.spot, at: R.at, face: R.facing, items: Object.keys(R.items).filter((id) => R.items[id].some((v) => v[1] == null)) };
@@ -1556,11 +1567,11 @@
       else if (it.light) { el("circle", { r: 9, fill: it.color, opacity: 0.35 }, g); el("circle", { r: 4.5, fill: "#fffbe0" }, g); }
       else if (it.stick) { const r = box && box.r ? box.r : USB_S * 2;   // FR159 / FR174: the USB stick — the big icon alone, no ring (its name is drawn by the track, so it never turns with it)
         el("use", { href: "#ic-usb", x: f(-1.3 * r), y: f(-1.3 * r), width: f(2.6 * r), height: f(2.6 * r) }, g).style.color = it.color; }
-      else if (it.scroll) {   // FR173: the CLI, rolled up — a dark cylinder (a curled end) with two lines of terminal text
-        el("rect", { x: -13, y: -5, width: 26, height: 10, rx: 4, fill: "#1c1430", stroke: it.color, "stroke-width": 1.2 }, g);
-        el("ellipse", { cx: 13, cy: 0, rx: 3, ry: 5, fill: "#2a2040", stroke: it.color, "stroke-width": 1.2 }, g);
-        el("line", { x1: -10, y1: -1.5, x2: 2, y2: -1.5, stroke: "#3fb950", "stroke-width": 1.2 }, g);
-        el("line", { x1: -10, y1: 1.5, x2: -2, y2: 1.5, stroke: "#3fb950", "stroke-width": 1.2 }, g); }
+      else if (it.ring) {   // FR177: the server's keyring — a ring with three keys hanging from it
+        el("circle", { cy: -8, r: 5, fill: "none", stroke: it.color, "stroke-width": 2 }, g);
+        for (const [dx, rot] of [[-6, -24], [0, 0], [6, 24]]) {
+          const kg = el("g", { transform: `translate(${dx} -4) rotate(${rot})` }, g);
+          const u = el("use", { href: "#ic-key", x: -5, y: 0, width: 10, height: 10 }, kg); u.style.color = it.color; } }
       else if (it.vault) {   // FR135: a small safe — its inside, what lies in it, and its door (hinged left) with the KeePass logo as the lock
         const V = VAULT, iw = V.w - 2 * V.inset, ih = V.h - 2 * V.inset, lx = iw - V.lock - 2, ly = (ih - V.lock) / 2;
         el("rect", { x: -V.w / 2, y: -V.h / 2, width: V.w, height: V.h, rx: 3, fill: "#2d333b", stroke: it.color, "stroke-width": 1.5 }, g);
@@ -1620,7 +1631,12 @@
       if (bn.say) { const t = el("text", { x: f(bn.x + bn.r), y: f(bn.y + bn.r + 14), "text-anchor": "end", fill: "#ff5c5c", opacity: 0 }, G);   // (under the sign, ending at its right edge: clear of the box beyond)
         Object.assign(t.style, { fontSize: "12px", fontWeight: "700", paintOrder: "stroke", stroke: "#0b0e14", strokeWidth: "3px" }); t.textContent = bn.say; fadeIv(t, [[bn.t0, bn.t1]]); }
     }
-    for (const v of P.stored || []) fadeIv(look(G, v.id, v.x, v.y, v.s, true, { inside: v.inside }), [[v.on, v.off]]);   // FR138: what lies on a screen (FR161: with what lies in it)
+    for (const v of P.stored || []) { fadeIv(look(G, v.id, v.x, v.y, v.s, true, { inside: v.inside }), [[v.on, v.off]]);   // FR138: what lies on a screen (FR161: with what lies in it)
+      if (v.beside && v.off == null && (ACT_ITEMS[v.id] || {}).vault) {   // FR178: the parked KeePass vault tells what lies in it (hover: the table; click: the whole page)
+        const hot = el("rect", { x: f(v.x - VAULT.w / 2 - 4), y: f(v.y - VAULT.h / 2 - 4), width: VAULT.w + 8, height: VAULT.h + 8, fill: "transparent", class: "kp-hot" }, G);
+        hot.style.pointerEvents = "all"; hot.style.cursor = "pointer";   // (the actor layer itself takes no pointer)
+        el("title", {}, hot).textContent = "Your KeePass database — hover: what dash keeps in it; click: the whole list per install method";
+      } }
     const AR = P.archive;
     if (AR) {   // FR161: the backup device's vault — a big safe in the laptop, its door open to the left, the fire bowl at the bottom (the copies in it are tracks, drawn below)
       const g = AR.g, AG = el("g", {}, G), kx = g.iw / 2, ky = g.ih / 2;
@@ -1738,22 +1754,39 @@
       durs.push(P ? P.T : (typeof st[k].dur === "number" ? st[k].dur : ACT.STAND)); }
     return { P, durs };
   }
-  // FR171: the step's how-to is done on YOUR computer — while a step names one, the laptop "Your computer" shows its picture on its screen
-  // (instead of the install line's recording, FR170); the pointer over it shows the picture over the left half of the page
-  const HOW_ON = "you";   // (mirrored in docs/gen_flow_svg.py HOW_ON)
-  const howOnScreen = (n) => { if (n.id !== HOW_ON || S.step == null) return null; const h = howOf(stepsNow()[S.step]); return h && h.image ? h : null; };
-  function howScreen(parent, h, [x, y, w, hh]) {
-    const grp = el("g", { class: "howscreen" }, parent);
-    el("rect", { x, y, width: w, height: hh, fill: "#000" }, grp);
-    el("image", { href: h.image, x, y, width: w, height: hh, preserveAspectRatio: "xMidYMid meet" }, grp);
-    el("title", {}, grp).textContent = `${h.title} — at ${h.site}, by hand (the pointer over it: larger)`;
-    grp.style.cursor = "zoom-in";
+  // FR178: the parked KeePass vault (FR177) — the pointer over it: the table of what dash keeps in it; a click: the whole page,
+  // per install method (docs/keepass.html). What the table says follows the code: keep_in_keepass + ask_secrets (req 216/220).
+  const KP_ROWS = [
+    ["In it, put there by dash", [
+      ["the server's API token", "the app logs in with it — read over SSH at the end"],
+      ["the server's onion address", "the second way in, over Tor"],
+      ["the install's SSH key (the key pair)", "your way in as root — the files fastened to its entry"],
+      ["what you typed during the run", "a company's API token, a wifi's password — read from here next time"],
+      ["with backups: your Backblaze master key, the backups' encryption key", "once Backblaze accepts it / once the first backup stands"]]],
+    ["Read from it (you put them there once)", [
+      ["Tailscale API access token · Cloudflare API token · Wifi ‹name›", "missing → asked hidden, and saved (above)"]]],
+    ["Never in it, on purpose", [
+      ["the Tailscale auth key", "works once, for 6 hours — dash withdraws it when the run ends"],
+      ["the Cloudflare tunnel token", "goes onto the stick and the server; dash fetches it again with the API token"],
+      ["the server's own Backblaze key", "only the server needs it — it never comes back here"]]]];
+  function kpPop(on) {
+    let p = $("kppop");
+    if (!p) { p = document.createElement("div"); p.id = "kppop"; p.hidden = true; document.body.appendChild(p);
+      const h = document.createElement("div"); h.className = "kp-head"; h.textContent = "Your KeePass database — one password, every key of this server"; p.appendChild(h);
+      for (const [head, rows] of KP_ROWS) {
+        const hh = document.createElement("div"); hh.className = "kp-sec"; hh.textContent = head; p.appendChild(hh);
+        for (const [what, why] of rows) { const r = document.createElement("div"); r.className = "kp-row";
+          const a = document.createElement("b"); a.textContent = what; const b = document.createElement("span"); b.textContent = " — " + why;
+          r.append(a, b); p.appendChild(r); } }
+      const f = document.createElement("div"); f.className = "kp-foot"; f.textContent = "click: the whole list, per install method"; p.appendChild(f); }
+    p.hidden = !on;
   }
-  let howByScreen = false;   // the picture is up because the pointer is over the screen (not over "show how")
-  document.addEventListener("pointermove", (ev) => {
-    const t = ev.target && ev.target.closest ? ev.target.closest(".howscreen") : null, h = t && S.step != null ? howOf(stepsNow()[S.step]) : null;
-    if (h && h.image) { howByScreen = true; howPop(h, true, "left"); } else if (howByScreen) { howByScreen = false; howPop(null, false); }
-  }, true);
+  let kpPress = null;
+  const kpHit = (ev) => (ev.target && ev.target.closest ? ev.target.closest(".kp-hot") : null);
+  document.addEventListener("pointermove", (ev) => kpPop(!!kpHit(ev)), true);
+  window.addEventListener("pointerdown", (ev) => { kpPress = ev.button === 0 && kpHit(ev) ? { x: ev.clientX, y: ev.clientY } : null; }, true);
+  window.addEventListener("pointerup", (ev) => { const p = kpPress; kpPress = null;   // a press and a release on the spot = the click (a drag stays the diagram's)
+    if (p && Math.hypot(ev.clientX - p.x, ev.clientY - p.y) <= 5) { kpPop(false); window.open("docs/keepass.html", "_blank", "noopener"); } }, true);
   function howPop(h, on, side) {   // FR162: the how-to's picture over the drawing, above the caption, while "show how" is hovered (FR171: side "left" = over the left half)
     let p = $("howpop");
     if (!p) { p = document.createElement("div"); p.id = "howpop"; p.hidden = true; const im = document.createElement("img"), c = document.createElement("div");
@@ -1798,8 +1831,10 @@
         const box = document.createElement("div"); box.className = "sc-how"; const foot = document.createElement("div"); foot.className = "sc-hfoot";
         for (const r of howRows(h)) {
           const t = r.href ? document.createElement("a") : document.createElement("div"); t.textContent = r.text; t.dataset.how = r.text; t.className = "sc-h" + r.k;
-          if (r.href) { t.href = r.href; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = r.k === "show" ? "hover: the picture · click: open it" : r.href.replace(":account", "‹your account›"); }
-          if (r.k === "show") { t.onmouseenter = () => howPop(h, true); t.onmouseleave = () => howPop(h, false); t.onfocus = t.onmouseenter; t.onblur = t.onmouseleave; }
+          if (r.href) { t.href = r.href; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = r.k === "show" ? "hover: the picture, large · click: open it" : r.href.replace(":account", "‹your account›"); }
+          if (r.k === "show") {   // FR171 (changed by FR177): the how-to is the caption's SMALL picture; the pointer over it shows it large, over the left half
+            t.textContent = ""; const im = document.createElement("img"); im.src = h.image; im.alt = r.text; im.className = "sc-hthumb"; t.appendChild(im);
+            t.onmouseenter = () => howPop(h, true, "left"); t.onmouseleave = () => howPop(h, false); t.onfocus = t.onmouseenter; t.onblur = t.onmouseleave; }
           (r.k === "show" || r.k === "source" ? foot : box).appendChild(t); }
         box.appendChild(foot); cap.appendChild(box); }
       for (const c of cmdsOf(s)) {   // FR152: the step's commands, one monospace line each (written in full, scrolls sideways), with a copy button
@@ -1935,9 +1970,7 @@
         const pg = pictoGeom(bx, lines);
         const sc = ICON_SCREEN[iconOf(n)], scr = sc && imgSrc(n.screen), k24 = pg.s / 24;   // FR127: a picture on the icon's screen (n.screen = "img:<key>"), under its outline
         if (scr) el("image", { href: scr, x: pg.x + sc[0] * k24, y: pg.y + sc[1] * k24, width: sc[2] * k24, height: sc[3] * k24, preserveAspectRatio: "xMidYMid meet", class: "nscreen" }, houses[n.id] ? gUnder : g).style.cursor = "pointer";
-        const hw = sc && howOnScreen(n);   // FR171: a step done by hand at a company's website shows its how-to on your computer's screen — not the install line
-        if (hw) howScreen(houses[n.id] ? gUnder : g, hw, [pg.x + sc[0] * k24, pg.y + sc[1] * k24, sc[2] * k24, sc[3] * k24]);
-        else if (sc && window.SPRecFlow) window.SPRecFlow.screen(houses[n.id] ? gUnder : g, n.id, [pg.x + sc[0] * k24, pg.y + sc[1] * k24, sc[2] * k24, sc[3] * k24], S.id, S.toggle, render);   // FR170: a recording of this view plays on the screen (rec_flow.js; a click opens it) — not mirrored in docs/gen_flow_svg.py on purpose: a recording is on the computer that made it, the static pictures are in git
+        if (sc && window.SPRecFlow) window.SPRecFlow.screen(houses[n.id] ? gUnder : g, n.id, [pg.x + sc[0] * k24, pg.y + sc[1] * k24, sc[2] * k24, sc[3] * k24], S.id, S.toggle, render);   // FR170: a recording of this view plays on the screen (rec_flow.js; a click opens it) — not mirrored in docs/gen_flow_svg.py on purpose: a recording is on the computer that made it, the static pictures are in git. FR177: in every step — a how-to no longer takes the screen over (the CLI plays on; the how-to is the caption's small picture, FR171)
         const ic = drawIcon(houses[n.id] ? gUnder : g, iconOf(n), pg.x, pg.y, pg.s, pal.stroke);   // FR118: a gatehouse sits under its pipes
         if (NEW_SET && NEW_SET.has(n.id)) ic.classList.add("stepnew");   // FR125 (the icon lives outside the node's group)
         if (houses[n.id]) gatehouseUnder(houses[n.id]);

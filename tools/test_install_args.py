@@ -480,6 +480,10 @@ for ssid, why, what in (("Nope", 'no entry titled "Wifi Nope"', "an entry that i
         env = d.ask_secrets(IU, [f"WIFI_SSID={ssid}"], ask_secret=lambda p: typed.pop(0), isatty=True, kp=kpx)
     check(f"--keepass, {what}: said, and asked instead", env == [f"WIFI_SSID={ssid}", "WIFI_PSK=typed-pass-1"] and why in out.getvalue() and "asked instead" in out.getvalue(), out.getvalue())
 check("…the database's password was still asked only that once", len(pw_asked) == 2, str(len(pw_asked)))
+check("req 220: what was typed because the database lacked it is remembered (title + value), to be saved there at the run's end",
+      [t["title"] for t in d.TYPED_KEEPS] == ["Wifi Nope", "Wifi Short", "Wifi Twice", "Wifi Old"]
+      and all(t["value"] == "typed-pass-1" for t in d.TYPED_KEEPS), str([t["title"] for t in d.TYPED_KEEPS]))
+d.TYPED_KEEPS[:] = []
 with contextlib.redirect_stdout(io.StringIO()):
     check("a blank database password aborts", d.ask_secrets(CFT, [], ask_secret=never, isatty=True, kp=d.KeePass(os.path.abspath(path), ask_secret=lambda p: "", isatty=True, cli=fake_cli)) is None)
     check("no terminal to ask the database's password on → refused", d.ask_secrets(CFT, [], isatty=False, kp=d.KeePass(os.path.abspath(path), isatty=False, cli=fake_cli)) is None)

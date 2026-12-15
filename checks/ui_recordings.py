@@ -45,6 +45,7 @@ INDEX = {"recordings": [
          show={"diagram": "setup-map", "when": {"method": ["usb"], "tor": ["off"]}}),
 ]}
 json.dump(INDEX, open(tmp + "/index.json", "w"))
+json.dump({"recordings": [rec("fx2-notor", "USB install, no Tor", {"method": ["usb"], "tor": ["off"]})]}, open(tmp + "/index2.json", "w"))   # FR177: a world with ONLY the tor=off recording
 
 
 class H(RangeRequestMixin, http.server.SimpleHTTPRequestHandler):
@@ -96,28 +97,53 @@ try:
         if OUT: pg.screenshot(path=OUT + "/rec-hover-server.png")
         pg.mouse.move(5, 300); pg.wait_for_timeout(200)
         check(pg.evaluate("() => document.getElementById('recpop').hidden"), "away from the screen it is gone")
-        # FR171: a step done by hand at a company's website (it names a how-to) shows the how-to on your computer's screen, not the
-        # install line — the pointer over it: the how-to's picture over the left half; "show how" still shows it above the caption
+        # FR177 (next_steps4.md): the CLI plays on your computer's screen from the story's first step on — a how-to never takes the
+        # screen over; the how-to is the caption's small picture, large over the left half on hover (FR171)
         go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=0")
-        hs = pg.evaluate("""() => [...document.querySelectorAll('.howscreen')].map((g) => ({node: g.closest('.node').getAttribute('data-id'), img: g.querySelector('image').getAttribute('href')}))""")
-        check(hs == [{"node": "you", "img": "docs/howto/ts-account-key/ts-account-key.v1.2026-12-09.gif"}] and not [x for x in screens() if x["node"] == "you"],
-              f"FR171: the account step shows the how-to's picture on your computer's screen, not the install line ({hs})")
-        g_ = pg.evaluate("() => { const r = document.querySelector('.howscreen').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; }")
-        pg.mouse.move(g_["x"], g_["y"]); pg.wait_for_timeout(400)
+        check(not pg.evaluate("() => document.querySelectorAll('.howscreen').length") and [x["rec"] for x in screens() if x["node"] == "you"] == ["fx-usb-notor"],
+              "FR177: the first step (start the install line) plays the install line on your computer's screen")
+        # FR177: the CLI spits out the KeePass vault — parked left of the laptop, it stays into the later steps
+        kp = pg.evaluate("""() => { const h = document.querySelector('.kp-hot'); if (!h) return null; const r = h.getBoundingClientRect();
+            const y = document.querySelector('.node[data-id="you"]').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.right <= y.right}; }""")
+        check(kp and kp["left"], f"FR177: the KeePass vault is parked beside your computer, from the first step ({kp})")
+        # FR178: the pointer over the vault: the table of what dash keeps in it (pan right first: the vault sits at the drawing's left edge)
+        pg.mouse.move(800, 250); pg.mouse.down(); pg.mouse.move(1050, 250, steps=5); pg.mouse.up(); pg.wait_for_timeout(300)
+        kp = pg.evaluate("""() => { const h = document.querySelector('.kp-hot'); if (!h) return null; const r = h.getBoundingClientRect();
+            return {x: r.x + r.width / 2, y: r.y + r.height / 2}; }""")
+        check(kp and kp["x"] > 8, f"…panned right, the vault is on the page ({kp})")
+        pg.mouse.move(kp["x"], kp["y"]); pg.wait_for_timeout(300)
+        r = rect("#kppop")
+        check(r and "SSH key" in pg.evaluate("() => document.getElementById('kppop').textContent")
+              and "Never in it, on purpose" in pg.evaluate("() => document.getElementById('kppop').textContent"),
+              f"FR178: hovering the vault shows what dash keeps in the database, and what never goes in ({r})")
+        if OUT: pg.screenshot(path=OUT + "/kp-hover.png")
+        pg.mouse.move(5, 300); pg.wait_for_timeout(200)
+        check(rect("#kppop") is None, "away from the vault the table is gone")
+        check(pg.request.get(SITE + "docs/keepass.html").status == 200, "FR178: the whole list (docs/keepass.html, the vault's click target) is served")
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=1")
+        check(not pg.evaluate("() => document.querySelectorAll('.howscreen').length") and [x["rec"] for x in screens() if x["node"] == "you"] == ["fx-usb-notor"],
+              "FR177: the account step (its how-to in the caption) still plays the install line on the screen")
+        check(bool(pg.evaluate("() => document.querySelector('.kp-hot')")), "FR177: the vault is still parked there in the next step")
+        th = rect("#stepcap .sc-hshow img")
+        check(th and 0 < th["h"] <= 60 and "ts-account-key" in pg.evaluate("() => document.querySelector('#stepcap .sc-hshow img').getAttribute('src')"),
+              f"FR171: the how-to is the caption's small picture ({th})")
+        pg.hover("#stepcap .sc-hshow"); pg.wait_for_timeout(300)
         r = rect("#howpop")
         check(r and "hp-half" in r["cls"] and r["x"] <= 20 and abs(r["x"] + r["w"] - VW / 2) <= 14 and "ts-account-key" in pg.evaluate("() => document.querySelector('#howpop img').getAttribute('src')"),
-              f"FR171: the pointer over it shows the how-to's picture over the left half ({r})")
+              f"FR171: the pointer over it shows the picture large, over the left half ({r})")
         if OUT: pg.screenshot(path=OUT + "/how-hover.png")
         pg.mouse.move(5, 300); pg.wait_for_timeout(200)
         check(rect("#howpop") is None, "away from it the picture is gone")
-        pg.hover("#stepcap .sc-hshow"); pg.wait_for_timeout(300)
-        r = rect("#howpop")
-        check(r and "hp-half" not in r["cls"] and r["y"] + r["h"] <= pg.evaluate("() => document.getElementById('stepcap').getBoundingClientRect().top") + 1,
-              f"FR162: 'show how' still shows it above the caption ({r})")
-        pg.mouse.move(5, 300); pg.wait_for_timeout(200)
-        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=1")
-        check(not pg.evaluate("() => document.querySelectorAll('.howscreen').length") and [x["rec"] for x in screens() if x["node"] == "you"] == ["fx-usb-notor"],
-              "FR171: the next step (no how-to) plays the install line on your computer's screen again")
+        # FR177: a view whose own recording is not made yet (tor=on, and only the tor=off one exists) plays that one — never a
+        # black screen; a recording that holds exactly still wins (fx-usb names only method and matches tor=on above)
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=on;step=0")
+        tor_you = [x["rec"] for x in screens() if x["node"] == "you"]
+        check(tor_you == ["fx-usb"], f"FR177: tor=on plays the exact match while one holds (fx-usb names only method; {tor_you})")
+        pg.route("**/media/recordings/index.json", lambda r: r.fulfill(path=tmp + "/index2.json", content_type="application/json"))
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=on;step=0")
+        tor_you = [x["rec"] for x in screens() if x["node"] == "you"]
+        check(tor_you == ["fx2-notor"], f"FR177: with only the tor=off recording made, tor=on plays it (its title says --no-tor; {tor_you})")
+        pg.unroute("**/media/recordings/index.json")
         go("setup-map;method=usb;tor=off;step=all")
         # a drag on the screen is the diagram's (the box moves or the view pans): no player
         pg.mouse.move(a["x"] + a["w"] / 2, a["y"] + a["h"] / 2); pg.mouse.down(); pg.mouse.move(a["x"] + 120, a["y"] + 90, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)

@@ -15,7 +15,7 @@ with sync_playwright() as p:
     # FR148: a link without a step opens at the story's last step; from a last step, another scenario opens at its own last step
     go("setup-map;method=cable;net=0a;reach=tailscale")
     sc_ = pg.locator("#togglebar .tg", has_text="Scenario")
-    check(pg.evaluate("location.hash").endswith(";scenario=first;step=5"), f"no step in the link: the last step ({pg.evaluate('location.hash')})")
+    check(pg.evaluate("location.hash").endswith(";scenario=first;step=6"), f"no step in the link: the last step ({pg.evaluate('location.hash')})")
     sc_.locator("button", has_text="Reinstall").click(); pg.wait_for_timeout(300)
     check(pg.evaluate("location.hash").endswith(";scenario=reinstall;step=2"), f"from the last step, Reinstall opens at its last step ({pg.evaluate('location.hash')})")
     for h_, last in (("setup-map;method=cable;net=0a;reach=ipv6;name=buy;scenario=first", 5), ("setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;scenario=restore", 4),
