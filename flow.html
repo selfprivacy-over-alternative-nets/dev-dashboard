@@ -167,11 +167,12 @@
     #stepcap .sc-how .sc-hfoot { display: flex; gap: 12px; margin-top: 3px; }
     #stepcap .sc-how .sc-hshow { color: #f2cc60; cursor: zoom-in; }
     #stepcap .sc-how .sc-hthumb { display: block; height: 52px; border: 1px solid var(--border); border-radius: 3px; background: #000; }   /* FR171 (changed by FR177): the how-to as the caption's small picture — hover: large */
-    #kppop { position: fixed; left: 12px; top: 50%; transform: translateY(-50%); z-index: 40; width: min(460px, calc(50vw - 18px));   /* FR178: what dash keeps in the KeePass vault */
+    #kppop { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); z-index: 40; width: min(460px, calc(50vw - 18px));   /* FR178: what dash keeps in the KeePass vault — on the right, clear of the parked vault */
       background: #14181f; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; box-shadow: 0 8px 28px #000a;
       font: 12px/1.45 ui-sans-serif, system-ui, sans-serif; color: var(--fg); pointer-events: none; }
     #kppop .kp-head { font-weight: 700; margin-bottom: 4px; }
-    #kppop .kp-sec { color: #f2cc60; font-weight: 700; margin: 7px 0 2px; }
+    #kppop .kp-sec { font-weight: 700; margin: 7px 0 2px; }
+    #kppop .kp-sec.kp-in { color: #3fb950; } #kppop .kp-sec.kp-out { color: #ff5c5c; }   /* green = in the database, red = never in it (as docs/keepass.html) */
     #kppop .kp-row { margin: 2px 0 2px 8px; } #kppop .kp-row span { color: var(--dim); }
     #kppop .kp-foot { margin-top: 8px; color: var(--dim); font-style: italic; }
     #howpop { position: fixed; right: 12px; z-index: 40; width: min(760px, calc(100vw - 24px)); background: #14181f; border: 1px solid var(--border);

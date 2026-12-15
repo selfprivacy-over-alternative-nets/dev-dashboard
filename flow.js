@@ -1301,9 +1301,12 @@
         for (let j = 1, c = 0; j < seq.length; j++) {   // each stretch that goes left or right turns it that way
           turn(R, T + (L ? c / L : 0) * dur, seq[j].x - seq[j - 1].x); c += Math.hypot(seq[j].x - seq[j - 1].x, seq[j].y - seq[j - 1].y); }
         R.runs.push([T, T + dur]);
-        if (STK && STK.burnt == null && e.id === STK.e.id) { const Lp = polyLen(p), t0 = T + dur * (L ? (L - Lp) / L : 0); STK.rode = !a.back;   // FR159 / FR174: the runner picks the stick up (it turns 90° clockwise, upright), carries it over its head — exactly in step with him — and lays it down at the far end, turned 90° clockwise again, its plug toward the box; it burns there (FR172: rode; a burnt stick stays burnt)
+        if (STK && STK.burnt == null && e.id === STK.e.id) { const Lp = polyLen(p), t0 = T + dur * (L ? (L - Lp) / L : 0); STK.rode = !a.back;   // FR159 / FR174: the runner picks the stick up (it turns 90° clockwise, upright), carries it over its head — exactly in step with him — and lays it down at the far box's lower corner, turned 90° clockwise again, its plug into the box's side; it burns there (FR172: rode; a burnt stick stays burnt)
           const w = track(STK.inst), wd = T + dur - t0, dxs = p[p.length - 1].x - p[0].x >= 0 ? 1 : -1;
-          const up = p.map((q) => ({ x: q.x, y: q.y - 34 })), down = { x: p[p.length - 1].x - 26 * dxs, y: p[p.length - 1].y + 12 };
+          const db = boxAt(a.back ? e.from : e.to), sr = 1.3 * (w.R || 6);   // laid at the box's lower corner on the side it was carried in from, touching it
+          const up = p.map((q) => ({ x: q.x, y: q.y - 34 })),
+                down = db ? { x: dxs > 0 ? db.x - sr + 2 : db.x + db.w + sr - 2, y: db.y + db.h - sr }
+                          : { x: p[p.length - 1].x - 26 * dxs, y: p[p.length - 1].y + 12 };
           const lead = wd > 0.8 ? Lp * 0.25 / wd : 0, mid = lead ? polyUpTo(polyFrom(up, lead), Lp - 2 * lead) : up;   // over his head from 0.25 s in to 0.25 s before the end: no drift
           const hold = lead ? [[t0, t0 + 0.25, [mid[0]]], [t0 + 0.25, T + dur - 0.25, mid], [T + dur - 0.25, T + dur, [down]]]
                             : [[t0, T + dur, up], [T + dur, T + dur, [down]]];
@@ -1757,15 +1760,15 @@
   // FR178: the parked KeePass vault (FR177) — the pointer over it: the table of what dash keeps in it; a click: the whole page,
   // per install method (docs/keepass.html). What the table says follows the code: keep_in_keepass + ask_secrets (req 216/220).
   const KP_ROWS = [
-    ["In it, put there by dash", [
+    ["In it, put there by dash", "in", [
       ["the server's API token", "the app logs in with it — read over SSH at the end"],
       ["the server's onion address", "the second way in, over Tor"],
       ["the install's SSH key (the key pair)", "your way in as root — the files fastened to its entry"],
       ["what you typed during the run", "a company's API token, a wifi's password — read from here next time"],
       ["with backups: your Backblaze master key, the backups' encryption key", "once Backblaze accepts it / once the first backup stands"]]],
-    ["Read from it (you put them there once)", [
-      ["Tailscale API access token · Cloudflare API token · Wifi ‹name›", "missing → asked hidden, and saved (above)"]]],
-    ["Never in it, on purpose", [
+    ["Read from it (you entered it in the CLI)", "in", [
+      ["Tailscale API access token · Cloudflare API token · Wifi ‹name›", "dash reads them from here instead of asking"]]],
+    ["Never in it, on purpose", "out", [
       ["the Tailscale auth key", "works once, for 6 hours — dash withdraws it when the run ends"],
       ["the Cloudflare tunnel token", "goes onto the stick and the server; dash fetches it again with the API token"],
       ["the server's own Backblaze key", "only the server needs it — it never comes back here"]]]];
@@ -1773,8 +1776,8 @@
     let p = $("kppop");
     if (!p) { p = document.createElement("div"); p.id = "kppop"; p.hidden = true; document.body.appendChild(p);
       const h = document.createElement("div"); h.className = "kp-head"; h.textContent = "Your KeePass database — one password, every key of this server"; p.appendChild(h);
-      for (const [head, rows] of KP_ROWS) {
-        const hh = document.createElement("div"); hh.className = "kp-sec"; hh.textContent = head; p.appendChild(hh);
+      for (const [head, pol, rows] of KP_ROWS) {
+        const hh = document.createElement("div"); hh.className = "kp-sec kp-" + pol; hh.textContent = head; p.appendChild(hh);
         for (const [what, why] of rows) { const r = document.createElement("div"); r.className = "kp-row";
           const a = document.createElement("b"); a.textContent = what; const b = document.createElement("span"); b.textContent = " — " + why;
           r.append(a, b); p.appendChild(r); } }

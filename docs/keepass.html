@@ -35,8 +35,8 @@ it (<code>‹name›-runs/</code>), so an earlier run's values stay readable. An
     themselves stay in <code>~/.ssh/</code>. <span class="why">Lose this computer and this entry is the only copy.</span><br>
     <b>Whatever you typed during the run</b> because the database did not hold it yet (see the routes below) — saved under the very
     entry title dash reads, so the next run finds it instead of asking.</td></tr>
-  <tr><th><span class="in">Read from it</span> (you put it there once, or an earlier run did)</th><td>
-    <b>Wifi ‹network name›</b> — the wifi's password, when the stick goes online over wifi. Missing → asked hidden.</td></tr>
+  <tr><th><span class="in">Read from it</span> (you entered it in the CLI)</th><td>
+    <b>Wifi ‹network name›</b> — the wifi's password, when the stick goes online over wifi.</td></tr>
   <tr><th><span class="out">Never in it</span>, on purpose</th><td>
     <b>The database's own password</b> — it opens the vault; a vault cannot hold its own key. It lives only in your head (or your own
     password manager).</td></tr>
@@ -45,7 +45,7 @@ it (<code>‹name›-runs/</code>), so an earlier run's values stay readable. An
 <h2>Route: Tailscale</h2>
 <table>
   <tr><th><span class="in">Read from it</span></th><td><b>Tailscale API access token</b> — dash sets your tailnet up with it
-    (HTTPS, Funnel, the old machine's clean-up). Missing → asked hidden, and saved at the run's end.</td></tr>
+    (HTTPS, Funnel, the old machine's clean-up). Not in the database yet? You type it in the CLI (hidden) and dash saves it here at the run's end.</td></tr>
   <tr><th><span class="out">Never in it</span></th><td><b>The server's auth key</b> — dash mints it with your API token: it works
     <b>once</b>, for 6 hours, and dash withdraws it when the run ends. <span class="why">A saved copy would be a dead key;
     a new run mints a fresh one.</span></td></tr>
@@ -54,7 +54,7 @@ it (<code>‹name›-runs/</code>), so an earlier run's values stay readable. An
 <h2>Route: Cloudflare, your own domain</h2>
 <table>
   <tr><th><span class="in">Read from it</span></th><td><b>Cloudflare API token</b> — dash makes the tunnel, its routes and its names
-    with it. Missing → asked hidden (dash shows the filled-in token form's link), and saved at the run's end.</td></tr>
+    with it. Not in the database yet? dash shows the filled-in token form's link, you type the token in the CLI (hidden), and dash saves it here at the run's end.</td></tr>
   <tr><th><span class="out">Never in it</span></th><td><b>The tunnel token</b> — dash fetches it with your API token and puts it on
     the stick, which leaves it on the server. <span class="why">dash can fetch it again any time, so a copy here is only one more
     place it could leak from.</span></td></tr>
@@ -84,7 +84,7 @@ it (<code>‹name›-runs/</code>), so an earlier run's values stay readable. An
 <table>
   <tr><th><span class="in">Read from it, or saved once accepted</span></th><td>
     <b>Backblaze keyID</b> and <b>Backblaze applicationKey</b> — your account's <b>master</b> application key, made by hand once.
-    Missing → asked hidden and saved as soon as Backblaze accepts it.</td></tr>
+    Not in the database yet? You type it in the CLI (hidden) and dash saves it here as soon as Backblaze accepts it.</td></tr>
   <tr><th><span class="in">Put in by dash</span></th><td><b>SelfPrivacy backups ‹bucket›</b> — the backups' encryption key, read back
     off the server. <span class="why">Without it a bucket full of backups is unreadable; with it a NEW server can adopt the old
     server's backups.</span></td></tr>

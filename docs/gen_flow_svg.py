@@ -1539,15 +1539,18 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
                 turn(R, T + (c / L if L else 0) * dur, seq[j][0] - seq[j - 1][0])
                 c += _dist(seq[j - 1], seq[j])
             R["runs"].append([T, T + dur])
-            if STK and STK.get("burnt") is None and e["id"] == STK["e"]["id"]:   # FR159 / FR174: the runner picks the stick up (it turns 90° clockwise, upright), carries it over his head — exactly in step with him — and lays it down at the far end, turned 90° clockwise again, its plug toward the box; it burns there (FR172)
+            if STK and STK.get("burnt") is None and e["id"] == STK["e"]["id"]:   # FR159 / FR174: the runner picks the stick up (it turns 90° clockwise, upright), carries it over his head — exactly in step with him — and lays it down at the far box's lower corner, turned 90° clockwise again, its plug into the box's side; it burns there (FR172)
                 STK["rode"] = not a.get("back")   # FR172: it is at the server now (a burnt stick stays burnt)
                 w = track(STK["inst"])
                 Lp = _poly_len(p)
                 t0 = T + dur * ((L - Lp) / L if L else 0)
                 wd = T + dur - t0
                 dxs = 1 if p[-1][0] - p[0][0] >= 0 else -1
+                db = box_at(str(e["from"] if a.get("back") else e["to"]))   # laid at the box's lower corner on the side it was carried in from, touching it
+                sr = 1.3 * (w.get("R") or 6)
                 up = [(q[0], q[1] - 34) for q in p]
-                down = (p[-1][0] - 26 * dxs, p[-1][1] + 12)
+                down = ((db[0] - sr + 2 if dxs > 0 else db[0] + db[2] + sr - 2), db[1] + db[3] - sr) if db \
+                    else (p[-1][0] - 26 * dxs, p[-1][1] + 12)
                 lead = Lp * 0.25 / wd if wd > 0.8 else 0   # over his head from 0.25 s in to 0.25 s before the end: no drift
                 mid = _poly_upto(_poly_from(up, lead), Lp - 2 * lead) if lead else up
                 hold = ((t0, t0 + 0.25, [mid[0]]), (t0 + 0.25, T + dur - 0.25, mid), (T + dur - 0.25, T + dur, [down])) if lead \

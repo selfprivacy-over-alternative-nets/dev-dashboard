@@ -2310,8 +2310,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (pointing left at *Your computer*; parked mid-story it points at the box it was laid at). A runner on its line **picks it up — it turns
   90° clockwise to upright — carries it 34 px over his head exactly in step with him** (the carry window is trimmed by the 0.25 s
   pick-up/lay-down at each end and the path trimmed by the same fraction, so it never drifts off the penguin), and **lays it down turned
-  90° clockwise again, its plug into the far box's side**, a little under the line's end — so the FR172 burn flames stand on the stick,
-  clear of the penguin. Its name, **“USB stick”, is drawn by the track outside the turn** (level, above the stick) and **fades in only
+  90° clockwise again, its plug into the far box's side** — so the FR172 burn flames stand on the stick,
+  clear of the penguin. *(Changed 2026-12-15, with FR177: it is laid at the far box's lower corner on the side it was carried in from —
+  at the server: touching the laptop's lower-left edge, the plug 2 px into it — not left of the line's end behind the penguin; when the
+  destination box is not drawn, the old spot under the line's end stands.)* Its name, **“USB stick”, is drawn by the track outside the turn** (level, above the stick) and **fades in only
   while it is carried**, so it moves with it; in a story that installs from the stick the usb line's own mid-line label stands aside
   (the whole view keeps it). `actorPlan` run branch keeps FR172: a burnt stick no longer rides, `rode` is set as before. Mirrored in
   `gen_flow_svg.py` (`usb_trip_svg`, `look`, `track_svg`, the ride, the badge, the label).
@@ -2354,7 +2356,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (and not stored with short motivation of why they are not stored).*) The parked vault (FR177) carries an invisible hit area
   (`.kp-hot`, editor only): **the pointer over it** opens `#kppop` — the table of what dash puts into the database (the server's API
   token, its onion address, the install's SSH key, what you typed; with backups the Backblaze master key and the backups' encryption
-  key), what it only reads, and what never goes in, each with its why — and **a click** (press and release on the spot; a drag stays
+  key), what it only reads, and what never goes in, each with its why — the pop-up stands at the window's **right** edge, its section
+  headings **green** (in the database) and **red** (never in it), as the page's — and **a click** (press and release on the spot; a drag stays
   the diagram's) opens **`docs/keepass.html`**: the whole list per install method, with the motivations. The page follows `dash`
   (`ask_secrets`, `keep_in_keepass` — req 216/220, `b2_keep_master` — req 205); a change there is a change here. The static SVG draws
   the parked vault but has no hover (as FR171's). Checks: `checks/ui_recordings.py` (the table on hover, gone after; the page served).
