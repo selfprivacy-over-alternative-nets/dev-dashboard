@@ -81,6 +81,9 @@
      "tor": [
       "off"
      ]
+    },
+    "screens": {
+     "myphone": "app"
     }
    },
    "notes": [
@@ -163,6 +166,9 @@
      "tor": [
       "on"
      ]
+    },
+    "screens": {
+     "myphone": "app"
     }
    },
    "notes": [
@@ -250,6 +256,9 @@
      "name": [
       "trycf"
      ]
+    },
+    "screens": {
+     "myphone": "app"
     }
    },
    "notes": [
@@ -366,6 +375,9 @@
      "reach": [
       "onion"
      ]
+    },
+    "screens": {
+     "myphone": "app"
     }
    },
    "notes": [

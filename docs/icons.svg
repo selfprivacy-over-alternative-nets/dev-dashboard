@@ -19,7 +19,7 @@
 <symbol id="ic-cloud" data-bbox="1.4 4.7 20.4 14.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 3.5 3.5 0 0 0 7 18Z"/>
 </symbol>
-<symbol id="ic-phone" data-bbox="6.2 1.2 11.6 21.6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+<symbol id="ic-phone" data-bbox="6.2 1.2 11.6 21.6" data-screen="7.8 6.4 8.4 10.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4"/><circle cx="12" cy="18.5" r=".9" fill="currentColor" stroke="none"/>
 </symbol>
 <symbol id="ic-usb" data-bbox="8.2 2.6 7.6 19.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

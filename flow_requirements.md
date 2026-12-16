@@ -2606,6 +2606,34 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   computer's network, and the line looked for it 15 minutes. Now NetworkManager leaves vboxnet0 alone while a recording runs (not kept
   past a restart), and its address is put back to VirtualBox's own (`HostOnly/<net>/IPAddress`) whenever it differs.
   Checks: `tools/test_recordings.py` (an 880 × 560 and an 800 × 600 console into one 880 × 600 video, neither scaled).
+- **FR197. Your phone plays the app's recording; in a story it comes with the friend's phone.** (User, 2026-12-16: *Ensure the
+  selfprivacy (flutter) app video for the selected configuration (e.g. tailscale (with/without tor), cloudflare (with/without tor), direct
+  ipv6, port forward, tor only) is shown on the "your phone controls your SelfPrivacy server" … It should be visible, with that tunnel, as
+  of step …reach=tailscale;tor=on;scenario=first;step=5 for practically all Reach options … if people hover over the phone icon it shows
+  in the right half of the window.*) The user drew the phone in the editor (`friend1`, by accident inside the Tailscale warning box — a
+  card in the side pane, so it was drawn at the box's corner + its offset —, with the friend's IPv6 label copied along) and its purple
+  tunnel to the internet (`e13`). They are now **`myphone`** / **`e_myphone`**, at the very spot they were drawn, the friend's label
+  dropped, shown in every Reach, network and scenario of the home installs (`showWhen` method cable · wifi · USB: the app's recordings
+  are of a USB install, a VM view would have none; Port-forward and Tor only read Scenario *n/a*, so a scenario list hid it there).
+  **In a story** it shows from the step that first shows the friend's phone on — Tailscale: step 5, *Send your friend the link*; the share
+  step of every route — through a new item key, **`stepWith: <id>`**: the item is in a step's picture once `<id>` is (a chain is followed:
+  the tunnel comes with the phone, `stepWith: "myphone"`) and fades in with it (FR125); in both renderers (`withPartners` in flow.js,
+  `with_partners` in gen_flow_svg.py). No step script names it: the nine own the steps' `show` lists, and the editor's adding it to
+  `ts3` would have gone with the next re-run. A story without the friend (reinstall, restore) shows it only in the whole view.
+  **The video:** the phone icon has a screen (`data-screen` in `docs/icons.svg`, between the earpiece and the button); the app's
+  recordings name it (`scenarios.json` `show.screens: {"myphone": "app"}`, copied into the local index by `./dash record index`); and
+  `rec_flow.js` picks **per box**: of the recordings with a pane for that box's screen, the one whose `when` names the most toggles,
+  else the one differing only in Tor (FR177) — the laptops keep the install line, the phone plays the app. The pointer over it opens
+  the app's video over the RIGHT half (`HALF`), as the server's. Of the four app recordings only `app-https` is made on this computer
+  (`app-tor` / `app-onion` need Tor to get in here, `app-trycf` the quick tunnel's name to stay up — req 219's notes): every route's
+  phone plays it, its title saying what it is, until that route's own is made (`./dash record <id>`; the closest then wins by itself).
+  Tailscale and Cloudflare with a bought domain never get their own (an account at a company, next_steps2 §2). The app is recorded as
+  the desktop build, 1280 × 720: on the upright phone it is letterboxed; the hover shows it whole.
+  Fixed on the way: the hover popup was placed by the size it had before its video knew its own — the server's and the app's opened
+  with their bottom 150 px below the window until the pointer moved; the popup is now placed again whenever its size changes
+  (`ResizeObserver`). `checks/ui_recordings.py` still read the popup's GIF, which FR195 replaced by the video (it stopped at that line):
+  it reads whichever shows. Check: `checks/ui_recordings.py` (each box its recording — the phone the app's, upright; its popup over the
+  right half, whole in the window; Tailscale step 4 without the phone, step 5 with it, its tunnel and the app).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

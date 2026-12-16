@@ -1144,6 +1144,18 @@ def shown(o, state):   # FR113: showWhen matches and the item isn't hidden in th
     return when_ok(o.get("showWhen"), state) and key not in (o.get("hideIn") or []) and (STEP_SET is None or o.get("id") in STEP_SET)
 
 
+def with_partners(ids, d):   # FR197: an item with `stepWith: <id>` is in a step's picture once <id> is — mirrors flow.js withPartners
+    items = [o for o in (d.get("nodes") or []) + (d.get("edges") or []) if o.get("stepWith")]
+    more = True
+    while more:
+        more = False
+        for o in items:
+            if o["id"] not in ids and o["stepWith"] in ids:
+                ids.add(o["id"])
+                more = True
+    return ids
+
+
 def when_ok(when, state):
     if not when:
         return True
@@ -2608,7 +2620,8 @@ def render(d):
     STEP_SET = None
     if step != "all" and steps_now:   # FR148: no step = the story's last step (its whole picture); "all" = the whole view — mirrors flow.js lastByDefault
         step = len(steps_now) - 1 if step is None else min(max(0, int(step)), len(steps_now) - 1)
-        STEP_SET = {i for s in steps_now[:step + 1] for i in (s.get("show") or [])}
+        STEP_SET = with_partners({i for s in steps_now[:step + 1] for i in (s.get("show") or [])}, d)
+        step_was = with_partners({i for s in steps_now[:step] for i in (s.get("show") or [])}, d)   # FR197: the picture before this step
     else:
         step = None
     nodes = d.get("nodes", [])
@@ -2645,6 +2658,8 @@ def render(d):
     if isinstance(_gy, (int, float)):
         o.append(ground_svg(_gy, int(round(x0)), int(round(x1))))
     NEW = set(steps_now[step].get("show") or []) if step is not None else set()   # FR125: what this step adds fades in (mirrors flow.js NEW_SET)
+    if NEW:   # FR197: what comes with this step's items (stepWith) fades in with them
+        NEW |= STEP_SET - step_was
     if NEW:
         o.append("<style>.stepnew{animation:stepfade .7s ease-out both}@keyframes stepfade{from{opacity:0}}"
                  "@media (prefers-reduced-motion: reduce){.stepnew{animation:none}}</style>")

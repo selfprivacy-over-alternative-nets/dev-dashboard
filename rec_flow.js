@@ -1,13 +1,15 @@
 // The recordings on the screens of the diagram (FR170, req 219): the laptop that is "Your computer" shows the install line's
-// terminal as it was recorded, the laptop that is the server shows the server's own screen — small and moving. The pointer
-// over a screen shows it larger; a click opens the player (rec_player.js) with both videos side by side.
+// terminal as it was recorded, the laptop that is the server shows the server's own screen — small and moving; your phone
+// (`myphone`, FR197) shows the app's recording. The pointer over a screen shows it larger; a click opens the player
+// (rec_player.js) with both videos side by side.
 //
 // Which recording a view shows is the recording's own word (docs/recordings/scenarios.json → `show`, copied into
 // media/recordings/index.json by tools/record.py):
 //     "show": { "diagram": "setup-map", "when": { "method": ["usb"], "tor": ["off"] }, "screens": { "you": "host", "server": "server" } }
-// `when` = the toggle values the recording is OF (as a node's `when`); of several that hold, the one that names the most
-// toggles wins. A view no recording is of shows no video: a screen never plays another route's install.
-// flow.js knows none of this — its render() hands every laptop screen to SPRecFlow.screen() and draws on.
+// `when` = the toggle values the recording is OF (as a node's `when`); of the recordings that have a pane for a box's screen and
+// hold, the one that names the most toggles wins — per box (FR197: the laptops play the install, the phone the app). A view no
+// recording is of shows no video: a screen never plays another route's install.
+// flow.js knows none of this — its render() hands every icon's screen (a laptop's, a phone's) to SPRecFlow.screen() and draws on.
 // The diagram's file is not touched: no recording is in docs/diagrams/*.json, and the pictures made from it
 // (docs/gen_flow_svg.py) stay without (a recording is on this computer only, the pictures are in git).
 (function () {
@@ -27,11 +29,11 @@
   // the recording of this view, or null. FR177: when no recording matches exactly, one that differs ONLY in `tor` stands in
   // (the same install line but for --no-tor; its own title says so) — the CLI plays from the story's start either way, until
   // that view's own recording is made (./dash record; the exact match always wins).
-  function pick(diagram, toggle) {
+  function pick(diagram, toggle, nodeId) {   // (nodeId: only a recording with a pane for that box's screen; none = any with screens)
     let best = null, bestN = -1, near = null, nearN = -1;
     for (const r of recs || []) {
       const s = r.show || {};
-      if ((s.diagram || "setup-map") !== diagram || !s.screens) continue;
+      if ((s.diagram || "setup-map") !== diagram || !s.screens || (nodeId != null && !s.screens[nodeId])) continue;
       const w = s.when || {}, keys = Object.keys(w), off = keys.filter((k) => !(w[k] || []).includes(toggle[k]));
       if (!off.length && keys.length > bestN) { best = r; bestN = keys.length; }
       else if (off.length === 1 && off[0] === "tor" && keys.length > nearN) { near = r; nearN = keys.length; }
@@ -51,13 +53,13 @@
       if (!asked) { asked = true; R.load().then((ix) => { recs = ix.recordings || []; if (recs.length && redraw) redraw(); }); }
       return;
     }
-    const rec = pick(diagram, toggle || {}), pane = paneOf(rec, nodeId);
+    const rec = pick(diagram, toggle || {}, nodeId), pane = paneOf(rec, nodeId);
     if (!pane || !pane.gif) return;
     const [x, y, w, h] = rect;
     const grp = sv("g", { class: "recscreen", "data-rec": rec.id, "data-pane": pane.key }, g);
     sv("rect", { x, y, width: w, height: h, fill: "#000" }, grp);
     sv("image", { href: R.url(rec, pane.gif), x, y, width: w, height: h, preserveAspectRatio: "xMidYMid meet" }, grp);
-    const s = h * 0.34, bx = x + w - s * 1.15, by = y + h - s * 1.15;   // ▶ in the corner: this screen can be watched
+    const s = Math.min(w, h) * 0.34, bx = x + w - s * 1.15, by = y + h - s * 1.15;   // ▶ in the corner: this screen can be watched (FR197: a phone's screen stands upright)
     sv("rect", { x: bx, y: by, width: s, height: s, rx: s * 0.2, class: "recplay-bg" }, grp);
     sv("path", { d: `M ${bx + s * 0.34} ${by + s * 0.24} L ${bx + s * 0.76} ${by + s * 0.5} L ${bx + s * 0.34} ${by + s * 0.76} Z`, class: "recplay" }, grp);
     sv("title", {}, grp).textContent = "Recorded: " + pane.label + " — " + rec.title + " (click to watch)";
@@ -81,6 +83,7 @@
       pop.appendChild(document.createElement("div")).className = "rp-term";
       pop.appendChild(document.createElement("div")).className = "rp-cap";
       document.body.appendChild(pop);
+      if (window.ResizeObserver) new ResizeObserver(place).observe(pop);
     }
     const key = rec.id + "/" + pane.key, img = pop.querySelector("img"), vid = pop.querySelector("video"), box = pop.querySelector(".rp-term");
     if (pop.getAttribute("data-key") !== key) {
@@ -106,21 +109,29 @@
     if (term) term.play();
     if (!vid.hidden && vid.paused) vid.play().catch(() => {});
     // FR171: the screen of "Your computer" opens over the LEFT half of the page, the server's over the RIGHT half (as the player puts
-    // them side by side); a screen of any other box keeps the small popup next to the pointer
+    // them side by side) — and so does your phone's (FR197: the app); a screen of any other box keeps the small popup next to the pointer
     const side = HALF[(target.closest(".node") || { getAttribute: () => null }).getAttribute("data-id")] || null;
     pop.classList.toggle("rp-half", !!side);
     pop.hidden = false;
+    at = { x: ev.clientX, y: ev.clientY, side };
+    place();
+  }
+  // where the popup goes; placed again whenever its size changes (FR197: a video is 300 × 150 until its first frame is known, a
+  // terminal grows once its cast is read — placed by that first size, the popup hung off the window's bottom edge until the pointer moved)
+  let at = null;
+  function place() {
+    if (!pop || pop.hidden || !at) return;
     const bw = pop.offsetWidth || 500, bh = pop.offsetHeight || 340, m = 14;
-    let px = ev.clientX + 18, py = ev.clientY + 18;
-    if (side) { px = side === "left" ? m : innerWidth / 2 + m / 2; py = (innerHeight - bh) / 2; }
+    let px = at.x + 18, py = at.y + 18;
+    if (at.side) { px = at.side === "left" ? m : innerWidth / 2 + m / 2; py = (innerHeight - bh) / 2; }
     else {
-      if (px + bw + m > innerWidth) px = ev.clientX - bw - 18;
-      if (py + bh + m > innerHeight) py = ev.clientY - bh - 18;
+      if (px + bw + m > innerWidth) px = at.x - bw - 18;
+      if (py + bh + m > innerHeight) py = at.y - bh - 18;
     }
     pop.style.left = Math.max(m, px) + "px";
     pop.style.top = Math.max(m, py) + "px";
   }
-  const HALF = { you: "left", server: "right" };   // FR171: which half of the page a box's screen opens over
+  const HALF = { you: "left", server: "right", myphone: "right" };   // FR171 / FR197: which half of the page a box's screen opens over
   const hit = (ev) => (ev.target && ev.target.closest ? ev.target.closest(".recscreen") : null);
   document.addEventListener("pointermove", (ev) => hover(hit(ev), ev), true);
   document.addEventListener("pointerleave", hide, true);

@@ -43,7 +43,8 @@ The defaults are Install › USB stick on Network › wifi-only (FR187): Install
 stick's menu, a toggle's `menu` + an option's `grayed`), Network is a dropdown with the others grayed; a link still opens a grayed
 choice. `catalog.json` lists methods / networks / setups in the toggles' order (req 187: its first entry = the diagram's default).
 Step mode draws only the union of the steps' `show` lists: a box that is in no list (a warning box, the token note) never shows in a
-story — put it in the first step's list (FR160). In a story step the USB stick is a plan track that moves only under a runner on its line
+story — put it in the first step's list (FR160). An item with `stepWith: <id>` is in a step's picture once `<id>` is, in every story,
+named by no step script (FR197: your phone `myphone` comes with the friend's, its tunnel `e_myphone` with the phone). In a story step the USB stick is a plan track that moves only under a runner on its line
 (FR159; the NT10 loop is the whole view's) and burns once the server is built from it — a story that does not install from it (a restore) never
 draws it (FR172: the engine's rule, `stickInstalls`; no step script says so). A restore story's first step declares the backup device's vault of stamped copies (`archive`:
 the box, `keep`, the stamps oldest first) and sets `texts.snap`, the new copy's stamp; the plays use `get snap from server`, `put vault in
@@ -196,8 +197,9 @@ letters of one size; VMSVGA cannot go below 1280 × 800; the video pads, never s
 vboxnet0 VirtualBox's while it runs (NetworkManager once put a device-less wired profile on it mid-install); then the app (`kind: app`): the real debug build driven by `flutter/<flow>_flow_test.dart` on an Xvfb
 screen, against that same server (`tools/rec_forward.py` names the made-up domain for the app only — no hosts file, no namespace). `tools/rec_render.py` makes the videos, the small previews and the posters into
 `media/recordings/<id>/` — **never in git** (`media/` is ignored): a recording is of this computer's run. The site shows them in
-`recordings.html` and on the two laptops' screens of the setup diagram (`rec_flow.js`; which view shows which recording is the
-scenario's `show.when`), a click opens the player (`rec_player.js`: both videos side by side, on one clock).
+`recordings.html` and on the screens of the setup diagram — the two laptops the install line and the server's screen, your phone
+(`myphone`) the app (FR197) — (`rec_flow.js`; which view shows which recording is the scenario's `show.when`, on which box's screen its
+`show.screens`: picked per box), a click opens the player (`rec_player.js`: both videos side by side, on one clock).
 - **Made up, and only this:** the domain (`example.org`), the stick (lsblk's `-J` overview, a shim on the recorded terminal's PATH),
   the home folder the line runs in (`~/.cache/sp-rec/home`, new for every recording), the server (a VM with one fixed MAC and one
   fixed address on VirtualBox's host-only network). Nothing printed is written by the recorder; nothing is cut or re-timed (the app's

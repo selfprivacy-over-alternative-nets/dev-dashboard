@@ -1326,6 +1326,18 @@
       "so": -275,
       "ss": -41,
       "to": "friend"
+    },
+    {
+      "color": "#9141ac",
+      "eo": 29,
+      "from": "myphone",
+      "id": "e_myphone",
+      "kind": "pipe",
+      "label": "",
+      "mo": -101,
+      "role": "tunnel",
+      "stepWith": "myphone",
+      "to": "inet"
     }
   ],
   "meta": {
@@ -3434,6 +3446,25 @@
       "w": 300,
       "x": 50,
       "y": -150
+    },
+    {
+      "color": "orange",
+      "h": 163,
+      "icon": "phone",
+      "id": "myphone",
+      "label": "Your phone controls\n your SelfPrivacy server",
+      "nodeType": "device",
+      "showWhen": {
+        "method": [
+          "cable",
+          "wifi",
+          "usb"
+        ]
+      },
+      "stepWith": "friend",
+      "w": 127,
+      "x": 1335,
+      "y": -32
     }
   ],
   "steps": [

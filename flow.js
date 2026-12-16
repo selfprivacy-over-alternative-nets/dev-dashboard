@@ -148,7 +148,14 @@
   // FR124: step mode — the d.steps whose showWhen matches are this view's story; step i shows only the union of the
   // `show` lists (box + line ids) of steps 0…i. null = the whole view. An item made while a step is on joins that step.
   const stepsNow = () => (S.data && Array.isArray(S.data.steps) ? S.data.steps.filter((s) => whenMatches(s.showWhen)) : []);
-  const stepShown = (i) => { const set = new Set(); stepsNow().slice(0, i + 1).forEach((s) => (s.show || []).forEach((id) => set.add(id))); return set; };
+  // FR197: an item with `stepWith: <id>` is in a step's picture once <id> is (your phone comes with the friend's, in every story) —
+  // no step script names it; a chain (the phone's tunnel with the phone) is followed to its end
+  const withPartners = (set) => {
+    const items = S.data ? [...(S.data.nodes || []), ...(S.data.edges || [])].filter((o) => o.stepWith) : [];
+    for (let more = true; more;) { more = false; for (const o of items) if (!set.has(o.id) && set.has(o.stepWith)) { set.add(o.id); more = true; } }
+    return set;
+  };
+  const stepShown = (i) => { const set = new Set(); stepsNow().slice(0, i + 1).forEach((s) => (s.show || []).forEach((id) => set.add(id))); return withPartners(set); };
   const inStep = (o) => S.step == null || !stepsNow().length || stepShown(S.step).has(o.id);
   // FR126: visitors at the router's gates (FR118's light in through the route, the stranger bounced by the fire wall) only
   // in a step that says someone comes in (`visitors: true`); in the whole view always
@@ -1839,6 +1846,7 @@
     const boxOf = {}; for (const n of vis) boxOf[n.id] = rbox(n);
     const sNow = S.step != null && stepsNow()[S.step];   // FR125: what this step adds fades in while the step starts
     NEW_SET = sNow && svg.getCurrentTime() - S.stepT0 < 0.8 ? new Set(sNow.show || []) : null;
+    if (NEW_SET) { const was = S.step > 0 ? stepShown(S.step - 1) : new Set(); for (const id of stepShown(S.step)) if (!was.has(id) && !NEW_SET.has(id)) NEW_SET.add(id); }   // FR197: what comes with this step's items (stepWith) fades in with them
     const gates = [];   // FR118: routes crossing a gatehouse router — its windows go under the pipes, its gates over them
 
     let selPoly = null;

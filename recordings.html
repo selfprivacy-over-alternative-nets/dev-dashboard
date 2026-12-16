@@ -78,7 +78,7 @@
             if (r.recorded) facts.push("recorded " + r.recorded.replace("T", " ").replace(/:\d\dZ$/, " UTC"));
             for (const k in r.commits || {}) facts.push(k + " " + String(r.commits[k]).slice(0, 7));
             const meta = el("div", { class: "rec-meta" }, [r.result && r.result.text ? el("span", { class: r.result.ok ? "rec-ok" : "rec-bad", text: r.result.text + "  ·  " }) : null, facts.join("  ·  ")]);
-            // the view of the setup diagram this recording is of (its `show.when`): there it plays on the laptops' screens
+            // the view of the setup diagram this recording is of (its `show.when`): there it plays on the laptops' screens (the app: on your phone's, FR197)
             const sh = r.show || {}, w = sh.when || {};
             if (sh.screens) meta.appendChild(el("a", { class: "rec-indiagram", href: "flow.html#" + (sh.diagram || "setup-map") + Object.keys(w).map((k) => ";" + k + "=" + w[k][0]).join("") + ";step=all",
               text: "  ·  in the diagram ▸" }));

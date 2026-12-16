@@ -1,7 +1,8 @@
 # ui_recordings.py — FR170 / req 219: the recordings in the site, with made recordings of its own (two small videos, three
 # index entries, served by this check — media/recordings/ on this computer is not read and not touched):
 #   · flow.html: a recording of the view plays on the two laptops' screens (the one whose `when` names the most toggles wins;
-#     a view no recording is of shows none); the pointer over a screen shows it larger; a click opens the player, a drag stays
+#     a view no recording is of shows none) and the app's on your phone (FR197: per box — from the story's share step on, over the
+#     right half); the pointer over a screen shows it larger; a click opens the player, a drag stays
 #     the diagram's; the player: two videos side by side, a click pauses / plays both, dragging one bar moves the other to the
 #     same moment (the server's video starts later: before that it waits), a chapter jumps, "goes with it" opens the app's
 #     recording, Esc closes; the diagram's link (its hash) is as it was; nothing is saved.
@@ -42,7 +43,7 @@ INDEX = {"recordings": [
     rec("fx-usb", "Any USB install", {"method": ["usb"]}),
     rec("fx-usb-notor", "USB install, no Tor", {"method": ["usb"], "tor": ["off"]}, **{"with": ["fx-app"]}),
     dict(rec("fx-app", "The app", {"method": ["usb"], "tor": ["off"]}, panes=[pane("app", "The app on your computer", 4)], **{"with": ["fx-usb-notor"]}), group="The app",
-         show={"diagram": "setup-map", "when": {"method": ["usb"], "tor": ["off"]}}),
+         show={"diagram": "setup-map", "when": {"method": ["usb"], "tor": ["off"]}, "screens": {"myphone": "app"}}),   # FR197: on your phone
 ]}
 json.dump(INDEX, open(tmp + "/index.json", "w"))
 json.dump({"recordings": [rec("fx2-notor", "USB install, no Tor", {"method": ["usb"], "tor": ["off"]})]}, open(tmp + "/index2.json", "w"))   # FR177: a world with ONLY the tor=off recording
@@ -74,14 +75,18 @@ try:
 
         # ── the diagram ──
         go("setup-map;method=usb;tor=off;step=all"); s = screens(); h0 = pg.evaluate("() => location.hash")
-        check(sorted((x["node"], x["pane"], x["rec"]) for x in s) == [("server", "server", "fx-usb-notor"), ("you", "host", "fx-usb-notor")],
-              "usb, Tor off: the two laptops show the recording that names both toggles — your computer the install line, the server its own screen (%s)" % [(x["node"], x["rec"]) for x in s])
-        check(all("fx/%s.gif" % x["pane"] in x["img"] and x["w"] > 20 and x["h"] > 12 for x in s), "each screen shows its pane's small preview, inside the laptop's screen")
+        check(sorted((x["node"], x["pane"], x["rec"]) for x in s) == [("myphone", "app", "fx-app"), ("server", "server", "fx-usb-notor"), ("you", "host", "fx-usb-notor")],
+              "usb, Tor off: the two laptops show the recording that names both toggles — your computer the install line, the server its own screen —, "
+              "and your phone the app's (FR197: each box the recording with a pane for it) (%s)" % [(x["node"], x["rec"]) for x in s])
+        check(all("fx/%s.gif" % x["pane"] in x["img"] and x["w"] > 20 and x["h"] > 12 for x in s), "each screen shows its pane's small preview, inside its icon's screen")
+        ph = next((x for x in s if x["node"] == "myphone"), None)
+        check(ph and ph["h"] > ph["w"], f"FR197: your phone's screen stands upright ({ph})")
         if OUT: pg.screenshot(path=OUT + "/rec-diagram.png")
         a = next(x for x in s if x["node"] == "you")
         pg.mouse.move(a["x"] + a["w"] / 2, a["y"] + a["h"] / 2); pg.wait_for_timeout(400)
-        pop = pg.evaluate("() => { const p = document.getElementById('recpop'); return p ? {hidden: p.hidden, cap: p.lastChild.textContent, src: p.firstChild.getAttribute('src'), w: p.offsetWidth} : null; }")
-        check(pop and not pop["hidden"] and "fx/host.gif" in pop["src"] and "install line" in pop["cap"] and "click" in pop["cap"] and pop["w"] > 300,
+        shown_src = "() => { const p = document.getElementById('recpop'), v = p.querySelector('video'); return (v && !v.hidden ? v : p.querySelector('img')).getAttribute('src') || ''; }"   # FR195: a pane's video, else its GIF
+        pop = pg.evaluate("(f) => { const p = document.getElementById('recpop'); return p ? {hidden: p.hidden, cap: p.lastChild.textContent, src: eval(f)(), w: p.offsetWidth} : null; }", shown_src)
+        check(pop and not pop["hidden"] and "fx/host." in pop["src"] and "install line" in pop["cap"] and "click" in pop["cap"] and pop["w"] > 300,
               "the pointer over a screen shows its preview larger, with what it is and that a click opens it")
         if OUT: pg.screenshot(path=OUT + "/rec-hover.png")
         # FR171: your computer's screen opens over the left half of the page, the server's over the right half
@@ -92,9 +97,18 @@ try:
         sv_ = next(x for x in s if x["node"] == "server")
         pg.mouse.move(sv_["x"] + sv_["w"] / 2, sv_["y"] + sv_["h"] / 2); pg.wait_for_timeout(400)
         r = rect("#recpop")
-        check(r and abs(r["x"] - VW / 2) <= 14 and abs(r["x"] + r["w"] - VW) <= 20 and "fx/server.gif" in pg.evaluate("() => document.getElementById('recpop').firstChild.getAttribute('src')"),
+        check(r and abs(r["x"] - VW / 2) <= 14 and abs(r["x"] + r["w"] - VW) <= 20 and "fx/server." in pg.evaluate(shown_src),
               f"FR171: the server's screen opens over the RIGHT half ({r})")
         if OUT: pg.screenshot(path=OUT + "/rec-hover-server.png")
+        # FR197: your phone's screen plays the app's recording; the pointer over it opens it over the RIGHT half, all of it in the window
+        # once the video knows its size (the popup is placed again when its size changes)
+        pg.mouse.move(5, 300); pg.wait_for_timeout(200)
+        pg.mouse.move(ph["x"] + ph["w"] / 2, ph["y"] + ph["h"] / 2); pg.wait_for_timeout(1200)
+        r = rect("#recpop"); VH = pg.viewport_size["height"]
+        check(r and abs(r["x"] - VW / 2) <= 14 and abs(r["x"] + r["w"] - VW) <= 20 and "fx/app.mp4" in pg.evaluate(shown_src) and "The app" in pg.evaluate("() => document.getElementById('recpop').lastChild.textContent"),
+              f"FR197: your phone's screen opens the app's video over the RIGHT half ({r})")
+        check(r and r["y"] >= 0 and r["y"] + r["h"] <= VH + 1 and abs((r["y"] + r["h"] / 2) - VH / 2) <= 30, f"FR197: …all of it in the window, in the middle of its height ({r}, window {VH})")
+        if OUT: pg.screenshot(path=OUT + "/rec-hover-phone.png")
         pg.mouse.move(5, 300); pg.wait_for_timeout(200)
         check(pg.evaluate("() => document.getElementById('recpop').hidden"), "away from the screen it is gone")
         # FR177 (next_steps4.md): the CLI plays on your computer's screen from the story's first step on — a how-to never takes the
@@ -137,6 +151,13 @@ try:
         tor_you = [x["rec"] for x in screens() if x["node"] == "you"]
         check(tor_you == ["fx2-notor"], f"FR177: with only the tor=off recording made, tor=on plays it (its title says --no-tor; {tor_you})")
         pg.unroute("**/media/recordings/index.json")
+        # FR197: in the story your phone (and its tunnel) comes with the friend's — the share step (step 5 of the Tailscale story) —, not before
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=4")
+        check(not pg.evaluate("() => !!document.querySelector('.node[data-id=\"myphone\"]')") and "myphone" not in [x["node"] for x in screens()],
+              "FR197: step 4 (the keys into KeePass) has no phone yet")
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=5")
+        p5 = ([x["rec"] for x in screens() if x["node"] == "myphone"], pg.evaluate("() => document.querySelectorAll('.edge[data-edge=\"e_myphone\"]').length"))
+        check(p5 == (["fx-app"], 1), f"FR197: step 5 (send your friend the link) draws your phone with its tunnel, the app playing on it ({p5})")
         go("setup-map;method=usb;tor=off;step=all")
         # a drag on the screen is the diagram's (the box moves or the view pans): no player
         pg.mouse.move(a["x"] + a["w"] / 2, a["y"] + a["h"] / 2); pg.mouse.down(); pg.mouse.move(a["x"] + 120, a["y"] + 90, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
@@ -164,7 +185,8 @@ try:
         pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
         check(not pg.evaluate("() => !!document.querySelector('.rec-overlay')") and pg.evaluate("() => location.hash") == h0, "Esc closes it; the diagram's link is as it was")
         go("setup-map;method=usb;tor=on;step=all"); s = screens()
-        check(sorted((x["node"], x["rec"]) for x in s) == [("server", "fx-usb"), ("you", "fx-usb")], "usb, Tor on: the recording of any USB install (the one for Tor off does not hold)")
+        check(sorted((x["node"], x["rec"]) for x in s) == [("myphone", "fx-app"), ("server", "fx-usb"), ("you", "fx-usb")],
+              "usb, Tor on: the recording of any USB install (the one for Tor off does not hold); the phone plays the app's for Tor off (FR177: no other app recording holds)")
         go("setup-map;method=cable;step=all")
         check(screens() == [], "an install by cable: no recording is of it, so no screen plays one")
         check(pg.evaluate("() => !!document.getElementById('reclink') && document.getElementById('reclink').getAttribute('href') === 'recordings.html'"), "the bar links to the list of recordings")
