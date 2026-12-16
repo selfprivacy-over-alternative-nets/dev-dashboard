@@ -383,6 +383,14 @@ def test_record(tmp):
         except SystemExit as e:
             check("still runs" in str(e), "a KVM guest that does not end: refused when the wait is over")
         record.kvm_guest, time.sleep, record.KVM_WAIT = kvm_orig, sleep_orig, wait_orig
+        # a shell that only NAMES qemu-system (another chat's wait loop) is no guest (2026-12-17: one held a recording back 15 min)
+        decoy = subprocess.Popen(["bash", "-c", "sleep 4; : qemu-system-x86_64"])
+        time.sleep(0.3)
+        if subprocess.run(["pgrep", "qemu-system"], capture_output=True).returncode != 0:
+            check(not record.kvm_guest(), "a shell whose command line names qemu-system is not a KVM guest")
+        else:
+            print("skip a KVM guest runs here now: the decoy check needs none")
+        decoy.kill()
         # the VM lock (flock ~/.cache/sp-vm.lock, shared with other chats' KVM tests): exclusive while held, waited for, given back
         lock_orig = record.VM_LOCK
         record.VM_LOCK = os.path.join(tmp, "sp-vm.lock")

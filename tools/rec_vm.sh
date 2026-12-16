@@ -81,7 +81,8 @@ VM="sp-rec-$TAG"
 vm_state(){ local s; s=$(vb showvminfo "$VM" --machinereadable 2>/dev/null | sed -n 's/^VMState="\(.*\)"/\1/p'); echo "${s:-none}"; }
 need_work(){ [ -n "$WORK" ] || { echo "rec_vm: --work <dir> is required" >&2; exit 2; }; }
 alone(){   # one VM at a time on this computer
-  if pgrep -f "[q]emu-system" >/dev/null 2>&1; then echo "rec_vm: a KVM guest (qemu-system) runs — a VirtualBox VM started now would kill it. Wait for it to end." >&2; return 1; fi
+  # by the process NAME: `pgrep -f` also matched shells that only name it in their command line (another chat's wait loop)
+  if pgrep qemu-system >/dev/null 2>&1; then echo "rec_vm: a KVM guest (qemu-system) runs — a VirtualBox VM started now would kill it. Wait for it to end." >&2; return 1; fi
   local other; other=$(vb list runningvms 2>/dev/null | grep -v "^\"$VM\" " || true)
   if [ -n "$other" ]; then echo "rec_vm: another VirtualBox VM runs ($(echo "$other" | cut -d' ' -f1 | tr '\n' ' ')) — one VM at a time." >&2; return 1; fi
 }

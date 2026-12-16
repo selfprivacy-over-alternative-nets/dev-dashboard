@@ -189,7 +189,9 @@ KVM_WAIT = float(os.environ.get("SP_REC_KVM_WAIT_MIN", "60"))   # minutes a reco
 
 
 def kvm_guest():
-    return subprocess.run(["pgrep", "-f", "[q]emu-system"], capture_output=True).returncode == 0
+    # by the process NAME (qemu-system-x86_64): `pgrep -f` also matched any shell whose command line names it — another chat's wait
+    # loop (`until ! pgrep qemu-system …`) held a recording back for 15 minutes with no guest running (2026-12-17)
+    return subprocess.run(["pgrep", "qemu-system"], capture_output=True).returncode == 0
 
 
 def wait_kvm():
