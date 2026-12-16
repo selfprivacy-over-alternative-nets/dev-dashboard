@@ -2673,8 +2673,8 @@
    - **Off:** `SP_CLI_CAST=0`. **Check:** `tools/test_short_end.py` and `tools/test_app_at_end.py` go through `run_entry` as before (a
      record carries the recording's files); the recorder's own parts are tested by `tools/test_recordings.py` (`rec_render.py term`).
    - **Run on 2026-12-16** for that view, each with its ⌨: L1.onion-routing (pass), L1.api-suite (fail: *i18n files are stale* — the
-     API's fix is on its branch `fix/i18n-stale`, not merged), L2.server (pass), L2.backend over Tor and over https (pass — with
-     tor-tests on its branch `fix/pins-2026-12-16`, not merged). Not run here: `reach.ipv6-buy` and the L3 rows over IPv6 / port
+     API's fix, its catalogues re-extracted, is merged since: API `tor-support` 6795d47), L2.server (pass), L2.backend over Tor and
+     over https (pass — run with tor-tests' re-pin, merged since: tor-tests 99ea5f7). Not run here: `reach.ipv6-buy` and the L3 rows over IPv6 / port
      forwarding (they need a public IPv6 address or a forwarded port). The `./dash record` recordings (req 219) show in the matrix
      since req 222.
 
