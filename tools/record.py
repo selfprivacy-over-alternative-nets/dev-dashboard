@@ -5,6 +5,9 @@ server whose screen is recorded too, with made-up values. One command makes them
     ./dash record list                       the recordings there are (docs/recordings/scenarios.json), and which are made
     ./dash record <id> [<id> …] | all        make them, one after the other (one virtual server at a time)
             [--keep-vm]                      leave the last recording's server running (to look at it, or to record the app on it)
+            [--wait-tor <hours>]             a recording that needs Tor: wait for Tor on this computer to get into the Tor network
+                                             (looked at every 10 minutes, that long at most) instead of leaving it out — for a
+                                             network that keeps Tor out at times (start it before you go, as a unit)
     ./dash record index                      write media/recordings/index.json again from what is there
     ./dash record status                     which recordings are older than the code on GitHub
 
@@ -642,6 +645,22 @@ def tor_here():
     return False
 
 
+def wait_for_tor(hours):
+    """Looks every 10 minutes, for `hours` at most, whether Tor here gets into the Tor network (tor_here); True the moment it does.
+    For a network that keeps Tor out at times: `--wait-tor 8` as a unit, and the Tor recordings are made when the way opens."""
+    until = time.time() + hours * 3600
+    n = 0
+    while time.time() < until:
+        n += 1
+        say("   %swaiting for Tor on this computer to get into the Tor network%s — look %d, %s left (every 10 minutes; a Tor client on 127.0.0.1:9050 must run)"
+            % (Y, O, n, "%d min" % ((until - time.time()) / 60)))
+        time.sleep(min(600, max(0, until - time.time())))
+        if tor_here():
+            say("   %sTor gets in now%s" % (G, O))
+            return True
+    return False
+
+
 def cmd_list(sc):
     have = made()
     for r in sc["recordings"]:
@@ -674,6 +693,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="dash record", description="Make the recordings again: the real install line against a virtual server, with made-up values.")
     ap.add_argument("what", nargs="+", help="list | status | index | all | <id> …")
     ap.add_argument("--keep-vm", action="store_true", help="leave the last recording's server running")
+    ap.add_argument("--wait-tor", type=float, default=0, metavar="HOURS",
+                    help="wait up to this many hours (looking every 10 minutes) for Tor here to get into the Tor network, for a recording that needs it")
     a = ap.parse_args(argv)
     sc = load_scenarios()
     if a.what == ["list"]:
@@ -693,6 +714,8 @@ def main(argv=None):
         # this network, not the program (a line that checks the server's onion address, on a network that keeps Tor out).
         if "tor" in r.get("needs", []):
             tor = tor_here() if tor is None else tor
+            if not tor and a.wait_tor > 0:
+                tor = wait_for_tor(a.wait_tor)
             if not tor:
                 left[r["id"]] = "Tor on this computer does not get into the Tor network now (looked through 127.0.0.1:9050)"
         if r.get("kind") == "app" and r.get("server") in left:
