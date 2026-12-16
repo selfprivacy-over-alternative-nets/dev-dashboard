@@ -1,7 +1,7 @@
 """FR153 / FR156 — "use a VPN": the sixth toggle, VPN — a dropdown (FR156): No VPN, then three groups — Yes · IPv6 · Yes · port forwarding ·
 Yes · IPv6 + port forwarding — whose items are the PROVIDERS that give it, each with its plan and price per month (a group itself can't be
 picked). Each provider is drawn in the role it plays:
-  friend   (Yes · IPv6, on your friend's phone: Mullvad, IVPN, AirVPN, OVPN, Proton VPN) — an IPv6 exit: the IPv4-only friend's call goes to
+  friend   (Yes · IPv6, on your friend's phone: Mullvad, IVPN, AirVPN, OVPN, Proton VPN) — an IPv6 exit: the IPv4-only friend's request goes to
            the VPN over IPv4 and on over IPv6, through the opening in your fire wall (Mullvad's mole does it for Mullvad);
   server6  (Yes · IPv6, on your server: ROUTE64) — a tunnel that lets IPv6 IN: no fire wall to open, behind CGNAT too; IPv4-only friends
            still can't get in;
@@ -287,17 +287,17 @@ TUNNEL_CAP = {
              "IPv4 AND an IPv6 of its own, all ports open: visitors come in over either, through the tunnel, so your router needs nothing "
              "at all and it works behind CGNAT. Gap today: no dash step sets this up."),
 }
-GAPS = {"duckdns": "Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
-        "buy": "Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate."}
+GAPS = {"duckdns": "Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
+        "buy": "Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate."}
 
 
 def friends_cap(role, nm, pname=None):
     b = BOOKNAME[nm]
     return {
-        "friend": (f"Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks {b} and goes straight to your "
-                   f"server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its {pname} VPN is on: its call goes "
-                   f"to {pname} over IPv4, and {pname} carries it on over IPv6 — it asks {b} and comes in through the same opening. Both calls arrive. "
-                   f"Your server sees {pname}'s address, not that friend's; {pname} sees where the call goes, not what is said (the encryption ends on your "
+        "friend": (f"Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks {b} and goes straight to your "
+                   f"server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its {pname} VPN is on: its request goes "
+                   f"to {pname} over IPv4, and {pname} carries it on over IPv6 — it asks {b} and comes in through the same opening. Both requests arrive. "
+                   f"Your server sees {pname}'s address, not that friend's; {pname} sees where the request goes, not what is in it (the encryption ends on your "
                    "server). "),
         "server6": (f"Your two friends open the link at the same time. The phone on IPv6 asks {b}, gets the tunnel's address and goes in through the "
                     "tunnel to your server: no fire wall to open. The other phone has IPv4 only: ROUTE64 brings IPv6 to your server, not IPv4, and "
@@ -305,7 +305,7 @@ def friends_cap(role, nm, pname=None):
                     "port forwarding level). "),
         "pf": (f"Your two friends open the link at the same time. The phone on IPv6 goes straight to your server through the opening in your fire wall, "
                f"as without a VPN. The phone with IPv4 only asks {b}, gets the VPN's IPv4 and goes in through the VPN and the tunnel: it needs no VPN "
-               "of its own. Both calls arrive. "),
+               "of its own. Both requests arrive. "),
         "v6pf": (f"Your two friends open the link at the same time; both ask {b}. The phone on IPv6 gets the tunnel's IPv6, the IPv4-only phone the "
                  "VPN's IPv4, and both go in through the service and the tunnel to your server: nothing on your router, no VPN on any phone. "),
     }[role] + GAPS[nm]
@@ -421,7 +421,7 @@ def build(d):
                 book[role] = step(f"vp{v}{role}4", W6(vals), label="phonebook", title="Write the addresses in the phonebook, by hand", show=[], caption=cap, play=by_hand("pbook", "e_pb_you", pop))
             friends.append(step(f"vp{v}{role}6", W6(vals), label="friends", title="Two friends open the link", show=["e_friend", lk],
                                 texts={"answer4": ANSWER4[nm] if role == "server6" else f"ip {A4}"}, caption=friends_cap(role, nm), play=friends_tunnel(role, nm)))
-        after(f"v6{v}1", acct + tun)
+        after(f"v6{v}keep", acct + tun)   # (verify item 26: after the keep step — the keyring is taken off the server right after the install)
         after(f"v6{v}2", [book["server6"], book["v6pf"]] + ([] if duck else [book["pf"]]))   # in the shared phonebook step's place
         if duck:
             after(f"v6{v}3", [book["pf"]])                 # pf with DuckDNS: the A record by hand, after the fire wall (so only the VPN's card goes into the book)
@@ -472,13 +472,13 @@ def build(d):
                 cap = ("You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., auth., cloud., git., matrix. and meet. It never changes, so this is once."
                        + (" The AAAA records with the tunnel's IPv6 too, for the friends on IPv6." if role == "v6pf" else ""))
                 pbook.append(step(f"vp{v}{role}p4", WP(vals), label="phonebook", title="Write the VPN's address in the phonebook, by hand", show=[], caption=cap, play=by_hand("pbook", "e_pb_you", pop)))
-            cap = ("Your friend opens the link to call you on Jitsi Meet. The phone asks " + BOOKNAME[nm] + ", gets the VPN's public IPv4 and the call goes to the VPN, "
+            cap = ("Your friend opens the link to watch a movie from your server. The phone asks " + BOOKNAME[nm] + ", gets the VPN's public IPv4 and the request goes to the VPN, "
                    "which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs "
                    "the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. "
                    + ("Friends on IPv6 come in over the tunnel's IPv6 the same way. " if role == "v6pf" else "")
                    + "Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.")
             pfriend.append(step(f"vp{v}{role}p6", WP(vals), label="friend", title="A friend opens the link", show=["e_friend", lk], caption=cap, play=friend_portfwd(nm)))
-        after(f"pf{v}1", pacct + ptun + pbook)
+        after(f"pf{v}keep", pacct + ptun + pbook)   # (verify item 26: after the keep step, as on Direct IPv6)
         after(f"pf{v}5", pfriend)
     d["steps"] = steps
     return written

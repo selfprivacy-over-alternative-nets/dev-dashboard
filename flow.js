@@ -1118,9 +1118,9 @@
     T: { get: 0.9, pop: 0.9, hammer: 3, give: 0.7, scene: 0.4, unscene: 0.3, put: 0.8, putIn: 0.7, open: 0.6, close: 0.5, fire: 0.8, take: 0.6, unlock: 0.5,   // a step without
       throw: 1.0, copy: 1.2, write: 6.0, hand: 0.8, show: 0.6, burn: 3.2, update: 7.6, bounce: 2.4, gate: 0.8 } };   // a script lasts its dur, else STAND; FR131: a hammer blow every BLOW s)
   const ACT_ITEMS = {   // what a runner can carry: how it looks and where it sits above its feet (keys left, the light right, texts on top)
-    key:     { icon: "key", color: "#f97316", dx: -14, dy: -32, tag: "auth key" },
+    key:     { icon: "key", color: "#f97316", dx: -14, dy: -32, tag: "join key" },   // the server's one-time join key (Tailscale); Cloudflare's steps call it "tunnel key" (texts)
     token:   { icon: "key", color: "#f97316", dx: -14, dy: -32, tag: "DuckDNS token" },   // FR141: a token that is not used up (DuckDNS)
-    idkey:   { icon: "key", color: "#3fb950", dx: -14, dy: -32, tag: "own key" },
+    idkey:   { icon: "key", color: "#3fb950", dx: -14, dy: -32, tag: "tunnel key" },   // the server's own key, its tunnel is locked with (verify item 23: the captions' name)
     light:   { light: true, color: "#fff3a0", dx: 20, dy: -32 },   // (FR140: right of the vault above its head)
     vault:   { vault: "keepass", color: "#c9d1d9", dx: 0, dy: -40, holds: "vault" },   // FR130: a small safe locked with the KeePass logo, above its head (FR161: it holds things — `put … in vault`)
     ip:      { text: "Your SelfPrivacy IP address:\n192.42.69.314", color: "#9aa3ad", dx: 0, dy: -74 },   // FR132: two lines, the last one at dy
@@ -1277,6 +1277,8 @@
       const R = actor(ACTORS.includes(a.who) ? a.who : "mario");
       if (a.run != null) {   // one line id, or alternatives (the first one drawn in this view wins: e_cable / e_usb)
         const e = [].concat(a.run).map(edgeOf).find((x) => x && epoly[x.id] && epoly[x.id].length >= 2); let p = e && epoly[e.id]; if (!p) continue;
+        const goal = a.back ? e.from : e.to, gb = R.spot && R.at === goal && a.from !== "here" ? boxAt(goal) : null;   // a run to the box it already stands at is no run (a step that
+        if (gb && R.spot.x >= gb.x - 30 && R.spot.x <= gb.x + gb.w + 30 && R.spot.y >= gb.y - 30 && R.spot.y <= gb.y + gb.h + 30) continue;   // starts "home" after one that brought it home): it walked to the line's far end and back
         p = a.back ? p.slice().reverse() : p;
         if (a.from === "here" && R.spot) p = polyFrom(p, distTo(p, R.spot));   // FR149: it goes on from where it stands on the line (not from the line's start)
         if (typeof a.near === "number" && a.near > 0) p = polyUpTo(p, Math.max(0, polyLen(p) - a.near));   // FR149: it stops `near` px before the line's end (in a queue)

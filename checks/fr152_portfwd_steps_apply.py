@@ -77,6 +77,19 @@ def build(d, cat):
     steps = []
     def S(nm, i, **k):
         steps.append({"id": f"pf{'d' if nm == 'duckdns' else 'b'}{i}", "showWhen": {"reach": ["portfwd"], "name": [nm]}, **k})
+    # verify item 26 (FR177 in these stories too): the first step starts with the CLI on your computer's screen — your KeePass vault slides out
+    # of it and parks at the laptop's lower-left corner (DuckDNS's token goes in there); right after the install a keyring with the server's
+    # keys rides home into it (as tskeep / cfkeep). A step that starts by walking home after that one stays put (the engine skips that run).
+    VAULT_OUT = [{"appear": "you", "foot": True}, {"get": "vault", "from": "you", "screen": True}, {"put": "vault", "beside": "you"}]
+    VAULT_VISUAL = "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner."
+    KEEP_PLAY = [{"get": "keyring", "from": "server"}, {"run": ["e_cable", "e_usb"], "back": True}, {"put": "keyring", "in": "vault"}, {"wait": 0.6}]
+    KEEP_VISUAL = ("A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; "
+                   "a click: the whole list.")
+    def keep(nm):   # the keep step, right after the install (the VPN script slots a provider's account, tunnel and phonebook in between)
+        steps.append({"id": f"pf{'d' if nm == 'duckdns' else 'b'}keep", "showWhen": {"reach": ["portfwd"], "name": [nm]}, "label": "backup",
+                      "title": "The CLI keeps the server's keys in KeePass", "show": [],
+                      "caption": "The CLI locks the keys to your new server in your KeePass vault" + (", next to your DuckDNS token." if nm == "duckdns" else "."),
+                      "visual": KEEP_VISUAL, "play": KEEP_PLAY})
     for nm in ("duckdns", "buy"):
         duck, host = nm == "duckdns", HOST[nm]
         bk, lk = ("duck", "e_duck") if duck else ("pbook", "e_pb_friend")
@@ -87,12 +100,14 @@ def build(d, cat):
             S(nm, 0, label="account", title="Claim a DuckDNS name, keep the token", show=["you", "duck", "e9", "duckwarn"], texts={"domain": host, "ip": IP},   # FR160: DuckDNS's limits in the picture
               caption="First you sign in at duckdns.org (with a GitHub, Google, … account) and claim a free name: yourname.duckdns.org. You also copy "
                       "your account's token: the server will need it to keep your entry up to date. It is not used up, so you keep it in KeePass on your computer.",
-              play=[{"run": "e9"}, {"pop": "name claimed ✓"}, {"get": "domain"}, {"get": "vault"}, {"open": "vault"}, {"copy": "token", "from": "duck", "in": "vault"},
-                    {"close": "vault"}, {"run": "e9", "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}])
+              visual=VAULT_VISUAL + " At DuckDNS you claim the name and take a copy of the token, which goes into the vault.",
+              play=VAULT_OUT + [{"run": "e9"}, {"pop": "name claimed ✓"}, {"get": "domain"}, {"get": "token", "from": "duck"}, {"run": "e9", "back": True},
+                                {"put": "token", "in": "vault"}, {"wait": 0.6}])
             S(nm, 1, label="install", title="Install, with the name baked in", show=INSTALL, cmdWhen=cmd_install,
               caption="The installer bakes the name into the install and builds SelfPrivacy on your server, with https as the transport. At the end it prints "
                       "the server's address on your home network (its LAN address): the router will need it.",
               play=INSTALL_PLAY)
+            keep(nm)
             S(nm, 2, label="phonebook", title="The server keeps its own entry up to date", show=["e_duck_srv"], cmdWhen=cmd_reach,
               caption="The make-reachable command checks the install and prints what to set up: the port-forward, and a timer on the server that sends your "
                       "public IPv4 address to DuckDNS every 5 minutes with your token (gap today: you add that timer yourself). DuckDNS writes the address in "
@@ -102,12 +117,14 @@ def build(d, cat):
             S(nm, 0, label="domain", title="Buy a domain", show=["you", "pbook", "e_pb_you"], texts={"domain": host, "ip": IP},
               caption="First you buy a domain at a registrar (a shop for domain names, €/yr). The registrar's phonebook will hold your records, and "
                       "you edit them by hand on its website.",
-              play=[{"run": "e_pb_you"}, {"pop": "bought ✓ (€/yr)"}, {"get": "domain"}, {"run": "e_pb_you", "back": True}, {"wait": 0.6}])
+              visual=VAULT_VISUAL + " At the registrar you buy the domain.",
+              play=VAULT_OUT + [{"run": "e_pb_you"}, {"pop": "bought ✓ (€/yr)"}, {"get": "domain"}, {"run": "e_pb_you", "back": True}, {"wait": 0.6}])
             S(nm, 1, label="install", title="Install, with the domain baked in", show=INSTALL, cmdWhen=cmd_install,
               caption="The installer bakes the domain into the install and builds SelfPrivacy on your server, with https as the transport. At the end it "
                       "prints the server's address on your home network (its LAN address): the router will need it. On this route nothing on the server "
                       "updates the phonebook.",
               play=INSTALL_PLAY)
+            keep(nm)
             S(nm, 2, label="phonebook", title="Write your public address in the phonebook, by hand", show=[], cmdWhen=cmd_reach,
               caption="The make-reachable command checks the install and prints what to set up: the port-forward, and six A records pointing at your "
                       "router's public IPv4 address: api, auth, cloud, git, matrix and meet of yourdomain.org. You write them in the registrar's phonebook "
@@ -117,8 +134,8 @@ def build(d, cat):
         S(nm, 4, label="share", title="Send your friend the link", show=["friend", "e_share", "e_sharevm"],
           caption="You send your friend the link, for example in a chat message.", play=SHARE)
         S(nm, 5, label="friend", title="A friend opens the link", show=["e_friend", lk], cmdWhen=cmd_l3,
-          caption="Your friend opens the link to call you on Jitsi Meet. The phone asks " + ("DuckDNS" if duck else "the registrar's phonebook")
-                  + " and gets your router's public IPv4 address" + ("" if duck else " (the A record you wrote)") + ", so the call arrives at your router, "
+          caption="Your friend opens the link to watch a movie from your server. The phone asks " + ("DuckDNS" if duck else "the registrar's phonebook")
+                  + " and gets your router's public IPv4 address" + ("" if duck else " (the A record you wrote)") + ", so the request arrives at your router, "
                   "which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: "
                   + ("the DuckDNS timer is yours to add; " if duck else "a new public address (home connections get one now and then) means editing the six records again by hand; ")
                   + "a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: "

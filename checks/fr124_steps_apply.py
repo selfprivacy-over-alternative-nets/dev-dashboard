@@ -42,27 +42,28 @@ d["steps"] = [
      "howto": "ts-account-key",   # FR166: where to click at Tailscale, by hand — docs/howto/howto.json (dated, versioned; the newest shows; FR171: the caption's small picture, large on hover)
      # req 202: the only things done by hand at Tailscale — the account, and an API access token; dash sets up the rest with it
      "caption": "You make a Tailscale account and get an [API access token](https://console.tailscale.com/admin/settings/keys).",
-     "visual": "You go to Tailscale along your line: the account ✓, and you come back with the API access token. The small picture "
-               "shows where to click.",
-     "play": [{"run": "e4"}, {"pop": "account ✓"}, {"get": "key"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
+     "visual": "You go to Tailscale along your line: the account ✓, and you come back with your API key (the API access token).",
+     "texts": {"token": "API key"},   # verify item 23 (captions_proposal.md, tskeep): the key YOU make is the API key — the token item, named so in this story
+     "play": [{"run": "e4"}, {"pop": "account ✓"}, {"get": "token"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "ts1", "showWhen": TS, "label": "install", "title": "Install, then register at Tailscale",
      "show": ["server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up", "torinfo"],   # FR184: Tor's box (Tor On) from the install on
      # FR164 / req 198: what the command does before anything is written — it looks at Tailscale, then asks for the token;
      # req 202: with the token it sets the tailnet up and makes the server's one-time auth key itself
      "caption": "The USB stick installs your SelfPrivacy server, which joins Tailscale with a one-time join key. Tailscale notes your "
                 "server's IP address and creates a sub-domain name for it. The stick is \"reformatted\" after the installation to prevent your secrets from leaking if you forget about the usb.",
-     "visual": "The join key sinks into the CLI. The install light rides the stick to the server, which is built out of it; the stick "
-               "burns. At Tailscale's ledge a copy of the IP address goes on the shelf; the join key opens safe A and goes into the fire; "
-               "the server's own key (the tunnel key) from A opens safe B: one copy of the name goes on the shelf, one comes home.",
-     # FR173 (changed by FR177: no rolled-up CLI — nothing may cover a screen): the auth key sinks into the CLI playing on
+     "visual": "Your API key sinks into the CLI, which makes the one-time join key with it. The install light rides the stick to the server, "
+               "which is built out of it; the stick burns, and the join key comes out of the built server. At Tailscale's ledge a copy of "
+               "the IP address goes on the shelf; the join key opens safe A and goes into the fire; the tunnel key from A opens safe B: one "
+               "copy of the name goes on the shelf, one comes home.",
+     # FR173 (changed by FR177: no rolled-up CLI — nothing may cover a screen): the API key sinks into the CLI playing on
      # your computer's screen (which plays on); the install light is laid onto the USB stick (where the stick installs); at
      # the server the light comes off the stick, the server is built out of it — and the key comes back out of the built server
-     "play": [{"put": "key", "in": "you", "sink": "screen"}, {"get": "light"}, {"load": True},
+     "play": [{"put": "token", "in": "you", "sink": "screen"}, {"get": "light"}, {"load": True},
               {"run": ["e_cable", "e_usb"]}, {"unload": True}, {"hammer": 3, "at": "server"},
               {"get": "key", "from": "server"}, {"get": "ip"}, {"run": "e_ts_up"},
               # FR128 / FR129 / FR132: at Tailscale — a ledge with the fire bowl, two safes and a shelf with two boards; first a
-              # copy of the IP goes on the shelf's bottom board (Mario keeps the IP); the auth key opens safe A and is thrown into
-              # the fire; the own key from A opens safe B (two copies of the domain): one copy goes on the shelf's top board, the
+              # copy of the IP goes on the shelf's bottom board (Mario keeps the IP); the join key opens safe A and is thrown into
+              # the fire; the tunnel key from A opens safe B (two copies of the domain): one copy goes on the shelf's top board, the
               # other comes along; back at the server the IP goes back in
               {"scene": {"A": "idkey", "B": ["domain", "domain"]}},
               {"walk": "S"}, {"put": "ip", "in": "S.bottom", "copy": True},
@@ -92,7 +93,7 @@ d["steps"] = [
      "visual": "The tunnel key goes back into the server, which keeps it. A keyring with the server's keys (the app's API token, the "
                "onion address, the install's SSH key) rides home into the vault at your computer's corner. Hover over the vault: what "
                "it holds; a click: the whole list.",
-     # FR177 / req 216 + 220: the own key goes into the server; the keyring (its API token, its onion address, the install's
+     # FR177 / req 216 + 220: the tunnel key goes into the server; the keyring (its API token, its onion address, the install's
      # SSH key) comes out of the built server, rides home and is locked into the parked vault
      "play": [{"put": "idkey", "in": "server"}, {"get": "keyring", "from": "server"},
               {"run": ["e_cable", "e_usb"], "back": True}, {"put": "keyring", "in": "vault"}, {"wait": 0.6}]},

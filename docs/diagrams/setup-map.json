@@ -3571,7 +3571,7 @@
           "pop": "account ✓"
         },
         {
-          "get": "key"
+          "get": "token"
         },
         {
           "back": true,
@@ -3595,8 +3595,11 @@
           "first"
         ]
       },
+      "texts": {
+        "token": "API key"
+      },
       "title": "Make a Tailscale account",
-      "visual": "You go to Tailscale along your line: the account ✓, and you come back with the API access token. The small picture shows where to click."
+      "visual": "You go to Tailscale along your line: the account ✓, and you come back with your API key (the API access token)."
     },
     {
       "caption": "The USB stick installs your SelfPrivacy server, which joins Tailscale with a one-time join key. Tailscale notes your server's IP address and creates a sub-domain name for it. The stick is \"reformatted\" after the installation to prevent your secrets from leaking if you forget about the usb.",
@@ -3605,7 +3608,7 @@
       "play": [
         {
           "in": "you",
-          "put": "key",
+          "put": "token",
           "sink": "screen"
         },
         {
@@ -3751,7 +3754,7 @@
         ]
       },
       "title": "Install, then register at Tailscale",
-      "visual": "The join key sinks into the CLI. The install light rides the stick to the server, which is built out of it; the stick burns. At Tailscale's ledge a copy of the IP address goes on the shelf; the join key opens safe A and goes into the fire; the server's own key (the tunnel key) from A opens safe B: one copy of the name goes on the shelf, one comes home."
+      "visual": "Your API key sinks into the CLI, which makes the one-time join key with it. The install light rides the stick to the server, which is built out of it; the stick burns, and the join key comes out of the built server. At Tailscale's ledge a copy of the IP address goes on the shelf; the join key opens safe A and goes into the fire; the tunnel key from A opens safe B: one copy of the name goes on the shelf, one comes home."
     },
     {
       "caption": "Tailscale updates the DNS phonebook so people can find you through their relay, which tunnels visitors to your SelfPrivacy server.",
@@ -4064,7 +4067,7 @@
           "run": "e4"
         },
         {
-          "get": "key"
+          "get": "token"
         },
         {
           "pop": "token ✓"
@@ -4092,6 +4095,9 @@
         "scenario": [
           "reinstall"
         ]
+      },
+      "texts": {
+        "token": "API key"
       },
       "title": "A token that is still valid"
     },
@@ -4155,7 +4161,7 @@
       "play": [
         {
           "in": "you",
-          "put": "key",
+          "put": "token",
           "sink": "screen"
         },
         {
@@ -4398,7 +4404,7 @@
           "Dec 1 03:00"
         ]
       },
-      "caption": "Every night at the time you set (03:00 here) your SelfPrivacy server makes a stamped copy of its state, and your KeePass vault of that moment — with a copy of the server's own key (planned: round0 R2) — goes in with it. The copy goes through Tailscale over the internet into the vault of your SelfPrivacy backup device, which keeps the last three: when a new one comes in, the oldest goes into the fire. Backups are not kept for ever.",
+      "caption": "Every night at the time you set (03:00 here) your SelfPrivacy server makes a stamped copy of its state, and your KeePass vault of that moment — with a copy of the server's tunnel key (planned: round0 R2) — goes in with it. The copy goes through Tailscale over the internet into the vault of your SelfPrivacy backup device, which keeps the last three: when a new one comes in, the oldest goes into the fire. Backups are not kept for ever.",
       "id": "tsb0",
       "label": "backup",
       "play": [
@@ -4504,7 +4510,7 @@
       "title": "Your server is lost"
     },
     {
-      "caption": "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come out of its vault and go back the same way, to where the server stood. The server is built up again and gets its state back from the copy; the KeePass vault that was inside gives back its own key, so Tailscale knows it as the same machine: the same name and address, nothing to clean out.",
+      "caption": "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come out of its vault and go back the same way, to where the server stood. The server is built up again and gets its state back from the copy; the KeePass vault that was inside gives back the server's tunnel key, so Tailscale knows it as the same machine: the same name and address, nothing to clean out.",
       "id": "tsb2",
       "label": "restore",
       "play": [
@@ -4574,6 +4580,19 @@
       "label": "account",
       "play": [
         {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
           "run": "e9"
         },
         {
@@ -4583,27 +4602,16 @@
           "get": "domain"
         },
         {
-          "get": "vault"
-        },
-        {
-          "open": "vault"
-        },
-        {
-          "copy": "token",
           "from": "duck",
-          "in": "vault"
-        },
-        {
-          "close": "vault"
+          "get": "token"
         },
         {
           "back": true,
           "run": "e9"
         },
         {
-          "in": "you",
-          "put": "vault",
-          "screen": true
+          "in": "vault",
+          "put": "token"
         },
         {
           "wait": 0.6
@@ -4630,7 +4638,8 @@
         "domain": "yourname.duckdns.org",
         "ip": "Your SelfPrivacy IPv6 address:\n2001:db8::1"
       },
-      "title": "Claim a DuckDNS name, keep the token"
+      "title": "Claim a DuckDNS name, keep the token",
+      "visual": "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner. At DuckDNS you claim the name and take a copy of the token, which goes into the vault."
     },
     {
       "caption": "The installer bakes the name into the install and builds SelfPrivacy on your server. At the end it finds the server's public IPv6 address and asks for the DuckDNS token: from now on the server keeps DuckDNS up to date by itself.",
@@ -4746,6 +4755,45 @@
         ]
       },
       "title": "Install, with the name baked in"
+    },
+    {
+      "caption": "The CLI locks the keys to your new server in your KeePass vault, next to your DuckDNS token.",
+      "id": "v6dkeep",
+      "label": "backup",
+      "play": [
+        {
+          "from": "server",
+          "get": "keyring"
+        },
+        {
+          "back": true,
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "in": "vault",
+          "put": "keyring"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [],
+      "showWhen": {
+        "name": [
+          "duckdns"
+        ],
+        "reach": [
+          "ipv6"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
     },
     {
       "caption": "You make an account at ROUTE64 — free, run by volunteers on a best-effort basis (no guarantees) — and set up a tunnelbroker tunnel: a routed IPv6 /56 over WireGuard, which works behind CGNAT too. You download its WireGuard config: a secret, keep it in KeePass. (A home that already has IPv6 doesn't need this: the server goes direct.)",
@@ -5841,7 +5889,7 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet; both phones ask DuckDNS. The phone on IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other phone has IPv4 only. Over IPv4 DuckDNS has at most your router's address (the server sends only its IPv6 one), and the router refuses: no port-forward, so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 call is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server; both phones ask DuckDNS. The phone on IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other phone has IPv4 only. Over IPv4 DuckDNS has at most your router's address (the server sends only its IPv6 one), and the router refuses: no port-forward, so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 request is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -6065,7 +6113,7 @@
       "title": "Two friends open the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets your server's IPv6 address from DuckDNS. Over IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this call is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone gets your server's IPv6 address from DuckDNS. Over IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this request is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -6207,7 +6255,7 @@
       "title": "A friend opens the link"
     },
     {
-      "caption": "Your two friends open the link at the same time. The phone on IPv6 asks DuckDNS, gets the tunnel's address and goes in through the tunnel to your server: no fire wall to open. The other phone has IPv4 only: ROUTE64 brings IPv6 to your server, not IPv4, and your router has no port-forward — that friend still can't open the link (it would need a VPN with IPv6 itself, or the IPv6 + port forwarding level). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time. The phone on IPv6 asks DuckDNS, gets the tunnel's address and goes in through the tunnel to your server: no fire wall to open. The other phone has IPv4 only: ROUTE64 brings IPv6 to your server, not IPv4, and your router has no port-forward — that friend still can't open the link (it would need a VPN with IPv6 itself, or the IPv6 + port forwarding level). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdserver66",
       "label": "friends",
       "play": [
@@ -6383,7 +6431,7 @@
       "title": "Two friends open the link"
     },
     {
-      "caption": "Your two friends open the link at the same time. The phone on IPv6 goes straight to your server through the opening in your fire wall, as without a VPN. The phone with IPv4 only asks DuckDNS, gets the VPN's IPv4 and goes in through the VPN and the tunnel: it needs no VPN of its own. Both calls arrive. Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time. The phone on IPv6 goes straight to your server through the opening in your fire wall, as without a VPN. The phone with IPv4 only asks DuckDNS, gets the VPN's IPv4 and goes in through the VPN and the tunnel: it needs no VPN of its own. Both requests arrive. Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdpf6",
       "label": "friends",
       "play": [
@@ -6578,7 +6626,7 @@
       "title": "Two friends open the link"
     },
     {
-      "caption": "Your two friends open the link at the same time; both ask DuckDNS. The phone on IPv6 gets the tunnel's IPv6, the IPv4-only phone the VPN's IPv4, and both go in through the service and the tunnel to your server: nothing on your router, no VPN on any phone. Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time; both ask DuckDNS. The phone on IPv6 gets the tunnel's IPv6, the IPv4-only phone the VPN's IPv4, and both go in through the service and the tunnel to your server: nothing on your router, no VPN on any phone. Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdv6pf6",
       "label": "friends",
       "play": [
@@ -6866,7 +6914,7 @@
       "title": "The IPv4-only friend switches on Mullvad"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Mullvad VPN is on: its call goes to Mullvad over IPv4, and Mullvad carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both calls arrive. Your server sees Mullvad's address, not that friend's; Mullvad sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Mullvad VPN is on: its request goes to Mullvad over IPv4, and Mullvad carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both requests arrive. Your server sees Mullvad's address, not that friend's; Mullvad sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdf-v6-mullvad6",
       "label": "friends",
       "play": [
@@ -7140,7 +7188,7 @@
       "title": "The IPv4-only friend switches on IVPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its IVPN VPN is on: its call goes to IVPN over IPv4, and IVPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both calls arrive. Your server sees IVPN's address, not that friend's; IVPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its IVPN VPN is on: its request goes to IVPN over IPv4, and IVPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both requests arrive. Your server sees IVPN's address, not that friend's; IVPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdf-v6-ivpn6",
       "label": "friends",
       "play": [
@@ -7395,7 +7443,7 @@
       "title": "The IPv4-only friend switches on AirVPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its AirVPN VPN is on: its call goes to AirVPN over IPv4, and AirVPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both calls arrive. Your server sees AirVPN's address, not that friend's; AirVPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its AirVPN VPN is on: its request goes to AirVPN over IPv4, and AirVPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both requests arrive. Your server sees AirVPN's address, not that friend's; AirVPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdf-v6-airvpn6",
       "label": "friends",
       "play": [
@@ -7650,7 +7698,7 @@
       "title": "The IPv4-only friend switches on OVPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its OVPN VPN is on: its call goes to OVPN over IPv4, and OVPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both calls arrive. Your server sees OVPN's address, not that friend's; OVPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its OVPN VPN is on: its request goes to OVPN over IPv4, and OVPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both requests arrive. Your server sees OVPN's address, not that friend's; OVPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdf-v6-ovpn6",
       "label": "friends",
       "play": [
@@ -7905,7 +7953,7 @@
       "title": "The IPv4-only friend switches on Proton VPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Proton VPN VPN is on: its call goes to Proton VPN over IPv4, and Proton VPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both calls arrive. Your server sees Proton VPN's address, not that friend's; Proton VPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks DuckDNS and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Proton VPN VPN is on: its request goes to Proton VPN over IPv4, and Proton VPN carries it on over IPv6 — it asks DuckDNS and comes in through the same opening. Both requests arrive. Your server sees Proton VPN's address, not that friend's; Proton VPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpdf-v6-proton6",
       "label": "friends",
       "play": [
@@ -9613,6 +9661,19 @@
       "label": "domain",
       "play": [
         {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
           "run": "e_pb_you"
         },
         {
@@ -9649,7 +9710,8 @@
         "domain": "yourdomain.org",
         "ip": "Your SelfPrivacy IPv6 address:\n2001:db8::1"
       },
-      "title": "Buy a domain"
+      "title": "Buy a domain",
+      "visual": "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner. At the registrar you buy the domain."
     },
     {
       "caption": "The installer bakes the domain into the install and builds SelfPrivacy on your server. At the end it finds the server's public IPv6 address and prints it. On this route nothing on the server updates the phonebook.",
@@ -9757,6 +9819,45 @@
         ]
       },
       "title": "Install, with the domain baked in"
+    },
+    {
+      "caption": "The CLI locks the keys to your new server in your KeePass vault.",
+      "id": "v6bkeep",
+      "label": "backup",
+      "play": [
+        {
+          "from": "server",
+          "get": "keyring"
+        },
+        {
+          "back": true,
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "in": "vault",
+          "put": "keyring"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [],
+      "showWhen": {
+        "name": [
+          "buy"
+        ],
+        "reach": [
+          "ipv6"
+        ],
+        "scenario": [
+          "first"
+        ]
+      },
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
     },
     {
       "caption": "You make an account at ROUTE64 — free, run by volunteers on a best-effort basis (no guarantees) — and set up a tunnelbroker tunnel: a routed IPv6 /56 over WireGuard, which works behind CGNAT too. You download its WireGuard config: a secret, keep it in KeePass. (A home that already has IPv6 doesn't need this: the server goes direct.)",
@@ -10858,7 +10959,7 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet; both phones ask the registrar's phonebook. The phone on IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other phone has IPv4 only, and the phonebook holds only the IPv6 records you wrote: no IPv4 address (one for your router wouldn't help: no port-forward), so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 call is still refused; no automatic certificate; the installer prints only the bare domain's record.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server; both phones ask the registrar's phonebook. The phone on IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other phone has IPv4 only, and the phonebook holds only the IPv6 records you wrote: no IPv4 address (one for your router wouldn't help: no port-forward), so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 request is still refused; no automatic certificate; the installer prints only the bare domain's record.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -11082,7 +11183,7 @@
       "title": "Two friends open the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets your server's IPv6 address from the registrar's phonebook. Over IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this call is still refused; no automatic certificate; the installer prints only the bare domain's record.",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone gets your server's IPv6 address from the registrar's phonebook. Over IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this request is still refused; no automatic certificate; the installer prints only the bare domain's record.",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -11224,7 +11325,7 @@
       "title": "A friend opens the link"
     },
     {
-      "caption": "Your two friends open the link at the same time. The phone on IPv6 asks the registrar's phonebook, gets the tunnel's address and goes in through the tunnel to your server: no fire wall to open. The other phone has IPv4 only: ROUTE64 brings IPv6 to your server, not IPv4, and your router has no port-forward — that friend still can't open the link (it would need a VPN with IPv6 itself, or the IPv6 + port forwarding level). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time. The phone on IPv6 asks the registrar's phonebook, gets the tunnel's address and goes in through the tunnel to your server: no fire wall to open. The other phone has IPv4 only: ROUTE64 brings IPv6 to your server, not IPv4, and your router has no port-forward — that friend still can't open the link (it would need a VPN with IPv6 itself, or the IPv6 + port forwarding level). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbserver66",
       "label": "friends",
       "play": [
@@ -11400,7 +11501,7 @@
       "title": "Two friends open the link"
     },
     {
-      "caption": "Your two friends open the link at the same time. The phone on IPv6 goes straight to your server through the opening in your fire wall, as without a VPN. The phone with IPv4 only asks the registrar's phonebook, gets the VPN's IPv4 and goes in through the VPN and the tunnel: it needs no VPN of its own. Both calls arrive. Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time. The phone on IPv6 goes straight to your server through the opening in your fire wall, as without a VPN. The phone with IPv4 only asks the registrar's phonebook, gets the VPN's IPv4 and goes in through the VPN and the tunnel: it needs no VPN of its own. Both requests arrive. Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbpf6",
       "label": "friends",
       "play": [
@@ -11595,7 +11696,7 @@
       "title": "Two friends open the link"
     },
     {
-      "caption": "Your two friends open the link at the same time; both ask the registrar's phonebook. The phone on IPv6 gets the tunnel's IPv6, the IPv4-only phone the VPN's IPv4, and both go in through the service and the tunnel to your server: nothing on your router, no VPN on any phone. Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time; both ask the registrar's phonebook. The phone on IPv6 gets the tunnel's IPv6, the IPv4-only phone the VPN's IPv4, and both go in through the service and the tunnel to your server: nothing on your router, no VPN on any phone. Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbv6pf6",
       "label": "friends",
       "play": [
@@ -11883,7 +11984,7 @@
       "title": "The IPv4-only friend switches on Mullvad"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Mullvad VPN is on: its call goes to Mullvad over IPv4, and Mullvad carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both calls arrive. Your server sees Mullvad's address, not that friend's; Mullvad sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Mullvad VPN is on: its request goes to Mullvad over IPv4, and Mullvad carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both requests arrive. Your server sees Mullvad's address, not that friend's; Mullvad sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbf-v6-mullvad6",
       "label": "friends",
       "play": [
@@ -12157,7 +12258,7 @@
       "title": "The IPv4-only friend switches on IVPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its IVPN VPN is on: its call goes to IVPN over IPv4, and IVPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both calls arrive. Your server sees IVPN's address, not that friend's; IVPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its IVPN VPN is on: its request goes to IVPN over IPv4, and IVPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both requests arrive. Your server sees IVPN's address, not that friend's; IVPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbf-v6-ivpn6",
       "label": "friends",
       "play": [
@@ -12412,7 +12513,7 @@
       "title": "The IPv4-only friend switches on AirVPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its AirVPN VPN is on: its call goes to AirVPN over IPv4, and AirVPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both calls arrive. Your server sees AirVPN's address, not that friend's; AirVPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its AirVPN VPN is on: its request goes to AirVPN over IPv4, and AirVPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both requests arrive. Your server sees AirVPN's address, not that friend's; AirVPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbf-v6-airvpn6",
       "label": "friends",
       "play": [
@@ -12667,7 +12768,7 @@
       "title": "The IPv4-only friend switches on OVPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its OVPN VPN is on: its call goes to OVPN over IPv4, and OVPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both calls arrive. Your server sees OVPN's address, not that friend's; OVPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its OVPN VPN is on: its request goes to OVPN over IPv4, and OVPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both requests arrive. Your server sees OVPN's address, not that friend's; OVPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbf-v6-ovpn6",
       "label": "friends",
       "play": [
@@ -12922,7 +13023,7 @@
       "title": "The IPv4-only friend switches on Proton VPN"
     },
     {
-      "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Proton VPN VPN is on: its call goes to Proton VPN over IPv4, and Proton VPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both calls arrive. Your server sees Proton VPN's address, not that friend's; Proton VPN sees where the call goes, not what is said (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these calls are still refused; no automatic certificate.",
+      "caption": "Your two friends open the link at the same time, to watch a movie from your server. The phone on IPv6 asks the registrar's phonebook and goes straight to your server through the opening in your fire wall, as without a VPN. The other phone has IPv4 only, but its Proton VPN VPN is on: its request goes to Proton VPN over IPv4, and Proton VPN carries it on over IPv6 — it asks the registrar's phonebook and comes in through the same opening. Both requests arrive. Your server sees Proton VPN's address, not that friend's; Proton VPN sees where the request goes, not what is in it (the encryption ends on your server). Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
       "id": "vpbf-v6-proton6",
       "label": "friends",
       "play": [
@@ -14588,7 +14689,7 @@
       },
       "texts": {
         "domain": "yourdomain.org",
-        "key": "tunnel token",
+        "key": "tunnel key",
         "token": "API token"
       },
       "title": "Buy a domain, point it to Cloudflare",
@@ -15174,7 +15275,7 @@
       ],
       "texts": {
         "domain": "yourdomain.org",
-        "key": "tunnel token",
+        "key": "tunnel key",
         "token": "API token"
       },
       "title": "Your domain and the API token are still yours"
@@ -15417,7 +15518,7 @@
       ],
       "texts": {
         "domain": "yourdomain.org",
-        "key": "tunnel token",
+        "key": "tunnel key",
         "snap": "Dec 2 03:00",
         "token": "API token"
       },
@@ -16464,6 +16565,19 @@
       "label": "account",
       "play": [
         {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
           "run": "e9"
         },
         {
@@ -16473,27 +16587,16 @@
           "get": "domain"
         },
         {
-          "get": "vault"
-        },
-        {
-          "open": "vault"
-        },
-        {
-          "copy": "token",
           "from": "duck",
-          "in": "vault"
-        },
-        {
-          "close": "vault"
+          "get": "token"
         },
         {
           "back": true,
           "run": "e9"
         },
         {
-          "in": "you",
-          "put": "vault",
-          "screen": true
+          "in": "vault",
+          "put": "token"
         },
         {
           "wait": 0.6
@@ -16517,7 +16620,8 @@
         "domain": "yourname.duckdns.org",
         "ip": "Your server's LAN address:\n192.0.2.10"
       },
-      "title": "Claim a DuckDNS name, keep the token"
+      "title": "Claim a DuckDNS name, keep the token",
+      "visual": "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner. At DuckDNS you claim the name and take a copy of the token, which goes into the vault."
     },
     {
       "caption": "The installer bakes the name into the install and builds SelfPrivacy on your server, with https as the transport. At the end it prints the server's address on your home network (its LAN address): the router will need it.",
@@ -16595,6 +16699,42 @@
         ]
       },
       "title": "Install, with the name baked in"
+    },
+    {
+      "caption": "The CLI locks the keys to your new server in your KeePass vault, next to your DuckDNS token.",
+      "id": "pfdkeep",
+      "label": "backup",
+      "play": [
+        {
+          "from": "server",
+          "get": "keyring"
+        },
+        {
+          "back": true,
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "in": "vault",
+          "put": "keyring"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [],
+      "showWhen": {
+        "name": [
+          "duckdns"
+        ],
+        "reach": [
+          "portfwd"
+        ]
+      },
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
     },
     {
       "caption": "You take an OVPN plan (from €4.22 a month) with its Public IPv4 add-on (€4 a month): a static IPv4 only you use, all ports open, one device at a time. You download its WireGuard config: a secret, keep it in KeePass. The address is yours for as long as you pay. (Its terms say personal, non-commercial use — ask them about serving friends.)",
@@ -17421,7 +17561,7 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks DuckDNS and gets your router's public IPv4 address, so the call arrives at your router, which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: the DuckDNS timer is yours to add; a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone asks DuckDNS and gets your router's public IPv4 address, so the request arrives at your router, which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: the DuckDNS timer is yours to add; a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -17554,7 +17694,7 @@
       "title": "A friend opens the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks DuckDNS, gets the VPN's public IPv4 and the call goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone asks DuckDNS, gets the VPN's public IPv4 and the request goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
       "id": "vpdpfp6",
       "label": "friend",
       "play": [
@@ -17647,7 +17787,7 @@
       "title": "A friend opens the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks DuckDNS, gets the VPN's public IPv4 and the call goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Friends on IPv6 come in over the tunnel's IPv6 the same way. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone asks DuckDNS, gets the VPN's public IPv4 and the request goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Friends on IPv6 come in over the tunnel's IPv6 the same way. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
       "id": "vpdv6pfp6",
       "label": "friend",
       "play": [
@@ -17747,6 +17887,19 @@
       "label": "domain",
       "play": [
         {
+          "appear": "you",
+          "foot": true
+        },
+        {
+          "from": "you",
+          "get": "vault",
+          "screen": true
+        },
+        {
+          "beside": "you",
+          "put": "vault"
+        },
+        {
           "run": "e_pb_you"
         },
         {
@@ -17780,7 +17933,8 @@
         "domain": "yourdomain.org",
         "ip": "Your server's LAN address:\n192.0.2.10"
       },
-      "title": "Buy a domain"
+      "title": "Buy a domain",
+      "visual": "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner. At the registrar you buy the domain."
     },
     {
       "caption": "The installer bakes the domain into the install and builds SelfPrivacy on your server, with https as the transport. At the end it prints the server's address on your home network (its LAN address): the router will need it. On this route nothing on the server updates the phonebook.",
@@ -17858,6 +18012,42 @@
         ]
       },
       "title": "Install, with the domain baked in"
+    },
+    {
+      "caption": "The CLI locks the keys to your new server in your KeePass vault.",
+      "id": "pfbkeep",
+      "label": "backup",
+      "play": [
+        {
+          "from": "server",
+          "get": "keyring"
+        },
+        {
+          "back": true,
+          "run": [
+            "e_cable",
+            "e_usb"
+          ]
+        },
+        {
+          "in": "vault",
+          "put": "keyring"
+        },
+        {
+          "wait": 0.6
+        }
+      ],
+      "show": [],
+      "showWhen": {
+        "name": [
+          "buy"
+        ],
+        "reach": [
+          "portfwd"
+        ]
+      },
+      "title": "The CLI keeps the server's keys in KeePass",
+      "visual": "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
     },
     {
       "caption": "You take an OVPN plan (from €4.22 a month) with its Public IPv4 add-on (€4 a month): a static IPv4 only you use, all ports open, one device at a time. You download its WireGuard config: a secret, keep it in KeePass. The address is yours for as long as you pay. (Its terms say personal, non-commercial use — ask them about serving friends.)",
@@ -18667,7 +18857,7 @@
       "title": "Send your friend the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks the registrar's phonebook and gets your router's public IPv4 address (the A record you wrote), so the call arrives at your router, which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: a new public address (home connections get one now and then) means editing the six records again by hand; a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone asks the registrar's phonebook and gets your router's public IPv4 address (the A record you wrote), so the request arrives at your router, which passes TCP 443 on to your server through both open gates: no company in between, and IPv4-only friends get in too. Gaps today: a new public address (home connections get one now and then) means editing the six records again by hand; a certificate needs TCP 80 forwarded too (Let's Encrypt HTTP-01); nothing works behind CGNAT. A VPN does not change this route: Mullvad lets nobody in to your server. It helps on the Direct IPv6 route, where it brings an IPv4-only friend in (the VPN choice there).",
       "cmdWhen": {
         "method": {
           "cable": {
@@ -18800,7 +18990,7 @@
       "title": "A friend opens the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks the registrar's phonebook, gets the VPN's public IPv4 and the call goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone asks the registrar's phonebook, gets the VPN's public IPv4 and the request goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
       "id": "vpbpfp6",
       "label": "friend",
       "play": [
@@ -18893,7 +19083,7 @@
       "title": "A friend opens the link"
     },
     {
-      "caption": "Your friend opens the link to call you on Jitsi Meet. The phone asks the registrar's phonebook, gets the VPN's public IPv4 and the call goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Friends on IPv6 come in over the tunnel's IPv6 the same way. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
+      "caption": "Your friend opens the link to watch a movie from your server. The phone asks the registrar's phonebook, gets the VPN's public IPv4 and the request goes to the VPN, which passes TCP 443 down the tunnel to your server: no port-forward, no router settings, and it works behind CGNAT too. Whoever runs the tunnel's far end (the VPN company, or you and your server's host) sees who connects, not what: the encryption ends on your server. Friends on IPv6 come in over the tunnel's IPv6 the same way. Gaps today: a certificate (no automatic Let's Encrypt yet); no dash step sets the tunnel up.",
       "id": "vpbv6pfp6",
       "label": "friend",
       "play": [

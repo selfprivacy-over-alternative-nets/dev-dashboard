@@ -87,7 +87,7 @@ KEEP_PLAY = [{"get": "keyring", "from": "server"}, {"run": ["e_cable", "e_usb"],
 KEEP_VISUAL = "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
 SHARE_VISUAL = "The link travels along the dotted line to your friend's phone; your friend comes out of it and takes it."
 # ---------------- a bought domain + a Cloudflare Tunnel (FR145) ----------------
-T_BUY = {"domain": "yourdomain.org", "token": "API token", "key": "tunnel token"}   # req 206: the token you make is the API token; the tunnel's is dash's
+T_BUY = {"domain": "yourdomain.org", "token": "API token", "key": "tunnel key"}   # req 206: the token you make is the API token; the tunnel's is dash's (verify item 23: "tunnel key", as cf2 / cf3 say)
 S("buy", "", 0, label="domain", title="Buy a domain, point it to Cloudflare", show=["you", "buy", "e8", "cfbook", "e_cf_move", "cfwarn"], texts=T_BUY,
   # FR184 (captions_proposal.md, the user's text): the explanation; what the figures do is the step's visual
   caption="You buy a domain at a registrar and point your registrar to Cloudflare and store Cloudflare's two nameservers in the registrar "

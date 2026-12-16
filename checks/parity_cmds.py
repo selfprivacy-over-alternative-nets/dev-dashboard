@@ -27,7 +27,7 @@ with sync_playwright() as p:
             st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "portfwd", "name": nm})   # (FR153: completed like a link)
             steps = [x for x in d["steps"] if G.when_ok(x.get("showWhen"), st)]
             view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=portfwd;name={nm}"
-            check(len(steps) == 6, f"{view}: a six-step story ({len(steps)})")
+            check(len(steps) == 7, f"{view}: a seven-step story — FR201: with the keep step ({len(steps)})")
             by = {x["label"]: x for x in steps}
             got = {k: G.cmds_of(v, st) for k, v in by.items()}
             check(got.get("install") == [view_cmd(cell(install_of[s["method"]], s["id"]), nm)], f"{view} install: {got.get('install')}")

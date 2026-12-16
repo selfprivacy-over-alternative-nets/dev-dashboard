@@ -1221,9 +1221,9 @@ ACT = {"V": 240, "FADE": 0.4, "HOP": 0.32, "MIN": 1.2, "MAX": 5, "STAND": 8, "WA
        "T": {"get": 0.9, "pop": 0.9, "hammer": 3, "give": 0.7, "scene": 0.4, "unscene": 0.3, "put": 0.8, "putIn": 0.7, "open": 0.6, "close": 0.5, "fire": 0.8, "take": 0.6, "unlock": 0.5,
              "throw": 1.0, "copy": 1.2, "write": 6.0, "hand": 0.8, "show": 0.6, "burn": 3.2, "update": 7.6, "bounce": 2.4, "gate": 0.8}}
 ACT_ITEMS = {   # what a runner can carry: how it looks and where it sits above its feet (keys left, the light right, texts on top) — mirrors flow.js
-    "key":     {"icon": "key", "color": "#f97316", "dx": -14, "dy": -32, "tag": "auth key"},
+    "key":     {"icon": "key", "color": "#f97316", "dx": -14, "dy": -32, "tag": "join key"},   # the server's one-time join key (Tailscale); Cloudflare's steps call it "tunnel key" (texts)
     "token":   {"icon": "key", "color": "#f97316", "dx": -14, "dy": -32, "tag": "DuckDNS token"},   # FR141: a token that is not used up (DuckDNS)
-    "idkey":   {"icon": "key", "color": "#3fb950", "dx": -14, "dy": -32, "tag": "own key"},
+    "idkey":   {"icon": "key", "color": "#3fb950", "dx": -14, "dy": -32, "tag": "tunnel key"},   # the server's own key, its tunnel is locked with (verify item 23: the captions' name)
     "light":   {"light": True, "color": "#fff3a0", "dx": 20, "dy": -32},   # (FR140: right of the vault above its head)
     "vault":   {"vault": "keepass", "color": "#c9d1d9", "dx": 0, "dy": -40, "holds": "vault"},   # FR130: a small safe locked with the KeePass logo, above its head (FR161: it holds things)
     "ip":      {"text": "Your SelfPrivacy IP address:\n192.42.69.314", "color": "#9aa3ad", "dx": 0, "dy": -74},   # FR132: two lines, the last one at dy
@@ -1528,6 +1528,10 @@ def actor_plan(step, epoly, edges, start=None, first=True, last=True, box_at=lam
             e = next((by[i] for i in ids if i in by and len(epoly.get(i) or []) >= 2), None)
             p = epoly.get(e["id"]) if e else None
             if not p:
+                continue
+            goal = str(e["from"] if a.get("back") else e["to"])   # a run to the box it already stands at is no run (a step that starts "home" after one that brought it home)
+            gb = box_at(goal) if R["spot"] and R["at"] == goal and a.get("from") != "here" else None
+            if gb and gb[0] - 30 <= R["spot"][0] <= gb[0] + gb[2] + 30 and gb[1] - 30 <= R["spot"][1] <= gb[1] + gb[3] + 30:
                 continue
             p = list(reversed(p)) if a.get("back") else list(p)
             if a.get("from") == "here" and R["spot"]:   # FR149: it goes on from where it stands on the line (not from the line's start)

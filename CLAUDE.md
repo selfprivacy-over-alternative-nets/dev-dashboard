@@ -56,7 +56,7 @@ A step done by hand at a company's website names a how-to (`"howto": "<id>"`, FR
 how-to block, no picture; a how-to never takes the laptop's screen either: the CLI recording plays from the story's first step on (FR177),
 and a view whose own recording is not made yet plays the one differing only in `tor` (on the Tor-only route, which reads Tor n/a, the Tor one: FR198). The Tailscale first-install story starts
 with `tscli` (*Start the install line*): the KeePass vault slides out of the CLI and parks at the laptop's lower-left corner
-(`{"put": …, "beside": …}`, engine branch), and in `tskeep` a keyring (the server's keys) rides home into it (FR177); hovering the
+(`{"put": …, "beside": …}`, engine branch), and in `tskeep` a keyring (the server's keys) rides home into it (FR177; the Cloudflare, Direct IPv6 and Port-forward first installs too — `cfkeep`, `tckeep`, `v6dkeep`, `v6bkeep`, `pfdkeep`, `pfbkeep`, FR185 / FR201: a step that then starts with the way home stays put, the engine skips a run to the box the runner already stands at); hovering the
 parked vault shows what dash keeps in the database, a click opens `docs/keepass.html` — the whole list per method (FR178; keep that
 page in step with `keep_in_keepass` / `ask_secrets`). A change at the
 site = a NEW version (v + 1, its date, its picture `docs/howto/<id>/<id>.v<N>.<date>.gif`), never an edit of an old one. Pictures:

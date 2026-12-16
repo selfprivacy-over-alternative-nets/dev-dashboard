@@ -173,7 +173,7 @@ with sync_playwright() as p:
     check(pg.evaluate("() => navigator.clipboard.readText()") == cmds[0], "its copy button puts the whole command on the clipboard")
     pg.goto("about:blank"); pg.goto("http://localhost:8099/flow.html#setup-map;method=usb;net=0a;reach=portfwd;name=duckdns;play=0", wait_until="networkidle"); pg.wait_for_timeout(300)
     cmds = pg.locator("#stepcap .sc-cmd pre").all_text_contents()
-    check(";step=5" in hsh() and len(cmds) == 2 and cmds[0].startswith("./dash run L3.connect.desktop L3.login.desktop ") and cmds[1].startswith("./dash run L3.addremove.desktop --on usb-0a ")
+    check(";step=6" in hsh() and len(cmds) == 2 and cmds[0].startswith("./dash run L3.connect.desktop L3.login.desktop ") and cmds[1].startswith("./dash run L3.addremove.desktop --on usb-0a ")
           and all(" --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off" in x for x in cmds), f"the last step (the friend's call): the two L3 lines ({cmds})")
     pg.goto("about:blank"); pg.goto("http://localhost:8099/flow.html#setup-map;method=usb;net=0a;reach=portfwd;name=duckdns;step=0;play=0", wait_until="networkidle"); pg.wait_for_timeout(300)
     check(pg.locator("#stepcap .sc-cmd").count() == 0, "step 0 (the account, by hand): no command line")

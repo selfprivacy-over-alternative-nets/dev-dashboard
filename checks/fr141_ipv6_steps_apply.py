@@ -69,6 +69,17 @@ FW_AGAIN = HOME + [{"get": "ip"}, {"run": ["e_v6you", "e_v6youVM"]}, {"run": "e_
 INSTALL_PLAY = lambda get, token, pop: [{"get": "light"}] + get + [{"run": ["e_cable", "e_usb"]}, {"hammer": 3, "at": "server"}, {"put": "domain", "in": "server"}] + \
     ([{"put": "token", "in": "server"}] if token else []) + [{"get": "ip", "from": "server"}, {"pop": pop}, {"wait": 0.6}]
 TOKEN = [{"get": "token", "from": "you"}]   # the token comes out of KeePass on your computer's screen
+# verify item 26 (FR177 in these stories too): the first step starts with the CLI on your computer's screen — your KeePass vault slides out of
+# it and parks at the laptop's lower-left corner (DuckDNS's token goes in there); right after the install a keyring with the server's keys
+# rides home into it (as tskeep / cfkeep). A step that starts by walking home after that one stays put (the engine skips a run to where it is).
+VAULT_OUT = [{"appear": "you", "foot": True}, {"get": "vault", "from": "you", "screen": True}, {"put": "vault", "beside": "you"}]
+VAULT_VISUAL = "The CLI plays on your computer's screen; your KeePass vault slides out of it and waits at the laptop's lower-left corner."
+KEEP_PLAY = [{"get": "keyring", "from": "server"}, {"run": ["e_cable", "e_usb"], "back": True}, {"put": "keyring", "in": "vault"}, {"wait": 0.6}]
+KEEP_VISUAL = "A keyring with the server's keys rides home into the vault at your computer's corner. Hover over the vault: what it holds; a click: the whole list."
+def keep(nm, v):   # the keep step, right after the install (the VPN script slots a provider's account and tunnel in between)
+    steps.append({"id": f"v6{v}keep", "showWhen": W(nm, "first"), "label": "backup", "title": "The CLI keeps the server's keys in KeePass", "show": [],
+                  "caption": "The CLI locks the keys to your new server in your KeePass vault" + (", next to your DuckDNS token." if nm == "duckdns" else "."),
+                  "visual": KEEP_VISUAL, "play": KEEP_PLAY})
 def friend(nm):   # FR136 / FR147 / FR148: Jazz (who got the address from Mario in the share step) looks it up; at the internet he first tries the yellow IPv4 way and is bounced at its
     # entry (a forbidden sign on the pipe, its label lit up, "refused"), then goes straight to the server over IPv6 through the open fire wall and back with the call
     bk, lk = BOOK[nm], LOOKUP[nm]
@@ -99,25 +110,25 @@ SHARE2 = [{"get": "domain"}, {"run": ["e_share", "e_sharevm"]}, {"who": "jazz", 
           {"run": "e_share2"}, {"who": "cousin", "appear": "friend4"}, {"give": "domain", "to": "cousin"},
           {"run": "e_share2", "back": True}, {"run": ["e_share", "e_sharevm"], "back": True}, {"wait": 0.4}]
 FRIEND_CAP1 = {   # the VM views: one friend
-    "duckdns": "Your friend opens the link to call you on Jitsi Meet. The phone gets your server's IPv6 address from DuckDNS. Over IPv4 it is "
+    "duckdns": "Your friend opens the link to watch a movie from your server. The phone gets your server's IPv6 address from DuckDNS. Over IPv4 it is "
                "refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server "
-               "through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this call is "
+               "through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this request is "
                "still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
-    "buy": "Your friend opens the link to call you on Jitsi Meet. The phone gets your server's IPv6 address from the registrar's phonebook. Over "
+    "buy": "Your friend opens the link to watch a movie from your server. The phone gets your server's IPv6 address from the registrar's phonebook. Over "
            "IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your "
-           "server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this call "
+           "server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this request "
            "is still refused; no automatic certificate; the installer prints only the bare domain's record."}
 FRIEND_CAP = {   # FR148: the friend's call is the story's last step; the route's gaps today close its caption (FR149 / FR150: the two friends)
-    "duckdns": "Your two friends open the link at the same time, to call you on Jitsi Meet; both phones ask DuckDNS. The phone on IPv6 gets your "
+    "duckdns": "Your two friends open the link at the same time, to watch a movie from your server; both phones ask DuckDNS. The phone on IPv6 gets your "
                "server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other "
                "phone has IPv4 only. Over IPv4 DuckDNS has at most your router's address (the server sends only its IPv6 one), and the router "
                "refuses: no port-forward, so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 "
-               "call is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
-    "buy": "Your two friends open the link at the same time, to call you on Jitsi Meet; both phones ask the registrar's phonebook. The phone on "
+               "request is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
+    "buy": "Your two friends open the link at the same time, to watch a movie from your server; both phones ask the registrar's phonebook. The phone on "
            "IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. "
            "The other phone has IPv4 only, and the phonebook holds only the IPv6 records you wrote: no IPv4 address (one for your router "
            "wouldn't help: no port-forward), so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the "
-           "IPv6 call is still refused; no automatic certificate; the installer prints only the bare domain's record."}
+           "IPv6 request is still refused; no automatic certificate; the installer prints only the bare domain's record."}
 steps = []
 W = lambda nm, s: {"reach": ["ipv6"], "name": [nm], "scenario": [s]}
 S = lambda nm, s, i, **k: steps.append({"id": f"v6{'d' if nm == 'duckdns' else 'b'}{s}{i}", "showWhen": W(nm, {"": "first", "r": "reinstall", "s": "restore"}[s]), **k})
@@ -128,12 +139,14 @@ for nm in ("duckdns", "buy"):
         S(nm, "", 0, label="account", title="Claim a DuckDNS name, keep the token", show=["you", "duck", "e9", "duckwarn"], texts={"domain": host, "ip": IP1},   # FR160: DuckDNS's limits in the picture from the first step
           caption="First you sign in at duckdns.org (with a GitHub, Google, … account) and claim a free name: yourname.duckdns.org. You also copy "
                   "your account's token. It is not used up, so you keep it in KeePass on your computer.",
-          play=[{"run": "e9"}, {"pop": "name claimed ✓"}, {"get": "domain"}, {"get": "vault"}, {"open": "vault"}, {"copy": "token", "from": "duck", "in": "vault"},
-                {"close": "vault"}, {"run": "e9", "back": True}, {"put": "vault", "in": "you", "screen": True}, {"wait": 0.6}])
+          visual=VAULT_VISUAL + " At DuckDNS you claim the name and take a copy of the token, which goes into the vault.",
+          play=VAULT_OUT + [{"run": "e9"}, {"pop": "name claimed ✓"}, {"get": "domain"}, {"get": "token", "from": "duck"}, {"run": "e9", "back": True},
+                            {"put": "token", "in": "vault"}, {"wait": 0.6}])
         S(nm, "", 1, label="install", title="Install, with the name baked in", show=INSTALL,
           caption="The installer bakes the name into the install and builds SelfPrivacy on your server. At the end it finds the server's public "
                   "IPv6 address and asks for the DuckDNS token: from now on the server keeps DuckDNS up to date by itself.",
           play=INSTALL_PLAY(TOKEN, True, "IPv6 found ✓"))
+        keep(nm, "d")
         S(nm, "", 2, label="phonebook", title="The server writes its own entry", show=["e_duck_srv"],
           caption="No helper at a company: every 5 minutes your server sends its IPv6 address to DuckDNS, which writes it in its phonebook under "
                   "your name. The entry is your server's own address, which anyone can look up.",
@@ -142,11 +155,13 @@ for nm in ("duckdns", "buy"):
         S(nm, "", 0, label="domain", title="Buy a domain", show=["you", "pbook", "e_pb_you"], texts={"domain": host, "ip": IP1},
           caption="First you buy a domain at a registrar (a shop for domain names, €/yr). The registrar's phonebook will hold your records, and "
                   "you edit them by hand on its website.",
-          play=[{"run": "e_pb_you"}, {"pop": "bought ✓ (€/yr)"}, {"get": "domain"}, {"run": "e_pb_you", "back": True}, {"wait": 0.6}])
+          visual=VAULT_VISUAL + " At the registrar you buy the domain.",
+          play=VAULT_OUT + [{"run": "e_pb_you"}, {"pop": "bought ✓ (€/yr)"}, {"get": "domain"}, {"run": "e_pb_you", "back": True}, {"wait": 0.6}])
         S(nm, "", 1, label="install", title="Install, with the domain baked in", show=INSTALL,
           caption="The installer bakes the domain into the install and builds SelfPrivacy on your server. At the end it finds the server's public "
                   "IPv6 address and prints it. On this route nothing on the server updates the phonebook.",
           play=INSTALL_PLAY([], False, "IPv6 found ✓"))
+        keep(nm, "b")
         S(nm, "", 2, label="phonebook", title="Write the address in the phonebook, by hand", show=[],
           caption="You write the server's IPv6 address in the registrar's phonebook yourself: an AAAA record for api.yourdomain.org, and the same "
                   "for auth., cloud., git., matrix. and meet. (Gap today: the installer prints only one record, for the bare domain.)",

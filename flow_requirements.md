@@ -2686,7 +2686,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `gen_flow_svg.py` (`ACT_ITEMS`). *Changed since* (the user, 2026-12-16: *At the crab/friend that is denied for the ipv4 at ipv6 setup,
   it still says "no call" instead of "no file access".*): the IPv4-only friend's red sign after the bounce (FR149 / FR150, and the
   server6 tunnel of a VPN level) reads **✕ no file access** — `C4(pop=…)` in `checks/fr141_ipv6_steps_apply.py` and
-  `checks/fr153_vpn_steps_apply.py`.
+  `checks/fr153_vpn_steps_apply.py`. *Changed since:* FR199 — the Direct IPv6 and Port-forward friend captions say *to watch a movie
+  from your server*, no longer Jitsi.
 - **FR182. An action line is solid; an information line stays dotted.** (User, 2026-12-15, next_steps4.md *## Additional*: *I would
   like a difference between the --action and --information lines. Give 5 suggestions, show it in small dummy drawing so I can easily
   decide.* Of the five proposals — solid vs dotted · thick vs thin · double line · wavy · half strength, dummy drawings in the private
@@ -2733,7 +2734,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
     key) and adds *The CLI locks the keys to your new server in your KeePass vault.*; the Tailscale and quick-tunnel share steps
     (`tsshare`, `tc3`) say *You send your friend the link.* for the user's [SHARE] (see Explanation below).
   - **Exceptions to "word for word"** (Claude's, never picked by the user): `ts0`'s link is Tailscale's plain Keys page (the user
-    asked for a deep link with the token's settings filled in: Tailscale has none); the red boxes answer the user's questions in them (`tswarn` 4 *(for those, choose another route)* for *So nothing
+    asked for a deep link with the token's settings filled in: Tailscale has none — looked again 2026-12-16, verify item 21: Tailscale
+    documents no address that fills in its forms, and an API access token's form holds only a description, which may stay empty, and
+    an expiry of 1 to 90 days); the red boxes answer the user's questions in them (`tswarn` 4 *(for those, choose another route)* for *So nothing
     works?*, `torinfo` 3 *slower: full HD often plays, 4K usually stutters*), `trywarn` says *requests* for *visitors* and has a
     5th point *One name*, the onion card a 5th point *Only way*.
   - **Explanation** = the user's text, word for word apart from typos and the two points above (Tailscale `tscli`…`ts3`, Cloudflare `cf0`…`cf5`, the quick tunnel
@@ -2755,11 +2758,13 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   - **A saved view (FR112) is shown in what the side pane leaves free**: scaled by its free width and centred there (`savedView`);
     `currentView` stores it back as across the whole width, so a load and a save change nothing. *Changed since* (FR190): gone —
     the diagram holds no view; a pan / zoom is kept per browser.
+  *Changed since:* FR200 — the moving keys carry the captions' names too (*API key*, *join key*, *tunnel key*).
 - **FR185. The Cloudflare stories keep the server's keys in KeePass too** (captions_proposal2.md: *cfkeep*, *tckeep*). `cfkeep` (after
   `cf3`: *The CLI locks the keys to your new server in your KeePass vault, next to your Cloudflare API token.*) and `tckeep` (after `tc2`)
   play as `tskeep` (FR177): a keyring from the server rides home and is locked into the vault parked at your computer's lower-left corner.
   So `cf1` parks the vault beside your computer (it put it on the screen) and `tc0` starts as `tscli` (the vault slides out of the CLI and
   parks); the share steps after them start at home (no way home first). The Cloudflare first-install stories have 7 and 6 steps.
+  *Changed since:* FR201 — the Direct IPv6 and Port-forward first installs have their keep step too.
 - **FR186. The Tor-only story** (captions_proposal2.md, *Tor only*): Install › USB stick, Reach › .onion (since FR189 it reads
   *Tor only (.onion)*) now tells `on0`…`on4` — the
   install line `… --domain selfprivacy.box --reach onion` (*No account, no domain, no company, no nothing!*), the server makes its onion
@@ -2973,6 +2978,36 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   at the click's moment and place in the joined video, nowhere else, the video not re-timed; where the pointer is before, during and
   after a glide and a click; a flow's stretch without presses has none; Tor looked at before each recording, one deadline, the app on
   an onion-only server left out with its server removed); `checks/ui_recordings.py` also: Tor only plays the app through Tor.
+
+- **FR199. The Direct IPv6 and Port-forward friends watch the movie too.** (User, 2026-12-16, verify_requirements.md item 17: *update
+  the captions* — on FR181's leftover: about 20 Direct IPv6 / Port-forward friend captions still said *call you on Jitsi Meet*.) Their
+  friend steps (`v6d5`, `v6b5`, the VM views' `v6d5vm` / `v6b5vm`, `pfd5`, `pfb5`, and the VPN levels' friend steps — written by
+  `checks/fr141_ipv6_steps_apply.py`, `fr152_portfwd_steps_apply.py`, `fr153_vpn_steps_apply.py`) say *to watch a movie from your
+  server*, and in those captions *call(s)* became *request(s)* (*the request arrives at your router*, *so even these requests are still
+  refused*, *sees where the request goes, not what is in it*). No step's caption, title or visual says Jitsi or call any more; the
+  warning cards keep the user's *No video calls — Jitsi's sound and video can't pass* (a limit of those routes, FR184).
+- **FR200. The moving keys carry the captions' names.** (User, 2026-12-16, verify_requirements.md item 23, on the tskeep note *Instead of
+  calling it auth key and own key, perhaps name it api key and tunnel key?*: the captions had the new names, the moving items still read
+  *auth key* and *own key*.) In the Tailscale stories the key you make at Tailscale (`ts0`, `tsr0`) is the `token` item, tagged
+  **API key** by the step's `texts`; it sinks into the CLI in `ts1` / `tsr1`. The orange `key` the server joins with and the fire takes is
+  tagged **join key** (the captions' *one-time join key*: the API key and the join key are two keys — captions_proposal2.md); the
+  server's green `idkey` is tagged **tunnel key**. Cloudflare's `key` reads **tunnel key** (was *tunnel token*), as `cf2` / `cf3` say;
+  its `token` stays *API token*, as its captions say. `tsb0` / `tsb2` say *the server's tunnel key* for *its own key*; `ts1`'s visual
+  tells the API key sinking in and the join key coming out of the built server. Mirrored in `docs/gen_flow_svg.py` (`ACT_ITEMS`).
+- **FR201. The Direct IPv6 and Port-forward stories keep the keys in KeePass as the others do.** (User, 2026-12-16,
+  verify_requirements.md item 26: *Fix that.* — on FR177's vault and keyring being in the Tailscale, Cloudflare and Tor-only stories
+  only.) In the first install with DuckDNS or a bought domain, on both routes, the first step (`v6d0`, `v6b0`, `pfd0`, `pfb0`) starts as
+  `tscli`: the KeePass vault slides out of the CLI on your computer's screen and parks at its lower-left corner; with DuckDNS the
+  token's copy is carried home from DuckDNS into it (before, a vault was conjured at DuckDNS and laid on the screen). Right after the
+  install a new step, **`v6dkeep` / `v6bkeep` / `pfdkeep` / `pfbkeep`** — *The CLI keeps the server's keys in KeePass*: *The CLI locks
+  the keys to your new server in your KeePass vault*(*, next to your DuckDNS token*). — plays as `tskeep` / `cfkeep`: a keyring from
+  the server rides home into the parked vault. The VPN script slots a provider's account, tunnel and phonebook steps in after it
+  (`after(…keep)`), so every later step of those stories moves one on (`reach=ipv6;name=buy;vpn=v6-proton` ends at `step=7`). The
+  reinstall and restore stories are unchanged. **The engine** (`flow.js` `actorPlan`, `gen_flow_svg.py` `actor_plan`): a `run` that
+  would only bring a runner to the box it already stands at (`at` is that box and it stands within 30 px of it; not `from: here`) is
+  skipped — before, the runner walked straight to the line's far end and back. That happened wherever a step starts with the way home
+  after one that ended at home: after each keep step now, and before already in `v6b3` (after `v6b2`) and in the VPN levels after a
+  tunnel step. Checks: `checks/parity_steps.py`, `ui_steps.py`, `ui_vpn.py` (the step numbers).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

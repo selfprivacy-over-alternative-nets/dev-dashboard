@@ -53,7 +53,7 @@ with sync_playwright() as p:
     go(V6)
     check(grp().count() == 1 and btn().count() == 1 and grp().locator(".seg").count() == 0 and btn().text_content() == "No VPN ▾" and "na" not in btn().get_attribute("class"),
           f"Direct IPv6 on a box: the VPN group is one dropdown, reading 'No VPN ▾' ({btn().text_content() if btn().count() else None})")
-    check(hsh() == f"#{V6};vpn=off;step=5" and title() == "Two friends open the link", f"a link without vpn= is the view without a VPN, at its last step ({hsh()}, '{title()}')")
+    check(hsh() == f"#{V6};vpn=off;step=6" and title() == "Two friends open the link", f"a link without vpn= is the view without a VPN, at its last step ({hsh()}, '{title()}')")
     check(panel().count() == 0, "the dropdown starts closed")
     opn()
     L = layout()
@@ -65,7 +65,7 @@ with sync_playwright() as p:
           and all((row(v).locator("a.ext").get_attribute("href") if row(v).locator("a.ext").count() else None) == OPT[v].get("href") for v in OPT)
           and all(OPT[v]["href"].startswith("https://") for v in OPT if v != "off"), "each provider says which side it is for (your friend's phone / your server) and links its page (↗)")
     head("pf").click(); pg.wait_for_timeout(200)
-    check(panel().count() == 1 and hsh() == f"#{V6};vpn=off;step=5", "a click on a level's header picks nothing: the dropdown stays open, the view stays")
+    check(panel().count() == 1 and hsh() == f"#{V6};vpn=off;step=6", "a click on a level's header picks nothing: the dropdown stays open, the view stays")
     t = hover(row("v6-mullvad"))
     check(t.startswith(OPT["v6-mullvad"]["label"]) and OPT["v6-mullvad"]["help"] in t, f"hovering a provider says what its plan gives ('{t[:90]}…')")
     pb, tb = panel().bounding_box(), pg.locator("#tooltip").bounding_box()
@@ -73,18 +73,18 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
     check(panel().count() == 0 and tip() is None, "Escape closes the dropdown (and its help box)")
     opn(); pb = panel().bounding_box(); pg.mouse.click(pb["x"] + pb["width"] + 150, pb["y"] + pb["height"] + 40); pg.wait_for_timeout(150)   # (outside the panel, wherever it ends)
-    check(panel().count() == 0 and hsh() == f"#{V6};vpn=off;step=5", "a click elsewhere closes it, picks nothing")
+    check(panel().count() == 0 and hsh() == f"#{V6};vpn=off;step=6", "a click elsewhere closes it, picks nothing")
     # a provider's page: ↗ opens it in a new tab and picks nothing
     opn(); href = OPT["pf-ovpn"]["href"]
     with ctx.expect_page() as popup:
         row("pf-ovpn").locator("a.ext").click()
     pp = popup.value; pg.wait_for_timeout(300)
-    check(any(u.startswith(href.split("#")[0].rstrip("/")) for u in blocked) and hsh() == f"#{V6};vpn=off;step=5" and not pg.evaluate("document.body.classList.contains('dirty')"),
+    check(any(u.startswith(href.split("#")[0].rstrip("/")) for u in blocked) and hsh() == f"#{V6};vpn=off;step=6" and not pg.evaluate("document.body.classList.contains('dirty')"),
           f"↗ opens the provider's page in a new tab (asked for {blocked[-1:] or '?'}; the check aborted it) and picks nothing"); pp.close()
     pg.keyboard.press("Escape")
     # the friend's side: Mullvad (the mole), another company (its own box)
     pick("v6-mullvad")
-    check(panel().count() == 0 and hsh() == f"#{V6};vpn=v6-mullvad;step=6" and title() == "Two friends open the link", f"Mullvad picked, from the last step: its last step ({hsh()}, '{title()}')")
+    check(panel().count() == 0 and hsh() == f"#{V6};vpn=v6-mullvad;step=7" and title() == "Two friends open the link", f"Mullvad picked, from the last step: its last step ({hsh()}, '{title()}')")
     check(btn().text_content() == f"Yes · IPv6: {OPT['v6-mullvad']['label']} ▾", f"the button names the level and the provider ({btn().text_content()})")
     check(runners() == ["#ic-cousin", "#ic-jazz", "#ic-mario", "#ic-mole"], f"the friends step: Tux, the two friends and the mole ({runners()})")
     opn(); check("cur" in row("v6-mullvad").get_attribute("class") and row("v6-mullvad").locator(".nm").text_content().startswith("✓ ") and row("off").locator(".nm").text_content() == "No VPN",
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     check(ml == "index.html#method=cable;net=0a;reach=ipv6;name=duckdns;scenario=first;vpn=v6", f"◧ carries the provider's LEVEL to the matrix ({ml})")
     go(V6 + ";vpn=v6-mullvad;step=all")
     check(drawn() == ["mullvad", "e_vpn_in", "e_vpn_out", "e_v6"], f"Mullvad, the whole view: the friend's tunnel and the direct IPv6 way; no server tunnel, no blocked way ({drawn()})")
-    go(V6 + ";vpn=v6-mullvad;step=5;play=0")
+    go(V6 + ";vpn=v6-mullvad;step=6;play=0")
     check(title() == "The IPv4-only friend switches on Mullvad" and "In-tunnel IPv6" in pg.locator("#stepcap .sc-body").text_content(), f"the friend's VPN step: the setting to switch on ('{title()}')")
     pick("v6-ivpn")
     check(";vpn=v6-ivpn" in hsh() and title() == "The IPv4-only friend switches on IVPN" and "IVPN" in (text_of("vpnfriend") or ""), f"IVPN picked at that step: the same step, IVPN's own box ({hsh()}, '{title()}')")
@@ -114,11 +114,11 @@ with sync_playwright() as p:
     check(pg.get_attribute("#matrixlink", "href").endswith(";vpn=pf"), "◧: OVPN Public IPv4 is level pf")
     pg.locator("#stepenter").click(); pg.wait_for_timeout(300)
     titles = []
-    for _ in range(9): titles.append(title()); pg.locator("#stepnav button", has_text="⏭").click(); pg.wait_for_timeout(150)
-    check(titles[2:7] == [f"OVPN: {OPT['pf-ovpn']['label'].split(' · ', 1)[1]}", "The server dials out: the tunnel is up", "The server writes its own entry", "Open the router's fire wall by hand",
-                          "The phonebook: the tunnel's addresses"] and titles[8] == "Two friends open the link",
-          f"OVPN with DuckDNS: 9 steps — the plan, the tunnel, the AAAA, the fire wall, the A by hand, share, friends ({titles})")
-    go(V6 + ";vpn=pf-ovpn;step=3;play=0")
+    for _ in range(10): titles.append(title()); pg.locator("#stepnav button", has_text="⏭").click(); pg.wait_for_timeout(150)
+    check(titles[2] == "The CLI keeps the server's keys in KeePass" and titles[3:8] == [f"OVPN: {OPT['pf-ovpn']['label'].split(' · ', 1)[1]}", "The server dials out: the tunnel is up", "The server writes its own entry", "Open the router's fire wall by hand",
+                          "The phonebook: the tunnel's addresses"] and titles[9] == "Two friends open the link",
+          f"OVPN with DuckDNS: 10 steps — the keep step (FR201), the plan, the tunnel, the AAAA, the fire wall, the A by hand, share, friends ({titles})")
+    go(V6 + ";vpn=pf-ovpn;step=4;play=0")
     check(title() == "The server dials out: the tunnel is up" and pg.locator("#stepcap .sc-cmd").count() == 1 and "not wired" in pg.locator("#stepcap .sc-cmd pre").first.text_content(),
           f"the tunnel step says no dash step sets it up yet ('{title()}')")
     go(V6 + ";vpn=v6pf-hoppy;step=all")
@@ -144,10 +144,10 @@ with sync_playwright() as p:
         go(V6 + f";vpn={old};step=all")
         check(hsh() == f"#{V6};vpn={new};step=all", f"an old link's vpn={old} opens {new} ({hsh()})")
     go("setup-map;method=usb;net=0c;reach=ipv6;name=buy;vpn=v6-proton")
-    check(hsh() == "#setup-map;method=usb;net=0c;reach=ipv6;tor=on;name=buy;scenario=first;vpn=v6-proton;step=6" and has("vpnfriend"), f"a bought domain, USB stick, two routers: the same story ({hsh()})")
+    check(hsh() == "#setup-map;method=usb;net=0c;reach=ipv6;tor=on;name=buy;scenario=first;vpn=v6-proton;step=7" and has("vpnfriend"), f"a bought domain, USB stick, two routers: the same story ({hsh()})")
     # ---- the editor: the port-forward route — "Yes · IPv6" grayed, and why ----
     go(PF)
-    check(btn().text_content() == "No VPN ▾" and hsh() == f"#{PFT};vpn=off;step=5", f"Port-forward on a box: 'No VPN ▾' ({hsh()})")
+    check(btn().text_content() == "No VPN ▾" and hsh() == f"#{PFT};vpn=off;step=6", f"Port-forward on a box: 'No VPN ▾' ({hsh()})")
     opn(); L = {(k, v): off for k, v, off, _ in layout()}
     check([kv for kv, off in L.items() if off] == [("grp", "v6")] + [("opt", v) for v in OPT if OPT[v].get("group") == "v6"],
           f"'Yes · IPv6' and its six providers are grayed; port forwarding, both, No VPN are not ({[v for (k, v), off in L.items() if off]})")
@@ -158,19 +158,19 @@ with sync_playwright() as p:
         t = hover(row(v))
         check(t.startswith("Yes · IPv6 — not applicable here") and why in t, f"hovering its provider {v} says the same ('{t[:60]}…')")
     row("v6-mullvad").click(); pg.wait_for_timeout(300)
-    check(panel().count() == 1 and hsh() == f"#{PFT};vpn=off;step=5", "a grayed provider can't be picked: a click changes nothing")
+    check(panel().count() == 1 and hsh() == f"#{PFT};vpn=off;step=6", "a grayed provider can't be picked: a click changes nothing")
     t = hover(head("pf"))
     check(t.startswith("Yes · port forwarding") and GRP["pf"]["help"] in t, "hovering a level that applies says what it gives")
     pg.keyboard.press("Escape")
     pick("pf-getastatic")
-    check(hsh() == f"#{PFT};vpn=pf-getastatic;step=6" and title() == "A friend opens the link" and runners() == ["#ic-jazz", "#ic-mario"],
+    check(hsh() == f"#{PFT};vpn=pf-getastatic;step=7" and title() == "A friend opens the link" and runners() == ["#ic-jazz", "#ic-mario"],
           f"GetAStatic picked: its last step, the friend through the VPN ({hsh()}, '{title()}', {runners()})")
     go(PF + ";vpn=pf-getastatic;step=all")
     check(drawn() == ["vpnsrv", "e_vpn_up", "e_vpn_run"] and "No router settings" in (text_of("pfwarn") or ""), f"…the whole view: the VPN does it — no router port-forward, no line to it; the note says so ({drawn()})")
     go(PF + ";vpn=v6pf-getpublicip;step=all")
     check(drawn() == ["vpnsrv", "e_vpn_up", "e_vpn_run"] and "GetPublicIP" in (text_of("vpnsrv") or "") and edge_text("e_vpn_up") == "VPN tunnel · IPv4 + IPv6 in", f"GetPublicIP there: IPv4 + IPv6 in ({drawn()})")
     go(PF + ";vpn=v6-mullvad")
-    check(hsh() == f"#{PFT};vpn=off;step=5", f"a link with a provider this view grays opens it without a VPN ({hsh()})")
+    check(hsh() == f"#{PFT};vpn=off;step=6", f"a link with a provider this view grays opens it without a VPN ({hsh()})")
     # ---- the views where no level adds anything: the three levels grayed, No VPN the current one, the button says why ----
     for h, src in (("setup-map;method=cable;net=0a;reach=tailscale", T["naWhy"]["reach"]["tailscale"]), ("setup-map;method=cable;net=0a;reach=cloudflare;name=buy", T["naWhy"]["reach"]["cloudflare"]),
                    ("setup-map;method=cable;net=0a;reach=onion", T["naWhy"]["reach"]["onion"]), ("setup-map;method=vm;reach=ipv6;name=duckdns", T["naWhy"]["reach"]["ipv6"]["method"]["vm"]),

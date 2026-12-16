@@ -51,7 +51,8 @@ d["steps"] += [
      "howto": "ts-api-token",   # FR166 / req 202: the token part of ts0's how-to
      "caption": "You install again. The first install used up the server's one-time key, but dash makes a new one itself: all it needs is "
                 "an API access token that is still valid. If yours has run out, you make a new one at Tailscale.",
-     "play": [{"run": "e4"}, {"get": "key"}, {"pop": "token ✓"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
+     "texts": {"token": "API key"},   # verify item 23: as ts0
+     "play": [{"run": "e4"}, {"get": "token"}, {"pop": "token ✓"}, {"run": "e4", "back": True}, {"wait": 0.8}]},
     {"id": "tsr1", "showWhen": when("reinstall"), "label": "install again", "title": "Clean out the old machine, then register again",
      "show": copy.deepcopy(S["ts1"]["show"]), "cmdWhen": step_cmds()["tsr1"],
      # req 202: dash finds the old machine through the API and deletes it once you say yes
@@ -71,7 +72,7 @@ d["steps"] += [
      "show": ["you", "server", "router", "e_cable", "e_usb", "e_wifi", "e_scable", "e_ts_up", "relayTS", "e_ts_run", "inet", "backupdev", "e_backup", "tswarn"],
      "texts": {"snap": STAMP_NEW}, "archive": ARCHIVE,
      "caption": "Every night at the time you set (03:00 here) your SelfPrivacy server makes a stamped copy of its state, and your KeePass vault of "
-                "that moment — with a copy of the server's own key (planned: round0 R2) — goes in with it. The copy goes through Tailscale over the "
+                "that moment — with a copy of the server's tunnel key (planned: round0 R2) — goes in with it. The copy goes through Tailscale over the "
                 "internet into the vault of your SelfPrivacy backup device, which keeps the last three: when a new one comes in, the oldest goes "
                 "into the fire. Backups are not kept for ever.",
      "play": [{"run": ["e_cable", "e_usb"]}, {"appear": "server"}, {"get": "snap", "from": "server"},
@@ -84,7 +85,7 @@ d["steps"] += [
     {"id": "tsb2", "showWhen": when("restore"), "label": "restore", "title": "Restore from the backup", "show": [],
      "caption": "You install again, from the backup device: the install light and a copy of the newest backup (Dec 2 03:00) come out of its "
                 "vault and go back the same way, to where the server stood. The server is built up again and gets its state back from the copy; "
-                "the KeePass vault that was inside gives back its own key, so Tailscale knows it as the same machine: the same name and address, "
+                "the KeePass vault that was inside gives back the server's tunnel key, so Tailscale knows it as the same machine: the same name and address, "
                 "nothing to clean out.",
      "play": [{"get": "light", "from": "backupdev"}, {"get": "snap", "from": "backupdev"},
               {"run": "e_backup"}, {"run": "e_ts_run", "back": True}, {"run": "e_ts_up", "back": True},
