@@ -5,7 +5,8 @@
 #   2. every recording this computer has (media/recordings/*/*.cast, testresults/media/*.cli.cast — local only, never in git) played to its
 #      end: no escape code left on the screen, and its last line is the last line the recording printed;
 #   3. the two popups: the diagram's "Your computer" screen (#recpop over the left half, FR171) and the matrix's ⌨ (#clipop) show the
-#      terminal as text, no wider than the popup and filling it, and playing; the server's screen keeps its GIF. Skipped (said so) when
+#      terminal as text, no wider than the popup and filling it, and playing; the server's screen plays its full-size video (FR195),
+#      as fast as its GIF did. Skipped (said so) when
 #      this computer has no such recording. Run from dev-dashboard.
 import glob, json, os, re
 from playwright.sync_api import sync_playwright
@@ -89,7 +90,20 @@ with sync_playwright() as p:
         check(r["text"].strip() != (r["before"] or "").strip() and "\x1b" not in r["text"], "…and it plays (its text moved on in 2.5 s)")
         check(r["gone"], "…and it goes when the pointer leaves")
         s = popup("#recpop", '.recscreen[data-pane="server"]', FLOW, wait=300)
-        if s: check(s["shown"] and s["gif"] and not s["term"], "the server's screen keeps its GIF (no terminal recorded there)")
+        if s:   # FR195: the server's screen (a picture, no terminal) plays its full-size video, not the 480-pixel GIF stretched
+            t = pg.locator('.recscreen[data-pane="server"]').first; bb = t.bounding_box()
+            pg.mouse.move(bb["x"] + bb["width"] / 3, bb["y"] + bb["height"] / 3); pg.wait_for_timeout(1500)
+            v = pg.evaluate("""() => { const p = document.querySelector('#recpop'), v = p.querySelector('video'), r = v.getBoundingClientRect();
+                return { shown: !p.hidden && !v.hidden && v.offsetParent !== null, src: v.currentSrc, t: v.currentTime, paused: v.paused, rate: v.playbackRate,
+                         nat: v.videoWidth, w: r.width, gif: !p.querySelector('img').hidden }; }""")
+            v["src"] = v["src"].split("?")[0]   # (the address carries the recording's date: ?v=…)
+            rec = next((r for r in json.load(open("media/recordings/index.json"))["recordings"] for q in r.get("panes", []) if q.get("mp4") and v["src"].endswith(q["mp4"])), None)
+            want = next((q.get("speedup") for q in (rec or {}).get("panes", []) if v["src"].endswith(q.get("mp4") or "-")), None)
+            check(s["shown"] and v["shown"] and not v["gif"] and not s["term"] and v["src"].endswith(".mp4"), f"the server's screen opens its video, not the GIF ({v['src'].rsplit('/', 2)[-2:]})")
+            check(not v["paused"] and v["t"] > 0 and want and abs(v["rate"] - min(16, want)) < 0.01, f"…playing, as fast as its preview ({v['rate']:.2f}× — the recording's {want}×; at {v['t']:.1f} s)")
+            check(v["nat"] and v["w"] <= v["nat"] * 1.15, f"…at about its own pixels, never stretched blurry ({v['w']:.0f} px shown of its {v['nat']})")
+            pg.mouse.move(5, 5); pg.wait_for_timeout(200)
+            check(pg.evaluate("document.querySelector('#recpop video').paused"), "…and it stops when the pointer leaves")
     m = popup("#clipop", ".climark", "http://localhost:8099/index.html")
     if m is None:
         print("skip the matrix: no run here recorded its screen (any ./dash run does, req 221)")

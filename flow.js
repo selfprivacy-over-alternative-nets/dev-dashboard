@@ -2570,22 +2570,70 @@
   // starts at the top. In a story it frames the story's last step (every step draws a part of it, FR124), so no step runs off the screen.
   const FIT = { top: 0.02, bottom: 0.01, side: 0.02 };
   // what is left out: what moves (the runners, the USB stick's trip, the gates' and the phonebook's lights — before its start a moving thing
-  // sits at its group's origin), the ground strip, the edit handles; and what is never painted itself (clip paths, markers, titles)
-  const FIT_SKIP = ["actor", "ground", "handle", "usb-trip", "gh-anim", "pb-anim", "blocked"];
+  // sits at its group's origin), the ground strip, the edit handles, the lines' wide invisible click areas (`hit`); what is never painted
+  // itself (clip paths, markers, titles); and any shape that paints nothing (a see-through fill and no stroke: a box's click area)
+  const FIT_SKIP = ["actor", "ground", "handle", "usb-trip", "gh-anim", "pb-anim", "blocked", "hit"];
   const FIT_NOPAINT = { clipPath: 1, mask: 1, defs: 1, marker: 1, title: 1, desc: 1, symbol: 1, pattern: 1, linearGradient: 1, radialGradient: 1, filter: 1, style: 1 };
+  const FIT_BOX = { use: 1, image: 1, foreignObject: 1 };   // drawn inside their own x/y/width/height
+  const fitInk = document.createElement("canvas").getContext("2d");   // (measures a text's letters: inkTrim)
+  const clearPaint = (p, op) => !p || p === "none" || p === "transparent" || +op === 0 || /^rgba\(.*,\s*0\)$/.test(p);
+  // The shapes' own geometry (getBBox, a painted stroke's half width added), carried into the drawing's units by their transforms —
+  // not getBoundingClientRect: Firefox counts much more in it than is drawn (a symbol icon's whole viewport, a wide see-through stroke),
+  // which once made the fit zoom out to its least (0.2) in Firefox while Chromium framed the drawing right.
   function drawnBounds() {   // the drawing's outermost points (drawing units), as drawn now — or null
-    const r = svg.getBoundingClientRect(), k = S.view.k; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    const walk = (e) => {
-      if (FIT_NOPAINT[e.tagName] || SMIL[e.tagName] || FIT_SKIP.some((c) => e.classList.contains(c))) return;
-      for (const c of e.children) if (c.tagName === "animateMotion" || c.tagName === "animateTransform") return;   // (it moves)
-      if (e.tagName === "g" || e.tagName === "a" || e.tagName === "svg") { for (const c of e.children) walk(c); return; }
-      const b = e.getBoundingClientRect(); if (!b.width && !b.height) return;
-      x0 = Math.min(x0, b.left); y0 = Math.min(y0, b.top); x1 = Math.max(x1, b.right); y1 = Math.max(y1, b.bottom);
+    const inv = gViewport.getScreenCTM().inverse();
+    const union = (a, b) => (!a ? b : !b ? a : { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+    const box = (e, b, sw) => {   // a box in e's own units (grown by sw) → drawing units
+      const m = inv.multiply(e.getScreenCTM()); let r = null;
+      for (const [X, Y] of [[b.x - sw, b.y - sw], [b.x + b.width + sw, b.y - sw], [b.x - sw, b.y + b.height + sw], [b.x + b.width + sw, b.y + b.height + sw]]) {
+        const x = m.a * X + m.c * Y + m.e, y = m.b * X + m.d * Y + m.f; r = union(r, { x0: x, y0: y, x1: x, y1: y });
+      }
+      return r;
     };
-    for (const g of [gUnder, gEdges, gNodes]) for (const c of g.children) walk(c);
-    if (x0 > x1) return null;
-    const w = (X, Y) => ({ x: (X - r.left - S.view.x) / k, y: (Y - r.top - S.view.y) / k }), a = w(x0, y0), b = w(x1, y1);
-    return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+    const inkTrim = (e, cs) => {   // a text's box is its font's full height; its letters are less: how much less above its first line, below its last
+      const lines = [...e.children].filter((c) => c.tagName === "tspan" && (c.hasAttribute("y") || c.hasAttribute("dy")));
+      const first = ((lines.length ? lines[0] : e).textContent || "").trim(), last = ((lines.length ? lines[lines.length - 1] : e).textContent || "").trim();
+      fitInk.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const a = fitInk.measureText(first || "x"), d = fitInk.measureText(last || "x");
+      const top = a.fontBoundingBoxAscent - a.actualBoundingBoxAscent, bottom = d.fontBoundingBoxDescent - d.actualBoundingBoxDescent;
+      return { top: top > 0 && isFinite(top) ? top : 0, bottom: bottom > 0 && isFinite(bottom) ? bottom : 0 };
+    };
+    const clipOf = (e) => {   // a clip-path on e: what it lets through (drawing units), or null (none, or one this cannot read)
+      const id = /url\(\s*["']?#([^"')]+)/.exec(e.getAttribute("clip-path") || ""), cp = id && document.getElementById(id[1]);
+      if (!cp) return null; let r = null;
+      for (const c of cp.children) { try { r = union(r, box(e, c.getBBox(), 0)); } catch (_) {} }
+      return r;
+    };
+    const walk = (e) => {   // the drawn box of e and all in it, or null
+      if (FIT_NOPAINT[e.tagName] || SMIL[e.tagName] || FIT_SKIP.some((c) => e.classList.contains(c))) return null;
+      for (const c of e.children) if (c.tagName === "animateMotion" || c.tagName === "animateTransform") return null;   // (it moves)
+      const cs = getComputedStyle(e);
+      if (cs.display === "none" || cs.visibility !== "visible" || +cs.opacity === 0) return null;
+      let r = null;
+      if (e.tagName === "g" || e.tagName === "a" || e.tagName === "svg") { for (const c of e.children) r = union(r, walk(c)); }
+      else {
+        let b, sw = 0;
+        if (FIT_BOX[e.tagName] && e.hasAttribute("width")) {
+          const n = (a) => parseFloat(e.getAttribute(a)) || 0;
+          b = { x: n("x"), y: n("y"), width: n("width"), height: n("height") };
+        } else {
+          const fill = !clearPaint(cs.fill, cs.fillOpacity), stroke = !clearPaint(cs.stroke, cs.strokeOpacity) && parseFloat(cs.strokeWidth) > 0;
+          if (!fill && !stroke) return null;   // (paints nothing)
+          try { b = e.getBBox(); } catch (_) { return null; }
+          if (stroke) sw = parseFloat(cs.strokeWidth) / 2;
+          if (e.tagName === "text" && b.height) { const t = inkTrim(e, cs); if (t.top + t.bottom < b.height) b = { x: b.x, y: b.y + t.top, width: b.width, height: b.height - t.top - t.bottom }; }
+        }
+        if (!b.width && !b.height && !sw) return null;
+        r = box(e, b, sw);
+      }
+      const clip = r && clipOf(e);   // (what is clipped away is not drawn: the gates' bricks slid out of their window)
+      if (clip) r = r.x0 > clip.x1 || r.x1 < clip.x0 || r.y0 > clip.y1 || r.y1 < clip.y0 ? null
+        : { x0: Math.max(r.x0, clip.x0), y0: Math.max(r.y0, clip.y0), x1: Math.min(r.x1, clip.x1), y1: Math.min(r.y1, clip.y1) };
+      return r;
+    };
+    let all = null;
+    for (const g of [gUnder, gEdges, gNodes]) for (const c of g.children) all = union(all, walk(c));
+    return all;
   }
   function storyBounds() {   // drawnBounds of the story's last step while a step is on (drawn and drawn back: the caller sees no change)
     const st = stepsNow(), last = st.length - 1;

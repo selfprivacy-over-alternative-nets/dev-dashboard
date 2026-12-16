@@ -40,6 +40,13 @@ def colour_at(video, t):
     return tuple(p.stdout[:3]) if len(p.stdout) >= 3 else None
 
 
+def pixel_at(video, t, x, y):
+    """The video's pixel (x, y) at second t, as (r, g, b)."""
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", "%.3f" % t, "-i", video, "-frames:v", "1", "-vf", "format=rgb24,crop=1:1:%d:%d" % (x, y),
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    return tuple(p.stdout[:3]) if len(p.stdout) >= 3 else None
+
+
 def near(c, want):
     return c is not None and all(abs(a - b) < 60 for a, b in zip(c, want))
 
@@ -132,6 +139,28 @@ def test_render(tmp):
         keys = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", mp4], capture_output=True, text=True).stdout
         kt = [float(x.split(",")[0]) for x in keys.splitlines() if ",K" in x]
         check(len(kt) >= 4 and max(b - a for a, b in zip(kt, kt[1:])) <= 2.05, "a keyframe every 2 s at most: the bar can be dragged anywhere")
+    # FR196: the server's console at two sizes — the installer's 880 × 560 (the size it is told), the installed system's 800 × 600 — and
+    # the firmware's larger screen: the video is 880 × 600, both consoles at their own pixels (a black border, never scaled: their
+    # letters stay one size), the firmware's screen made smaller
+    d2, out2 = os.path.join(tmp, "f2.d"), os.path.join(tmp, "out2")
+    os.makedirs(d2)
+    for name, size, col in (("000001.png", "1024x768", "white"), ("000002.png", "880x560", "lime"), ("000003.png", "800x600", "blue")):
+        ff("-f", "lavfi", "-i", "color=c=%s:s=%s" % (col, size), "-frames:v", "1", "-update", "1", os.path.join(d2, name))
+    lst2 = os.path.join(tmp, "s2.frames")
+    with open(lst2, "w") as f:   # firmware 1 s, the installer 2 s, the installed system 2.5 s
+        f.write("\n".join(["2000.0 000001.png", "2001.0 000002.png", "2003.0 000003.png", "2005.0 000003.png"]) + "\n")
+    p = subprocess.run([sys.executable, os.path.join(HERE, "rec_render.py"), "frames", "--list", lst2, "--dir", d2, "--out", out2, "--name", "server",
+                        "--size", "880x560", "--preview-seconds", "3"], capture_output=True, text=True)
+    check(p.returncode == 0, "frames at the console's size: renders (%s)" % (p.stderr.strip()[-200:] or "ok"))
+    if p.returncode == 0:
+        j = json.loads(p.stdout.strip().splitlines()[-1]); mp4 = os.path.join(out2, "server.mp4")
+        check((j["width"], j["height"]) == (880, 600), "frames: 880 × 560 asked, an 800 × 600 console in it: the video is 880 × 600 (%dx%d)" % (j["width"], j["height"]))
+        g = [pixel_at(mp4, 2.0, x, y) for x, y in ((2, 300), (440, 8), (440, 30))]
+        check(near(g[0], (0, 255, 0)) and near(g[1], (0, 0, 0)) and near(g[2], (0, 255, 0)),
+              "frames: the 880 × 560 console fills the width, a 20-pixel border above — not scaled (%s)" % (g,))
+        bl = [pixel_at(mp4, 4.0, x, y) for x, y in ((20, 300), (60, 300), (440, 2))]
+        check(near(bl[0], (0, 0, 0)) and near(bl[1], (0, 0, 255)) and near(bl[2], (0, 0, 255)),
+              "frames: the 800 × 600 console fills the height, a 40-pixel border at the sides — not scaled (%s)" % (bl,))
     # parts: black 2 s, magenta 3 s, black 2 s — and the visible stretch of it
     cap = os.path.join(tmp, "cap.mkv")
     ff("-f", "lavfi", "-i", "color=c=black:s=320x240:d=2:r=12", "-f", "lavfi", "-i", "color=c=magenta:s=320x240:d=3:r=12", "-f", "lavfi", "-i", "color=c=black:s=320x240:d=2:r=12",

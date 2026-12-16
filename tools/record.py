@@ -39,6 +39,9 @@ REPOS = [   # folder, GitHub name, branch — side by side, as catalog.json's pr
     ("selfprivacy-api", "selfprivacy-api", "main"),
 ]
 COLS, ROWS = 110, 32
+# the server's screen (FR196): as many columns as the terminal, in the console's 8 × 16 font — 110 × 35 characters, the terminal's
+# own shape (its video is 1010 × 644): side by side, the letters of both are of one size. tools/rec_vm.sh sets it, the video keeps it.
+SCREEN = "%dx%d" % (COLS * 8, 35 * 16)
 B, G, R_, Y, D, O = "\033[1m", "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
 if not sys.stdout.isatty():
     B = G = R_ = Y = D = O = ""
@@ -203,7 +206,7 @@ def record_install(sc, r, a):
     shutil.rmtree(home, ignore_errors=True)
     os.makedirs(os.path.join(home, "Documents"))
     net, prefix = hostonly()
-    p = subprocess.run(["bash", vm, "new", "--tag", rid, "--work", rw, "--hostonly", net, "--firmware", r.get("firmware", "efi")], capture_output=True, text=True)
+    p = subprocess.run(["bash", vm, "new", "--tag", rid, "--work", rw, "--hostonly", net, "--firmware", r.get("firmware", "efi"), "--screen", SCREEN], capture_output=True, text=True)
     if p.returncode != 0:
         raise SystemExit("the recording's server could not be made:\n" + (p.stderr or p.stdout).strip())
     binp = lsblk_shim(rw, sc["stick"])
@@ -540,7 +543,7 @@ def finish(sc, r, rw, heads, marks, line, exit_, rc_rec):
         with open(lst) as f:
             first = (f.readline().split() or [None])[0]
     if first:
-        p = capped([sys.executable, os.path.join(HERE, "rec_render.py"), "frames", "--list", lst, "--dir", lst + ".d", "--out", out, "--name", "server"],
+        p = capped([sys.executable, os.path.join(HERE, "rec_render.py"), "frames", "--list", lst, "--dir", lst + ".d", "--out", out, "--name", "server", "--size", SCREEN],
                    mem="4G", capture_output=True, text=True)
         if p.returncode != 0:
             raise SystemExit("the server's screen could not be rendered:\n" + (p.stderr or p.stdout).strip())

@@ -82,10 +82,11 @@
   padding: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, .6); pointer-events: none; }
 #recpop [hidden] { display: none !important; }   /* FR193: the GIF or the terminal, one of them */
 #recpop img { display: block; width: 100%; border-radius: 3px; background: #000; }
+#recpop video { display: block; width: 100%; border-radius: 3px; background: #000; }
 #recpop .rp-cap { color: #8b98a8; font: 11px/1.4 ui-sans-serif, system-ui, sans-serif; margin-top: 4px; }
 /* FR171: the screen of "Your computer" / the server opens over the left / right half of the page */
 #recpop.rp-half { width: calc(50vw - 21px); box-sizing: border-box; }
-#recpop.rp-half img { max-height: calc(100vh - 72px); object-fit: contain; }
+#recpop.rp-half img, #recpop.rp-half video { max-height: calc(100vh - 72px); object-fit: contain; }
 #recpop .rp-term .castview { width: fit-content; max-width: 100%; }   /* FR193: the install line's terminal, drawn as text (sized to the room: cast_view.js) */
 #recpop.rp-half .rp-cap { font-size: 12px; }
 

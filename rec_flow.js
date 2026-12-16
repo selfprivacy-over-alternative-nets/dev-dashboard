@@ -65,9 +65,9 @@
   }
 
   // ── the pointer over a screen: the same preview, larger — a terminal's (the install line: its `cast`) drawn as text (FR193, cast_view.js:
-  // sharp at any size; the GIF is 480 pixels wide), any other screen's as its preview GIF ──
+  // sharp at any size; the GIF is 480 pixels wide), any other screen's (the server's, FR195) as its full-size video, as fast as the GIF ──
   let term = null;   // the playing terminal of the popup (paused while it is hidden)
-  function hide() { if (pop) pop.hidden = true; if (term) term.pause(); }
+  function hide() { if (pop) { pop.hidden = true; const v = pop.querySelector("video"); if (v && !v.paused) v.pause(); } if (term) term.pause(); }
   function hover(target, ev) {
     if (!target || R.isOpen()) { hide(); return; }
     const rec = (recs || []).find((r) => r.id === target.getAttribute("data-rec"));
@@ -76,22 +76,34 @@
     if (!pop) {
       pop = document.createElement("div"); pop.id = "recpop"; pop.hidden = true;
       pop.appendChild(document.createElement("img"));
+      const v = pop.appendChild(document.createElement("video"));
+      v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto";
       pop.appendChild(document.createElement("div")).className = "rp-term";
       pop.appendChild(document.createElement("div")).className = "rp-cap";
       document.body.appendChild(pop);
     }
-    const key = rec.id + "/" + pane.key, img = pop.querySelector("img"), box = pop.querySelector(".rp-term");
+    const key = rec.id + "/" + pane.key, img = pop.querySelector("img"), vid = pop.querySelector("video"), box = pop.querySelector(".rp-term");
     if (pop.getAttribute("data-key") !== key) {
       pop.setAttribute("data-key", key);
       if (term) { term.stop(); term = null; }
-      const text = !!(pane.cast && window.SPCast);
-      img.hidden = text; box.hidden = !text;
+      const text = !!(pane.cast && window.SPCast), film = !text && !!pane.mp4;
+      img.hidden = text || film; box.hidden = !text; vid.hidden = !film;
+      if (!film) { vid.pause(); vid.removeAttribute("src"); vid.load(); }
       if (text) { img.removeAttribute("src"); term = window.SPCast.mount(box, R.url(rec, pane.cast), { speedup: pane.speedup, maxHeight: () => innerHeight - 110 }); }
+      else if (film) {   // FR195: the video itself (1:1 pixels: sharp), as fast as the GIF was (the recording's `speedup`), round and round
+        img.removeAttribute("src");
+        if (pane.poster) vid.poster = R.url(rec, pane.poster);
+        vid.src = R.url(rec, pane.mp4);
+        const rate = Math.min(16, Math.max(1, pane.speedup || 1));   // (browsers play at most 16× as fast)
+        vid.defaultPlaybackRate = rate; vid.playbackRate = rate;
+        vid.onloadedmetadata = () => { vid.playbackRate = rate; };
+      }
       else img.src = R.url(rec, pane.gif);
       pop.querySelector(".rp-cap").textContent = pane.label + " — " + rec.title + (pane.speedup > 1 ? "  ·  this preview: " + Math.round(pane.speedup) + "× faster, " + R.clock(pane.seconds) + " in all" : "")
         + "  ·  click: watch it";
     }
     if (term) term.play();
+    if (!vid.hidden && vid.paused) vid.play().catch(() => {});
     // FR171: the screen of "Your computer" opens over the LEFT half of the page, the server's over the RIGHT half (as the player puts
     // them side by side); a screen of any other box keeps the small popup next to the pointer
     const side = HALF[(target.closest(".node") || { getAttribute: () => null }).getAttribute("data-id")] || null;

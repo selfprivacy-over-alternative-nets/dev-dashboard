@@ -34,7 +34,9 @@ never a box in the drawing. Warnings are never folded; a card beside the legend 
 SVG path (FR188: `edgeWarnings` / `warn_edge_path`). A warning's colour is its `cost`, as a line's (FR192: red money · orange a company
 · yellow neither — Tor; none = red); the box stays `"color": "red"`, which is what makes it a warning.
 A diagram opens fitted (FR190, `fit`): its outermost DRAWN points (not what moves) 2 % of the canvas's height from the top, 1 % from the
-bottom, 2 % of the free width from the left and from the pane; a story is framed at its last step. A pan / zoom you make is kept per
+bottom, 2 % of the free width from the left and from the pane; a story is framed at its last step. It measures the shapes' own geometry
+(`getBBox`, FR194) — never `getBoundingClientRect` (Firefox counts icons' and click areas' invisible room in it: the fit fell to 0.2) — and
+only what is painted (no click areas, clipped parts cut, a text's box trimmed to its letters). A pan / zoom you make is kept per
 browser until `./dash serve` is started again (`/api/ping` `start`); the diagram JSON holds no view (FR112's `meta.view` is dropped). A caption is the user's reviewed text (FR184,
 `~/selfprivacy-private/feedback/cli_cleanup/captions_proposal*.md`): keep its words; what the figures do goes in `visual`.
 The defaults are Install › USB stick on Network › wifi-only (FR187): Install reads *USB stick ▾ · VM* (LAN cable and Wifi grayed in the
@@ -189,7 +191,9 @@ the box, and never records an address.
 the list: `docs/recordings/scenarios.json`). One recording = the real install line typed into a real terminal (`tools/rec_term.py`, a
 pty; the answers a person types are in the scenario's plan, the hidden one never reaches the file) against a VirtualBox VM as the
 server (`tools/rec_vm.sh`; the stick is a file — the chain's own `SP_STICK_FILE` / `SP_STICK_READY`), whose screen is filmed by
-screenshots twice a second; then the app (`kind: app`): the real debug build driven by `flutter/<flow>_flow_test.dart` on an Xvfb
+screenshots twice a second — a VBoxSVGA screen told 880 × 560 (FR196: 110 columns of the console's font, the terminal's, so both show
+letters of one size; VMSVGA cannot go below 1280 × 800; the video pads, never scales, a console picture) — and `guard_net` keeps
+vboxnet0 VirtualBox's while it runs (NetworkManager once put a device-less wired profile on it mid-install); then the app (`kind: app`): the real debug build driven by `flutter/<flow>_flow_test.dart` on an Xvfb
 screen, against that same server (`tools/rec_forward.py` names the made-up domain for the app only — no hosts file, no namespace). `tools/rec_render.py` makes the videos, the small previews and the posters into
 `media/recordings/<id>/` — **never in git** (`media/` is ignored): a recording is of this computer's run. The site shows them in
 `recordings.html` and on the two laptops' screens of the setup diagram (`rec_flow.js`; which view shows which recording is the
@@ -225,8 +229,8 @@ scenario's `show.when`), a click opens the player (`rec_player.js`: both videos 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
 `parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
-`overlap_scan.py`, `smoke_all_views.py` (more than 20 minutes), `ui_howto.py` (FR188: a by-hand step shows only its caption), `ui_fit.py` (FR190: the fit at
-four window sizes, your own view per dash start), `ui_cast_view.py` (FR193: the CLI's hover preview as text — the terminal, every local recording, both popups), `ui_backup.py`, `ui_install_menu.py` (FR187), `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves; FR188: no how-to in the caption; FR177: the CLI from the first step, the parked vault, the tor stand-in; FR178: the vault's table and page) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
+`overlap_scan.py`, `smoke_all_views.py` (more than 20 minutes), `ui_howto.py` (FR188: a by-hand step shows only its caption), `ui_fit.py` (FR190/FR194: the fit
+measured in the screenshot's pixels, in Chromium AND Firefox — nixpkgs' firefox + geckodriver; your own view per dash start), `ui_cast_view.py` (FR193/FR195: the CLI's hover preview as text, the server's screen as its video — the terminal, every local recording, both popups), `ui_backup.py`, `ui_install_menu.py` (FR187), `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves; FR188: no how-to in the caption; FR177: the CLI from the first step, the parked vault, the tor stand-in; FR178: the vault's table and page) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
 server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json`, `python3 tools/test_record_howto.py` and
 `python3 checks/fr172_stick_burns.py` (FR172: in every USB story the stick burns once, when the server is built from it; restores never draw it). Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.

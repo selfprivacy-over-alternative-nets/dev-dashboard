@@ -2531,6 +2531,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   - Check: `checks/ui_fit.py` — three views (the user's, a whole view, a story at its last step) at 1500×900, 1920×1080, 2560×1300 and
     1280×1000: inside the margins and one pair exact (to 1.5 px); a story's first step framed as its last; a zoom kept on reopening, stamped
     with this start, dropped with another start; ⤢ fit; a resize.
+  *Changed since:* FR194 — the fit measures the shapes' own geometry, only what is painted, clip paths and letters included; the check
+  measures the screenshot's pixels, in Chromium and in Firefox.
 - **FR191. The side pane from the top: the navigation, the step's text right under it, the warnings at the bottom right.** (User,
   2026-12-16, next_steps6.md: *Put the navigation bar in top of right pane, then follow with the steps directly below that, put the
   warnings in the bottom right.*) `#sidepane` is one column (flow.html): **`#stepnav`** (or *▶ step by step* in a whole view) is its top
@@ -2561,6 +2563,48 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `#recpop`) and the matrix's ⌨ (`app.js`, `#clipop`, now up to 1100 px wide). The server's screen and the app are pictures, not text:
   they keep their GIF. Check: `checks/ui_cast_view.py` (the terminal on made-up lines, every recording on this computer played to its
   end with no escape code left, both popups).
+  *Changed since:* FR195 — the server's screen opens its full-size video, not its GIF.
+- **FR194. The fit counts only what is drawn — in Firefox too.** (User, 2026-12-16, after FR190: *The starting position is way too small,
+  I think you have additional hidden objects around it, but I manually zoomed to the right level and position and pressed save at:
+  …reach=tailscale;tor=on;scenario=first;step=5 … step=6. Do you see how I changed the positioning change made by me?*) The view the user
+  made (kept in Firefox's storage for the page: `flow.view.setup-map` = zoom 0.835) against the fit's: 0.2, the least the fit allows —
+  in Firefox only. FR190 measured with `getBoundingClientRect`, and Firefox counts much more in it than is drawn: a box's icon
+  (`<use>` of a symbol) as the symbol's whole viewport, a line's wide see-through click area with its full stroke. Chromium measured
+  close to the drawing; the checks ran in Chromium and measured the way the page did, so neither saw it. Now `drawnBounds` (flow.js)
+  takes each shape's own geometry — `getBBox`, a painted stroke's half width added, an icon or picture as its x / y / width / height —
+  carried into the drawing's units by `getScreenCTM`; it leaves out every shape that paints nothing (see-through fill and no stroke: a
+  box's click area; hidden; opacity 0; the lines' `hit` paths), cuts a clipped group to its clip (the gates' bricks slid out of their
+  window counted 11 % below the drawing in Chromium too), and trims a text's box to its letters (canvas `measureText`: the font's full
+  height reaches above and below them — the user's top line sat at 2.4 % instead of 2 %). At 1920 × 950 in Firefox the user's step 6
+  now opens at zoom 0.833 (the user's: 0.835), its top line 2.0 % from the top, the arrow into Tailscale 0.9 % from the bottom.
+  Check: `checks/ui_fit.py` measures the PICTURE — a screenshot with the grid dots, the side pane and what moves hidden; the drawing's
+  own pixels against the margins (6 px slack) — in Chromium (four sizes, 1920 × 950 among them) and in Firefox (nixpkgs' firefox +
+  geckodriver through selenium; two sizes; said so and skipped when not in the nix store: `nix build --no-link nixpkgs#firefox
+  nixpkgs#geckodriver`), plus: an earlier step of the story opens as its last step does, in both.
+- **FR195. The server's screen in the hover preview is sharp: its own video.** (User, 2026-12-16: *The left cli gif is crystal clear,
+  the right one is still blurry on the …reach=tailscale;tor=on;scenario=first;step=4*) The server's screen is a picture of a screen,
+  not a terminal (no text to draw, FR193): its preview GIF is 480 × 300, and over the right half (FR171) it was stretched about 2×. The
+  popup (`rec_flow.js`, `#recpop`) now plays the pane's **video** (`mp4`, the screen's own pixels) — muted, round and round, as fast as
+  the GIF was (the recording's `speedup`, at most 16×: what browsers play), its poster first, paused when the pointer leaves. The GIF
+  stays for the small screens in the drawing. Check: `checks/ui_cast_view.py` (the video shown, playing, at the GIF's speed, never
+  wider than about its own pixels; stopped when the pointer leaves).
+- **FR196. The server's recorded screen has letters as big as the install line's.** (User, 2026-12-16: *on the …step=6;play=0 view the
+  right half (so server (cli) gif) is sharp/not blurry but its fontsize is too small, make the font size of the right gif the same size
+  as the right gif for future recordings and re-record.*) The install line's terminal is recorded at 110 × 32 characters (1010 × 644
+  pixels); the server's screen was VirtualBox's VMSVGA at 1280 × 800 — the console's 8 × 16 font gives 160 columns, so side by side
+  (both shown as wide) its letters were a third smaller. Linux's VMSVGA driver takes 1280 × 800 at least; the recording's server now
+  has VirtualBox's **VBoxSVGA** screen, which takes the size it is told: **880 × 560 = 110 × 35 characters** — the terminal's columns
+  and its shape (`tools/record.py` `SCREEN`, `tools/rec_vm.sh --screen`: told when the VM starts and again while the screen has another
+  size — the firmware's, a restart). The installed system (VirtualBox's own guest driver, found by the install) starts at 800 × 600 —
+  100 columns of the same font — and keeps it; so the video is as wide as the screen asked and as tall as the tallest console picture
+  (880 × 600), and no console picture is ever scaled (a black border instead; only the firmware's larger screens are made smaller:
+  `rec_render.py frames`). Only the recording's VM changes: the stick, the server it installs and `tools/test_usb_vm.sh` stay as they
+  are. A recording made before keeps its 1280 × 800 screen until it is made again (`./dash record <id>`).
+  The recorder also keeps its host-only network VirtualBox's (`rec_vm.sh` `guard_net`): on 2026-12-16 NetworkManager put a wired
+  profile bound to no device (static 192.168.1.50) on vboxnet0 in the middle of an install, the server's address was no longer on this
+  computer's network, and the line looked for it 15 minutes. Now NetworkManager leaves vboxnet0 alone while a recording runs (not kept
+  past a restart), and its address is put back to VirtualBox's own (`HostOnly/<net>/IPAddress`) whenever it differs.
+  Checks: `tools/test_recordings.py` (an 880 × 560 and an 800 × 600 console into one 880 × 600 video, neither scaled).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

@@ -3,7 +3,7 @@
 
     python3 tools/rec_render.py term   --cast <file.cast> --out <dir> --name host   [--preview-seconds 40]
     python3 tools/rec_render.py screen --video <file.webm|.mp4> --out <dir> --name server [--preview-seconds 40] [--from <s>] [--to <s>]
-    python3 tools/rec_render.py frames --list <file.frames> --dir <file.frames.d> --out <dir> --name server [--size 1280x800]
+    python3 tools/rec_render.py frames --list <file.frames> --dir <file.frames.d> --out <dir> --name server [--size 880x560]
     python3 tools/rec_render.py parts  --part <file>:<from>:<to> [--part …] --out <dir> --name app [--preview-seconds 40]
 
 `term`   a terminal recording (tools/rec_term.py): agg draws its frames — every piece of output at the moment it came, no pause
@@ -144,24 +144,32 @@ def frames(a):
         else:
             runs.append([name, nxt - t])
     w, h = (int(x) for x in a.size.split("x"))
-    # Every picture into the same frame first (the firmware's screen is smaller than the console's), none stretched: a picture of
-    # another size in the middle of the list makes ffmpeg start its filters again, and the pictures before it are lost.
-    fit = mp4 + ".fit.d"
-    shutil.rmtree(fit, ignore_errors=True)
-    path = {}
+    size = {}
     for name in dict.fromkeys(r[0] for r in runs):
         src = os.path.join(os.path.abspath(a.dir), name)
         with open(src, "rb") as f:
             head = f.read(24)
         if head[:8] != b"\x89PNG\r\n\x1a\n":
             raise SystemExit("rec_render: %s is not a PNG picture" % src)
-        if (int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")) == (w, h):
+        size[name] = (int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big"))
+    # The frame: --size, made as tall as the tallest picture that is not wider (FR196: the installer's console is 880 × 560, the installed
+    # system's 800 × 600 — both kept at their own pixels, so their letters stay one size); an even height (the video's colours need it).
+    h = max([h] + [ph for pw, ph in size.values() if pw <= w]); h += h % 2
+    # Every picture into that frame first, none stretched and none enlarged — a smaller one gets a black border, a larger one (the
+    # firmware's) is made smaller: a picture of another size in the middle of the list makes ffmpeg start its filters again, and
+    # the pictures before it are lost.
+    fit = mp4 + ".fit.d"
+    shutil.rmtree(fit, ignore_errors=True)
+    path = {}
+    for name in size:
+        src = os.path.join(os.path.abspath(a.dir), name)
+        if size[name] == (w, h):
             path[name] = src
             continue
         os.makedirs(fit, exist_ok=True)
         path[name] = os.path.join(fit, name)
         run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vf",
-             "scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black" % (w, h, w, h),
+             "scale='min(iw,%d)':'min(ih,%d)':force_original_aspect_ratio=decrease:flags=lanczos,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black" % (w, h, w, h),
              "-frames:v", "1", "-update", "1", path[name]])
     lst = mp4 + ".frames.txt"
     q = lambda x: x.replace("'", "'\\''")
@@ -212,7 +220,7 @@ def main():
     fr = sub.add_parser("frames")
     fr.add_argument("--list", required=True)
     fr.add_argument("--dir", required=True)
-    fr.add_argument("--size", default="1280x800")
+    fr.add_argument("--size", default="1280x800")   # (the least: taller when a picture no wider is taller; tools/record.py gives 880x560)
     for p in (t, s, j, fr):
         p.add_argument("--out", required=True)
         p.add_argument("--name", required=True)
