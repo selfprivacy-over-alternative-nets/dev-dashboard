@@ -334,10 +334,11 @@ WireGuard with both addresses and all ports: Hoppy ($8/month, an IPv4 + an IPv6 
 up on the server yet: it is done by hand with the provider's WireGuard config.
 
 ### Gaps in this project today
-- **The web server only listens on IPv4.** Every site on the server is set to `0.0.0.0:443`
-  (`selfprivacy-altnet-deployer/clearnet-https.nix`, and the core modules in
-  `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/`). So even with the fire wall open, a friend's IPv6
-  connection is refused. Fix: also listen on `[::]:443`. No test result for an IPv6 route has been recorded yet.
+- **The older backend's web server listens on IPv4 only.** A server installed from the USB stick (upstream's
+  layout) listens on IPv4 and IPv6: nginx's default `0.0.0.0` and `[::0]` (checked 2026-12-17). The LAN-cable,
+  wifi and VM installs set every site to `0.0.0.0:443` (`selfprivacy-altnet-deployer/clearnet-https.nix`,
+  `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/selfprivacy-https-core.nix`): there a friend's IPv6
+  connection is refused even with the firewall open. Fix there: also listen on `[::]:443`. No test result for an IPv6 route has been recorded yet.
 - **No automatic certificate.** The server uses a self-signed certificate, so browsers show a warning. The only
   exception is a Let's Encrypt certificate for exactly this name, made on your computer and put into the install
   (`cert-source.local` = `external-le`), which you then renew by hand every 90 days. Nothing on the server asks
@@ -407,8 +408,8 @@ uses a VPN whose servers speak IPv6, as with DuckDNS ([ipv6-duckdns](#ipv6-duckd
 diagram: [reach = Direct IPv6, name = buy, VPN = Mullvad](../../flow.html#setup-map;method=cable;net=0a;reach=ipv6;name=buy;vpn=mullvad)).
 
 ### Gaps in this project today
-- The first two gaps of [ipv6-duckdns](#ipv6-duckdns) apply here too: the web server only listens on IPv4, and
-  there is no automatic certificate. With a bought domain, DNS-01 works through the registrar's DNS API, if it has
+- The first two gaps of [ipv6-duckdns](#ipv6-duckdns) apply here too: the older backend's web server listens on IPv4
+  only (a stick-installed server listens on IPv6 too), and there is no automatic certificate. With a bought domain, DNS-01 works through the registrar's DNS API, if it has
   one, and HTTP-01 works over port 80, which the server doesn't answer yet.
 - **The installer prints only one record**, for the bare `yourdomain.org`. But the app connects to
   `api.yourdomain.org`, the logins on `auth.`, and the other services on `cloud.`, `git.`, `matrix.` and `meet.`. Set

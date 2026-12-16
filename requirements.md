@@ -171,7 +171,7 @@
 
 ## End-to-end flow (install a box → test it) + where secrets live
 *(Visualised in the README: `docs/deployer.svg` = what the installer is made of + what you provide;
-`docs/flow.svg` = the 3 steps below.)*
+`docs/flow.svg` = the 3 steps below.)* *(Deleted 2026-12-17 with the other PlantUML diagrams of README.md / networks.md: the diagram site, flow.html, replaces them — flow_requirements.md FR1.)*
 
 120. The whole flow is three steps; each prints what you feed the next:
    - **0. Get ready** — cable the device to this laptop, boot it in UEFI network mode (it shows its MAC),
@@ -319,7 +319,7 @@
    persistent on-box updater (`duckdns-aaaa-sp`) that keeps the AAAA on the box's current IPv6 across
    reboots/prefix-changes; otherwise it prints the AAAA to set. The box's own Let's Encrypt provisions
    the cert. Caveat logged: visitors must also have IPv6. The route map lives in `docs/tunneling.puml`
-   (rendered `docs/tunneling.svg`, referenced from `networks.md` → Tunneling) with the A–E scoring.
+   (rendered `docs/tunneling.svg`, referenced from `networks.md` → Tunneling) with the A–E scoring. *(Deleted 2026-12-17 with the other PlantUML diagrams of README.md / networks.md: the diagram site, flow.html, replaces them — flow_requirements.md FR1.)*
 138. **Public vs private IP must ALWAYS be explicit** — in every operator-facing message AND in the
    code/comments. Any IP (or a command that yields one) is labelled either **LAN / private** (to connect
    to the box over the local network — `hostname -I` → 192.168.x.x) or **public** (reachable from
@@ -588,9 +588,9 @@
    `docs/tunneling.svg` shows the reachability ROUTES (the Tunnel-relay box holds one sub-box per provider:
    Tailscale/Cloudflare/ngrok/Pinggy/LocalTunnel; DuckDNS-over-IPv6 is NOT a tunnel — direct IPv6, no
    relay, so it is a separate route). All diagrams render deterministically via `docs/render-diagrams.sh`
-   (pinned plantuml; edit the `.puml`, never the `.svg`); the pre-commit hook + CI enforce they are current.
+   (pinned plantuml; edit the `.puml`, never the `.svg`); the pre-commit hook + CI enforce they are current. *(Deleted 2026-12-17 with the other PlantUML diagrams (tailscale, cli-flow, tunneling) of README.md / networks.md: the diagram site, flow.html, replaces them — flow_requirements.md FR1.)*
 
-## CLI-flow diagram requirements (`docs/cli-flow.puml`) — tracked, extend as specified
+## CLI-flow diagram requirements (`docs/cli-flow.puml`) — tracked, extend as specified *(Deleted 2026-12-17 with the other PlantUML diagrams of README.md / networks.md: the diagram site, flow.html, replaces them — flow_requirements.md FR1.)*
 166. **The CLI-flow diagram is a numbered, sovereign-first reachability decision tree** (reuses the
    `setup-flow.puml` intelligence). Running list of its requirements:
    1. **Every step is NUMBERED** so it can be referenced/edited precisely: `[0]` find-target, `[0b]`
@@ -830,8 +830,9 @@
    the drive — also a stick formatted whole (no partition table: the filesystem on /dev/sdX itself), the path as a `file://` link
    (`%20` for a space), `~/…` or with a trailing slash; a refusal says why (no such folder / a folder on this computer's own disk /
    not a drive) —, refuses one that holds this computer's system or is not removable, shows an overview — make, total size, free space,
-   path — of that drive AND of every other removable drive (marked NOT chosen), and asks for the drive's name (a wrong name
-   re-asks, blank aborts, req 142; without a terminal `--env USB_CONFIRMED=/dev/sdX` stands in for the answer). The setup is
+   path — of that drive AND of every other removable drive (marked NOT chosen), and asks you to type ERASE (three tries, blank
+   aborts, req 142 / 216; without a terminal `--env USB_CONFIRMED=/dev/sdX` stands in for the answer; *as it is, accepted 2026-12-17 —
+   first asked: confirm the stick by its name*). The setup is
    derived (usb-0a; usb-0d with `--wifi`; `--on` may agree, never contradict). Every install gets a FRESH key pair
    (`~/.ssh/selfprivacy-<domain>-<YYYYMMDD-HHMM>_ed25519`, unless `--key` names one); its public half is put INTO the installer
    image (xorriso, `/sp/authorized_keys`), and the backend's `nixos/sp-install-key.nix` makes the live installer and the installed
@@ -855,7 +856,7 @@
    *(2026-12-04, the user, on giving the stick's folder: "normal users just go to the usb drive, open its root folder, then copy that
    path" — a stick formatted whole, without a partition table, was refused until then.)* *Changed by req 216:* on an install line
    the `ran as …` line, the new key's line, Tor's and the disk rule's go to the run's log; the record keeps `cmd_full` as before.
-   *Changed since:* req 216 — the drive is confirmed by typing ERASE (three tries, blank aborts), not its name; the key module is on
+   *Changed since:* the key module is on
    the public repo's main (c2d3219, req 192); complete USB-stick installs on hardware passed 2026-12-04…12-11 (req 193).
    *(2026-11-11, the user: I understand for different constructions different basic commands should be shown in the diagram — built
    as FR152's `cmdWhen`, one line per Install × Network view.)* The no-key / no-MAC / public-flake rule holds for the USB-stick line
@@ -901,7 +902,9 @@
    its network): on an IPv4-only network with the Mullvad app disconnected that is *disconnected* and *no-route* — a Direct IPv6 run from
    there is refused with the instruction to connect.
    NOT verified: a real L3 run at any level (the cardinal rule; `v6` needs a box on a network with IPv6 — or a box with a ROUTE64 tunnel — and
-   the backend's web server still listens on IPv4 only, `docs/diagrams/network_explanations.md` § ipv6-duckdns; `pf` / `v6pf` need a box with a
+   the LAN-cable / wifi / VM backend's web server listens on IPv4 only — a stick-installed server, upstream's layout, listens on IPv6 too:
+   nginx's default `0.0.0.0` + `[::0]`, checked 2026-12-17 by `nix eval` of `sp-server-example` —, `docs/diagrams/network_explanations.md`
+   § ipv6-duckdns; `pf` / `v6pf` need a box with a
    provider's WireGuard tunnel, which no dash step sets up yet), and the Mullvad app's JSON while CONNECTED (its shape was read only while
    disconnected; the connected answer is searched for the same fields wherever they sit, and an app without `--json` is read by the first
    word of `mullvad status`).
@@ -972,7 +975,9 @@
    addresses by DHCP); a WPA3-only or a company's (802.1X) wifi is not joined from the stick — the wifi menu on the server's screen
    knows WPA3; else a cable.
    **The line** is still `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> [--wifi <SSID>] [--reach cloudflare --name
-   buy] [--disk only|ask|<serial number>] [--keepass <FILE.kdbx>]`. Everything is asked on YOUR computer before the stick is written: the drive's
+   buy] [--disk only|ask|<serial number>] [--keepass <FILE.kdbx>]`. **Which disk:** `--disk only` (the default) erases the server's ONE
+   internal disk after a 30-second countdown on its screen, with no question; with several internal disks it asks (*as it is, accepted
+   2026-12-17 — Handover 22 §2 had you type which disk to erase*). Everything is asked on YOUR computer before the stick is written: the drive's
    name (req 190), then the secrets — each hidden (req 192), or **one password, the KeePass database's** (`--keepass`: asked once, handed
    to `keepassxc-cli` on its stdin, kept in memory only; a secret is read by its entry's title — an ask's `keepass`: *Cloudflare tunnel
    token*, *Wifi <SSID>*, the value as the entry's password, in any group, any case; a missing, doubled or wrong-shaped entry is said and
@@ -1533,7 +1538,7 @@
    - **Done the same night** (asked: *"Do that for me"*, of deleting the old Actions logs, cancelling the queued L3 run and setting
      `HTTPS_DEV_DOMAIN`): every Actions run from before the rewrite deleted in the four repos (426, with their 11 artifacts and 280
      Pages deployment records; the queued run on the old workflow among them); the L3 name set as the repo **secret**
-     `HTTPS_DEV_DOMAIN` — asked as a repo variable, but a variable is printed in a public log — with the variable `L3_HTTPS=on`.
+     `HTTPS_DEV_DOMAIN` (a secret, not a variable: a variable is printed in a public log), with the variable `L3_HTTPS=on`.
 201. **A USB install that makes the server reachable ENDS with the app's two commands: open it on this computer, then build it for an Android phone (.apk) — both for the server just installed.**
    - **Asked 2026-12-09**: "Ensure the command to run the flutter app (on this ubuntu device) such that it connects to the usb
      (cloudflare or tailscale) setup that was just installed is given at the end of the installation. Follow it with the command to
@@ -2378,10 +2383,11 @@
      tool run by itself, the tests) every line is shown, as before. A test that runs `cmd_run` gives `RUN_LOGS` (or `SP_RUN_LOGS_DIR`) a folder
      of its own — never the real one.
    - **Before anything is written:** the registrar's look as one short line per point that is right (*DNSSEC: off*; a point to put right shows
-     whole — and then the note *(Read from the registry …)* shows too); *USB drive preparation* (the path in *(You gave: …):*, a blank line,
-     the ▶ drive, then *Type ERASE to delete all its data and prepare the USB stick (blank = abort)* — the user's words were *Type ERASE delete
-     all its data (and prepare the usb)*; three other answers: nothing written);
-     *Cloudflare: is X ready for the tunnel?* with the token's question, then the API's ✓ lines and the look's, short; *Wifi*: the password is
+     whole, and only then the note *(Read from the registry … Automatic renewal shows only there.)*); *USB drive preparation* (the path in
+     *(You gave: …):*, a blank line, the ▶ drive, then *Type ERASE to delete all its data and prepare the USB stick (blank = abort)*; three
+     other answers: nothing written);
+     *Configuring Cloudflare for the X tunnel* with the token's question, then the API's ✓ lines and the look's, short (the look's own heading
+     *Cloudflare: is X ready for the tunnel?* shows only when Cloudflare has a ✗); *Wifi*: the password is
      compared with the one this computer is connected to that wifi with (the key both make, PBKDF2; `nmcli -s` as you) — a wrong one is asked
      again, a computer on another wifi says *not checked*. **New:** the wifi named by `--wifi` is looked for in a scan before any question
      (2026-12-11: a typing mistake stopped the run at the chain's step 0 — after the questions, after the tunnel was made anew).
@@ -2390,11 +2396,13 @@
      greys the disks that are never erased; the `====` line before step 8.
    - **The stick (Manager `backend/installer/sp-install.sh`):** its log marks a detail `~ ` (nixos-install's own lines too), a heading `## `,
      a count `[sp-progress] …`. The countdown's ✓ lines, then *✓ countdown over — <disk> is erased once the internet is there* (it is erased
-     at step 1/6, not before; the user's proposal said *✓ Erasing completed.*). The countdown line shows twice: once under the chain's
-     *The server's disk* step and again under the stick's step. The user's *✓ checked: startup procedure and IDs* is said in full (*✓ checked:
-     what the server waits for at its start (/ and /boot) is on this disk, under those IDs*); 4/6 keeps *reading the configuration and working
-     out what this server needs (minutes without news are normal) …* above its bar. Not on the screen (log only): the user's *EXTRA CHECK:*
-     label on the registrar line and the Cloudflare block's last line *<domain> exists in DNS ✓*. **Getting internet access:** a cable at once; else the stick's wifi, tried in the background and counted down
+     at step 1/6, not before). The countdown line shows twice: under the chain's *The server's disk* step and under the stick's step.
+     *✓ checked: what the server waits for at its start (/ and /boot) is on this disk, under those IDs*; 4/6 shows one line above its bar,
+     *reading the configuration and working out what this server needs (minutes without news are normal) …*. Log only: an *EXTRA CHECK:*
+     label on the registrar line and the Cloudflare block's last line *<domain> exists in DNS ✓*.
+     *(This section as it is, accepted 2026-12-17. The user's proposal had: "Type ERASE delete all its data (and prepare the usb)", the
+     registry note gone, the heading "Configuring cloudflare for the <domain> tunnel" only, "✓ Erasing completed.", the countdown once,
+     "✓ checked: startup procedure and IDs", 4/6 the bar only, and the two log-only lines on the screen.)* **Getting internet access:** a cable at once; else the stick's wifi, tried in the background and counted down
      for 3 minutes (`SP_WIFI_WAIT`); then, on a computer with wifi, the state `wifi` and the installed server's own wifi menu
      (`nixos/sp-wifi-prompt.sh prompt`) on its screen — a wifi picked there goes onto the server's disk too (the stick's own then only when it
      is another wifi); 60 minutes in all with a wifi device, 10 without. Then *Installing SelfPrivacy for X on DISK*, steps 1/6 to 4/6,
@@ -2546,8 +2554,8 @@
    `read_box_token`, `api_token_accepted`, `check_token`, `run_token_check`, `link`, `app_binary`, `cmd_app`, `cmd_apk`),
    `tools/verify_install_native_ethernet.py`, `tools/onion_lib.sh`, `tools/e2e_install_usb.sh` (steps 8–10), `tools/add-cloudflare.sh`,
    `tools/cf_lib.sh`.
-   *(The user's propoasal2 kept "public reachability — how will the box be reached …", "0/4 checking the box @ <ip>" and "box ok —
-   internal domain …" on the screen; they went to the log with the other headings that carry no news.)*
+   *(As it is, accepted 2026-12-17: "public reachability — how will the box be reached …", "0/4 checking the box @ <ip>" and "box ok —
+   internal domain …" are in the log only, with the other headings that carry no news; the user's proposal2 had kept them on the screen.)*
 218. **A server installed from a stick shows its resource usage in the app from its first start: monitoring is on from the install.**
    - **Asked 2026-12-12**, after *"Why can't I see the Resource usage in the flutter app?"* (answer: the stick installed the server with only
      Nextcloud in `userdata.json`; the API's first start turned monitoring on there — upstream's migration `add_monitoring` — but nothing

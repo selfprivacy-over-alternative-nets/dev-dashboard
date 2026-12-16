@@ -63,15 +63,15 @@ const Q = {
   install: { title: "How will you put SelfPrivacy onto that computer?",
     help: "This is a one-time step. You can ask someone to help with it.",
     opts: [
-      { ic: "🔌", text: "With a USB stick", sub: "Copy it onto a stick, plug the stick into the other computer.", tag: "easiest", set: { method: "usb" }, next: "net" },
+      { ic: "🔌", text: "With a USB stick", sub: "Copy it onto a stick, plug the stick into the other computer.", tag: "recommended", set: { method: "usb" }, next: "net" },
       { ic: "〰️", text: "With a network cable from this computer", sub: "A cable straight from this computer to the other one.", set: { method: "cable" }, next: "net" },
       { ic: "📶", text: "Over my home wifi", sub: "No stick or cable needed.", set: { method: "wifi" }, next: "net" },
     ] },
   net: { title: "How will that computer connect to the internet?",
     help: "At home, the internet comes from a box from your internet company — the router.",
     opts: [
-      { ic: "🔌", text: "With a cable to the internet box", sub: "Most reliable.", tag: "recommended", set: { net: "0a" }, next: "router" },
-      { ic: "📶", text: "Through wifi", sub: "Fine if the box is far away.", set: { net: "0d" }, next: "router" },
+      { ic: "📶", text: "Through wifi", sub: "No cable needed: the stick takes your wifi along.", tag: "recommended", set: { net: "0d" }, next: "router" },
+      { ic: "🔌", text: "With a cable to the internet box", sub: "Most reliable.", set: { net: "0a" }, next: "router" },
     ] },
   router: { title: "Do you know what a router is?",
     help: "It's the box from your internet company, usually with little lights, that gives you wifi.",

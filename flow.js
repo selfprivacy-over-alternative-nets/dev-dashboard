@@ -30,7 +30,7 @@
   const svg = $("svg"), gViewport = $("viewport"), gNodes = $("nodes"), gEdges = $("edges"), gUnder = $("under");
 
   const S = {
-    id: null, data: null, index: { diagrams: [], root: "overview" },
+    id: null, data: null, index: { diagrams: [], root: "setup-map" },
     backend: false, dirty: false,
     sel: null, selEdge: null,
     undo: [], redo: [], base: null, saved: null, pendingEdit: false,   // FR97 history (snapshots of S.data)
@@ -3364,7 +3364,7 @@
   (async function init() {
     buildSwatches(); await injectIcons(); await detectBackend(); await loadIndex();
     const h = parseHash();
-    const want = h.id || S.index.root || "overview";
+    const want = h.id || S.index.root || "setup-map";
     await openDiagram(want, h.toggle);
     if (!S.backend) status(`<b>view mode</b> (static) — drag to explore; Save ⬇ downloads · ⧉ copies JSON. Run <b>./dash serve</b> to save to disk.`);
   })();

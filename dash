@@ -5494,7 +5494,7 @@ def cmd_serve(args):
             except Exception:
                 pass
         ids = {it["id"] for it in items}
-        root = "setup-map" if "setup-map" in ids else ("overview" if "overview" in ids else (items[0]["id"] if items else "overview"))
+        root = "setup-map" if "setup-map" in ids else (items[0]["id"] if items else "setup-map")
         idx = {"diagrams": items, "root": root}
         with open(os.path.join(DIAG, "index.json"), "w") as f:
             f.write(json.dumps(idx, indent=2, sort_keys=True, ensure_ascii=False) + "\n")

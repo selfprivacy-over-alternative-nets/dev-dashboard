@@ -36,28 +36,28 @@ EOF
 }
 
 echo "1. a JSON change alone → its picture in the same commit, drawn from it"
-relabel docs/diagrams/overview.json "Hook test one"
-git add docs/diagrams/overview.json && git commit -q -m one
-check "overview.svg is in the commit" "git show --name-only --format= HEAD | grep -qx docs/diagrams/overview.svg"
-check "the committed picture is the committed JSON's" "[ \"\$(git show HEAD:docs/diagrams/overview.svg)\" = \"\$(draw HEAD overview)\" ]"
-check "it shows the new label" "git show HEAD:docs/diagrams/overview.svg | grep -q 'Hook test one'"
+relabel docs/diagrams/registrar.json "Hook test one"
+git add docs/diagrams/registrar.json && git commit -q -m one
+check "registrar.svg is in the commit" "git show --name-only --format= HEAD | grep -qx docs/diagrams/registrar.svg"
+check "the committed picture is the committed JSON's" "[ \"\$(git show HEAD:docs/diagrams/registrar.svg)\" = \"\$(draw HEAD registrar)\" ]"
+check "it shows the new label" "git show HEAD:docs/diagrams/registrar.svg | grep -q 'Hook test one'"
 check "the working tree is clean (its picture replaced too)" "[ -z \"\$(git status --porcelain)\" ]"
-check "no other picture in the commit" "[ \"\$(git show --name-only --format= HEAD | sort | tr '\n' ' ')\" = 'docs/diagrams/overview.json docs/diagrams/overview.svg ' ]"
+check "no other picture in the commit" "[ \"\$(git show --name-only --format= HEAD | sort | tr '\n' ' ')\" = 'docs/diagrams/registrar.json docs/diagrams/registrar.svg ' ]"
 
 echo "2. the working tree holds a further, unstaged edit → the commit's picture is the STAGED JSON's"
-relabel docs/diagrams/reach.json "Hook test staged"; git add docs/diagrams/reach.json
-relabel docs/diagrams/reach.json "Hook test unstaged"
-before=$(cat docs/diagrams/reach.svg)
+relabel docs/diagrams/tunnels.json "Hook test staged"; git add docs/diagrams/tunnels.json
+relabel docs/diagrams/tunnels.json "Hook test unstaged"
+before=$(cat docs/diagrams/tunnels.svg)
 git commit -q -m two
-check "the committed picture shows the staged label" "git show HEAD:docs/diagrams/reach.svg | grep -q 'Hook test staged'"
-check "…and not the unstaged one" "! git show HEAD:docs/diagrams/reach.svg | grep -q 'Hook test unstaged'"
-check "the committed picture is the committed JSON's" "[ \"\$(git show HEAD:docs/diagrams/reach.svg)\" = \"\$(draw HEAD reach)\" ]"
-check "the working tree's picture is left alone (its JSON differs)" "[ \"\$(cat docs/diagrams/reach.svg)\" = \"\$before\" ]"
-check "the unstaged JSON edit is still there, unstaged" "git diff --quiet --cached && ! git diff --quiet -- docs/diagrams/reach.json"
-git checkout -q -- docs/diagrams/reach.json docs/diagrams/reach.svg
+check "the committed picture shows the staged label" "git show HEAD:docs/diagrams/tunnels.svg | grep -q 'Hook test staged'"
+check "…and not the unstaged one" "! git show HEAD:docs/diagrams/tunnels.svg | grep -q 'Hook test unstaged'"
+check "the committed picture is the committed JSON's" "[ \"\$(git show HEAD:docs/diagrams/tunnels.svg)\" = \"\$(draw HEAD tunnels)\" ]"
+check "the working tree's picture is left alone (its JSON differs)" "[ \"\$(cat docs/diagrams/tunnels.svg)\" = \"\$before\" ]"
+check "the unstaged JSON edit is still there, unstaged" "git diff --quiet --cached && ! git diff --quiet -- docs/diagrams/tunnels.json"
+git checkout -q -- docs/diagrams/tunnels.json docs/diagrams/tunnels.svg
 
 echo "3. a new diagram → its picture added"
-cp docs/diagrams/overview.json docs/diagrams/hooktest.json; relabel docs/diagrams/hooktest.json "Hook test new"
+cp docs/diagrams/registrar.json docs/diagrams/hooktest.json; relabel docs/diagrams/hooktest.json "Hook test new"
 git add docs/diagrams/hooktest.json && git commit -q -m three
 check "hooktest.svg is in the commit" "git cat-file -e HEAD:docs/diagrams/hooktest.svg"
 check "…drawn from its JSON" "[ \"\$(git show HEAD:docs/diagrams/hooktest.svg)\" = \"\$(draw HEAD hooktest)\" ]"
@@ -67,7 +67,7 @@ git rm -q docs/diagrams/hooktest.json && git commit -q -m four
 check "hooktest.svg is gone from the commit" "! git cat-file -e HEAD:docs/diagrams/hooktest.svg 2>/dev/null"
 check "…and from the working tree" "[ ! -e docs/diagrams/hooktest.svg ]"
 
-echo "5. gen_levels.py changed → only its own picture, never the PlantUML ones"
+echo "5. gen_levels.py changed → only its own picture, never the PlantUML one"
 printf '\n# hook test\n' >> docs/gen_levels.py
 git add docs/gen_levels.py && git commit -q -m five
 check "the commit holds gen_levels.py and nothing but levels.svg besides" "[ -z \"\$(git show --name-only --format= HEAD | grep -vxE 'docs/gen_levels\.py|docs/levels\.svg' || true)\" ]"

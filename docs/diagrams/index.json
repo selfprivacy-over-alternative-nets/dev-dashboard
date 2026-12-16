@@ -1,21 +1,6 @@
 {
   "diagrams": [
     {
-      "id": "install",
-      "parent": "overview",
-      "title": "Install the box"
-    },
-    {
-      "id": "overview",
-      "parent": null,
-      "title": "Overview"
-    },
-    {
-      "id": "reach",
-      "parent": "overview",
-      "title": "Make it reachable"
-    },
-    {
       "id": "registrar",
       "parent": "setup-map",
       "title": "Registrar / DNS records"

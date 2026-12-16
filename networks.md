@@ -129,8 +129,7 @@ internet. The hard part: B usually sits behind NAT (often CGNAT / a third party'
 is no inbound port to forward. The routes, and how each scores on **A** safe / **B** reliable across
 reboots+IP-changes / **C** free / **D** non-centralised / **E** human-readable name:
 
-![Reaching device B over HTTPS — the four routes](docs/tunneling.svg)
-<!-- source: docs/tunneling.puml → rendered to docs/tunneling.svg by docs/render-diagrams.sh (edit the .puml, not the .svg) -->
+The routes, drawn: the [setup diagram](flow.html#setup-map)'s Reach choice.
 
 | route | A | B | C | D | E | grandma-proof? |
 |-------|---|---|---|---|---|----------------|
@@ -181,8 +180,7 @@ both before continuing: a **stale node** still owning the `selfprivacy` name (�
 **Funnel/HTTPS not yet enabled**. A brand-new user's account is empty, so neither triggers for them — only a
 repeat-installing tester hits the stale-node case (delete all `selfprivacy*` at admin/machines).
 
-![Tailscale Funnel — getting the box a public https URL, plus the stale-node and Funnel/HTTPS checks](docs/tailscale.svg)
-<!-- source: docs/tailscale.puml → rendered to docs/tailscale.svg by docs/render-diagrams.sh (edit the .puml, not the .svg) -->
+Drawn: [the Tailscale route](flow.html#setup-map;method=usb;net=0a;reach=tailscale) of the setup diagram.
 
 
 # CLI flow — which questions each method asks, and what it creates
@@ -193,5 +191,4 @@ then install → finish → launch the app. Each public-reachability method is a
 what gets created), composed into one view; same colour key as the Tailscale diagram above (purple = a CLI
 step, gray = a website step, orange = on the target box, green = what's created).
 
-![CLI flow — the questions per public-reachability method and what each creates](docs/cli-flow.svg)
-<!-- source: docs/cli-flow.puml → rendered to docs/cli-flow.svg by docs/render-diagrams.sh (edit the .puml, not the .svg) -->
+Drawn: each route's story in the [setup diagram](flow.html#setup-map), its steps with their dash commands.

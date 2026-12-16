@@ -64,9 +64,11 @@ the UI so no one expects "Save" to persist on the public URL.
 ### A. The page & the entry icon
 - **FR1.** A new self-contained page (e.g. `flow.html` / `diagrams.html`) added to the static site; it
   loads with no build step and works when opened directly from Pages.
-  *As built:* flow.html lists its own JSON diagrams (`docs/diagrams/index.json`: setup-map, tunnels, registrar and the 10-25 seed);
-  the seven diagrams of README.md / networks.md (levels, architecture, deployer, flow, tunneling, tailscale, cli-flow) are still
-  PlantUML / py-rendered SVGs and are not on the page.
+  flow.html is THE diagram site: it shows its own JSON diagrams only (`docs/diagrams/index.json`: setup-map, tunnels, registrar; the
+  10-25 seed diagrams overview / install / reach are deleted, the user's **x**, 2026-12-17). The PlantUML diagrams README.md and
+  networks.md showed (architecture, deployer, flow, tunneling, tailscale, cli-flow) are deleted — the user, 2026-12-17: *The diagram
+  website is sufficient.*; README.md and networks.md link to flow.html instead. Left: `setup-flow.puml` (setup-flow.md's own picture)
+  and the coverage pictures generated from code (`levels`, `l3-coverage`, FR19). *(As it is now, accepted 2026-12-17.)*
 - **FR2.** **One small icon, top-left** of the existing header bar (`index.html` `.bar`, near the title)
   links to it. Unobtrusive — a single icon, not a row of controls. The diagrams page links back to the
   matrix the same way.
@@ -123,8 +125,8 @@ the UI so no one expects "Save" to persist on the public URL.
   diagrams (`levels`, `l3-coverage`) stay generated from code — do not hand-edit those. Existing
   `.puml` diagrams may be **imported once** as a starting point, after which the JSON is source of truth
   (don't maintain two sources for the same diagram).
-  *As built:* no .puml was imported; `docs/tunneling.puml` (last edited 2026-12-02) and `tunnels.json` / setup-map are two sources
-  for the same subject.
+  No .puml was imported: the setup map and its children were drawn new, and the PlantUML flow diagrams are deleted (FR1), so each
+  subject has one source. *(As it is now, accepted 2026-12-17.)*
 
 ### F. Determinism, versioning, CI
 - **FR20.** Diagrams live under version control (`docs/diagrams/*.json` + their snapshot `.svg`). Git is
@@ -259,10 +261,9 @@ KeePass safe). Chosen design defaults below (user may override any line):
   **IPv4-only** (ties to the APELL/Timo feedback — "who can actually reach it"; see `round0.md` R5/R8).
   *Changed since:* FR149 / FR150 — no flag: the Direct IPv6 views draw a second phone, *A friend's phone · IPv4 only*, which is
   bounced.
-- **FR32. Drill-down still applies (reuses v1 FR13-16).** Clicking the server opens the install-steps
-  subdiagram; clicking a route opens its specifics. The setup-map is the new overview root.
-  *Changed since:* FR85 — the drill-downs are The internet → tunnels and Buy a domain / phonebook → registrar; the server never got
-  a drill-down; FR124 — the install is told as steps in the map itself.
+- **FR32. Drill-down still applies (reuses v1 FR13-16).** The setup-map is the overview root; its drill-downs are The internet →
+  tunnels and Buy a domain / phonebook → registrar (FR85). The server has no drill-down: the install is told as story steps in the
+  map itself (FR124). *(As it is now, accepted 2026-12-17; first designed as: clicking the server opens the install steps.)*
 
 ## Engine additions needed for v2 (extend the v1 editor + `dash` writer + snapshot)
 - **FR33. Self-hosted inline-SVG icon set** (drawn in the style of the user's references, NOT hotlinked
@@ -297,21 +298,23 @@ KeePass safe). Chosen design defaults below (user may override any line):
 - **FR39. Input form.** A form-style diagram listing what the user must provide, each with a device/field
   icon: **domain**, **wifi SSID + password**, **confirm disk**, **ssh key**, **Tailscale auth key**,
   **reach method**. (Surface grounded in `deployer_questions.md` B + `add-cloudflare.sh` flags.)
-  *Not built:* there is no input-form diagram; the install line asks for these values instead (reqs 192 / 216).
+  **As it is now (accepted 2026-12-17):** no input-form diagram. What you give is asked by the install line (reqs 192 / 216); what
+  goes into KeePass is listed by the vault's hover table and `docs/keepass.html` (FR178).
 - **FR40. Output form with a KeePass safe.** List what the install produces and **visually sort it into a
   🔒 safe vs shareable**, using a lock/safe icon as a container (reuse FR36):
   - **Into the KeePass safe (secret):** API **token** (`make_keepass_db.sh` already stores it), **recovery
     password**, **wifi PSK**, and the whole `state/` bundle (encryptable one-password via `age -p` —
     `deployer_questions.md` D).
   - **Shareable (not secret):** the **.onion** address and the **public URL** (Funnel/tunnel/domain).
-    *Changed since:* FR178 — the KeePass vault's hover table and `docs/keepass.html` list what goes in (API token, onion address,
-    SSH key, what you typed), what is only read, and what never goes in (the database password); the .onion address now goes INTO
-    the safe, and the recovery password and the `state/` bundle are not listed. No form diagram.
+  **As it is now (accepted 2026-12-17):** no form diagram. The KeePass vault's hover table and `docs/keepass.html` (FR178) list
+  what goes in (API token, onion address, SSH key, what you typed), what is only read, and what never goes in (the database
+  password); the .onion address goes INTO the safe; the recovery password and the `state/` bundle are not listed.
 - **FR41. Intuitive + icon-led.** Device icons for each actor, the safe icon for anything secret, clear
   "you give these" vs "you get these" grouping; a non-technical user can tell at a glance what to keep
   private. Authored as a diagram "kind" (`meta.kind = "form"`) reusing the FR33 icons + FR36 containment,
   so it lives in the same editor and round-trips to Claude.
-  *Not built:* there is no `meta.kind: "form"` in flow.js or gen_flow_svg.py.
+  **As it is now (accepted 2026-12-17):** no `meta.kind: "form"`; the vault's hover table and `docs/keepass.html` (FR39 / FR40) are
+  the icon-led list.
 
 ## v2 open items / notes
 - Snapshot (`gen_flow_svg.py`) renders only the DEFAULT toggle state for the static Pages view; the live
@@ -441,8 +444,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   tunnels, nameserver change for Cloudflare). **.onion needs NO domain** — call that out explicitly (free,
   automatic name).
   *Changed since:* FR101 / FR107 — a Name toggle: Buy a domain | DuckDNS | free *.trycloudflare.com; FR119 / FR121 — on IPv6 /
-  port-forward a bought name is the red phonebook `pbook` (opens registrar), and `buy` shows only for Cloudflare; FR168 — dash makes
-  the Cloudflare names with the API token. The registrar diagram still lists the CNAME as a record you add by hand.
+  port-forward a bought name is the red phonebook `pbook` (opens registrar), and `buy` shows only for Cloudflare.
+  **The Cloudflare CNAME (as it is now, accepted 2026-12-17):** dash makes it with the API token (FR168); you add nothing for it.
+  The registrar diagram still shows the line *Cloudflare tunnel: CNAME api → <id>.cfargotunnel.com* among the records it lists.
 - **FR64. DuckDNS = name only (red).** Visualise that DuckDNS gives only a **name** (dynamic DNS pointing
   at your changing home IP) — **the traffic goes direct, not through DuckDNS** (contrast with the relay
   companies, whose pipe the traffic actually flows through). It is the **free alternative to buying a
@@ -653,8 +657,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   happens (`you × relayTS (cable·0a·tailscale +9)`) or says *✓ no boxes overlap in any state*. It updates live
   while dragging a box with Shift held, so a move in one configuration can be checked against all others.
   Releasing Shift (or the window losing focus) hides it again. View-only; never saved.
-- **FR88. (REQUESTED — design in progress in the CLI-replay chat, NOT built) A real CLI recording that travels
-  along the diagram and can be scrubbed by dragging.** For the install wizard (`setup-flow.md`) the user wants
+- **FR88. Real CLI recordings on the laptops' screens, with a player (as it is now, accepted 2026-12-17; first asked as a
+  recording that travels along the diagram and is scrubbed by dragging — see the end).** *The first ask:* for the install wizard (`setup-flow.md`) the user wants
   to **see how each question is answered**: a **small rectangular box showing the CLI** (a "gif" of the
   terminal) that **moves along the pipes / diagram blocks and lines**; when it sits at a specific question's
   node it shows what happens for that question. **Dragging the box up/down the path rewinds / fast-forwards**
@@ -672,11 +676,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   diagram / pipes (position ↔ recording time stays exactly in step); **no synthetic data** ever; and when the code is
   updated, running the **update scripts / CI pipeline regenerates the recordings ("gifs") automatically**. Design
   spec: `docs/superpowers/specs/2026-10-25-cli-replay-design.md` (awaits the user's decisions; not built).
-  *Changed since:* FR170 — the real recordings (reqs 219 / 221) play on the laptops' screens; a click opens a player with a
-  draggable bar and chapters (FR193 / FR195 previews). Never built: a CLI box that travels along the pipes and is scrubbed by
-  dragging it along the path; a hook / CI check of node ↔ CLI-question mapping; CI regenerating the recordings (they are made by
-  `./dash record all`, and each `./dash run` records itself). The spec `docs/superpowers/specs/2026-10-25-cli-replay-design.md` was
-  not built as such.
+  **What holds now:** the real recordings (reqs 219 / 221) play on the laptops' screens (FR170); a click opens a player with a
+  draggable bar and chapters (FR193 / FR195 previews). The recordings are made by `./dash record all`, and each `./dash run`
+  records itself — not by CI. There is no CLI box travelling along the pipes, and no check of nodes against the CLI's questions;
+  the spec `docs/superpowers/specs/2026-10-25-cli-replay-design.md` stays unbuilt.
 - **FR89. Devices are drawn as their icon; arrow icons are large.** A box with `nodeType: device` and an
   `icon` (laptop, phone, router, server, cloud/internet, relay, Tor relay, …) is drawn **as that icon** — a
   pictogram scaled to fill its box, the name underneath (with a dark halo so it stays readable over lines) —
@@ -929,8 +932,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   majority configuration group, so in that case for the non-VM install.*) A **hammer-and-nail button** (new `hammer`
   sprite) next to ⌖ in the toggle bar (FR104): **select a box, press 🔨** → its position **and size** are copied onto the
   box with the **same id in every other diagram** (e.g. *server / router / internet / friend* in the *tunnels* drill-down),
-  written straight to those files through the dash write-API. (Within one diagram a box already has one position in every
-  view — FR86.) The copied position is the one the **majority of views** use: the box's free `x`/`y`; a **conditional
+  written straight to those files through the dash write-API. *Across the visualisations* means across the OTHER diagram files:
+  within the setup map a box already has one position in every view (FR86), so 🔨 changes nothing there. *(As it is now, accepted
+  2026-12-17.)* The copied position is the one the **majority of views** use: the box's free `x`/`y`; a **conditional
   nesting** (`containerWhen` — the server inside *Your computer* for the VM install, FR91) is the exception and is **left
   alone** in both diagrams. An always-nested box copies its offset inside its parent, only where the other diagram nests
   it in the same parent; a box nested differently there is skipped and named. The status bar lists the diagrams changed /
@@ -1086,9 +1090,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   you'll need, one "good to know" caveat, and **Show me how it works →** opens `flow.html#setup-map;method=…;net=…;
   reach=…;name=…`. The editor's top bar has a **🧭 Help me choose** link to it. Verified: all 56 answer paths
   (35 distinct setups) open exactly their view in the map, no page errors; checked at phone width.
-  *Changed since:* FR187 — wifi-only comes first and is the default; Network is a dropdown, the other three grayed. The
-  questionnaire (`intro_questionnaire.html`, unchanged since 2026-10-29) still offers the cable and home-wifi installs and
-  recommends *a cable to the internet box* (0a).
+  **Now (accepted 2026-12-17, with FR187):** in the map, wifi-only comes first and is the default; Network is a dropdown, the
+  other three grayed. The questionnaire (`intro_questionnaire.html`) still offers the cable and home-wifi installs — grayed in
+  the map, a link still opens them — but recommends the USB stick on wifi: *With a USB stick* and *Through wifi* are its
+  recommended answers, as in the map (the user: *make usb (and wifi) the default*).
 - **FR117. The diagram links to its test-matrix cells.** (Handover 16 §2: *every diagram view links to its matrix cell
   and vice versa.*) The test matrix's axes are this map's toggles (setup `--on` = Install × Network, reach row
   `--reach`/`--name` = Reach × Name; `requirements.md` reqs 168–173). The top-bar **◧** link follows the current view:
@@ -1271,17 +1276,17 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   eo 21`), in the box views only (in the VM view it would cut through the `tslife` note, so the VM story's step 0 has
   no runner). A step's static render gets room for its caption below the drawing. Verified: `parity_steps.py` (items,
   every runner animation, caption, hash — 7 step views), `ui_steps.py` (buttons, ‹ ›, ☐ in step, hash, a view
-  without steps), line + book parity, overlap scan, all views open, frames of both runner loops looked at. Not done:
-  `1.I`'s ladder / flag-pole movement (the runner hops along every line); steps for the other reaches.
+  without steps), line + book parity, overlap scan, all views open, frames of both runner loops looked at.
   *Changed since:* the steps are now run from the caption box, not a Steps group in the top bar, and the caption is
   edited by double-clicking it (FR137); the story has six steps (FR130).
   *Changed since (later):* FR177 — seven steps, the first `tscli` (the KeePass vault comes out of the CLI); in step 1 the key sinks
   into the CLI and comes back out of the built server (FR173); FR183 — the caption is the side pane's Explanation · Commands ·
   Visual, and the static SVG puts the pane right of the drawing; FR151 — the runner is Tux; FR166 / req 202 — step 0 fetches an API
   access token, but the figure still brings back an orange key tagged *auth key*; the other routes have stories since FR141 / FR145
-  / FR146 / FR152 / FR186. Not built: sliding down a flag pole on lines going down and climbing a ladder on lines going up
-  (network_explanations.md § Steps 0.I) — the runner walks along every line; the only ladder is the one up to a company's ledge
-  (FR175). The VM view's step 0 still has no runner (`e4` is drawn in the box views only).
+  / FR146 / FR152 / FR186.
+  **How the runner moves (as it is now, accepted 2026-12-17):** it walks along every line, up or down — no flag pole to slide
+  down, no ladder to climb (network_explanations.md § Steps 0.I asked for those); the only ladder is the one up to a company's
+  ledge (FR175). The VM view's step 0 has no runner: the line `e4` to Tailscale is drawn in the box views only.
 - **FR125. The steps play one after another; a click starts a step from its start; one step's end is the next one's
   start.** (User: *make it loop through the steps automatically; each time a person clicks a step it should start at
   the start state of that step, and the end state of the previous step should be identical to the start state of the
@@ -2025,8 +2030,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `--check` of `fr152` and `fr153` compares by content (`keep_layout.same_story`); `./dash setups --check` runs both; the port-forward
   stories' L3 lines end in `--vpn off` now, as the matrix's cells do. **The mole** (`docs/icons.svg`): `ic-mullvad` (the badge) and the runner
   `ic-mole` with two walk frames, drawn for this diagram after Mullvad's logo — not the official file (GPL-3.0 in Mullvad's app repository;
-  Mullvad's brand policy reserves the logo and asks for permission for commercial use — say if you would rather use the official file, or
-  drop the likeness); it is the VPN's worker on every provider's box. **Not built:** no dash step puts the tunnel on the box (the tunnel step
+  Mullvad's brand policy reserves the logo and asks for permission for commercial use) *(as it is now, accepted 2026-12-17)*; it is the
+  VPN's worker on every provider's box. **Not built:** no dash step puts the tunnel on the box (the tunnel step
   says so); the backend's web server still listens on IPv4 only, so even the IPv6 calls shown are refused today
   (`docs/diagrams/network_explanations.md` § ipv6-duckdns). **Its matrix twin** — the four levels as an axis, `./dash run … --vpn
   off|v6|pf|v6pf`, the box's tunnel checked — is `requirements.md` req 191.
@@ -2059,7 +2064,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   *Changed since:* req 214 / FR189 and FR167 — two more toggles, so VPN is the last of eight; the updater line is left out of the
   port-forwarding stories only, and the whole view draws it. As built: each provider is drawn on one side only (Mullvad friend-side
   only, it lets nobody in); no pick combines a server tunnel with a friend's VPN — the one-account point is Mullvad's help text *you
-  can lend a friend one*. The mole is drawn after Mullvad's logo (`ic-mullvad`), not their file. The port-forward stories' last
+  can lend a friend one*. The port-forward stories' last
   captions with VPN off (`pfd5` / `pfb5`) still carry the first version's text, *A VPN does not change this route: Mullvad lets
   nobody in to your server. It helps on the Direct IPv6 route…* (`checks/fr152_portfwd_steps_apply.py`), although that view's
   dropdown offers port-forwarding providers whose stories drop the router step.
@@ -2141,8 +2146,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   overlap; `smoke_all_views.py` 1739 views, 0 errors; `./dash setups --check` aligned; the six scripts idempotent. Looked at: the open
   dropdown on Direct IPv6, on port-forward (*Yes · IPv6* grayed, its reason on hover) and on Tailscale (all levels grayed, *No VPN*
   current), IVPN's and ROUTE64's whole views, the panel in a 500 px window.
-  *As built:* Windscribe Pro ($9 a month, IPv6 in some locations), in FR153's research for the friend's phone, is not in the
-  dropdown; Hoppy sits only under *Yes · IPv6 + port forwarding*, not also under *Yes · IPv6*.
+  The dropdown leaves out Windscribe Pro ($9 a month, IPv6 at some locations only), although FR153's research lists it for the friend's
+  phone *(as it is now, accepted 2026-12-17)*. *As built:* Hoppy sits only under *Yes · IPv6 + port forwarding*, not also under
+  *Yes · IPv6*.
 
 - **FR157. Your own small server as the tunnel's far end: three rented servers under *Yes · IPv6 + port forwarding*.** (User, asking
   whether OVPN's €4 + €4.22 belongs under *IPv6 + port forwarding* — it doesn't: its add-on is a fixed IPv4 only, and OVPN documents no
@@ -2197,7 +2203,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   screen as before. The step shows Cloudflare, the internet and the way between them from here on (as `ts0`). Scripts:
   `checks/fr145_cloudflare_steps_apply.py` (`put`s the line; the step). *Changed since:* FR168 — safe A holds the API token, not a
   tunnel token; FR185 — the vault is parked at your computer's lower-left corner, not put on its screen.
-- **FR159. The USB stick moves only when it really goes from one computer to the other.** (User: *the USB stick light keeps going up
+- **FR159. In a story the USB stick moves only when it really goes from one computer to the other; the whole view keeps its
+  up-and-down loop.** (User: *the USB stick light keeps going up
   and down all the time; it must only move when it really goes from the controller PC to the target PC, and back when it really goes
   back, e.g. with the password from the built SelfPrivacy device.*) The NT10 loop (`usbTrip`) is drawn in the **whole view only**
   (`step=all`, no story). In a **story step** the stick is a **plan track** (`stick` in `ACT_ITEMS`: the `ic-usb` badge in a dark
@@ -2209,8 +2216,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   never empty where a USB line is drawn (the stick's track alone counts). Mirrored in `docs/gen_flow_svg.py` (`STK`, `track_svg`'s
   stick look, the `usb_trip_svg` guard). Checked by `parity_steps.py` in every USB view (the stick's track is one more animateMotion).
   *Changed since:* FR172 — the stick burns once it has installed the server and never rides back (what goes home is FR177's keyring);
-  FR174 — the big icon without its circle, carried upright over the penguin's head. The whole view (no story, `;step=all`) still
-  plays NT10's loop: there the stick goes up and down all the time.
+  FR174 — the big icon without its circle, carried upright over the penguin's head. The whole view (no story, `;step=all`) plays
+  NT10's loop: there the stick goes up and down all the time *(as it is now, accepted 2026-12-17)*.
 - **FR160. The limits per plan are back in the stories, with the numbers.** (User: *the disadvantages of the methods disappeared from
   the overview — Tailscale and Cloudflare, which has free vs buy-a-domain; I want again a small window with warnings naming the
   limitations per tier / subscription / choice that affect SelfPrivacy use; I don't know the numbers.*) The warning boxes (FR107 /
@@ -2268,8 +2275,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   riding, the four warning boxes in their first steps, the three restore views whole. *Changed since* (FR168): the Cloudflare
   restore takes the API token out of the vault and makes a new tunnel — the same addresses, not the same tunnel.
 
-- **FR162. A step done by hand at a company's website says where and how: the login, a deep link, the exact values, and on hover a
-  picture — dated and versioned.** (User, on `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first;step=1`: *step 1 should
+- **FR162. A step done by hand at a company's website has a dated, versioned how-to — the login, a deep link, the exact values, a
+  schematic picture — kept and checked weekly against the company's docs; the diagram shows only the step's caption (FR188), dash
+  prints the link.** (User, on `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first;step=1`: *step 1 should
   show at the bottom a deep link to the page, e.g. somewhere in dash.cloudflare.com/<their account ID>/home — I know that may be hard
   because that looks like my user ID, but then at least: login at <url>, go to "Dashboard › tunnel › new tunnel etc"; and if I hover over
   "show how" it should show a screenshot / GIF with the data to fill in, exactly at which field. Make those GIFs and deep links dated and
@@ -2317,11 +2325,11 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   four masked, the token's pixels black, v2 in a copy of the manifest with no secret in it, and `howto_check` failing on an account ID).
   Not done: a recording in Cloudflare's real dashboard (it needs your login); how-tos for the other by-hand steps (step 0 — the domain
   into Cloudflare, step 3 — the five names: *Routes › Add route › Published application*, the same mechanism).
-  *Changed since* (FR188): the step's text no longer shows the how-to — only the caption; the how-tos, their pictures and the weekly
-  checks stay (`docs/howto/howto.json`). That holds for every by-hand step, this Cloudflare one (`cf1`) too, though the user asked it
-  for the Tailscale step: no deep link, no *show how* in the diagram now. `checks/ui_howto.py` now checks that no block is shown.
-  Every picture is a schematic (`imageKind: schematic`): none was recorded at the real site (`tools/record_howto.py` never run there),
-  and the recording in CI with a made-up account was not built — the weekly check of the docs stands in.
+  **As it is now (accepted 2026-12-17):** the step's text shows only its caption — no how-to block, no deep link, no *show how*
+  (FR188), on every by-hand step (`ts0`, `tsr0`, `cf1`); dash prints the link on the terminal instead (Cloudflare's pre-filled token
+  form, req 211; Tailscale's keys page). The how-tos, their pictures and the weekly checks stay (`docs/howto/howto.json`);
+  `checks/ui_howto.py` checks that no block is shown. Every picture is a schematic (`imageKind: schematic`): none is recorded at the
+  real site (`tools/record_howto.py` is never run there) and there is no recording in CI — the weekly check of the docs stands in.
 
 - **FR163. The Cloudflare stories show their dash commands; on a USB stick one line installs and makes the server reachable.** (User,
   2026-12-04, on step 2 of `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first`: *what should I run to install to the USB
@@ -2719,15 +2727,16 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   warning boxes. (Same for cloudflare steps usb) and tor, and tailscale+tor, and cloudflare+tor. (… if the texts are 90% overlap,
   just give the 2/n canonical verisons and let me just edit the +tor delta …)* — the Tor part went in once, as a delta; the user's
   edit dropped the `+tor:` lines, so Tor lives in the `torinfo` card.
-  - **Exceptions to "word for word"** (Claude's, never picked by the user): the user's ts2 text is split over `ts1` — which opens
-    with Claude's *The USB stick installs your SelfPrivacy server, which joins Tailscale with a one-time join key.* — and `ts2`
-    (*Tailscale updates …* for the user's *They update …*); `tskeep` ends *even after a restart* (the user: *even after reboots and
-    reinstalls*; a reinstall makes a new tunnel key) and adds *The CLI locks the keys to your new server in your KeePass vault.*;
-    `ts0`'s link is Tailscale's plain Keys page (the user asked for a deep link with the token's settings filled in: Tailscale has
-    none); the red boxes answer the user's questions in them (`tswarn` 4 *(for those, choose another route)* for *So nothing
+  - **Accepted as they are (2026-12-17):** the user's ts2 text is split over `ts1` — which opens with *The USB stick installs your
+    SelfPrivacy server, which joins Tailscale with a one-time join key.* — and `ts2` (*Tailscale updates …* for the user's *They
+    update …*); `tskeep` ends *even after a restart* (the user had *even after reboots and reinstalls*; a reinstall makes a new tunnel
+    key) and adds *The CLI locks the keys to your new server in your KeePass vault.*; the Tailscale and quick-tunnel share steps
+    (`tsshare`, `tc3`) say *You send your friend the link.* for the user's [SHARE] (see Explanation below).
+  - **Exceptions to "word for word"** (Claude's, never picked by the user): `ts0`'s link is Tailscale's plain Keys page (the user
+    asked for a deep link with the token's settings filled in: Tailscale has none); the red boxes answer the user's questions in them (`tswarn` 4 *(for those, choose another route)* for *So nothing
     works?*, `torinfo` 3 *slower: full HD often plays, 4K usually stutters*), `trywarn` says *requests* for *visitors* and has a
     5th point *One name*, the onion card a 5th point *Only way*.
-  - **Explanation** = the user's text, word for word apart from typos and the exceptions above (Tailscale `tscli`…`ts3`, Cloudflare `cf0`…`cf5`, the quick tunnel
+  - **Explanation** = the user's text, word for word apart from typos and the two points above (Tailscale `tscli`…`ts3`, Cloudflare `cf0`…`cf5`, the quick tunnel
     `tc0`…`tc4`; the [STICK] sentence on each install, the [SHARE] sentence where your friend can reach your cloud). The Tailscale and
     quick-tunnel share steps say *You send your friend the link.* instead of [SHARE]: there only the app's name is public (one name), so
     co-editing in your own cloud is not what your friend gets. The account step links the API access token to Tailscale's Keys page
@@ -2784,7 +2793,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
     margin (13 px left, 10 px below) = the gap + the card's padding, so the text keeps its distance from the notch. Redrawn whenever a
     card or the legend changes size (a `ResizeObserver`). Mirrored in `gen_flow_svg.py` (`warn_edge_path`, `warn_svg` — its lines beside
     the legend `LEG_CHARS` = 16 shorter); both renderers mark such a card (`data-notch`), and `checks/parity_steps.py` compares which.
-  - **A step done by hand at a company's site** (`ts0`, `tsr0`, `cf1` — a step's `howto`, FR162 / FR166) shows only its caption: no
+  - **A step done by hand at a company's site** (`ts0`, `tsr0`, `cf1` — a step's `howto`, FR162 / FR166) shows only its caption — every
+    such step, the Cloudflare one too, though the user asked it for the Tailscale step *(as it is now, accepted 2026-12-17)*; dash
+    prints the link on the terminal. No
     how-to block (the heading, the numbered rows, the *show how* picture and its large view over the left half — FR171 / FR177 —, the
     source link), in the editor and in the static SVG. The steps keep their `howto`; the how-tos, their pictures, `howto_check.py` and the
     weekly workflow stay. Check: `checks/ui_howto.py` (rewritten: every view of those three steps, both renderers) and
