@@ -20,6 +20,7 @@ LEVELS = ["No VPN"] + [g["label"] for g in T["groups"]]   # the matrix's chips (
 PANEL = [("opt", o["value"]) for o in T["options"] if not o.get("group")] + [x for g in T["groups"] for x in [("grp", g["value"])] + [("opt", o["value"]) for o in T["options"] if o.get("group") == g["value"]]]
 V6 = "setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;scenario=first"
 PF = "setup-map;method=usb;net=0a;reach=portfwd;name=duckdns"
+PFT = "setup-map;method=usb;net=0a;reach=portfwd;tor=on;name=duckdns"   # FR189: the link lists Fallback (tor) right after Reach
 VPNITEMS = ["mullvad", "e_vpn_in", "e_vpn_out", "vpnfriend", "e_vpnf_in", "e_vpnf_out", "vpnsrv", "e_vpn_up", "e_vpn_run", "e_friend4", "e_v6", "e_v4", "e_pf_b", "e5"]
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"], **({"executable_path": c[0]} if c else {})); ctx = b.new_context(viewport={"width": 1500, "height": 900}); pg = ctx.new_page(); errs = []
@@ -143,10 +144,10 @@ with sync_playwright() as p:
         go(V6 + f";vpn={old};step=all")
         check(hsh() == f"#{V6};vpn={new};step=all", f"an old link's vpn={old} opens {new} ({hsh()})")
     go("setup-map;method=usb;net=0c;reach=ipv6;name=buy;vpn=v6-proton")
-    check(hsh() == "#setup-map;method=usb;net=0c;reach=ipv6;name=buy;scenario=first;vpn=v6-proton;tor=on;step=6" and has("vpnfriend"), f"a bought domain, USB stick, two routers: the same story ({hsh()})")
+    check(hsh() == "#setup-map;method=usb;net=0c;reach=ipv6;tor=on;name=buy;scenario=first;vpn=v6-proton;step=6" and has("vpnfriend"), f"a bought domain, USB stick, two routers: the same story ({hsh()})")
     # ---- the editor: the port-forward route — "Yes · IPv6" grayed, and why ----
     go(PF)
-    check(btn().text_content() == "No VPN ▾" and hsh() == f"#{PF};vpn=off;tor=on;step=5", f"Port-forward on a box: 'No VPN ▾' ({hsh()})")
+    check(btn().text_content() == "No VPN ▾" and hsh() == f"#{PFT};vpn=off;step=5", f"Port-forward on a box: 'No VPN ▾' ({hsh()})")
     opn(); L = {(k, v): off for k, v, off, _ in layout()}
     check([kv for kv, off in L.items() if off] == [("grp", "v6")] + [("opt", v) for v in OPT if OPT[v].get("group") == "v6"],
           f"'Yes · IPv6' and its six providers are grayed; port forwarding, both, No VPN are not ({[v for (k, v), off in L.items() if off]})")
@@ -157,19 +158,19 @@ with sync_playwright() as p:
         t = hover(row(v))
         check(t.startswith("Yes · IPv6 — not applicable here") and why in t, f"hovering its provider {v} says the same ('{t[:60]}…')")
     row("v6-mullvad").click(); pg.wait_for_timeout(300)
-    check(panel().count() == 1 and hsh() == f"#{PF};vpn=off;tor=on;step=5", "a grayed provider can't be picked: a click changes nothing")
+    check(panel().count() == 1 and hsh() == f"#{PFT};vpn=off;step=5", "a grayed provider can't be picked: a click changes nothing")
     t = hover(head("pf"))
     check(t.startswith("Yes · port forwarding") and GRP["pf"]["help"] in t, "hovering a level that applies says what it gives")
     pg.keyboard.press("Escape")
     pick("pf-getastatic")
-    check(hsh() == f"#{PF};vpn=pf-getastatic;tor=on;step=6" and title() == "A friend opens the link" and runners() == ["#ic-jazz", "#ic-mario"],
+    check(hsh() == f"#{PFT};vpn=pf-getastatic;step=6" and title() == "A friend opens the link" and runners() == ["#ic-jazz", "#ic-mario"],
           f"GetAStatic picked: its last step, the friend through the VPN ({hsh()}, '{title()}', {runners()})")
     go(PF + ";vpn=pf-getastatic;step=all")
     check(drawn() == ["vpnsrv", "e_vpn_up", "e_vpn_run"] and "No router settings" in (text_of("pfwarn") or ""), f"…the whole view: the VPN does it — no router port-forward, no line to it; the note says so ({drawn()})")
     go(PF + ";vpn=v6pf-getpublicip;step=all")
     check(drawn() == ["vpnsrv", "e_vpn_up", "e_vpn_run"] and "GetPublicIP" in (text_of("vpnsrv") or "") and edge_text("e_vpn_up") == "VPN tunnel · IPv4 + IPv6 in", f"GetPublicIP there: IPv4 + IPv6 in ({drawn()})")
     go(PF + ";vpn=v6-mullvad")
-    check(hsh() == f"#{PF};vpn=off;tor=on;step=5", f"a link with a provider this view grays opens it without a VPN ({hsh()})")
+    check(hsh() == f"#{PFT};vpn=off;step=5", f"a link with a provider this view grays opens it without a VPN ({hsh()})")
     # ---- the views where no level adds anything: the three levels grayed, No VPN the current one, the button says why ----
     for h, src in (("setup-map;method=cable;net=0a;reach=tailscale", T["naWhy"]["reach"]["tailscale"]), ("setup-map;method=cable;net=0a;reach=cloudflare;name=buy", T["naWhy"]["reach"]["cloudflare"]),
                    ("setup-map;method=cable;net=0a;reach=onion", T["naWhy"]["reach"]["onion"]), ("setup-map;method=vm;reach=ipv6;name=duckdns", T["naWhy"]["reach"]["ipv6"]["method"]["vm"]),

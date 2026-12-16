@@ -2460,6 +2460,19 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   The defaults are `usb` and `0d`, so a link without them opens the USB stick on wifi-only — and, as the matrix's default selection is
   the catalog's first entry (req 187), `catalog.json` lists the methods `usb, cable, wifi, vm`, the networks `0d, 0a, 0b, 0c` and the
   setups in that order (a reordering only; `checks/fr187_install_toggle_apply.py`). Check: `checks/ui_install_menu.py`.
+- **FR189. Tor's role in the top bar: Reach › *Tor only (.onion)*, and a *Fallback* toggle (Tor · None) right after Reach.** (User,
+  2026-12-16: *Currently it says "ONion" and "tor" as togle I think it is a bit double up at the same time I want to be clear those
+  networks like cloudflare and tailscale can have tor as secondary backup network, and that tor/onion domains are a separate
+  connectivity possibliity.* — of the suggestion given, *Yes, do that.*) Both controls named the same network; what differs is its
+  role, so the labels name the role: Reach's `onion` choice reads **Tor only (.onion)** (hover: no company, no router settings, Tor
+  is the only way in; `catalog.json`'s setup label too, which the matrix compares with it), and req 214's toggle reads **Fallback**
+  with **Tor** · **None** (hover: the app comes in over Tor when the Reach route does not work / `--no-tor`). It stands right after
+  Reach, so the two read as a pair; on the Tor-only route, where the toggle offers nothing, it is not left out (FR167) but reads
+  **— Tor is the way in**, grayed, why on hover (a toggle's `naLabel` = {toggle: {value: text}}, resolved like `naWhy`; flow.js
+  `buildToggles`, the top bar is editor-only). Not *Backup* — that word is the backups' toggle (FR167). The values stay `on` / `off`, so
+  every link keeps working; the hash now lists `tor=` right after `reach=` (the toggles' order). Written by `checks/req214_tor_apply.py`
+  (the Reach label by hand in the JSON); the side pane's card keeps the user's reviewed words (*Tor = the second way in* / *Tor = the
+  only way in*, FR184). Checks: `checks/ui_tor.py`, `checks/ui_vpn.py` (the links), `checks/ui_na_help.py`.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

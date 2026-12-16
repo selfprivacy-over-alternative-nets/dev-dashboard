@@ -7,33 +7,40 @@ the six step scripts and fr167:
 The toggle only changes how a view LOOKS ("inKey": false — not part of a view's key, so no hidden-in list or layout changes): Off rewords
 the install line (its `says` apply to step titles, captions and commands: flow.js reword, docs/gen_flow_svg.py). It is offered where a
 stick is written (Install › USB stick) on a route with a public way in; on the onion route Tor is the only way in.
-Re-runnable: it replaces the toggle it wrote before, in place."""
+FR189 (the user, 2026-12-16: Reach › .onion and the Tor toggle read as the same thing twice): the toggle names Tor's ROLE — *Fallback*:
+Tor · None, right after Reach, so the two read as a pair (the main way in + its fallback); on the Tor-only route, where Tor IS the way in,
+it reads "— Tor is the way in" (`naLabel`, grayed, the reason on hover) instead of being left out. The values stay on / off (the links).
+Re-runnable: it replaces the toggle it wrote before and puts it right after Reach (the hash lists the toggles in their order)."""
 import json, os, sys
 
 INSTALL = "./dash run install --to-usb"
 SAYS = [[INSTALL, "./dash run install --no-tor --to-usb"]]
 ROUTES = ("tailscale", "cloudflare", "ipv6", "portfwd")
 TOGGLE = {
-    "id": "tor", "label": "Tor", "default": "on", "inKey": False,
+    "id": "tor", "label": "Fallback", "default": "on", "inKey": False,
     "options": [
-        {"value": "on", "label": "On",
-         "help": "The server is also an onion service (req 209): its API and Nextcloud at onion addresses of their own — the second way "
-                 "in, from anywhere, also when the first one does not work. The install line ends with the onion address; the app learns "
-                 "it from the server and offers Internet · Tor top right (req 214). Its Server ▸ Settings switches Tor off."},
-        {"value": "off", "label": "Off", "says": SAYS,
-         "help": "--no-tor (req 214): no Tor on the server at all — https only, nothing Tor-ish on your network; the install line's last "
-                 "step looks that none runs. The app's Server ▸ Settings ▸ Onion service (Tor) switches it on later (a rebuild of about "
+        {"value": "on", "label": "Tor",
+         "help": "Tor as the fallback: when the way in you chose in Reach does not work, the app comes in over Tor instead (Internet · Tor "
+                 "top right, req 214). The server is also an onion service (req 209): its API and Nextcloud at onion addresses of their "
+                 "own, reachable from anywhere. The install line ends with the onion address; the app learns it from the server. The "
+                 "app's Server ▸ Settings switches Tor off."},
+        {"value": "off", "label": "None", "says": SAYS,
+         "help": "No fallback — --no-tor (req 214): no Tor on the server at all, https only, nothing Tor-ish on your network; the install line's last "
+                 "step checks that none runs. The app's Server ▸ Settings ▸ Onion service (Tor) switches it on later (a rebuild of about "
                  "a minute; its onion address is made then)."}],
     "optionsWhen": {"method": {"usb": ["on", "off"]}, "reach": {r: ["on", "off"] for r in ROUTES}},
     # FR155: why it reads "— n/a" (hover)
-    "naWhy": {"reach": {"onion": "Not applicable: on the onion route Tor is the server's only way in — it cannot be left out."},
-              "text": "Not applicable: Tor is decided on the USB-stick install line (Install › USB stick); a server that is installed "
+    "naWhy": {"reach": {"onion": "Tor only: Tor is the server's only way in on this route, so there is nothing to fall back to — and it "
+                                 "cannot be left out."},
+              "text": "Not applicable: the fallback is decided on the USB-stick install line (Install › USB stick); a server that is installed "
                       "switches it in the app, Server ▸ Settings ▸ Onion service (Tor)."},
+    # FR189: where the toggle offers nothing it is left out of the bar (FR167) — except where this names what holds instead
+    "naLabel": {"reach": {"onion": "— Tor is the way in"}},
 }
 
 
 # FR184 (captions_proposal2.md, the user's text): what Tor means for you — a red box no line touches, so a warning card in the side pane
-# (FR183); shown where a stick installs with Tor On, and on the onion route, where Tor is the only way in (the tor toggle reads n/a there)
+# (FR183); shown where a stick installs with Tor On, and on the onion route, where Tor is the only way in (the Fallback toggle reads "— Tor is the way in" there, FR189)
 TOR_POINTS = ("1. **Address** — a long onion address, made by your server\n"
               "2. **Apps** — Tor Browser on a computer, Orbot on a phone\n"
               "3. **Speed** — slower: full HD often plays, 4K usually stutters\n"
@@ -48,11 +55,9 @@ def build(d):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from keep_layout import put
     put(d["nodes"], json.loads(json.dumps(TORINFO)))
     tgs = d["meta"]["toggles"]
+    tgs[:] = [t for t in tgs if t["id"] != "tor"]
     ids = [t["id"] for t in tgs]
-    if "tor" in ids:
-        tgs[ids.index("tor")] = TOGGLE   # in place: the hash lists the toggles in their order
-    else:
-        tgs.insert(ids.index("vpn") + 1 if "vpn" in ids else len(tgs), TOGGLE)
+    tgs.insert(ids.index("reach") + 1, TOGGLE)   # FR189: right after Reach — the main way in, then its fallback (the hash follows this order)
 
 
 def unreworded(d):
@@ -88,11 +93,11 @@ if __name__ == "__main__":
     if check:
         same = json.loads(before) == d
         if same and not left:
-            print(f"Tor toggle aligned — the Tor choice in {os.path.relpath(p)} is what this script writes, and Off rewords every USB "
+            print(f"Fallback toggle aligned — the Tor choice in {os.path.relpath(p)} is what this script writes, and Off rewords every USB "
                   f"install line.")
             sys.exit(0)
         if not same:
-            print(f"Tor toggle drifted — re-run: python3 checks/req214_tor_apply.py {os.path.relpath(p)}")
+            print(f"Fallback toggle drifted — re-run: python3 checks/req214_tor_apply.py {os.path.relpath(p)}")
         for x in left:
             print(f"  an install line Off would not reword — fix SAYS: {x}")
         sys.exit(1)
@@ -102,4 +107,4 @@ if __name__ == "__main__":
             print("  " + x)
         sys.exit(1)
     open(p, "w").write(dumps(d))
-    print("Tor toggle written (On · Off), after VPN.")
+    print("Fallback toggle written (Tor · None), right after Reach.")

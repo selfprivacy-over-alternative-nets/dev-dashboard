@@ -26,7 +26,7 @@ def build(d):
                      "label": "you send your friend the link", "_H": True, "so": -275, "ss": -41, "eo": -510.5, "es": 78, "ef": 0, "showWhen": ON})
     sc = next(t for t in d["meta"]["toggles"] if t["id"] == "scenario")
     sc.setdefault("naWhy", {}).setdefault("reach", {})["onion"] = (
-        "Not available: only the first install is told for the .onion route so far (Install › USB stick) — its reinstall and restore "
+        "Not available: only the first install is told for the Tor-only route so far (Install › USB stick) — its reinstall and restore "
         "stories are not drawn yet.")
     T = {"domain": "abc…xyz.onion"}
     steps = [

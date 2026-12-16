@@ -2293,14 +2293,15 @@
       e.textContent = "no toggles — add with ⚙ toggles (or ask Claude)"; bar.appendChild(e); bar.appendChild(anchorButton()); bar.appendChild(nailButton()); return; }
     for (const t of ts) {
       const opts = activeOptions(t);
-      if (!opts.length && t.inKey === false) continue;   // FR167: a toggle that only changes how a view looks is left out where it doesn't apply (it would change nothing)
+      const naLab = !opts.length && t.naLabel ? pickWhen(t.naLabel, "text") : null;   // FR189: what holds instead, where the toggle offers nothing ("Fallback — Tor is the way in")
+      if (!opts.length && t.inKey === false && !naLab) continue;   // FR167: a toggle that only changes how a view looks is left out where it doesn't apply (it would change nothing)
       const wrap = document.createElement("span"); wrap.className = "tg";
       const lab = document.createElement("label"); lab.textContent = t.label || t.id; wrap.appendChild(lab);
       if (t.kind === "select" && (opts.length || (t.groups || []).length)) { selectToggle(t, opts, wrap); bar.appendChild(wrap); continue; }   // FR156: a dropdown, shown even where nothing is offered (all grayed) — FR187: one without groups (Network) reads "— n/a" there
-      if (!opts.length) { const e = document.createElement("span"); e.className = "empty"; e.textContent = "— n/a";
+      if (!opts.length) { const e = document.createElement("span"); e.className = "empty"; e.textContent = naLab || "— n/a";
         // FR155: hovering "— n/a" says why this view offers no choice: t.naWhy = {toggle: {value: text}}, resolved like labelWhen
         const why = t.naWhy ? pickWhen(t.naWhy, "text") : null;
-        if (why) { e.classList.add("hashelp"); e.setAttribute("data-help", `<b>${escHtml(t.label || t.id)} — n/a</b><br>${escHtml(why)}`);
+        if (why) { e.classList.add("hashelp"); e.setAttribute("data-help", `<b>${escHtml(t.label || t.id)} ${escHtml(naLab || "— n/a")}</b><br>${escHtml(why)}`);
           e.addEventListener("mouseenter", () => showTip(e)); e.addEventListener("mouseleave", () => { tip.style.display = "none"; }); }
         wrap.appendChild(e); bar.appendChild(wrap); continue; }
       const seg = document.createElement("span"); seg.className = "seg";

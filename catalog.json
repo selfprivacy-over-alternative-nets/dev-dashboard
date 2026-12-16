@@ -176,7 +176,7 @@
       },
       {
         "id": "onion",
-        "label": ".onion",
+        "label": "Tor only (.onion)",
         "net": "tor",
         "names": [],
         "scenarios": [],

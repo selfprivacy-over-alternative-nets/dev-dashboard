@@ -2,6 +2,8 @@
 # route with a public way in (left out of the top bar elsewhere, and on the onion route, where Tor is the only way in); On (the default)
 # then Off; each choice says on hover what it means; Off puts --no-tor into the install line the story shows (On: the line as written);
 # the choice is in the link but not in the matrix link. Never saves. Run from dev-dashboard with ./dash serve 8099 running.
+# FR189: the toggle is *Fallback* (Tor · None), right after Reach; Reach's onion choice reads "Tor only (.onion)", and there the
+# Fallback group reads "— Tor is the way in" (no buttons, the reason on hover, still nothing in the link).
 import glob, json, re, sys
 sys.path.insert(0, "docs"); import gen_flow_svg as G
 from playwright.sync_api import sync_playwright
@@ -23,22 +25,33 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"], **({"executable_path": c[0]} if c else {})); pg = b.new_page(viewport={"width": 1600, "height": 1000}); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.route("**/save**", lambda r: (errs.append("SAVE " + r.request.url), r.abort()))
     go = lambda h: (pg.goto("about:blank"), pg.goto("http://localhost:8099/flow.html#" + h, wait_until="networkidle"), pg.wait_for_timeout(400))
-    grp = lambda: pg.locator("#togglebar .tg").filter(has=pg.locator("label", has_text=re.compile(r"^Tor$")))
+    grp = lambda: pg.locator("#togglebar .tg").filter(has=pg.locator("label", has_text=re.compile(r"^Fallback$")))
     # where it applies — and where not
     for h in ("setup-map;method=cable;net=0a;reach=tailscale;scenario=first", "setup-map;method=wifi;net=0d;reach=cloudflare;name=buy",
-              "setup-map;method=usb;net=0a;reach=onion", "setup-map;method=vm;reach=tailscale"):
+              "setup-map;method=vm;reach=tailscale"):
         go(h)
-        check(grp().count() == 0 and "tor=" not in pg.evaluate("location.hash"), f"{h}: no Tor in the top bar, none in the link")
+        check(grp().count() == 0 and "tor=" not in pg.evaluate("location.hash"), f"{h}: no Fallback in the top bar, none in the link")
+    go("setup-map;method=usb;net=0a;reach=onion")   # FR189: Tor only — the Fallback group says what holds instead
+    ro = pg.evaluate("[...document.querySelectorAll('#togglebar .tg')].filter(g => g.querySelector('label').textContent === 'Reach').map(g => g.querySelector('button.on') ? g.querySelector('button.on').textContent : '')")
+    check(ro == ["Tor only (.onion)"], f"Reach's onion choice reads 'Tor only (.onion)': {ro}")
+    txt = grp().locator(".empty").all_text_contents() if grp().count() else []
+    check(grp().count() == 1 and txt == ["— Tor is the way in"] and grp().locator("button").count() == 0 and "tor=" not in pg.evaluate("location.hash"),
+          f"Tor only: 'Fallback — Tor is the way in', no buttons, nothing in the link: {txt}")
+    if grp().count():
+        grp().locator(".empty").hover(); pg.wait_for_timeout(250)
+        tip = pg.evaluate("(() => { const t = [...document.querySelectorAll('div')].find(x => x.style && x.style.display === 'block' && /fall back/.test(x.textContent)); return t ? t.textContent : ''; })()")
+        check("nothing to fall back to" in tip, f"hover: why there is no fallback ({tip[:90]}…)")
+    pg.mouse.move(5, 500)
     go("setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first;step=0")
-    check(grp().count() == 1, "a USB stick for Cloudflare: the Tor group is in the top bar")
+    check(grp().count() == 1, "a USB stick for Cloudflare: the Fallback group is in the top bar")
     opts = grp().locator("button").all_text_contents() if grp().count() else []
-    check(opts == ["On", "Off"], f"its choices, On first: {opts}")
+    check(opts == ["Tor", "None"], f"its choices, Tor first: {opts}")
     on = grp().locator("button.on").all_text_contents() if grp().count() else []
     h = pg.evaluate("location.hash")
-    check(on == ["On"] and ";tor=on" in h, f"On by default (every install so far): {on}, {h}")
+    check(on == ["Tor"] and ";reach=cloudflare;tor=on;" in h, f"Tor by default (every install so far), right after Reach in the link: {on}, {h}")
     tags = pg.evaluate("[...document.querySelectorAll('#togglebar .tg label')].map(l => l.textContent)")
-    check(tags[-1] == "Tor", f"last in the bar, after VPN: {tags}")
-    for name, words in (("On", "also an onion service"), ("Off", "--no-tor")):
+    check(tags[tags.index("Reach") + 1:tags.index("Reach") + 2] == ["Fallback"], f"right after Reach in the bar: {tags}")
+    for name, words in (("Tor", "Tor as the fallback"), ("None", "--no-tor")):
         grp().locator("button", has_text=re.compile(f"^{name}$")).hover(); pg.wait_for_timeout(250)
         tip = pg.evaluate("(() => { const t = [...document.querySelectorAll('div')].find(x => x.style && x.style.display === 'block' && /onion|Tor/.test(x.textContent)); return t ? t.textContent : ''; })()")
         check(words in tip, f"hover on {name}: says what it means ({tip[:90]}…)")
