@@ -200,6 +200,14 @@
    excluded from the mirror (`rsync --exclude state`), so it is never pushed/uploaded. To version it
    safely too, lock the whole folder with ONE passphrase — `age -p` over a tar of `state/` → one
    encrypted `state.age` (symmetric = post-quantum-adequate) that can go in a private repo.
+   *Changed since:* reqs 190 / 192 / 193 / 210 / 220 — the USB-stick line writes nothing into `state/`: a fresh key in `~/.ssh` (and
+   in KeePass with `--keepass`), the secrets asked or read from KeePass, the API token and the certificate made on the server;
+   `state/` is the cable / wifi route's (`tools/e2e_install_native_ethernet.sh`). **Not built:** the `age -p` lock of `state/` (no
+   `state.age`) and an encrypted backup of `~/selfprivacy-private/`. *Asked 2026-11-13:* *round0 R1 has got worse … Neither has been
+   rotated. Can you rotate them now? Why was it not encrypted? I thought that was one of the requirements.* Rotated 2026-11-13: a
+   new API token in the deployer's seed and a new console-recovery password (its hash in the deployer's `host.nix`, the password in
+   KeePass); both take effect on the next fresh install. Out of the public record 2026-12-09 (req 200). A USB-stick server makes its
+   own API token (req 192) and trusts only its install's fresh key (req 190).
 
 ## Install UX — fill in the flake automatically
 122. After `dash find-target` confirms a target, it resolves the last two blanks of the install command for you (via `tools/resolve_flake.sh`): the deploy FLAKE is auto-found (the sibling folder whose `flake.nix` declares `nixosConfigurations.box` — i.e. `selfprivacy-altnet-deployer`; a list to pick from, or a prompt, if there are zero or several), and the DOMAIN is suggested from that flake. It then asks which network setup to use (cable-0a/0b/0d/0c — how the box gets online after install), prompting for the wifi SSID + password (entered hidden) only when the chosen setup needs wifi, and prints the fully-filled command (wifi password masked) and offers to run it.
@@ -663,6 +671,10 @@
    (`onion` over `chutney`, `local` https — VM only) or **future** (Yggdrasil, Hyphanet); the L1/L2 `test-vm` is
    harness-only too. `catalog.json` (`setup_map`, `setups`, `reach_rows`), `networks.md` and `test_matrix.md`
    say the same thing.
+   *Changed since:* FR187 — USB stick first, wifi-only first (`usb-0d usb-0a usb-0c cable-0d cable-0a cable-0b cable-0c wifi-0d
+   wifi-0a vm`, defaults usb / 0d); req 188 — the future rows (Yggdrasil, Hyphanet) are gone; req 214 / FR189 / FR167 — the Fallback
+   (Tor) and Backup toggles are look-only, not matrix axes (`diagram_alignment` compares method / net / reach / name / scenario /
+   vpn).
 169. **The alignment is checked, not assumed:** `./dash setups` compares the catalog with the diagram's
    toggles (option values + labels, the Network values each Install offers, the Names each Reach offers, and
    every diagram view has a matrix setup / reach row, every matrix row is a diagram view, every setup's net
@@ -678,6 +690,9 @@
 172. **Each diagram route's apply step is a matrix row**: `reach.<row>` runs `tools/add-cloudflare.sh` against
    an installed box over SSH with every input explicit (`--on <box setup> --ip --key` + the route's
    `--env` values); it is box-only (the VM's reach is fixed by the harness).
+   *Changed since:* req 192 — a route's secrets are asked hidden before the run (the Cloudflare API token, req 206; the Tailscale
+   API token, req 202), never on the line; the other inputs stay explicit. `reach.ipv6-duckdns` still puts `--env DUCKDNS_TOKEN=<…>`
+   on the line (catalog.json).
 173. **Old setup ids keep working as aliases** (`lan-setup-0a..0d` → `cable-0a..0d`, `lan-setup-1/2` →
    `wifi-0a/0d`, `vm-local` → `vm`; `install.<old>` → `install.<new>`) and old records land in the new columns;
    ids with no diagram view are refused with the reason (`usb-0b`; the coarse `lan-setup-0` / `usb` /
@@ -697,6 +712,8 @@
 177. **`reach.*` applies never wait on a hidden prompt:** under `./dash run reach.<row>` every input is on the
    command line (req 172), so `dash` sets `SP_NONINTERACTIVE=1` and `add-cloudflare.sh` fails fast on a missing
    value instead of prompting (a prompt could not show through dash's line-by-line output relay).
+   *Changed since:* req 192 — the secrets are asked hidden or read from KeePass, not given on the command line;
+   `SP_NONINTERACTIVE=1` and failing fast without a terminal still hold.
 178. **The VM install gets enough RAM.** `install.vm` runs `build-and-run.sh` with `SP_VM_MEMORY=4096`: the
    installer builds the whole system INSIDE the live ISO (RAM-backed root), and on 2026-10-30 a 2048 MiB guest
    livelocked for 55 min (both vCPUs pegged, sshd unresponsive, no disk writes — recorded as a failed
@@ -729,6 +746,9 @@
    Tested without a box by `python3 tools/test_reach_route.py ./dash`: live DNS-over-HTTPS + TLS against public
    hosts (badssl.com for broken certificates), every route decision with canned box answers, and the refuse /
    `--allow-dirty` wiring.
+   *As built:* the Cloudflare check asks for the service `cloudflared-sp` (dash `verify_reach_route`); a server installed from the USB
+   stick runs the tunnel as `selfprivacy-cloudflared` (req 193), so an L3 run over `--reach cloudflare --name buy` against one would
+   be refused (found by reading, not run; `add-cloudflare.sh` already knows both names).
 182. **The L3 golden baseline is per install, not just per code state:** its key adds the backend's
    `/etc/machine-id` (new on every fresh install), so every fresh VM/box gets its own golden from its first flow
    (or `./dash l3-baseline capture`). Before, a fresh reinstall of the same code was compared with the previous
@@ -754,6 +774,12 @@
    `index.html#method=…;net=…;reach=…;name=…;scenario=…` (its keys, its order) — the ◧ link of a diagram view lands on that
    view and the matrix's ▦ link goes back to it. L1 / L2 keep their own tables (the harness test-vm's own rows), untouched by
    the selection; the client chips (desktop / android) stay a show/hide filter of the harness.
+   *Changed since:* req 188 — of the matrix-only reaches only local https is left (a greyed chip); req 191 — a fourth toggle, VPN.
+   *The ask (2026-11-04; the user's words are lost, this is the design spec's
+   `docs/superpowers/specs/2026-11-04-matrix-one-view-scenario-design.md` summary):* on
+   `index.html#method=cable;net=0a;reach=ipv6;name=buy;scenario=first` make Reach, Name and Scenario selectable; columns per Install
+   with a sub-column per Network, local and CI per result; the tests stay in the rows; ready for the Tailscale view's options (Name
+   n/a, Scenario First install · Reinstall · Restore); layout only.
 186. **Every Install × Network view is a column, always:** Install → its Network variants → local | CI (the VM's single
    column), in the diagram's order. `method` / `net` in the URL never hide columns: they mark the column of the diagram view
    you came from (◧ in its header, the column tinted; click another column header to move the mark, the same one to clear
@@ -776,6 +802,8 @@
    it is the only https test that needs no box (VM L3, L2 `--net https`, the self-hosted `l3-https` CI job) — but its
    chip is greyed, because the diagram has no such option; it stays selectable and its tests run (unlike a greyed-out
    row, which `dash` refuses). The Tor + https / Chutney + https placeholders stay as greyed-out rows under .onion.
+   *(The user, 2026-11-04: local https goes once a VM-reachable real route — the Cloudflare quick tunnel — has an automated L3; not
+   yet: `cloudflare-trycf` has `l3_wired: []`.)*
 189. **An onion L3 flow runs only when its transport is really up; a transport outage is refused, not recorded as an
    app failure.** Host Tor counts as up only when it CARRIES traffic through SOCKS 9050 (`_tor_socks_works`: a fetch through
    the proxy, two independent targets), not when the port merely listens. On 2026-11-04 the network blocked Tor: the
@@ -825,6 +853,13 @@
    *(2026-12-04, the user, on giving the stick's folder: "normal users just go to the usb drive, open its root folder, then copy that
    path" — a stick formatted whole, without a partition table, was refused until then.)* *Changed by req 216:* on an install line
    the `ran as …` line, the new key's line, Tor's and the disk rule's go to the run's log; the record keeps `cmd_full` as before.
+   *Changed since:* req 216 — the drive is confirmed by typing ERASE (three tries, blank aborts), not its name; the key module is on
+   the public repo's main (c2d3219, req 192); complete USB-stick installs on hardware passed 2026-12-04…12-11 (req 193).
+   *(2026-11-11, the user: I understand for different constructions different basic commands should be shown in the diagram — built
+   as FR152's `cmdWhen`, one line per Install × Network view.)* The no-key / no-MAC / public-flake rule holds for the USB-stick line
+   only: the LAN-cable and wifi install lines (catalog `install.cable` / `install.wifi`, grayed in the diagram since FR187, still
+   matrix columns) take `--ip`, `--key <SSH_KEY>`, `--env MAC=…`, `--env FLAKE=<PATH_TO_DEPLOY_FLAKE>` and `--env WIFI_PSK=…`; a
+   fresh key pair is made only with `--to-usb`.
 
 191. **The setup diagram's VPN toggle is a matrix axis — four levels — and `dash` checks a run's level against what it can see.**
    (User: *I want to add an option for "use vpn" … show the options No / Yes (IPv6 & port forwarding) / Yes (IPv6 only) / Yes (port forwarding

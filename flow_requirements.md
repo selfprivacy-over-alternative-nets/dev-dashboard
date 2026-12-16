@@ -2,7 +2,7 @@
 
 **Status:** v1 BUILT 2026-10-25 (see "Build status" below). Sibling to `requirements.md` (which runs
 to req 167); this file uses its own **FR#** namespace so the two don't collide.
-**Written:** 2026-10-25.
+**Written:** 2026-10-25. *Since:* this file runs to FR197 + NT1–NT15, requirements.md to req 225 (2026-12-16).
 
 ## Build status (v1)
 Chosen stack: **zero-dependency vanilla SVG editor** (not Cytoscape/draw.io) — nothing to fetch, fully
@@ -10,6 +10,8 @@ self-hosted, deterministic, and semantic JSON = clean Claude diffs. Files:
 - `flow.html` + `flow.js` — the viewer/editor (pan/zoom/fit, drag, add/del node+edge, label, colour
   palette, drill-down, breadcrumbs, mode-aware Save). Icon added top-left in `index.html` (▦).
 - `docs/diagrams/*.json` — source of truth; seeded with `overview` → `install` / `reach` (drill-down demo).
+  *Since:* the root is `setup-map` (FR32) with the drill-downs `tunnels` (FR85) and `registrar` (FR63); overview / install / reach
+  are the 10-25 seed, still in the picker but out of date (*Your laptop (host)*, nixos-anywhere, finish_box_setup).
 - `dash serve` — added `GET /api/ping`, `GET /api/diagrams`, `POST /api/diagram/<name>` (localhost-only
   write, path-traversal + payload validation, deterministic dump mirroring `flow.js`).
 - `docs/gen_flow_svg.py` — static snapshot `*.svg` per diagram (auto-run by `render-diagrams.sh`).
@@ -62,6 +64,9 @@ the UI so no one expects "Save" to persist on the public URL.
 ### A. The page & the entry icon
 - **FR1.** A new self-contained page (e.g. `flow.html` / `diagrams.html`) added to the static site; it
   loads with no build step and works when opened directly from Pages.
+  *As built:* flow.html lists its own JSON diagrams (`docs/diagrams/index.json`: setup-map, tunnels, registrar and the 10-25 seed);
+  the seven diagrams of README.md / networks.md (levels, architecture, deployer, flow, tunneling, tailscale, cli-flow) are still
+  PlantUML / py-rendered SVGs and are not on the page.
 - **FR2.** **One small icon, top-left** of the existing header bar (`index.html` `.bar`, near the title)
   links to it. Unobtrusive — a single icon, not a row of controls. The diagrams page links back to the
   matrix the same way.
@@ -118,6 +123,8 @@ the UI so no one expects "Save" to persist on the public URL.
   diagrams (`levels`, `l3-coverage`) stay generated from code — do not hand-edit those. Existing
   `.puml` diagrams may be **imported once** as a starting point, after which the JSON is source of truth
   (don't maintain two sources for the same diagram).
+  *As built:* no .puml was imported; `docs/tunneling.puml` (last edited 2026-12-02) and `tunnels.json` / setup-map are two sources
+  for the same subject.
 
 ### F. Determinism, versioning, CI
 - **FR20.** Diagrams live under version control (`docs/diagrams/*.json` + their snapshot `.svg`). Git is
@@ -125,6 +132,8 @@ the UI so no one expects "Save" to persist on the public URL.
   rule: commit/push only when asked). `dash publish`-style commit of diagrams is opt-in, not automatic.
 - **FR21.** The snapshot pipeline (FR18) is enforced by the existing hook + CI so a committed JSON and
   its `.svg` can't drift (same guarantee the `.puml` diagrams have today).
+  *Built as:* the hook and CI re-render when a `docs/*.py` or `.puml` changes; a diagram JSON change is re-rendered by running
+  `docs/gen_flow_svg.py` (the apply scripts do), and the hook leaves `docs/diagrams/*.svg` unstaged (FR83).
 
 ### G. Security / safety of the write endpoint
 - **FR22.** The localhost write endpoint only accepts writes **within `docs/diagrams/`**, rejects path
@@ -136,6 +145,7 @@ the UI so no one expects "Save" to persist on the public URL.
 - **FR24.** No secrets in diagrams: the same no-secrets rule as the rest of the repo (no tokens, no
   real/personal domain) applies to diagram JSON + snapshots; the pre-publish secret guard (see
   round0.md R1-D) should also scan `docs/diagrams/`.
+  *Changed since:* req 200 — `.githooks/pre-push` scans every pushed line, diagrams included.
 
 ### H. Accessibility / fit with existing style
 - **FR25.** Reuse `style.css` tokens and the shared diagram colour key (req 165) so the new page looks
@@ -143,6 +153,8 @@ the UI so no one expects "Save" to persist on the public URL.
   use.
 
 ## 4. Open decisions (need a choice before building — recommendation given)
+*Decided 2026-10-25:* 1 → zero-dependency vanilla SVG + JSON (Build status); 2 → on Pages you can view and make throwaway edits,
+Save = ⬇ download / ⧉ copy JSON; 3 → SVG.
 
 1. **Editor/format stack (FR17).** Candidates:
    - **Purpose-built node/edge JSON + a light renderer (Cytoscape.js or React Flow).** *Recommended.*
@@ -163,6 +175,7 @@ the UI so no one expects "Save" to persist on the public URL.
 3. **Snapshot format for Pages (FR18):** SVG (crisp, text-diffable) vs PNG. Recommendation: **SVG**.
 
 ## 5. Suggested implementation sketch (for when we build — not now)
+*Built 2026-10-25 (Build status); kept as the original sketch.*
 
 - New `flow.html` + `flow.js` (+ the chosen lib vendored under `docs/vendor/`). Small icon in
   `index.html` header → `flow.html`.
@@ -214,20 +227,31 @@ KeePass safe). Chosen design defaults below (user may override any line):
   image** (ARM boards / Raspberry Pi — upstream supports ARM; altnet is x86 so far) and **netboot via the
   router (proxyDHCP)** (a sub-case of LAN/Wifi when cabled to the router, not directly to B — folded into
   those rather than a separate option). Add as toggle options later if the supported set grows.
+  *Changed since:* FR115 — LAN cable, wifi and USB share one layout, only the install line differs (Your computer is never faded for
+  USB); FR187 — Install = *USB stick ▾* (LAN cable and Wifi grayed in its menu) · VM, default USB stick.
 - **FR29. Toggle 2 = Network setup, DEPENDENT on the method.** LAN cable → `0a/0b/0c/0d`; Wifi →
   `w1/w2` (install-over-wifi, B on lan `w1` or wifi `w2`); USB → `usb-0a/0b/0c`; VM → hidden/N-A. The
   option list changes with Toggle 1 (`optionsWhen`, FR34). The chosen setup changes the server↔router link
   (cable vs wifi) and whether a **second router (Y)** appears (0c). (Definitions: `question.md` /
   `networks.md`.) Note: we treat install-method as the *A↔B install transport* and network-setup as *B's
   ongoing internet* — more orthogonal and grandma-friendly than `question.md`'s combined `lan-setup-N`.
+  *Changed since:* FR115 — one set of net values 0a / 0b / 0c / 0d (wifi 0a / 0d, USB 0a / 0c / 0d, LAN all four, VM n/a); the old
+  w1 / w2 / ua / ub / uc work through `aliases`; FR116 — the order; FR187 — Network is a dropdown, default wifi-only, the others
+  grayed.
 - **FR30. Toggle 3 = Reach from outside:** `Tailscale` · `Cloudflare` · `Direct IPv6` · `Port-forward` ·
   `.onion`. It draws the outbound path from the server to the visitor: tunnel routes via a relay cloud
   (server ⇢ relay ⇢ internet ⇢ phone); IPv6/port-forward direct (server → router → internet → phone);
   onion via a Tor cloud (server ⇢ Tor ⇢ phone). Mirrors `docs/tunneling.svg`'s routes but live/selectable.
+  *Changed since:* FR60 — Tailscale and Cloudflare each have their own company box; FR93 — every tunnel runs through the router;
+  FR66 — Tor runs through a mesh of volunteer relays; FR189 — the choice reads *Tor only (.onion)*.
 - **FR31. Visitor device on the reach path.** Draw "A friend's phone" at the end; allow flagging it
   **IPv4-only** (ties to the APELL/Timo feedback — "who can actually reach it"; see `round0.md` R5/R8).
+  *Changed since:* FR149 / FR150 — no flag: the Direct IPv6 views draw a second phone, *A friend's phone · IPv4 only*, which is
+  bounced.
 - **FR32. Drill-down still applies (reuses v1 FR13-16).** Clicking the server opens the install-steps
   subdiagram; clicking a route opens its specifics. The setup-map is the new overview root.
+  *Changed since:* FR85 — the drill-downs are The internet → tunnels and Buy a domain / phonebook → registrar; the server never got
+  a drill-down; FR124 — the install is told as steps in the map itself.
 
 ## Engine additions needed for v2 (extend the v1 editor + `dash` writer + snapshot)
 - **FR33. Self-hosted inline-SVG icon set** (drawn in the style of the user's references, NOT hotlinked
@@ -251,6 +275,8 @@ KeePass safe). Chosen design defaults below (user may override any line):
 - **FR37. Edge kinds (visual semantics).** `edge.kind ∈ {cable, usb, wifi, lan, internet, tunnel, tor,
   plain}` selects styling: e.g. **cable** = thick solid with the ethernet icon at the joint; **wifi** =
   dashed/arc; **usb** = USB glyph; **tunnel** = dashed to a relay; **tor** = dashed to the Tor cloud.
+  *Changed since:* FR58 — tunnel / Tor lines are Mario pipes; FR90 — a line's role (link / tunnel / action / info) sets its pattern;
+  FR89 — the medium is a badge on the line; NT14 — a LAN line is a LAN cable.
 - **FR38. Deterministic round-trip for all new fields.** `icon`, `showWhen`, `container`, `containerWhen`,
   `kind`, and `meta.toggles` serialise under the same sorted-key / integer-coord rules as v1 (FR8), so GUI
   saves and Claude's hand-edits still diff cleanly; the Python writer in `dash` and the `gen_flow_svg.py`
@@ -260,16 +286,21 @@ KeePass safe). Chosen design defaults below (user may override any line):
 - **FR39. Input form.** A form-style diagram listing what the user must provide, each with a device/field
   icon: **domain**, **wifi SSID + password**, **confirm disk**, **ssh key**, **Tailscale auth key**,
   **reach method**. (Surface grounded in `deployer_questions.md` B + `add-cloudflare.sh` flags.)
+  *Not built:* there is no input-form diagram; the install line asks for these values instead (reqs 192 / 216).
 - **FR40. Output form with a KeePass safe.** List what the install produces and **visually sort it into a
   🔒 safe vs shareable**, using a lock/safe icon as a container (reuse FR36):
   - **Into the KeePass safe (secret):** API **token** (`make_keepass_db.sh` already stores it), **recovery
     password**, **wifi PSK**, and the whole `state/` bundle (encryptable one-password via `age -p` —
     `deployer_questions.md` D).
   - **Shareable (not secret):** the **.onion** address and the **public URL** (Funnel/tunnel/domain).
+    *Changed since:* FR178 — the KeePass vault's hover table and `docs/keepass.html` list what goes in (API token, onion address,
+    SSH key, what you typed), what is only read, and what never goes in (the database password); the .onion address now goes INTO
+    the safe, and the recovery password and the `state/` bundle are not listed. No form diagram.
 - **FR41. Intuitive + icon-led.** Device icons for each actor, the safe icon for anything secret, clear
   "you give these" vs "you get these" grouping; a non-technical user can tell at a glance what to keep
   private. Authored as a diagram "kind" (`meta.kind = "form"`) reusing the FR33 icons + FR36 containment,
   so it lives in the same editor and round-trips to Claude.
+  *Not built:* there is no `meta.kind: "form"` in flow.js or gen_flow_svg.py.
 
 ## v2 open items / notes
 - Snapshot (`gen_flow_svg.py`) renders only the DEFAULT toggle state for the static Pages view; the live
@@ -288,37 +319,51 @@ and an IPv6-only/IPv4-blocked marker. Diagram: `docs/diagrams/tunnels.json` (chi
 - **FR42. Warp-pipe edges (`edge.kind:"pipe"`).** A pipe renders as a fat coloured band (dark rim +
   lighter highlight stripe) with a perpendicular **pipe-mouth rim at each end** — the SMB warp-pipe look.
   Shared renderer in `flow.js` (`drawPipe`) and `gen_flow_svg.py` (`pipe_svg`); deterministic.
+  *Changed since:* FR52 — the flat capsule pipe (`drawPipe`) is gone; pipes are NES warp pipes (`drawMarioPipe` / `mario_pipe_svg`).
 - **FR43. Per-edge colour (`edge.color`, hex).** Each tunnel is a distinct colour: **Tailscale = blue
   `#3b82f6`, Cloudflare = orange `#f38020`, Tor/.onion = purple `#9b59b6`** (the three the user named),
   plus Direct-IPv6/DuckDNS = green `#2bb673`, Port-forward = yellow `#eab308`, home-LAN = grey. `color`
   also tints non-pipe edges.
+  *Changed since:* FR59 — Tailscale gray, Direct IPv6 blue, port-forward yellow; DuckDNS red, then orange (FR103 / FR121).
 - **FR44. All tunnels route THROUGH the router.** `server → router` (home-LAN pipe), then one coloured
   pipe per method fans out of the router → its intermediary/marker → the internet → the friend's phone.
+  *Changed since:* NT15 — in tunnels the home LAN is a LAN cable (link), not a pipe; FR93 — setup-map's tunnels run through the
+  router too.
 - **FR45. Intermediary vs direct (the user's grouping, with the precise nuance labelled).** Pipes to
   **Tailscale relay** and **Cloudflare edge** pass through a **company** box. **DuckDNS** is drawn as an
   intermediary too because you depend on it — but labelled **"name only (traffic is direct)"** (DNS, not
   a traffic relay). **Tor goes direct** — a `Tor network (no company — goes direct)` box, no commercial
   intermediary. (Technical reality noted: DuckDNS traffic is direct; Tor routes through the volunteer Tor
   relay network. The grouping reflects *company-dependency*, which is the project's sovereignty lens.)
+  *Changed since:* FR66 — the Tor box reads *Tor network · 1000s of volunteer relays · no company*, with relays inside.
 - **FR46. An onion comes out of the Tor tunnel.** The Tor pipe runs `router → tornet → .onion (onion
   sprite) → internet`; new `onion` icon in `docs/icons.svg`.
+  *Changed since:* FR57 / FR66 — the Tor pipe runs router → three relays → internet; the .onion box sits above the Tor-network box
+  (tunnels only), not on the pipe.
 - **FR47. Port-forward shows router config.** The port-forward pipe passes through an `Open port 443 in
   the router` node (gear icon), labelled "needs public IPv4" — the one route that needs manual router
   setup.
+  *Changed since:* FR56 — a gate box *Open port 443 by hand (IPv4)* sits on the router; FR65 — port-forward is the IPv4 pipe inside
+  the direct casing; in setup-map, FR118's port-443 window.
 - **FR48. IPv6-only / IPv4-blocked marker.** The Direct-IPv6 (DuckDNS) pipe is labelled "IPv6 only" and
   carries an `IPv4 blocked / IPv6 only` badge (red circle-slash `block` sprite); the relay pipes are
   labelled "IPv4 + IPv6". This directly visualises the APELL/Timo warning that an IPv4-only visitor
   cannot open an IPv6-only link (round0.md R5).
+  *Changed since:* FR65 — the direct connection is one casing with an IPv6 and an IPv4 pipe, badge *IPv4-only friend, can't open
+  IPv6*; FR142 — in setup-map the IPv4 way is drawn and blocked at the router.
 - **FR49. Per-diagram background (`meta.background`).** A diagram may set a canvas colour; `tunnels`
   uses the SMB sky `#5c94fc`. Honoured by both the live editor and the snapshot.
 - **FR50. `Show` toggle** (all / tailscale / cloudflare / ipv6 / portfwd / tor) isolates one pipe or
   shows them all at once (default **all**, so every colour is visible together).
+  *Changed since:* FR65 — the options are All · Tailscale · Cloudflare · Direct (IPv4+IPv6) · DuckDNS · Tor / .onion.
 - **FR51. New sprites** added to `docs/icons.svg`: `onion`, `gear`, `block` (red, fixed colour), `pipe`.
   Original retro-style art — **no Nintendo character sprites** (no Mario/Luigi etc.); the generic warp-
   pipe + onion motifs only, to avoid using Nintendo's IP.
 - **Verified:** rendered `tunnels.svg` (cairosvg → PNG) shows the five colour-coded warp pipes through the
   router, the company/direct split, the onion out of Tor, the port-443 config, and the IPv4-blocked badge
   on the green IPv6-only pipe. `flow.js` passes `node --check`; `dash` compiles; save is deterministic.
+  *Changed since:* FR124 / FR129 — Mario and Yoshi became runners at the user's ask; FR151 — Mario → Tux, Jazz → Big Buck Bunny, the
+  cousin → Ferris; Yoshi kept; the sprite ids stay.
 
 ## v3.1 — authentic SMB pipes, orthogonal routing, see-through router (FR52+)
 **BUILT 2026-10-25** from the user's refinement (ref images in `/images`: SMB 1-1/3-1 green warp pipes on
@@ -339,6 +384,8 @@ sky over a brick ground). Replaces the flat capsule pipes.
   sprites `gate`, `warn`.
 - **FR57. The Tor pipe pops an onion** out of its top (the `.onion` node emerges above the Tor pipe, piranha
   -plant style — the user's optional ask, done).
+  *Built as:* a .onion box on top of the Tor-network box in tunnels, about 120 px above the pipe; it does not come out of a pipe
+  mouth (the user: *not necessary, forget it*); setup-map has no onion box.
 - **FR58. setup-map reach edges are now pipes too.** The tunnel/relay/tor/internet edges in `setup-map`
   render as orthogonal Mario pipes (the install *cables* stay thin arrows — they're not tunnels).
 - **Verified:** both `tunnels.svg` and `setup-map.svg` rasterised (cairosvg) — orthogonal coloured pipes,
@@ -346,6 +393,7 @@ sky over a brick ground). Replaces the flat capsule pipes.
   badge. Deterministic save preserved (`path`/`seeThrough`/`ground` round-trip through sorted-key dump).
 
 ---
+  *Changed since:* FR90 — install lines are link lines with no head; NT14 — a LAN line is drawn as a LAN cable.
 
 # v4 — reach colours, split routes, naming, decentralised Tor (FR59+)
 
@@ -360,6 +408,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   **Tailscale = gray `#8b949e`, Cloudflare = orange `#f38020`, Direct IPv6 = blue `#3b82f6`,
   DuckDNS = red `#e5484d`, Port-forward = yellow `#eab308`, Tor/.onion = purple `#9b59b6`.** The plain
   local/home + friend pipes use a dim neutral `#6e7681` so they don't compete with the route colours.
+  *Changed since:* FR103 / FR121 — DuckDNS is orange (a company you depend on) and drawn as an orange phonebook; FR149 — the
+  friend's pipe is blue (IPv6), the IPv4-only friend's yellow. (The DuckDNS tag in tunnels.json is still `red`.)
 - **FR60. Tailscale and Cloudflare are SEPARATE routes.** Not one shared blue "Tunnel relay" node — each
   has its own company node (`Tailscale (a company)` gray · `Cloudflare (a company)` orange) and its own
   coloured pipe, because they differ in colour, naming, and what the user must provide.
@@ -371,17 +421,24 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   configuration: a `gate` node ON the router — "Open port 443 by hand in your router settings" (with a
   `warn`) — sits on the yellow pipe, and the route also surfaces the registrar settings (FR63). A
   non-technical user must see "this route = I have to go into the router AND the registrar myself".
+  *Changed since:* FR93 — the *open port 443 by hand* note left the router, sits beside it, and an action line goes into the router;
+  FR118 — that line ends on the gatehouse's port-443 window (`e6` toOn `e_pf_b:gate`).
 - **FR63. Domain must be bought at a registrar (if not .onion).** Non-onion public routes need a domain
   name you **purchase at a registrar (€/yr)** — show a `cart`/`tag` "Buy a domain" node on the routes that
   need it (cloudflare, direct ipv6, port-forward), drilling down (`childDiagram`) to a **`registrar`
   diagram listing the exact DNS records to add** (A → your public IPv4, AAAA → your public IPv6, CNAME for
   tunnels, nameserver change for Cloudflare). **.onion needs NO domain** — call that out explicitly (free,
   automatic name).
+  *Changed since:* FR101 / FR107 — a Name toggle: Buy a domain | DuckDNS | free *.trycloudflare.com; FR119 / FR121 — on IPv6 /
+  port-forward a bought name is the red phonebook `pbook` (opens registrar), and `buy` shows only for Cloudflare; FR168 — dash makes
+  the Cloudflare names with the API token. The registrar diagram still lists the CNAME as a record you add by hand.
 - **FR64. DuckDNS = name only (red).** Visualise that DuckDNS gives only a **name** (dynamic DNS pointing
   at your changing home IP) — **the traffic goes direct, not through DuckDNS** (contrast with the relay
   companies, whose pipe the traffic actually flows through). It is the **free alternative to buying a
   domain**, used together with a direct route (ipv6 / port-forward): draw it as a red name-tag with a thin
   "just the name" lookup line, not a fat traffic pipe.
+  *Changed since:* FR103 / FR119 / FR121 — DuckDNS is an orange ⚡ phonebook with *your server updates its own entry* and *your
+  friend looks up the ip* lines; no red tag.
 - **FR65. IPv4 + IPv6 = two tunnels within one "normal" tunnel.** The direct connection is drawn as ONE
   wide translucent outer tube (`edge.casing:true`, `edge.pw` sets pipe width) containing **two inner pipes
   — IPv4 (yellow) and IPv6 (blue)** — so a non-technical user sees the normal/direct connection carries
@@ -538,6 +595,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   registrar "add these records", the reach-route options, "Compare all routes"; info: free names, DuckDNS,
   warnings, DNS records, .onion). Mirrored in `docs/gen_flow_svg.py` (`NODE_TYPES`, `dog_ear_svg`,
   `legend_svg`).
+  *Changed since:* FR89 — a device is drawn as its pictogram, no square box; FR119 — a 4th type, phonebook; FR179 — the legend holds
+  only the line colours (the box-shape rows are gone); FR183 — the legend sits in the side pane.
 - **FR83. The snapshot renderer draws exactly what the live editor draws.** `docs/gen_flow_svg.py` must stay
   behaviourally in sync with `flow.js` — same geometry and styling for every feature (routing `zRoute`/`zroute`,
   `pipePoly`, Mario pipes, arrowheads + line trimming, `midOfPoly`, containment/`snapSide`, auto see-through,
@@ -570,6 +629,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `pfbuy`, one per reach option, at different spots) → merged into ONE red node `buy` (shown for reach
   cloudflare / ipv6 / portfwd; red = costs money; the cloudflare and port-forward arrows now start from it). The `tunnels`
   drill-down keeps its own copies of server/router/internet/friend on purpose (separate Mario-style layout).
+  *Changed since:* FR113 — items can be added / deleted per view, so some notes exist as per-view copies (`v6block1`…`13`); FR119 —
+  on IPv6 / port-forward the bought domain is the phonebook `pbook`; `buy` shows for Cloudflare only.
 - **FR87. Hold Shift = see every view at once, with an overlap check.** While **Shift** is held (on its own,
   in normal editing or while dragging a box; while Ctrl-drawing an arrow or dragging an arrow's end it stays
   FR81's "exact spot" instead), the editor overlays **all reachable toggle states** of the diagram
@@ -599,6 +660,11 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   diagram / pipes (position ↔ recording time stays exactly in step); **no synthetic data** ever; and when the code is
   updated, running the **update scripts / CI pipeline regenerates the recordings ("gifs") automatically**. Design
   spec: `docs/superpowers/specs/2026-10-25-cli-replay-design.md` (awaits the user's decisions; not built).
+  *Changed since:* FR170 — the real recordings (reqs 219 / 221) play on the laptops' screens; a click opens a player with a
+  draggable bar and chapters (FR193 / FR195 previews). Never built: a CLI box that travels along the pipes and is scrubbed by
+  dragging it along the path; a hook / CI check of node ↔ CLI-question mapping; CI regenerating the recordings (they are made by
+  `./dash record all`, and each `./dash run` records itself). The spec `docs/superpowers/specs/2026-10-25-cli-replay-design.md` was
+  not built as such.
 - **FR89. Devices are drawn as their icon; arrow icons are large.** A box with `nodeType: device` and an
   `icon` (laptop, phone, router, server, cloud/internet, relay, Tor relay, …) is drawn **as that icon** — a
   pictogram scaled to fill its box, the name underneath (with a dark halo so it stays readable over lines) —
@@ -610,6 +676,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   arrow (cable/ethernet, wifi, USB, tunnel, Tor) is a **30 px icon on a dark round badge** ringed in the arrow's
   colour, centred ON the line (was an 18 px grey icon beside it); the arrow's label moves above the badge
   with a halo. Mirrored in `docs/gen_flow_svg.py` (`picto_geom`, `EBADGE`, `HALO`).
+  *Changed since:* FR179 — the legend has no device row; FR174 — a USB line loses its badge ring, the stick is its sign (the 30 px
+  badges on cable, wifi and tunnel lines remain, `EBADGE`).
 - **FR90. Four line types, told apart by pattern, with a line legend top-right.** Every line says what it
   MEANS via `edge.role` ∈ `link` | `tunnel` | `action` | `info` (pattern, not colour — colour stays the route's
   own, FR59; it also survives greyscale / colour-blindness):
@@ -628,6 +696,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   *info* (what's needed is almost always a piece of information). Mirrored in `docs/gen_flow_svg.py`
   (`LINE_ROLES`, `role_of`, `line_dash`, `chevron`, two-section `legend_svg`); new `doc` sprite in
   `docs/icons.svg`.
+  *Changed since:* FR179 — the legend holds only the cost colours (no BOXES / LINES sections); FR180 — info lines lose the document
+  badge; FR182 — an action line is solid with its open V, an info line stays dotted.
 - **FR91. A box may have a different position in specific views: *Your new private server* is OUTSIDE *Your
   computer* everywhere, but INSIDE it for the VM install.** Done with conditional nesting: `server.container =
   "you"` + `containerWhen = {method: ["vm"]}` → in the VM view it sits inside the computer at `cdx`/`cdy`; in
@@ -638,6 +708,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   view made the nesting unconditional, so the server sat inside the computer in every view). Dragging it in any
   other view only moves its free `x`/`y`. Un-nesting is deliberate: ⊏ contain. The Shift overlay (FR87) shows the
   other position as a dashed ghost.
+  *Changed since:* the server stands to the right of the computer, not centred below it (the nesting and the snap-back are as
+  described).
 - **FR92. A line can attach to ANY side of a box — including the far side — wrapping round it; lines touch a
   pictogram's drawn icon.** (Regression report: on `setup-map;method=usb;net=ua;reach=portfwd` the *Buy a
   domain → A friend's phone* line could not end on the phone's right-edge midpoint — it snapped to the top/
@@ -672,6 +744,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   "through the router, then to the relay" couldn't read; `e_tor_run`'s stale route offsets were cleared. Also
   fixed: an edge attached to a spot ON a pipe used the pipe's box-route, not its drawn (pictogram, FR92) route.
   Mirrored in `docs/gen_flow_svg.py` (`through_box`, `route_axis`/`_H`, `gate_split`, `longest_mid`).
+  *Changed since:* FR118 — every tunnel crosses the router as a gatehouse (`gate: router`): port forwarding opens the fire wall +
+  port 443, direct IPv6 the fire wall, Tailscale / Cloudflare / Tor run in the lane over the shut gates; the `port` badge is gone.
+  The *Open port 443 by hand* box (`pfgate`) became the lower half of the red note `pfwarn` (2026-10-26); its line `e6` ends on the
+  port 443 window.
 - **FR94. Pan position and zoom are remembered across saves and page loads.** Each diagram's view
   (`x`/`y` pan + zoom `k`) is stored **per browser** in `localStorage` (`flow.view.<diagram-id>`), written
   ~250 ms after any pan / zoom / fit — never in the diagram JSON (it is a viewer preference, not diagram data, so it
@@ -753,6 +829,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   elbow (`c3`) that only happened to be beside the badge. Mirrored in `docs/gen_flow_svg.py` (`gate_point`,
   `through_box(…, c)`, `pipe_spot_box` key `gate`) — editor ↔ renderer verified point-for-point for `e_pf_b`
   and `e6` after moving the gate.
+  *Changed since:* FR118 — no movable gate badge: the router has a fire-wall window and a port 443 window; `gx` / `gy` / `gr`
+  retired; `toOn "<pipe>:gate"` ends on the port window (`:firewall` on the fire wall); `e6` starts at the red note `pfwarn`.
 - **FR101. *Buy a domain* and *DuckDNS* are either/or — a Name toggle picks one.** (User, on
   `setup-map;method=wifi;net=w1;reach=portfwd`: *port-forward with a registrar domain doesn't give a DuckDNS name,
   right?* — correct: DuckDNS is the free alternative to buying a domain, usable for **both** direct routes
@@ -769,6 +847,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   *Same slot (user: make the Buy-a-domain and DuckDNS-free boxes the same position and size):* because the Name toggle
   shows exactly one of them, both boxes share ONE position and size — 244×85 at (747, −134), centred where *Buy a
   domain* was and sized for DuckDNS's three text lines — so switching the toggle swaps the box in place.
+  *Changed since:* FR107 — Cloudflare also offers Free *.trycloudflare.com; FR119 / FR121 / FR122 — Buy a domain (`pbook`) and
+  DuckDNS are animated phonebooks in one shared slot (262 × 140); your friend looks the name up through The internet; `e_duck_srv` =
+  server → book, *your server updates its own entry*.
 - **FR102. A front arrow's head is never hidden by the gate or the box it ends at; the gate is resizable.** (User:
   *line e6's arrowhead, when I click to front, seems to be behind the router icon and behind the gate icon; I want
   to be able to resize the gate icon.*) Three parts:
@@ -786,6 +867,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
      to the box edge the gate can be dragged (FR100), and where an arrow on the gate lands — the arrow follows the
      resized gate. Verified live (head drawn above the badge, gate 20 → 40, arrow tip moves out with it) and
      editor ↔ renderer point-for-point.
+     *Changed since:* FR118 — the gate badge and its size slider are gone (the gates are windows of the router); the elbow rule and
+     front-line layering stand.
 - **FR103. An action / information line's COLOUR says what it costs you; the legend explains it.** (User: *red lines
   should be for things you need to do that cost money; orange lines for things you need to do at an intermediary /
   some non-decentralised entity you depend on, like DuckDNS, Cloudflare, Tailscale etc.; yellow lines for actions
@@ -803,6 +886,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   before — DuckDNS is a company you depend on); *open port 443 → the router's gate* yellow; the install /
   overview steps on your own machines yellow; the overview's *public URL* orange (the recommended route,
   Tailscale, hands it out). Mirrored in `docs/gen_flow_svg.py` (`COST`, `line_color`, legend section).
+  *Changed since:* FR179 / FR183 — the legend is only these three colours, solid, one word each (costs money · a company · free,
+  yours), in the side pane; FR192 — warnings take the same colours. *→ manual work (router + domain name)* (`e5`) is yellow (free,
+  in your own hands), not red as listed above.
 - **FR104. ⌖ Anchor: one box stays on the same screen spot in every view and diagram.** (User: *a button that allows
   one to center the views based on a specific item — default w.r.t. your new private server;* then corrected: *I mean
   center it to the position the item is. So you select an item, and then press center and all of the diagrams that
@@ -818,6 +904,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   **⌖ with nothing selected (or with the anchored box selected) releases it**.
   Panning by hand still works; the next toggle switch puts the box back on its spot. The anchor (box id + screen spot)
   is per browser (localStorage), never in the diagram JSON, and survives reloads. Hover help explains it (FR73).
+  *Changed since:* FR112 — a pan / zoom moves the anchor spot with it, so the next toggle no longer puts the box back.
 - **FR105. The toggle bar (Install / Network / Reach / Name) is one line whenever it fits.** (User: on
   `setup-map;method=wifi;net=w1;reach=onion` the bar was 3 lines high, on `…;reach=portfwd;name=buy` only 1 — with
   *more* in it.) Cause: an unavailable toggle shows *— n/a* in a `.empty` span, and the page's generic `.empty`
@@ -855,6 +942,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
     "reported"); IPv6 is **not auto-detected** (the server must send it).
   Verified live: each Reach shows only its own options/boxes, an unavailable name in the URL falls back
   (`reach=portfwd;name=trycf` → `name=buy`), the toggle bar stays one line (FR105), no overlaps.
+  *Changed since (later):* FR122 — `cffree` is gone (the phonebook `trybook`); FR184 — `trywarn` is the user's reviewed card (Random
+  name · No promise · Size · No video calls · One name); FR183 / FR192 — `trywarn` and `duckwarn` are orange cards in the side pane,
+  not boxes in the drawing.
 - **FR108. The *Free \*.trycloudflare.com* box is orange and wired like *Buy a domain*.** (User, on
   `setup-map;method=usb;net=ua;reach=cloudflare;name=trycf`: *make it orange and add the lines from your computer,
   to the private server and to the phone like in buy a domain* (`…;name=buy`).) New box colour **`orange`**
@@ -865,6 +955,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `e7`), **`e_try_friend`** box → friend's phone (info, like `e4`); their route offsets were copied from the
   `buy` lines (the box sits where *Buy a domain* does), so both views look alike. They follow the box's
   visibility (Cloudflare + `name=trycf` only). Verified live side by side with the `name=buy` view.
+  *Changed since:* FR122 — replaced by the orange ⚡ phonebook `trybook` (`e2` *Cloudflare writes a random name*); `e_try_friend`
+  runs book → The internet; `cffree`, `e_try_you`, `e_try_srv` are gone. The `orange` box colour stays.
 - **FR109. Tailscale's free name is wired the same way, in orange.** (User, on
   `setup-map;method=usb;net=ua;reach=tailscale`: *add the same lines from your computer, private server and friend
   phone for tailscale — also orange.*) The `tsname` box (*Free name: \*.ts.net (nothing to buy)*) is now
@@ -873,6 +965,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   copy the trycloudflare ones (FR108): **`e_ts_you`** your computer → name box (action), **`e_ts_srv`** name box →
   server (info), **`e_ts_friend`** name box → friend's phone (info). `e3` (Tailscale relay → name box) stays.
   Verified live: the Tailscale view now reads like the Cloudflare and Buy-a-domain views.
+  *Changed since:* FR122 / FR123 — `tsname` replaced by the phonebook `tsbook` (`e3` *Tailscale writes your name*); `e_ts_you` /
+  `e_ts_srv` run through the auth-key box `tskey`; `e_ts_friend` runs book → The internet.
 - **FR110. The legend can be moved and reshaped, and remembers where you put it.** (User: *allow people to move the
   legend, store its position; allow people to reshape the legend (use line-wrap); block if it doesn't fit.*)
   **Drag** the legend anywhere on the canvas (kept inside it, also after a window resize). **Drag its corner grip**
@@ -886,6 +980,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (more legend rows later) falls back to the natural size. The static SVG legend (`docs/gen_flow_svg.py`) is
   unchanged. Verified live: move, wide+short (3 columns), narrow (labels wrap, stops at 174 px), blocked shrink,
   survives reload, other diagrams keep their own default, double-click resets.
+  *Changed since:* FR183 — gone: the legend is a small fixed key in the side pane (FR191: at its bottom, with the warnings); no
+  dragging, reshaping or remembered spot.
 - **FR111. Tailscale gets a limitations warning too.** (User, on `setup-map;method=cable;net=0a;reach=tailscale`:
   *add the warning box if it should have one.*) New red ⚠ info box **`tswarn`** (all Tailscale views, at the
   `trywarn` spot — they never show together), from Tailscale's Funnel docs (kb/1223) + this project's findings:
@@ -897,6 +993,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   *Changed since:* its text is FR160's (the Personal plan: 6 users, devices unlimited, $8 / $18 a user a month above it; the three
   public ports, HTTPS only; the relay can't read the traffic; the reinstall line is gone — the stories tell it) and it is in the
   Tailscale stories' first steps, so step mode shows it (FR160).
+  *Changed since (later):* FR123 / FR160 / FR184 — its text is the user's reviewed card (Account · Price · Name · One name · Speed ·
+  Privacy), the reinstall point is in `tslife`; FR183 / FR192 — an orange card in the side pane.
 - **FR112. Moving / zooming the whole diagram is a saved change.** (User, on `setup-map;method=cable;net=0a;reach=tailscale`:
   *when I drag the whole system down and right the save button does not become orange; if I change something else too
   and save, the next reload still shows the system at its original place, and the zoom level is not saved either.*)
@@ -957,6 +1055,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   entries dropped, LAN ones kept. Verified: all 24 network × reach × name combinations are identical across LAN /
   wifi / USB except `e_cable` / `e_wifi` / `e_usb`; old `w1` / `w2` / `ua` / `ub` / `uc` links open the matching
   view; a line drawn in wifi appears in LAN + USB (not VM) and one Delete in USB removes it from all three.
+  *Changed since:* FR187 — LAN cable and Wifi are grayed choices under *USB stick ▾* (a link still opens them); the USB stick is the
+  default.
 - **FR116. Network order, and a grandma-friendly questionnaire that opens the right setup.** (User: *Network order: cable→R,
   cable+wifi→R, wifi-only, cable→R + wifi→Y.* And, after a non-techie said *"I don't know what any of that is"*: *a quick
   multiple-choice questionnaire that guides users to the config they should use — do you know what a router is? can
@@ -974,12 +1074,18 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   you'll need, one "good to know" caveat, and **Show me how it works →** opens `flow.html#setup-map;method=…;net=…;
   reach=…;name=…`. The editor's top bar has a **🧭 Help me choose** link to it. Verified: all 56 answer paths
   (35 distinct setups) open exactly their view in the map, no page errors; checked at phone width.
+  *Changed since:* FR187 — wifi-only comes first and is the default; Network is a dropdown, the other three grayed. The
+  questionnaire (`intro_questionnaire.html`, unchanged since 2026-10-29) still offers the cable and home-wifi installs and
+  recommends *a cable to the internet box* (0a).
 - **FR117. The diagram links to its test-matrix cells.** (Handover 16 §2: *every diagram view links to its matrix cell
   and vice versa.*) The test matrix's axes are this map's toggles (setup `--on` = Install × Network, reach row
   `--reach`/`--name` = Reach × Name; `requirements.md` reqs 168–173). The top-bar **◧** link follows the current view:
   on `setup-map;method=cable;net=0a;reach=tailscale` it opens `index.html#method=cable;net=0a;reach=tailscale` (the
   matrix filtered to that view); on other diagrams it opens the whole matrix. The matrix links back with ▦ per column,
   row group and cell.
+  *Changed since:* FR139 / FR156 — the ◧ link also carries the scenario and the VPN level (a provider → its level), e.g.
+  `index.html#method=cable;net=0a;reach=tailscale;scenario=first;vpn=off`; toggles with `inKey: false` (Backup, Fallback) are left
+  out.
 - **FR118. The home router is a gatehouse with two gates: a fire wall and port 443.** (User: *for the router I should not
   only have the port open icon, but also a firewall icon that is opened or not … more space for those 2 icons to act as
   2 gates on the tunnels going through … the firewall and gate open icons go open and close (moving animations) showing a
@@ -1025,6 +1131,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (info); both with *your friend looks up your ip* to the friend's phone. The Cloudflare view keeps its "Buy a
   domain" box (there the name points at Cloudflare's tunnel, not at your address). (The book is drawn as FR121's animated
   DNS book since.)
+  *Changed since:* FR122 — the lookup line runs between the book and The internet (*your friend looks up the ip*), not to the
+  friend's phone.
 - **FR120. Direct IPv6 is for a server at home: you open the router's fire wall.** (User: *it should be clear that ipv6
   is only for a server at home where you can open the firewall on the router — not for a laptop moving from Whole Foods
   to some café.*) IPv6 views get the red note `v6warn`: *Direct IPv6 = only for a server AT HOME · Open the fire wall
@@ -1056,6 +1164,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   slip). Verified: editor = SVG for the book's place, every light's path + timing and the glow in 6 views (LAN / wifi /
   USB / VM × buy / DuckDNS × port-forward / IPv6); line parity, overlap scan and all views open without errors; frames
   checked in both; reduced motion checked in both.
+  *Changed since:* FR122 — the lights ride chains through the internet and the friend's pipe (`pbook` ask `[e_friend, e_pb_friend]`,
+  answer `[e_pb_friend, e_friend]`; `duck` answer `[e_duck, e_friend]`); the answer goes back to the friend's phone (it glows), not
+  to the server; DuckDNS's update still rides `e_duck_srv`.
 - **FR122. Every name route has its phonebook; lookups go through the internet; the credentials go into the install.**
   (User: *for Tailscale show that it uses the fast phonebook and sets its own domain: you get an account + credentials
   on your computer, they go into the installation, the server contacts Tailscale, Tailscale gives the domain … the
@@ -1083,6 +1194,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   an IPv4 or IPv6 address. Unchanged: the server's DuckDNS update still rides its own line, not the internet.
   Verified: line parity in 11 views (incl. VM Tailscale / Cloudflare / IPv6), book + lights + glow parity in 10 views,
   the entry text equal in editor and SVG, overlap scan, all views open without errors, frames of the Tailscale loop.
+  *Changed since:* FR158 / FR168 — Cloudflare's box `cftoken` is ONE API token (*API token (from your Cloudflare account)*;
+  `e_cf_you` *account + one API token*, `e_cf_tok` *dash makes the tunnel; its token goes on the stick*) and step mode never draws
+  it; FR183 — `tswarn` / `trywarn` are cards in the side pane, not notes beside the book; the id `e4` now names your line to
+  Tailscale (FR124).
 - **FR123. Tailscale: the key is a one-time ticket; how the server keeps its address.** (User: *update the Tailscale
   diagram to reflect the explanation* — written out in `docs/diagrams/network_explanations.md` § tailscale.) `tskey`
   now says *one-time entry ticket, used up when the server joins*; `e_ts_srv` says *pasted at the end, sent to your
@@ -1094,6 +1209,19 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   finish step (`install_service` writes to `/run`); reinstall wipes the ID → `selfprivacy-1`, delete the old machine
   first (fix planned: round0 R2); an untagged machine's login runs out after 180 days → switch off key expiry on
   Tailscale's Machines page. Verified: line + book parity, overlap scan, all views open, box + VM views looked at.
+  *Changed since:* req 203 — Tailscale is a service of the installed system, a restart keeps the tunnel; req 202 / FR166 — the
+  account step gets an API access token, and dash makes the one-time key, switches Funnel on and deletes the old machine once you
+  say yes; FR184 — `tswarn` / `tslife` are the user's reviewed cards (`tslife`: Restart / move — same server, same address ·
+  Reinstall — say yes when the CLI offers to delete the old machine · 180 days; no Funnel line in `tswarn`); FR183 / FR192 — orange
+  cards in the side pane, not red notes in the drawing. `tskey` (*Auth key: tskey-auth-… one-time entry ticket*, *make an account,
+  copy a key*, *pasted at the end, sent to your server*) and `e_ts_srv` still draw the auth key of before req 202. **The other
+  routes explained the same way** (User, 2026-11-01: *write an equivalent explanation for* the Cloudflare bought-domain and
+  trycloudflare.com views and the Direct IPv6 DuckDNS and bought-domain views): `docs/diagrams/network_explanations.md` has a
+  section for each (cloudflare-buy, cloudflare-trycf, ipv6-duckdns, ipv6-buy), laid out like § tailscale — Setting it up · When a
+  friend opens the link · Reboot, new home IP, reinstall, expiry · Sources; the IPv6 ones add *Gaps in this project today*. The
+  Direct IPv6 (FR141) and Cloudflare (FR145 / FR146) stories are told from them. § tailscale itself still describes the route before
+  reqs 198 / 202 / 203 (the auth key pasted at the end, Funnel switched on in the browser, the old machine deleted by hand, the
+  tunnel lost on a restart).
 - **FR124. Step mode: a view is told in steps, each showing only what matters then, acted out by a runner.** (User,
   `docs/diagrams/network_explanations.md` § Change requirements + § Steps and components: *the overview was a bit
   overwhelming — build the diagrams up in steps, based on what the user will do, and only show the components that are
@@ -1129,6 +1257,13 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `1.I`'s ladder / flag-pole movement (the runner hops along every line); steps for the other reaches.
   *Changed since:* the steps are now run from the caption box, not a Steps group in the top bar, and the caption is
   edited by double-clicking it (FR137); the story has six steps (FR130).
+  *Changed since (later):* FR177 — seven steps, the first `tscli` (the KeePass vault comes out of the CLI); in step 1 the key sinks
+  into the CLI and comes back out of the built server (FR173); FR183 — the caption is the side pane's Explanation · Commands ·
+  Visual, and the static SVG puts the pane right of the drawing; FR151 — the runner is Tux; FR166 / req 202 — step 0 fetches an API
+  access token, but the figure still brings back an orange key tagged *auth key*; the other routes have stories since FR141 / FR145
+  / FR146 / FR152 / FR186. Not built: sliding down a flag pole on lines going down and climbing a ladder on lines going up
+  (network_explanations.md § Steps 0.I) — the runner walks along every line; the only ladder is the one up to a company's ledge
+  (FR175). The VM view's step 0 still has no runner (`e4` is drawn in the box views only).
 - **FR125. The steps play one after another; a click starts a step from its start; one step's end is the next one's
   start.** (User: *make it loop through the steps automatically; each time a person clicks a step it should start at
   the start state of that step, and the end state of the previous step should be identical to the start state of the
@@ -1148,6 +1283,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   runner in step 2, step 3 hands over to step 0 after 11.6 s), line + book parity, overlap scan, all views open,
   frames of the hand-over 0 → 1 looked at. *Changed since:* ▶ / ⏸ and choosing a step live in the caption box only
   (⏮ / ⏭, FR137).
+  *Changed since (later):* ▶ / ⏸ is in the side pane's navigation bar (FR183 / FR191); the Tailscale story wraps from its 7th step
+  (FR177); a link without a step opens at the last step (FR148).
 - **FR126. In a step nobody comes in unless the step says so; a step's loops start with the step.** (User: *for step
   1 install don't let the light go through e_ts_up; don't let the light be bounced by the firewall, there is nothing
   coming in at that time. I like to keep the diagram clean.*) FR118's moving parts at the router — the light in
@@ -1175,6 +1312,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the server is a pictogram (every view, incl. the VM views inside *Your computer*), and in step mode it appears with
   the server as the runner builds it. Set by `checks/fr127_screen_apply.py`. Verified: the picture's spot
   is the same in the editor and the SVG in 11 views (`parity_lines.py`), close-up and the build in step 1 looked at.
+  *Changed since:* FR170 / FR195 — where a recording of the view is on this computer (`media/recordings`, not in git) the server's
+  screen plays it instead; the published page and the static SVG keep the logo.
 - **FR128. Step 1 at Tailscale: two safes, a fire and real keys; a pause that stops at once; ⏪ / ⏩.** (User: *instead
   of Mario carrying "my ip", make it carry <your SelfPrivacy IP address>. Ensure the pause button actually pauses the
   animation directly when it is pressed, not at the end of each step. Make left / right fast-forward a bit, speed up
@@ -1214,6 +1353,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   green key, IP in / domain out, *ip stored ✓*, the way back). *Changed since:* the *ip stored ✓* sign became a shelf
   and the fire moved left of the safes (FR129); the IP reads *Your SelfPrivacy IP address: 192.42.69.314* and the
   safes sit a safe's width further right (FR132); space pauses / plays on, and ← / → jump 2 s like a click on ⏪ / ⏩ (FR154).
+  *Changed since (later):* FR173 / FR177 — the auth key sinks into the CLI on your computer's screen and comes back out of the built
+  server (it no longer rides the cable); FR175 — the runner climbs a ladder from the company's icon up to the ledge.
 - **FR129. Step 1 stores the IP and a copy of the domain on Tailscale's shelf; in step 2 Yoshi writes the phonebook.**
   (User: *instead of showing "ip stored", show it stores the ip in a shelf, and put on the top shelf a COPY of the domain
   it gets out of the vault (or just show the domain twice in the vault, put one on the shelf and let Mario bring one with
@@ -1238,6 +1379,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   at the shelf, his way down and the book being written looked at. *Changed since:* the shelf has two boards and no
   relay address; Mario puts a copy of the IP on the bottom board first, and Yoshi carries the domain and the IP (FR132).
   The book opens spine-left, the way Yoshi writes it, also when it is read (FR133).
+  *Changed since (later):* FR175 — Yoshi climbs the ladder from the cloud to the ledge and back.
 - **FR130. Two steps before the friend: back up the server's key in KeePass, send the link.** (User: *let Mario after
   step phonebook put a COPY of the orange state key into a vault locked with the KeePass lock icon at "your new private
   server", then carry that vault (above his head) back to "your computer" along with the Tailscale url. Then add a step
@@ -1257,6 +1399,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   *Changed since:* the vault is a small safe with a door locked by the KeePass logo (FR135, from a parallel chat); in
   step 4 Mario keeps the address and hands it to Jazz in step 5, which is now Jazz's trip to the book and the server
   and back with the Jitsi call (FR136).
+  *Changed since (later):* FR177 — the story is `tscli, ts0, ts1, ts2, tskeep, tsshare, ts3` (cli · account · install · phonebook ·
+  backup · share · friend); the backup step puts the own key back into the server and a keyring of the server's keys (API token,
+  onion address, SSH key) rides home into the vault parked at your computer; no vault is made at the server.
 - **FR131. In step 1 the light goes into the laptop, which is hammered and built up out of it; a real hammer.** (User: *I
   want the light in step 1 install to go from Mario towards the middle of the SelfPrivacy laptop, which then is hammered
   and built up from the light. I want the hammer icon to be an actual hammer icon.*) **The light:** where Mario hammers,
@@ -1329,6 +1474,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   doesn't hide it); the shut door covers it on the way home. Verified: `parity_steps.py` (the door and what lies inside
   animate the same in the editor and the SVG), `ui_steps.py`, line + book parity, overlap scan, all views open; editor
   and static-SVG frames of the vault shut with the logo, opening, the key going in and lying inside, and the door shutting.
+  *Changed since:* FR177 — in the first install the vault is parked at your computer's corner and a keyring is laid in it; open ·
+  copy · close stays in the backup stories (`tsb0`, FR161).
 - **FR136. The book opens only to be written and to be read; Jazz Jackrabbit makes your friend's call.** (User: *the DNS
   phonebook opens twice after Yoshi wrote the domain and ip in it, then a 3rd time to read out the friend's ip. Only open
   it when Yoshi writes to it, and then when the friend looks up the ip with the domain it got from Mario. Make Jazz
@@ -1356,6 +1503,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `ui_steps.py` (the book shut in steps 3 and 4; step 5 has Mario and Jazz, its book plays once from Jazz's lookup, it hands
   over to step 0 after its ≈ 32 s), line + book parity, overlap scan, `./dash setups --check`, all views open; frames of
   the hand-over at the phone, the lookup, the call showing up on the server and the static SVG with the call on both ends.
+  *Changed since:* FR148 — Mario hands the address to Jazz in the share step (`tsshare`), so the friend's step starts with Jazz on
+  his way; FR151 — Jazz is drawn as Big Buck Bunny (id `jazz` kept); FR181 — the friend fetches a movie (tag *the movie*;
+  `meta.images.movie`, the jitsi image gone), not a Jitsi call; it is the story's 7th step (FR177).
 - **FR137. The steps are run from the caption only; the caption is edited by double-clicking it.** (User: *besides the
   fast forward and reverse buttons add a "next step" / "previous step" in the bottom right, then remove the Steps (0
   account … all … in step, caption) row from the top menu. Just let me edit the caption by double-clicking the caption
@@ -1373,6 +1523,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   whole view's button, the caption box and the caption being edited looked at.
   *Changed since:* a link without a step opens a story at its last step; ✕ goes to the whole view, now `;step=all` (FR148). The buttons moved
   from the caption's top row to its last row, bottom-right, on the same pixels in every step; held ← / → = ⏮ / ⏭ (FR154).
+  *Changed since (later):* FR183 / FR191 — the buttons (⇤ ⏮ ⏪ ⏸ ⏩ ⏭ ✕, FR165) are the side pane's navigation bar at its top; *▶ step
+  by step* stands there in the whole view; ☐ in step is in the bar; the caption is the pane's *Explanation* (a double-click still
+  edits it).
 - **FR138. The vault stays on Your computer's screen; Mario goes home after handing over the address.** (User: *when
   Mario returns the vault to "your computer", ensure the vault is stored on the screen of "your computer", so that it
   doesn't disappear. Ensure Mario returns from your friend's phone to your computer once he dropped off the hostname —
@@ -1388,6 +1541,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (steps 3–5 in the box, USB, wifi and VM views), `ui_steps.py`, line + book parity, overlap scan, all views open;
   frames of the vault landing on the screen, still there in steps 4–5, and of Mario running home looked at.
   *Changed since:* the hand-over to Jazz and Mario's way home are in the share step, so the friend's step starts with Jazz on his way (FR148).
+  *Changed since (later):* FR177 — in the Tailscale, Cloudflare and Tor-only first installs the vault comes out of the CLI and is
+  parked at your computer's lower-left corner (`put vault, beside: you`), and that screen plays the CLI recording; laying things on
+  a screen is still used by the DuckDNS / port-forward stories and the backups.
 - **FR139. A Scenario toggle for the Tailscale story; scenario "Reinstall": the old machine goes out of the closet first.**
   (User, on branch `reinstall-and-backup-restore`: *add the scenario: you install again even though Tailscale already has
   the previous machine registered, so it first should clean out the old machine (data) from the closet at Tailscale.*)
@@ -1404,6 +1560,11 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   else the new server would get the name *selfprivacy-1*; then it gets the same name back); **2 phonebook** — the helper
   writes the name again. The engine: a fire that is still burning keeps burning when it is lit again, and a second throw
   flares it again (key frames never go back in time).
+  *Changed since:* FR143 / FR145 — Scenario is offered for Direct IPv6 and Cloudflare too (port-forward and Tor only: *— n/a*, the
+  hover says why, FR155); req 202 / FR166 — the reinstall's step 0 (`tsr0`, *A token that is still valid*) needs only a still-valid
+  API access token, and in step 1 dash deletes the old machine through Tailscale's API once you say yes; FR167 — a *Backup* toggle
+  follows Scenario in the restore stories; FR184 — `tslife` is a side-pane card in every Tailscale view, no longer hidden in cable /
+  0a.
 - **FR140. Scenario "Restore a backup": a backup device above the internet, the server burns down, a restore from the
   backup.** (User: *you restore from a backup. Draw a 3rd laptop icon above "the internet" called "SelfPrivacy backup
   device". Make Mario get a backup icon from the SelfPrivacy "your new private server" laptop and carry that through
@@ -1432,6 +1593,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   *Changed since:* the backup device is a big laptop with a vault in it that keeps the last three stamped copies of the server's
   state and burns the oldest; a backup is a small laptop (`snap`) with the KeePass vault of that moment on its screen, not an icon
   on the big laptop's screen; the restore takes a copy of the newest out of the vault (FR161).
+  *Changed since (later):* FR167 — with *Backup › Backblaze* the device is drawn as Backblaze B2 and the restore is reworded (a new
+  stick, the app's restore); FR172 — a restore draws no USB stick.
 - **FR141. The Direct IPv6 + DuckDNS route told in steps, like the Tailscale story.** (User: *give the Direct IPv6 + DuckDNS
   route the same step-by-step story the Tailscale route has, reusing its engine and improvements, so the route's real
   behaviour and its gaps become visible … take the Tailscale diagram as a starting point for the DuckDNS free option.*)
@@ -1471,6 +1634,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the lookup, Jazz through the opening, the call, the knock, the refusal). *Changed since:* Jazz is bounced at the IPv4
   pipe's entry before he takes the IPv6 way, and step 6 is the caption alone (FR147).
   *Changed since:* the gaps step is gone; the gaps close the friend's caption, the story's last step (FR148).
+  *Changed since:* FR149 — in the box views steps 4–5 send the link to two friends, one on IPv6 and one IPv4-only, and only the
+  IPv4-only one (Ferris, FR151) is bounced; FR160 — step 0 shows the `duckwarn` card (in the side pane since FR183).
 - **FR142. The IPv4 way is drawn too, and it is blocked at the router.** (User: *with portforwarding, and show a separate
   ipv4 tunnel and an ipv6 tunnel and show how the ipv4 is blocked.*) A yellow pipe **`e_v4`** *IPv4 · blocked: no
   port-forward* comes out of the internet's bottom, right of the blue IPv6 pipe, runs below it and ends at the router's
@@ -1500,6 +1665,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   token — and a new address; 3 *phonebook*; 4 *fire wall again*. Verified as FR141 (`ui_scenarios.py` now also switches the
   IPv6 views through the three scenarios and checks the backup device and the IPv4 pipe); frames of the token out of KeePass,
   the wall shutting and opening again, the backup and the vault on the backup device, the restore looked at.
+  *Changed since:* FR161 — a backup is a stamped copy holding the KeePass vault of that moment; the backup device's vault keeps the
+  last three and the oldest burns; the restore takes the newest out. FR167 — a Backup toggle (Backblaze · Own device) in the restore
+  stories. FR153 — at a VPN level with a server tunnel the address stays the same, so there are no phonebook or fire-wall steps.
 - **FR144. The same story for Direct IPv6 with a bought domain.** (User: *and then for
   `setup-map;method=cable;net=0a;reach=ipv6;name=buy`.*) 0 *domain* — Mario runs the *you edit this by hand* line to the
   registrar's book (*bought ✓ (€/yr)*) and gets the domain; 1 *install* — the domain baked in, the address printed: nothing on
@@ -1510,6 +1678,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   Reinstall: the domain stays yours, a new address, the five records edited by hand again, the fire wall again. Restore:
   the backup only (no token), then the records by hand and the fire wall again. Verified as FR141 (both names in every
   check); frames of the purchase, the writing by hand, Jazz at the registrar's book looked at.
+  *Changed since:* FR147 — Jazz is first bounced at the IPv4 pipe; FR148 — no step 6, the gaps close the friend's caption; FR150 —
+  two friends in the box views, the IPv4-only one bounced with *no IPv4 address*; req 207 — six records (auth added): the sign reads
+  *×6: api · auth · cloud · git · matrix · meet*. The captions of `v6b2` and of the VPN steps `vpbserver64`, `vpbv6pf4`, `vpbpf4`,
+  `vpbpfp4`, `vpbv6pfp4` still list five names, without auth (`pfb2` lists all six).
 - **FR145. The Cloudflare Tunnel route with a bought domain told in steps, in three scenarios.** (User: *now do the same for
   cloudflare.*) **The story** (`checks/fr145_cloudflare_steps_apply.py`, run fourth, after the Tailscale and IPv6 scripts; view
   `setup-map;method=cable;net=0a;reach=cloudflare;name=buy`): **0 domain** — Mario runs your line to *Buy a domain* (*bought ✓
@@ -1545,6 +1717,11 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   *Changed since:* step 1 runs your line to Cloudflare the company and takes the token out of a safe there, as the Tailscale story
   does; the token box and its dashed lines stay in the whole view only (FR158). The free plan's limits are a warning box in the
   story's first steps (FR160); the restore story uses the backup device's vault of copies (FR161).
+  *Changed since:* FR163 / FR168 — one Cloudflare API token; dash's line makes the tunnel, its routes and names, and brings the
+  tunnel token home; the same line installs and the server dials out by itself (`cf0` domain · `cf1` *Make one API token* · `cf2`
+  *One line: dash makes the tunnel and the names* · `cf3` *The same line installs; the tunnel dials out* · `cfkeep` · `cf4` ·
+  `cf5`). A reinstall or restore makes a NEW tunnel with the same addresses (not *the same token, the same tunnel*). FR185 —
+  `cfkeep` puts the server's keys into KeePass (7 steps). FR184 — the captions are the user's.
 - **FR146. The free quick tunnel told in steps: nothing beforehand, a random name, a new name at every restart.** (User: *now
   do the same for cloudflare* — the `name=trycf` views.) **0 install** — no account, no domain, no key: the light down the cable,
   the laptop hammered up, *placeholder name: selfprivacy.box*. **1 tunnel** — Mario runs the tunnel to Cloudflare (*quick
@@ -1557,6 +1734,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   old name is simply gone. **Restore** — 0 *backup* (no token to keep), 1 *fire*, 2 *restore* with a new random name,
   3 *phonebook*. Verified as FR145.
   *Changed since:* the gaps step is gone; the restart and reboot gap closes the friend's caption (FR148).
+  *Changed since:* FR185 — `tc0` starts like `tscli` and a `tckeep` step follows the phonebook (6 steps); FR163 — `tc0` / `tcr0`
+  carry the install line (`… --reach cloudflare --name trycf`), `tc4` the app's lines; FR160 / FR184 — a new name at every restart
+  and the other limits are on the `trywarn` card; the friend's caption is the user's reviewed text, without gaps.
 - **FR147. At the internet, Jazz first tries the IPv4 way and is bounced; the book says ipV6.** (User, on
   `setup-map;method=cable;net=0a;reach=ipv6;name=buy;scenario=first;step=5`: *when it opens the phonebook and finds
   yourdomain.org it says "ip 2001:db8::1" — make that "ipV6 2001:db8::1". Then when Jazz goes to the internet, first make it
@@ -1583,6 +1763,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   views open; frames of the lookup (*ipV6 2001:db8::1* on the page and in the caption), the bounce with the lit label and
   the sign, Jazz on the blue pipe, the DuckDNS, wifi and USB views looked at; the four scripts run twice on the edited
   diagram leave it unchanged.
+  *Changed since:* FR148 — no step 6; FR149 / FR150 — in the box views the IPv4-only friend is the one bounced and Jazz goes
+  straight over IPv6 (`v6d5`, `v6b5`); only the VM copies still bounce Jazz.
 - **FR148. A story's link opens at its last step; the share step ends with Mario home; each story ends with the friend's call.**
   (User, on `setup-map;method=cable;net=0a;reach=ipv6;name=buy;scenario=first`: *what is shown at first sight should only be
   the last step (…;step=5). The last step should not start with Mario walking back from the friend's phone — that should be
@@ -1603,6 +1785,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   sight of the IPv6 and Cloudflare stories and the move from one scenario's last step to another's. Verified: all of these and
   `parity_steps.py`, `./dash setups --check`; frames of the first sight, the start and end of the friend's step, the hand-over in
   the share step, the whole view and the static SVG looked at.
+  *Changed since:* FR183 / FR191 — ✕ and *▶ step by step* are in the side pane's navigation bar (`#stepnav`), not in the caption;
+  FR181 — the friend fetches a movie, not a call.
 
 - **FR149. DuckDNS: two friends, one on IPv6 and one on IPv4 only, set off together; the IPv4 one is bounced, the other goes on.**
   (User, on `setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;scenario=first;step=5`: *instead of 1 phone that sends Jazz out,
@@ -1631,6 +1815,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   friend. Verified: `parity_steps.py` (the DuckDNS share and friends steps in the cable, wifi and VM views: every runner animation, 36 in the friends step, the same in the editor and the SVG), `ui_steps.py`, `ui_scenarios.py`, `parity_lines.py`, `parity_phonebook.py`, overlap scan (180 states), `smoke_all_views.py` (0 errors), `./dash setups --check`; frames of Mario's trip, the two runners setting off, the queue at DuckDNS, the bounce while Jazz goes on, the cousin's way home, the whole view and the wifi / VM / bought-domain views looked at; the four apply scripts run twice leave the diagram unchanged.
   *Changed since:* the user moved the second phone under the first in the editor and coloured the first phone's pipe blue (IPv6) and the
   second's yellow (IPv4); the bought-domain story has the two friends too (FR150).
+  *Changed since:* FR151 — the cousin is Ferris, Rust's crab (not Jazz in a bandana); FR181 — its red sign reads *✕ no file access*.
 - **FR150. A bought domain: the same two friends as DuckDNS.** (User: *apply the tunnel structure of
   `setup-map;method=cable;net=0a;reach=ipv6;name=duckdns;scenario=first;step=5`, with the 2 phones, to
   `…;name=buy;scenario=first;step=5`.*) The second phone, its pipe and Mario's line to it (`friend4`, `e_friend4`, `e_share2`) and the
@@ -1646,6 +1831,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `parity_lines.py`, `parity_phonebook.py`, overlap scan (180 states), `smoke_all_views.py` (0 errors), `./dash setups --check`;
   frames of Mario's trip, the cousin's *no IPv4 address* card, the bounce while Jazz goes on, the cousin's way home and the VM view
   looked at; the four apply scripts run twice leave the diagram unchanged.
+  *Changed since:* FR181 — the cousin's sign reads *✕ no file access*.
 - **FR151. The runners are open-source mascots, and they walk.** (User: *replace the Mario with the Tux penguin, Jazz with Big Buck
   Bunny and the 2nd Jazz with another open source icon. Show them walking, not as a static picture.*) The sprites in
   `docs/icons.svg`, drawn for this diagram: `ic-mario` is now **Tux** (Linux's penguin, after Larry Ewing's drawing; a light outline
@@ -1705,6 +1891,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the diagram shows that short form, the matrix's run detail the filled-in one; `--domain` replaced `--env DOMAIN=` in every install template.
   *Changed since:* the two friend steps' captions end with what a VPN does and does not change on this route (FR153); the script's
   `--check` compares by content, since a later step script now runs after it.
+  *Changed since:* FR183 / FR191 — the commands are the *Commands* part of the side pane's step text (static SVG: `pane_svg`, cut at
+  54 characters, `CMD_CHARS`), not under the caption; FR163 / FR164 / FR186 — the Cloudflare, Tailscale and Tor-only stories carry
+  theirs too. Still without commands: the Direct IPv6 stories (`v6d*`, `v6b*`) — their only lines are the VPN tunnel steps' `# not
+  wired …`.
 
 - **FR153. "Use a VPN": a VPN toggle with four levels — what a VPN product gives this setup — each drawn where it helps; Mullvad's mole
   does the VPN's work.** (User: *I want to add an option for "use vpn". For example Mullvad VPN supports IPv6 exit. That may impact /
@@ -1840,6 +2030,34 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   field went with them, from both renderers); the reinstall's tunnel
   step is titled *The tunnel again: the same address*, as the restore's is. A link with an old level value opens a provider of that level
   (`aliases`: `v6`, `mullvad` → Mullvad, `pf` → OVPN Public IPv4, `v6pf` → Hoppy). The script writes 92 steps.
+  *Changed since:* req 214 / FR189 and FR167 — two more toggles, so VPN is the last of eight; the updater line is left out of the
+  port-forwarding stories only, and the whole view draws it. As built: each provider is drawn on one side only (Mullvad friend-side
+  only, it lets nobody in); no pick combines a server tunnel with a friend's VPN — the one-account point is Mullvad's help text *you
+  can lend a friend one*. The mole is drawn after Mullvad's logo (`ic-mullvad`), not their file. The port-forward stories' last
+  captions with VPN off (`pfd5` / `pfb5`) still carry the first version's text, *A VPN does not change this route: Mullvad lets
+  nobody in to your server. It helps on the Direct IPv6 route…* (`checks/fr152_portfwd_steps_apply.py`), although that view's
+  dropdown offers port-forwarding providers whose stories drop the router step.
+
+- **FR154. A story's controls stay on the same pixels; space pauses, ← / → jump, and held they change the step.** (User, 2026-11-12:
+  *Ensure the play, fastforward fastbackwards etc. buttons are always in the same position (bottom right, also bottom of the block so
+  that the amount of text in the step block does not reposition the buttons, so you can smash them repeatedly. Then also make if user
+  presses "spacebar" it pauses, exactly where it is, so penguin or whatever stops. Spacebar again is continue. If user presses right
+  arrow or left arrow it jumps forward, if user holds right or left arrow it moves to next/previous step. Add this to the (correct)
+  requirements .md*) Built on 2026-11-12, but this entry was lost when FR153 was written over it; written back on 2026-12-16 as built.
+  - **The buttons** ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ stay on the very same pixels in every step of every story, whatever the step's text holds (a short
+    or long caption, dash commands, a selected box's ☐ in step). They are all the same width, and ▶ and ⏸ swap in place, so one spot can
+    be clicked over and over (⏭ four times fast = step 4).
+  - **The keys** work in a story step, but not while typing in a text field, on a slider or in a pick list; in the whole view they do
+    nothing. **Space** pauses: the SVG clock stops and every runner freezes where it is; space again plays on from there. A held space
+    does not repeat, and a focused button is let go so space doesn't press it too. **← / →** jump 2 s back / ahead at once, like a click
+    on ⏪ / ⏩. **Held** 0.4 s (`KEYHOLD`), they go to the step before / after the one they were pressed in (round and round, like ⏮ /
+    ⏭), and on by one more step every second (`KEYNEXT`) while still held.
+  - The tooltips name the keys (*— or hold ←*, *(space)*, *(← key)*), and a hint beside the buttons reads *space ⏯ · ← → 2 s* / *hold
+    ← → step* (`.sc-keys`). Editor only (`flow.js` `keyStepStart` / `keyStepEnd`); the static SVG has no controls.
+  - Check: `checks/ui_controls.py` (the same pixels in 20+ steps of four stories, the fast clicking, space, the arrows pressed and held,
+    round from step 0).
+  *Changed since:* at first the row was the caption's last row, bottom right; FR165 added ⇤ left of ⏮ and moved none of the others;
+  FR183 made the controls a bar of their own, `#stepnav`; FR191 put that bar at the top of the side pane, top right of the canvas.
 
 - **FR155. Hovering a toggle that offers no choice says why.** (User: *If I hover over n/a with the mouse I want a short textbox to pop up
   that explains why that option does not add value for the given configuration (for vpn), whereas for name I want it to explain why the
@@ -1853,6 +2071,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   Network — the VM uses your computer's network. The VPN's own n/a is its dimmed dropdown since FR156 (the same text on its button).
   **Check:** `checks/ui_na_help.py` (every case: no box before the hover, the right text on it, gone after; the bar rebuilt by a click keeps
   it; the matrix's titles are the diagram's texts). Verified 2026-11-12: 38 checks, 0 problems.
+  *Changed since:* FR186 — .onion has a first-install story, so its Scenario n/a says only the first install is told for the
+  Tor-only route so far; FR189 — on the Tor-only route the Fallback toggle reads *— Tor is the way in* (`naLabel`), with the reason
+  on hover.
 
 - **FR156. The VPN toggle is one dropdown: the four options, the providers indented under each, what doesn't apply grayed with the reason
   on hover.** (User: *You now have a long box explaining the vpn options. I want 1 dropdown with the 4 options, e.g. no vpn, yes ipv6, yes
@@ -1894,6 +2115,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   overlap; `smoke_all_views.py` 1739 views, 0 errors; `./dash setups --check` aligned; the six scripts idempotent. Looked at: the open
   dropdown on Direct IPv6, on port-forward (*Yes · IPv6* grayed, its reason on hover) and on Tailscale (all levels grayed, *No VPN*
   current), IVPN's and ROUTE64's whole views, the panel in a 500 px window.
+  *As built:* Windscribe Pro ($9 a month, IPv6 in some locations), in FR153's research for the friend's phone, is not in the
+  dropdown; Hoppy sits only under *Yes · IPv6 + port forwarding*, not also under *Yes · IPv6*.
 
 - **FR157. Your own small server as the tunnel's far end: three rented servers under *Yes · IPv6 + port forwarding*.** (User, asking
   whether OVPN's €4 + €4.22 belongs under *IPv6 + port forwarding* — it doesn't: its add-on is a fixed IPv4 only, and OVPN documents no
