@@ -2179,8 +2179,9 @@
      no internet through it) and every saved wifi (not found / in range, but not joined / joined, but no internet through it); the
      wifis in range by number, strongest first, with bars (`█`: the console's own font has it; no ✓ or ✗ there, so the words carry
      the meaning, in colour) and *(no password)* for an open one; `0` a wifi not in the list (by its name: a hidden one); Enter
-     alone looks again. A number's password is asked *(the one on your router; nothing shows while you type)*, so it does not
-     contradict the console's *No password works here*, which now also says that the screen asks for a wifi after 2 minutes.
+     alone looks again. A number's password is asked *Password of wifi "X", the one on your router.* (so it does not contradict
+     the console's *No password works here*, which now also says that the screen asks for a wifi after 2 minutes), with *Alt+S
+     shows or hides it as you type* under it (see the follow-up).
    - **Joining:** nmcli makes the connection (it writes the wifi's name the way NetworkManager reads it), autoconnect off; the
      password is then written into that connection's own file under `/etc/NetworkManager/system-connections/` (root only; spaces,
      tabs and backslashes escaped as a key file wants them), as the installer writes the stick's wifi, and `nmcli connection load`
@@ -2198,24 +2199,48 @@
      cable or a known wifi that works closes it — *Online by cable.* Ctrl-C does not end it. No wifi device: it says so and asks for
      a cable. A prompt that ended for any other reason is started again by the watch within seconds. What it does goes to the
      journal (`journalctl -u selfprivacy-wifi-prompt`), never a password and never onto the screen.
+   - **Follow-up, 2026-12-10 ~21:00 (the first real try):** in a new house the user typed the wifi's password six times, sure it
+     was right, and the screen kept saying *no internet* — *"Can there be something wrong with how you try to make it connect?
+     Give me the option to show the password when I type it."* Which answer the screen gave is not known yet. What changed:
+     - **The password can show — Alt+S** (the user, 2026-12-16: *"make alt+s toggle show and unshow password"*): it is read key
+       by key; hidden it shows as one `*` per character (its length, never itself), **Alt+S** shows it as it is typed — what was
+       typed so far too — and Alt+S again hides it; kept until the prompt closes. Backspace takes the last character back, Enter
+       ends it; arrows, function keys and Alt with another letter do nothing. The terminal stays "no echo, key by key" for the
+       whole password, between two keys too (a fast typist's keys never show), and is put back after it — also when the prompt
+       is ended meanwhile (the installer ends its menu once it is online). Alt+S on the console is Esc then `s` (the US keymap's
+       `alt_is_meta`, the kernel's default meta mode); `s` + 128 (a console whose Alt sets the 8th bit) counts too. The stick's
+       installer shows this same menu (req 216), so the same keys work there. The screen is drawn again after a try, so a shown
+       password does not stay there. (First built 2026-12-10 ~21:00 with *type only `s` and Enter*, VM-tested but left
+       uncommitted in a worktree; on main since 2026-12-16 with Alt+S.)
+     - **The look at the internet, in two:** the check's NAME is looked up (20 s allowed: upstream's configuration puts 1.1.1.1
+       and 1.0.0.1 before the router's resolver) and each address is tried on its own, IPv4 first, 5 s each. Before, ONE
+       connection to the name took 8 s in all: a network whose IPv6 swallows packets (an address and a route, but nothing gets
+       through) — or a slow first resolver — made a working wifi look like *no internet*. The VM test's "internet" was an IP
+       address, so it never looked a name up; now it is a name with both addresses, the access point hands out IPv6 and
+       swallows port 443 over it, and the old look is shown to fail there.
+     - **What the server sees, on the screen:** for every cable or wifi that is connected but has no internet, one line: its
+       address, whether the router answers (ping), whether the name was found, IPv4 and IPv6 each *it answers* / *no answer*.
+     - **Why a join failed, on the screen:** NetworkManager's own error and up to three lines of what it and the wifi chip
+       (wpa_supplicant) logged during that try (*4-Way Handshake failed - pre-shared key may be incorrect*, *timed out*,
+       *ASSOC-REJECT*, *-> failed (reason …)*), so a photo of the screen tells a wrong password from a radio that does not get
+       through.
    - **Not done:** the keyboard is read as a US one (the console's keymap: a password with characters that sit elsewhere on another
      layout must be typed as on a US keyboard); a cable into a router without internet keeps the default route on the cable while a
      wifi with internet is joined (NetworkManager prefers the cable) — the server then still counts as offline. (Since req 216 the
      stick's installer shows this same wifi menu after 3 minutes without internet.)
-   - **Asked 2026-12-10 ~21:00, after the first real try** (the password typed six times, *no internet* each time): *"Can there be
-     something wrong with how you try to make it connect? Give me the option to show the password when I type it."* — **NOT on
-     main.** Written and VM-tested that evening (`s` + Enter shows the password as typed; the internet looked at per address, IPv4
-     first; why a join failed, on the screen) but never committed (Manager local branch `wifi-prompt-2`, a worktree on a base from
-     before req 216). The screen hides the password; a wifi whose IPv6 swallows packets can still read as *no internet*.
    Code: Manager `backend/nixos/sp-wifi-prompt.nix`, `backend/nixos/sp-wifi-prompt.sh`, `backend/nixos/sp-server.nix` (import, the
    console's text), `backend/installer/sp-install.sh` (`SERVER_MODULES`). Tests: `bash tools/test_wifi_prompt_vm.sh --flake <backend
-   dir>` (a NixOS VM on the server's nixpkgs with simulated wifi — mac80211_hwsim, an access point in a network namespace of its own
-   with two wifis and a hidden one, DHCP, a stand-in "internet"; QEMU's own network card as a cable without internet; the stick's
-   wifi of the old house saved: the prompt after the set time and not before, the screen's words, a wrong password said and
-   nothing saved, refused within 75 s, a number typed slowly, the right password with spaces — saved 600 root, read back through
-   NetworkManager —, the password on no screen and in no journal, the prompt's own lines in the journal and not on the screen, the wifi gone and back — closed by itself —, a restart — joined by itself, no prompt —, `0` and a hidden wifi by its
-   name, an older connection removed, no wifi device); Manager's `bash backend/tests/server_layout.sh` (the installed layout carries
-   it: the watch on, 120 s, tty1).
+   dir>` — a NixOS VM on the server's nixpkgs with simulated wifi: mac80211_hwsim, an access point in a network namespace of its own
+   with two wifis and a hidden one, DHCP and IPv6 (RA), "the internet" a name with an IPv4 and an IPv6 address whose port 443
+   answers over IPv4 only; QEMU's own network card as a cable without internet; the stick's wifi of the old house saved. Checked:
+   the prompt after the set time and not before, the screen's words, a wrong password shown as one `*` per character and refused
+   within 75 s with NetworkManager's and the wifi's own words and nothing saved, a number typed slowly, the right password with spaces — saved 600 root, read back
+   through NetworkManager —, the password on no screen and in no journal, the prompt's own lines in the journal and not on the
+   screen, the wifi gone and back (closed by itself), a restart (joined by itself, no prompt; the old one-connection look fails in
+   this network), `0` and a hidden wifi by its name — its password hidden as stars, shown with Alt+S (QEMU's `alt-s`: the console's
+   own keymap), hidden again, shown again, a character taken back with Backspace —, joined while the internet is down (said so,
+   with the line of what the server sees) and closed by itself once it is back, an older connection removed, no wifi device.
+   Manager's `bash backend/tests/server_layout.sh`: the installed layout carries it (the watch on, 120 s, tty1).
 
 214. **Tor, a switch: on by default from the stick, `--no-tor` leaves it out, the app turns it on and off — and each service can have an onion address of its own.**
    - **Asked 2026-12-10** (~21:00), after the answers to `tor_questions.md` (the user's four issues: a `--no-tor`; the app choosing
