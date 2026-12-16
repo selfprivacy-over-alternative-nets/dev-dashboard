@@ -44,9 +44,9 @@ def l3_lines(cat, s):
         if kind != "box":
             return [f"# not wired: L3 over {row['label']} on the VM has no automated test yet (the VM is not reachable over a public route)"]
         return [view_cmd(x) for x in (f"# no automated L3 over {row['label']} yet — drive the app, then log the result:",
-                                      "./dash app --domain <HOST> --token <API_TOKEN> --apex",
+                                      "./dash app --domain <HOST> --apex",
                                       f"./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on {sid} {reach} --ip <BOX_LAN_IP> --key <SSH_KEY>")]
-    tail = f" --on {sid} {reach}" + (cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>")
+    tail = f" --on {sid} {reach}" + (cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY>")
     return [view_cmd("./dash run " + " ".join(f"L3.{f}.desktop" for f in FLOWS) + tail), view_cmd("./dash run L3.addremove.desktop" + tail)]
 
 

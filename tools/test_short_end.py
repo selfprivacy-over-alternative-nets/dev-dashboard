@@ -144,5 +144,58 @@ finally:
     for n, v in keep.items():
         setattr(d, n, v)
 
+print("\n== verify item 55: an L3 run's API token — from KeePass or asked hidden, never on the line; the server's copy only checks it")
+TOK, OLD = "a1" * 16 + "Zz" * 8, "b2" * 16 + "Yy" * 8   # made up
+L3 = [{"id": "L3.connect.desktop", "level": "L3"}]
+
+
+class FakeKP:
+    def __init__(self, tok, where="SelfPrivacy/SelfPrivacy API token (install of 2026-12-16 14:05)"):
+        self.tok, self.where = tok, where
+    def open(self):
+        return True
+    def newest(self, start):
+        return (self.tok, self.where) if self.tok else (None, f'no entry whose title starts with "{start}"')
+
+
+def bat(env=(), entries=L3, on="usb-0a", kp=None, server=TOK, answers=None, tty=True):
+    asked, out = [], io.StringIO()
+    def ask(prompt):
+        asked.append(prompt)
+        return answers.pop(0) if answers else ""
+    with contextlib.redirect_stdout(out):
+        got = d.box_api_token(list(env), entries, on, "198.51.100.7", "/nonexistent/key", kp=kp, read=lambda k, i: server,
+                              ask_secret=ask if tty else None, isatty=tty)
+    return got, plain(out.getvalue()), asked
+
+
+g, o, a = bat(env=[f"API_TOKEN={TOK}"])
+check("--token given (automation): the env as it is, nothing asked", g == [f"API_TOKEN={TOK}"] and not a, o)
+g, o, a = bat(entries=[{"id": "install.usb-0a", "level": "L2"}])
+check("no L3 in the run: untouched, nothing asked", g == [] and not a and not o, o)
+g, o, a = bat(on="vm")
+check("the VM: untouched (its token is the harness's)", g == [] and not a, o)
+g, o, a = bat(kp=FakeKP(TOK))
+check("--keepass: the newest \"SelfPrivacy API token (install of …)\" entry, checked against the server's — nothing asked, the token never shown",
+      g == [f"API_TOKEN={TOK}"] and not a and "from your KeePass database" in o and TOK not in o, o)
+g, o, a = bat(kp=FakeKP(OLD), answers=[TOK])
+check("…an entry that is not this server's token (an earlier install's): said, then asked hidden", g == [f"API_TOKEN={TOK}"] and len(a) == 1
+      and "is not the API token of the server" in o and OLD not in o and TOK not in o, o)
+g, o, a = bat(answers=[OLD, TOK])
+check("asked hidden: a wrong token re-asks, the right one is kept; neither is printed", g == [f"API_TOKEN={TOK}"] and len(a) == 2
+      and "not the API token of the server" in o and OLD not in o and TOK not in o, o)
+g, o, a = bat(answers=[""])
+check("a blank answer aborts", g is None and "aborted" in o, o)
+g, o, a = bat(server=None, answers=[OLD])
+check("the server's copy not readable: what you give is taken, and it says so", g == [f"API_TOKEN={OLD}"] and "not compared" in o, o)
+g, o, a = bat(tty=False)
+check("no terminal, no --keepass: refused, never taken from a command line", g is None and "no terminal" in o and "--keepass" in o, o)
+kp = d.KeePass.__new__(d.KeePass)
+kp._paths = ["SelfPrivacy/SelfPrivacy API token (install of 2026-12-10 09:00)", "SelfPrivacy/SelfPrivacy API token (install of 2026-12-16 14:05)",
+             "Recycle Bin/SelfPrivacy API token (install of 2026-12-20 10:00)", "SelfPrivacy/SelfPrivacy onion address (install of 2026-12-16 14:05)"]
+kp.get = lambda title: (title, "x/" + title)
+check("KeePass.newest: the newest dated title of that start, never one in the recycle bin",
+      kp.newest("SelfPrivacy API token (install of ")[0] == "SelfPrivacy API token (install of 2026-12-16 14:05)", str(kp.newest("SelfPrivacy API token (install of ")))
+
 print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
 sys.exit(1 if bad else 0)

@@ -36,7 +36,7 @@ def l3_lines(cat, s, nm):
     kind, sid, sm = ("vm" if s["method"] == "vm" else "box"), s["id"], cat["setup_map"]
     if kind not in (row.get("l3_wired") or []):
         return [f"# not wired: L3 over {row['label']} on the VM has no automated test yet (the VM is not reachable over a public route)"]
-    tail = f" --on {sid} --reach ipv6 --name {nm} --net {row['net']}" + (sm.get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>")
+    tail = f" --on {sid} --reach ipv6 --name {nm} --net {row['net']}" + (sm.get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY>")
     # FR153 / req 191: where the diagram offers the VPN toggle the matrix's app-flow cells end in its value — this step is the view without one
     vp = [v["id"] for v in sm.get("vpns", []) if v["id"] in (next(r for r in sm["reaches"] if r["id"] == "ipv6").get("vpns") or [])
           and v["id"] in (next(m for m in sm["methods"] if m["id"] == s["method"]).get("vpns") or [])]

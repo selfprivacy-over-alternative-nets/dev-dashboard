@@ -340,11 +340,11 @@ function cellCmd0(e, setupId, row) {
     if (!(row.l3_wired || []).includes(kindOf(s))) {
       if (kindOf(s) !== "box") return `# not wired: L3 over ${row.label} on the VM has no automated test yet (the VM is not reachable over a public route)`;
       return `# no automated L3 over ${row.label} yet — drive the app, then log the result:\n` +
-        `./dash app --domain <HOST> --token <API_TOKEN> --apex\n` +
+        `./dash app --domain <HOST> --apex\n` +
         `./dash report ${e.id} --status <pass|fail> --duration <seconds> --on ${setupId} ${reach} --ip <BOX_LAN_IP> --key <SSH_KEY>`;
     }
     let c = `./dash run ${e.id} --on ${setupId} ${reach}`;
-    if (kindOf(s) === "box") c += SM().box_args || " --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>";
+    if (kindOf(s) === "box") c += SM().box_args || " --ip <BOX_LAN_IP> --key <SSH_KEY>";
     return c;
   }
   return `./dash run ${e.id}`;

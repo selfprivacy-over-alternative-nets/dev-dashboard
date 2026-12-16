@@ -3912,22 +3912,22 @@
             "net": {
               "0a": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0b": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0b --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0c --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -3936,17 +3936,17 @@
             "net": {
               "0a": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0c --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -3958,12 +3958,12 @@
             "net": {
               "0a": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --token <API_TOKEN> --apex",
+                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -5847,36 +5847,36 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0b": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
@@ -5886,12 +5886,12 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           }
@@ -6071,36 +6071,36 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0b": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
@@ -6110,12 +6110,12 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           }
@@ -10864,36 +10864,36 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0b": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
@@ -10903,12 +10903,12 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           }
@@ -11088,36 +11088,36 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0b": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
@@ -11127,12 +11127,12 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           }
@@ -14983,36 +14983,36 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on cable-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on cable-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0b": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on cable-0b --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on cable-0b --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on cable-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on cable-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on cable-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on cable-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on usb-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on usb-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on usb-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on usb-0c --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on usb-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on usb-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
           },
@@ -15022,12 +15022,12 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on wifi-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on wifi-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
           }
@@ -15878,22 +15878,22 @@
             "net": {
               "0a": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0b": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0b --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0c --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -15902,17 +15902,17 @@
             "net": {
               "0a": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0c --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -15924,12 +15924,12 @@
             "net": {
               "0a": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --token <API_TOKEN> --apex",
+                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -17427,36 +17427,36 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0b": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0b --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
@@ -17466,12 +17466,12 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach portfwd --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           }
@@ -18673,36 +18673,36 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0b": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0b --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on cable-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on usb-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           },
@@ -18712,12 +18712,12 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
-                "./dash run L3.addremove.desktop --on wifi-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach portfwd --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn off"
               ]
             }
           }
@@ -19203,16 +19203,16 @@
           "usb": {
             "net": {
               "0a": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on usb-0a --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on usb-0a --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on usb-0c --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on usb-0c --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
-                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>",
-                "./dash run L3.addremove.desktop --on usb-0d --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>"
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>",
+                "./dash run L3.addremove.desktop --on usb-0d --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
           }

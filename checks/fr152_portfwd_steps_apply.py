@@ -28,7 +28,7 @@ def matrix_cmds(cat, s, nm):   # this view's cells, as app.js cellCmd0 prints th
     rch = next(e for e in cat["reaches"] if e["id"] == f"reach.portfwd-{nm}")
     reach = VM_REACH if kind == "vm" else view_cmd(rch["cmd_template"].replace("{setup}", setup), nm)
     row = next(r for r in cat["reach_rows"] if r["id"] == f"portfwd-{nm}")
-    tail = f" --on {setup} --reach portfwd --name {nm} --net {row['net']}" + ((cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>") if kind == "box" else "")
+    tail = f" --on {setup} --reach portfwd --name {nm} --net {row['net']}" + ((cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY>") if kind == "box" else "")
     sm = cat["setup_map"]   # FR153 / req 191: where the diagram offers the VPN toggle for this view, the matrix's app-flow cells end in its value (the default: off)
     vp = [v["id"] for v in sm.get("vpns", []) if v["id"] in (next(r for r in sm["reaches"] if r["id"] == "portfwd").get("vpns") or [])
           and v["id"] in (next(m for m in sm["methods"] if m["id"] == s["method"]).get("vpns") or [])]

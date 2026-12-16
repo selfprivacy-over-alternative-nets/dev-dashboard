@@ -64,10 +64,10 @@ pin + `disko.nix` from the target's own hardware) — see `../selfprivacy-altnet
 ./dash run L1.api-suite                                  # upstream's whole API suite (its CI): VM tests, black, i18n, PAM, Bandit
 ./dash run L2.backend --net tor                          # self-contained backend test-VM (tor | https)
 ./dash run L3.connect.desktop --on vm --reach onion --net tor     # app vs the local VM backend
-# app vs a deployed box (box setups need --ip/--key/--token; the token is the box's secret API token —
-# take it from your KeePass, never paste it into a file):
+# app vs a deployed box (box setups need --ip/--key; dash asks the box's secret API token hidden, or reads it
+# with --keepass <FILE.kdbx> — never on the command line, where the shell's history would keep it):
 ./dash run L3.connect.desktop --on cable-0b --reach portfwd --name buy --net https \
-  --ip <BOX_LAN_IP> --key ~/.ssh/pcname_ed25519 --token <API_TOKEN>
+  --ip <BOX_LAN_IP> --key ~/.ssh/pcname_ed25519
 ```
 
 Run a whole group at once by listing ids: `./dash run L3.connect.desktop L3.login.desktop … --on … --reach … --net …`.

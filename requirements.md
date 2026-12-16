@@ -132,6 +132,12 @@
 ## Integrity — L3 backend targeting (Track 2, item 1a)
 98. L3 desktop flows run against the backend named by the test args (`--on <setup>`): `vm` → the local VirtualBox VM; `cable-0a/0b/0d/0c` / `wifi-0a/0d` / `usb-0a/0d/0c` → a deployed physical box reached over the LAN. The backend is never hardcoded to the VM.
 99. Running an L3 flow against a box requires `--ip`, `--key`, and `--token`; the box's API token is per-box and secret, so it is never defaulted (reproducibility reqs 1–6). Missing args fail fast, naming what to set.
+    *Changed since (2026-12-17, verify item 55 — the user: "Fix that" on round0 R1's token in the shell's history):* `--token` is no
+    longer written on an L3 line. Left out, dash reads the server's API token from `--keepass <FILE.kdbx>` (the newest entry
+    *SelfPrivacy API token (install of …)*, req 220) or asks it hidden (`box_api_token`); the server's own copy, read over SSH with
+    `--key`, only checks the answer (as req 217 checks the token typed back) — it never stands in for it (req 2: no value the
+    command does not show). `--token` still works, for automation without a terminal. The matrix's lines (`setup_map.box_args`), the
+    step commands, test_matrix.md and the catalog's `run` texts carry no token.
 100. For a box the dialed address is read LIVE from the box (req 89), never from stale local state: the onion from `/var/lib/tor/hidden_service/hostname`, the https host as `api.<domain>` where `domain` comes from the box's `/etc/nixos/userdata.json`.
 101. `chutney` is a laptop-local private Tor network, valid for `vm` only; a box is reached over `tor` (real onion) or `https` (public domain, system-trust LE cert — no tunnel/mkcert CA). An unsupported network×setup combination is rejected fast.
 102. An L3 run records the real setup as its `method` so the result lands in the correct matrix column; for a box, the deployment provenance the box-identity gate computed (stamp, measured running-system, box repos+pins) is recorded on the run.
@@ -468,6 +474,9 @@
    cache the target to a state file, must NOT SSH the box to auto-resolve the url/token, must NOT reuse a
    prior value — so the printed command is fully reproducible and can't silently hit a stale target (the
    `selfprivacy-5` vs `-6` trap). Auto-finding the local Flutter checkout dir (a derived local path) is OK.
+   *Changed since (2026-12-17, verify item 55):* `--token` may be left out: `./dash app` / `./dash apk` then ask the token hidden
+   (`app_token`) — the matrix's not-wired cells show `./dash app --domain <HOST> --apex`; `--token "$TOKEN"` (an install's end, req
+   217) still works, and an empty one is refused.
 
 ## Tailscale account & credentials
 155. **The Tailscale credential is an EXPLICIT input and the resulting domain is an OUTPUT — neither is
@@ -711,6 +720,8 @@
    `API_TOKEN`, `--dart-define=API_TOKEN=…`) and any 64-hex string from the echoed command, the log header and
    every streamed line; the installer/apply scripts print a command that READS the token over SSH
    (`tools/net_lib.sh token_cmd`), never its value (logs are committed by `./dash publish`; round0 R1).
+   *Changed since (2026-12-17, verify item 55):* the token is also kept off the command line itself — the L3 lines and `./dash app`
+   / `apk` ask it hidden or read it from KeePass (req 99), so the shell's history never holds it.
 177. **`reach.*` applies never wait on a hidden prompt:** under `./dash run reach.<row>` every input is on the
    command line (req 172), so `dash` sets `SP_NONINTERACTIVE=1` and `add-cloudflare.sh` fails fast on a missing
    value instead of prompting (a prompt could not show through dash's line-by-line output relay).
@@ -1583,6 +1594,7 @@
      set up for it (app `lib/main.dart`: `getItSetup(startConnections: false)`, then `ForkDevSetup.run()`, then the connections; app
      37f84134, kept through the 0.14.0 merge in `lib/config/fork_dev_setup.dart`). Before, its start-up asked the server saved by an
      earlier build first.
+     *Changed since (2026-12-17, verify item 55):* `--token` may be left out: dash asks it hidden (req 154).
 202. **The Tailscale route with ONE thing from you — an API access token: dash sets your tailnet up through Tailscale's API and makes the server's key itself.**
    - **Asked 2026-12-09**, after the how-to pictures of the Tailscale step (flow_requirements.md FR166) and the answer that
      Tailscale has an API for all of it but the sign-up: "Yes just build the api so that it is configured automatically for

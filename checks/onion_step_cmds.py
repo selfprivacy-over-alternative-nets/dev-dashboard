@@ -29,7 +29,7 @@ def l3_lines(cat, s):
     row = next(r for r in cat["reach_rows"] if r["id"] == "onion")
     reach = f"--reach onion --net {row['net']}"
     assert "box" in (row.get("l3_wired") or []), "the onion row is no longer wired for a box: say so here, as ts_step_cmds.l3_lines does"
-    tail = f" --on {s['id']} {reach}" + (cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN>")
+    tail = f" --on {s['id']} {reach}" + (cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY>")
     return [view_cmd("./dash run " + " ".join(f"L3.{f}.desktop" for f in FLOWS) + tail), view_cmd("./dash run L3.addremove.desktop" + tail)]
 
 

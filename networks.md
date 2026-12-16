@@ -100,7 +100,7 @@ over SSH); the L3 flows then drive the app over it.
   and its tests run: it is the only https test that needs no box.
 - **One-hostname tunnels** (tailscale, cloudflare trycf) serve the API at the apex only, so there is no automated L3
   over them yet. Drive the app by hand and log the result in that row:
-  `./dash app --domain <HOST> --token <API_TOKEN> --apex`, then
+  `./dash app --domain <HOST> --apex` (it asks the API token, hidden), then
   `./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on <SETUP> --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>`
   (for trycf: `--reach cloudflare --name trycf`).
 - **VM × a public route** (tailscale / cloudflare / ipv6 / portfwd) is a real diagram view but not wired into the

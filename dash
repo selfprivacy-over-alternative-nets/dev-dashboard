@@ -1190,6 +1190,15 @@ class KeePass:
         self._keep_copy()
         return True, None
 
+    def newest(self, start):
+        """(the password, its path) of the entry whose title starts with `start` and sorts last — the newest of dated titles like
+        "SelfPrivacy API token (install of 2026-12-16 14:05)" — or (None, why). Verify item 55: the L3 run's API token."""
+        titles = sorted({e.rsplit("/", 1)[-1] for e in self._paths or [] if e.rsplit("/", 1)[-1].lower().startswith(start.lower())
+                         and not e.lower().startswith(("recycle bin/", "prullenbak/"))})
+        if not titles:
+            return None, f'no entry whose title starts with "{start}"'
+        return self.get(titles[-1])
+
     def get(self, title):
         """(the password of the entry with that title, its path) or (None, why). The title is matched whole, in any group, upper or
         lower case; the recycle bin does not count."""
@@ -4779,6 +4788,61 @@ def run_token_check(args):
                      f"run the TOKEN=… line again, or take it from KeePass.")
 
 
+def box_api_token(env, entries, on, ip, key, kp=None, read=None, ask_secret=None, isatty=None):
+    """Verify item 55 (round0 R1, 2026-12-17): an L3 run against a box needs the server's API token, and a token typed on a command line
+    stays in the shell's history. So the matrix's lines carry no --token: the token is a secret, and like every secret since req 192 it is
+    read from your KeePass database (`--keepass <file.kdbx>`: the newest entry "SelfPrivacy API token (install of …)", which the install
+    line put there, req 220) or asked hidden. It is never fetched from the server to stand in for you (the explicit-commands rule: no
+    value the command does not show) — the server's own copy, read over SSH with --key, only checks the answer, as the token typed back
+    at an install's end is checked (req 217). It lives in this run's memory only: never shown, never on a command line, redacted in the
+    log (API_TOKEN is in SECRET_ENV, req 176). --token still works (automation without a terminal). The env with API_TOKEN added —
+    untouched when it holds one or nothing in the run needs it — or None after a printed reason. `read` / `ask_secret` / `isatty`: for
+    the test."""
+    import hmac
+    if _env_get(env, "API_TOKEN") or not any(e.get("level") == "L3" for e in entries):
+        return env
+    setup = canon_setup(on)[0] if on else None
+    if not setup or _setup_backend_kind(setup) != "box" or not ip or not key:
+        return env   # (run_entry says what is missing)
+    want = (read or read_box_token)(os.path.expanduser(key), ip)   # (only to check what you give)
+    if want is None:
+        print(f"   {GREY}(the server's API token could not be read over SSH at {ip} — what you give is not compared with it){OFF}")
+
+    def mine(tok):
+        return want is None or hmac.compare_digest(want, tok)
+
+    if kp:
+        if not kp.open():
+            return None
+        tok, where = kp.newest("SelfPrivacy API token (install of ")
+        if tok and mine(tok.strip()):
+            print(f"   {GREEN}✓{OFF} the server's API token: from your KeePass database (entry \"{where}\"), {len(tok.strip())} characters"
+                  + (", the server's own" if want else ""))
+            return list(env) + [f"API_TOKEN={tok.strip()}"]
+        print(f"{AMBER}     KeePass: " + (f"the entry \"{where}\" is not the API token of the server at {ip} (an earlier install's?)" if tok else where)
+              + f" — it is asked instead{OFF}")
+    isatty = sys.stdin.isatty() if isatty is None else isatty
+    if ask_secret is None and isatty:
+        import getpass
+        ask_secret = getpass.getpass
+    if not ask_secret:
+        print(f"{RED}API token{OFF}  an L3 run against a box needs the server's API token, and there is no terminal to ask it on (it is asked "
+              f"hidden, never put on a command line) — run this in a terminal, or give --keepass <file.kdbx> (its entry \"SelfPrivacy API token …\")")
+        return None
+    for _ in range(3):
+        tok = (ask_secret("The server's SelfPrivacy API token (from your KeePass database: \"SelfPrivacy API token …\"; hidden): ") or "").strip()
+        if not tok:
+            print("aborted — nothing run.")
+            return None
+        if mine(tok):
+            print(f"   {GREEN}✓{OFF} the server's API token: {len(tok)} characters" + (", the server's own" if want else "")
+                  + " (for this run only — never printed, recorded or put on a command line)")
+            return list(env) + [f"API_TOKEN={tok}"]
+        print(f"{AMBER}  that is not the API token of the server at {ip} (another server's? an earlier install's?) — paste it again, or leave blank to abort{OFF}")
+    print("aborted — nothing run.")
+    return None
+
+
 def _cmd_run(args):
     global HEADS
     _gate = alignment_gate()   # once up front (req 183); run_entry checks again for its other callers
@@ -4914,7 +4978,9 @@ def _cmd_run(args):
         env.append(f"KEY={args.key}")
     if getattr(args, "token", None):
         env.append(f"API_TOKEN={args.token}")
-    args.env = env
+    args.env = box_api_token(env, entries, args.on, args.ip, getattr(args, "key", None), kp=_kp)   # verify item 55: no --token → KeePass or asked
+    if args.env is None:
+        sys.exit(1)
     if _then and len(entries) == 1:   # (an install line runs two: the install, then the route on the server it installed)
         detail(f"{BOLD}Running {entries[0]['id']}{OFF}, then {_then['entry']['id']} on the server it installs\n")
     else:
@@ -5289,7 +5355,28 @@ def app_args(args):
 
 
 EMPTY_TOKEN = (f"{RED}--token is empty{OFF} — run the TOKEN=… line first, in this terminal (it reads the token over SSH: on the server's "
-               f"network only); elsewhere put the token from KeePass after --token.")
+               f"network only); elsewhere leave --token out: dash asks it hidden (paste it from KeePass).")
+
+
+def app_token(args, ask_secret=None, isatty=None):
+    """Verify item 55 (2026-12-17): `./dash app` / `./dash apk` without --token ask the server's API token hidden — a token typed on a
+    command line stays in the shell's history, so the matrix's lines show none. --token "$TOKEN" (the line at an install's end, req
+    217) still works; given but empty: refused (EMPTY_TOKEN). The token, or exits after a printed reason. For the test: the last two."""
+    if args.token is not None:
+        if not args.token.strip():
+            sys.exit(EMPTY_TOKEN)
+        return args.token.strip()
+    isatty = sys.stdin.isatty() if isatty is None else isatty
+    if ask_secret is None and isatty:
+        import getpass
+        ask_secret = getpass.getpass
+    if not ask_secret:
+        sys.exit(f"{RED}--token{OFF}  the server's API token is asked hidden, and there is no terminal to ask it on — run this in a terminal")
+    tok = (ask_secret("The server's SelfPrivacy API token (from your KeePass database: \"SelfPrivacy API token …\"; hidden): ") or "").strip()
+    if not tok:
+        sys.exit("aborted — nothing built.")
+    print(f"   {GREEN}✓{OFF} the server's API token: {len(tok)} characters (never printed or put on a command line)")
+    return tok
 
 
 def api_token_accepted(domain, token, onion=False):
@@ -5343,14 +5430,13 @@ def app_binary(appdir, since=0):
 
 def cmd_app(args):
     """Build the SelfPrivacy Flutter app for this computer and start it, against the box's PUBLIC url — works FROM ANYWHERE (the app
-    reaches the box over the public tunnel, not the LAN). Every argument is EXPLICIT and REQUIRED (--domain, --token, and
-    --apex/--no-apex): no caching, no SSH auto-resolve, no silent defaults — so the printed command is fully reproducible by anyone
+    reaches the box over the public tunnel, not the LAN). Every argument is EXPLICIT and REQUIRED (--domain, the token — a secret, asked
+    hidden when --token is left out, verify item 55 —, and --apex/--no-apex): no caching, no SSH auto-resolve, no silent defaults — so the printed command is fully reproducible by anyone
     (reqs 1, 2, 4). The ONLY thing auto-found is the local Flutter checkout dir (a derived local path, like resolve_flake finds the
     deploy flake). req 217: the token is looked at with the server first (check_token); the app is built (a debug build: the app sets
     itself up from the values it was built with only in a debug build), its place said as a path you can click, then started — the
     values reach Flutter in a file only you can read, removed afterwards (never on a command line)."""
-    if not (args.token or "").strip():
-        sys.exit(EMPTY_TOKEN)
+    args.token = app_token(args)   # verify item 55: left out → asked hidden; given empty → EMPTY_TOKEN
     appdir = _flutter_app_dir()
     if not appdir:
         print(f"{RED}SelfPrivacy Flutter app not found locally (no selfprivacy.org.app/pubspec.yaml). Clone it first.{OFF}"); return
@@ -5403,8 +5489,7 @@ def cmd_apk(args):
     pinned Flutter, JDK 21 and Android SDK) as a DEBUG build: the app sets itself up from the values it was built with only in a debug
     build (lib/main.dart, kDebugMode). The values reach Flutter in a file only you can read — never on a command line — which is
     removed afterwards; the .apk itself carries them, the token too."""
-    if not (args.token or "").strip():
-        sys.exit(EMPTY_TOKEN)
+    args.token = app_token(args)   # verify item 55: left out → asked hidden; given empty → EMPTY_TOKEN
     appdir = _flutter_app_dir()
     if not appdir:
         sys.exit(f"{RED}SelfPrivacy Flutter app not found locally (no selfprivacy.org.app/pubspec.yaml). Clone it first.{OFF}")
@@ -6902,7 +6987,7 @@ def main():
     r.add_argument("--server-log", help="shell cmd to fetch backend logs after the run (e.g. ssh ... journalctl)")
     r.add_argument("--ip", help="override the target IP for install runs (else the per-setup default; if unreachable the e2e auto-discovers the box on the LAN by MAC)")
     r.add_argument("--key", help="ssh private key path for a box target (required for L3/install/reach on cable-*/wifi-*/usb-*; injected as env KEY=)")
-    r.add_argument("--token", help="API token of the box backend (required for L3 on a box; per-box + secret, never defaulted; injected as env API_TOKEN=)")
+    r.add_argument("--token", help="API token of the box backend, for automation only (L3 on a box: left out, dash reads it from --keepass or asks it hidden — verify item 55: a token on a command line stays in the shell's history; per-box + secret, never defaulted; injected as env API_TOKEN=)")
     r.add_argument("--env", action="append", metavar="KEY=VAL",
                    help="set/override an env var for the run (repeatable): --env DOMAIN=example.com --env MAC=aa:bb:...")
     r.add_argument("--domain", help="an install's public domain (yourname.duckdns.org / example.org): checked in DNS, baked into the install; "
@@ -6985,14 +7070,14 @@ def main():
     ap = sub.add_parser("app", help="launch the Flutter app against the box's PUBLIC url (works from anywhere); ALL args explicit+required")
     ap.add_argument("--domain", required=True, help="the box's public host, e.g. selfprivacy.<tailnet>.ts.net (single-hostname tunnel) or api.<domain>; "
                     "or its onion address (<56 letters>.onion: the app talks to it through Tor on this computer — no --apex/--no-apex)")
-    ap.add_argument("--token", required=True, help="the box API token (full value — from your setup's KeePass/notes)")
+    ap.add_argument("--token", help="the box API token — leave it out: dash asks it hidden (verify item 55); --token \"$TOKEN\" is the line an install ends with")
     apx = ap.add_mutually_exclusive_group(required=False)
     apx.add_argument("--apex", dest="apex", action="store_true", help="app talks to the apex host (single-hostname tunnel: tailscale/cloudflare-quick/ngrok/pinggy/localtunnel)")
     apx.add_argument("--no-apex", dest="apex", action="store_false", help="app talks to api.<domain> (full real-domain stack)")
     ap.set_defaults(fn=cmd_app, apex=None)   # (--apex / --no-apex: required for an https address, none for an onion one — app_args)
     apkp = sub.add_parser("apk", help="build the app for an Android phone (.apk) that talks to the box's PUBLIC url (req 201); ALL args explicit+required")
     apkp.add_argument("--domain", required=True, help="the box's public host, as for ./dash app")
-    apkp.add_argument("--token", required=True, help="the box API token (full value — the .apk carries it: your own phone only)")
+    apkp.add_argument("--token", help="the box API token — leave it out: dash asks it hidden (verify item 55; the .apk carries it: your own phone only)")
     apkpx = apkp.add_mutually_exclusive_group(required=False)
     apkpx.add_argument("--apex", dest="apex", action="store_true", help="app talks to the host as given (as for ./dash app)")
     apkpx.add_argument("--no-apex", dest="apex", action="store_false", help="app talks to api.<domain>")

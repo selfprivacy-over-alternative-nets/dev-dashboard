@@ -44,7 +44,7 @@ until `./dash setups --check` says `aligned`. Full tables + diagram links: [`net
 | `vm` | `onion --net tor` · `onion --net chutney` · `local --net https` | runnable on this computer |
 | `vm` | `tailscale` / `cloudflare` / `ipv6` / `portfwd` | ○ diagram views, not wired for the VM yet |
 | a box (`cable-*`, `wifi-*`, `usb-*`) | `onion --net tor` · `cloudflare --name buy --net https` · `ipv6 --name buy\|duckdns --net https --vpn off\|v6\|pf\|v6pf` · `portfwd --name buy\|duckdns --net https --vpn off\|pf\|v6pf` | needs `--ip --key --token`; over `ipv6` with `off|v6` this computer needs an IPv6 way out — its own or Mullvad's — and with `pf|v6pf` the box its tunnel, or the run is refused before the app starts (req 191) |
-| a box | `tailscale` · `cloudflare --name trycf` | ○ one-hostname tunnels: no automated L3 yet — `./dash app --domain <HOST> --token <API_TOKEN> --apex`, then `./dash report … --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>` |
+| a box | `tailscale` · `cloudflare --name trycf` | ○ one-hostname tunnels: no automated L3 yet — `./dash app --domain <HOST> --apex`, then `./dash report … --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>` |
 | a box | `onion --net chutney` · `local --net https` | N/A (harness-only rows) |
 | any | greyed out: `onion --net tor+https` · `onion --net chutney+https` | can't run — kept in the matrix for reference; no diagram view, no test (`dash` refuses them) |
 
@@ -207,15 +207,17 @@ encryption key into KeePass as *SelfPrivacy backups <bucket>*. A new server for 
 ```
 
 ### D1 — read-only suite on that box (order-free) [🟢]
+(No `--token`: dash asks the box's API token hidden, or reads it with `--keepass <FILE.kdbx>` — a token on a command line stays in
+the shell's history.)
 ```sh
 ./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop \
            L3.nextcloud.desktop L3.users.desktop L3.menus.desktop \
            --on cable-0a --reach onion --net tor \
-           --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
+           --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop \
            L3.nextcloud.desktop L3.users.desktop L3.menus.desktop \
            --on cable-0a --reach portfwd --name buy --net https \
-           --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
+           --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ```
 (Use the `--reach`/`--name` of the route you applied: `cloudflare --name buy`, `ipv6 --name buy|duckdns`,
 `portfwd --name buy|duckdns`. Over `ipv6` and `portfwd` add the run's VPN level, `--vpn off|v6|pf|v6pf` (`portfwd`:
@@ -224,7 +226,7 @@ mullvad connect`; `pf` / `v6pf` = the box has a WireGuard tunnel to a VPN with a
 and `dash` derives `off|v6` from the Mullvad app, prints what it found and records it, req 191.) Over `tailscale` / `cloudflare --name trycf` there is no automated L3 yet — drive the
 app and log each flow by hand:
 ```sh
-./dash app --domain <HOST> --token <API_TOKEN> --apex
+./dash app --domain <HOST> --apex      # asks the API token, hidden
 ./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> \
   --on cable-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ```
@@ -233,7 +235,7 @@ app and log each flow by hand:
 ```sh
 # (install a fresh box first, as in D0), then:
 ./dash run L3.addremove.desktop --on cable-0a --reach onion --net tor \
-  --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --token <API_TOKEN>
+  --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ```
 
 | id | scope | group |
