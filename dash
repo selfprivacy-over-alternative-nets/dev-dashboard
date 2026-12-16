@@ -5425,7 +5425,7 @@ def cmd_apk(args):
 def cmd_record(args):
     """req 219: the recordings the site shows (recordings.html, and the screens in the setup diagram) made again — tools/record.py."""
     from tools import record
-    sys.exit(record.main(list(args.what) + (["--keep-vm"] if args.keep_vm else [])))
+    sys.exit(record.main(list(args.what) + (["--keep-vm"] if args.keep_vm else []) + (["--wait-tor", str(args.wait_tor)] if args.wait_tor else [])))
 
 
 def cmd_serve(args):
@@ -6987,6 +6987,8 @@ def main():
                          "index: write media/recordings/index.json again. all: make every recording, one after the other. "
                          "<id> …: make these (docs/recordings/scenarios.json)")
     rc.add_argument("--keep-vm", dest="keep_vm", action="store_true", help="leave the last recording's virtual server running (to look at it)")
+    rc.add_argument("--wait-tor", dest="wait_tor", type=float, default=0, metavar="HOURS",
+                    help="a recording that needs Tor: wait up to this many hours (looking every 10 minutes) for Tor here (127.0.0.1:9050) to get in")
     rc.set_defaults(fn=cmd_record)
 
     pub = sub.add_parser("publish")
