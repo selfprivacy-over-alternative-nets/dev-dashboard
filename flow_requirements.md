@@ -2056,6 +2056,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   four masked, the token's pixels black, v2 in a copy of the manifest with no secret in it, and `howto_check` failing on an account ID).
   Not done: a recording in Cloudflare's real dashboard (it needs your login); how-tos for the other by-hand steps (step 0 — the domain
   into Cloudflare, step 3 — the five names: *Routes › Add route › Published application*, the same mechanism).
+  *Changed since* (FR188): the step's text no longer shows the how-to — only the caption; the how-tos, their pictures and the weekly
+  checks stay (`docs/howto/howto.json`).
 
 - **FR163. The Cloudflare stories show their dash commands; on a USB stick one line installs and makes the server reachable.** (User,
   2026-12-04, on step 2 of `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first`: *what should I run to install to the USB
@@ -2137,6 +2139,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (log in, the same two token rows; only when the token in KeePass has run out) — `ts-auth-key` and its picture are gone. `tsr1` needs no
   how-to: dash deletes the old machine once you say yes. The `tswarn` line *switch Funnel on once, in your browser* is now *Funnel: still
   beta; dash switches it on*. Both pictures redrawn (v1, 2026-12-09: never published before this change).
+  *Changed since* (FR188): the step's text no longer shows the how-to — only the caption; the how-tos, their pictures and the weekly
+  checks stay (`docs/howto/howto.json`).
 - **FR167. Where the backups go: Backblaze or your own device, a choice in the top bar of the restore stories.** (User, 2026-12-10, on
   `setup-map;method=usb;net=0a;reach=tailscale;scenario=restore;step=0`: *In the top bar show 2 options for the backups: blackblaze and
   (selfhosted-selfprivacy-devices). Depending on that choice change the green laptop icon to be the blackblaze icon (ideally still with
@@ -2266,6 +2270,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   preview** (`#recpop`) of *Your computer*'s screen opens over the **left half** of the page, of the server's screen over the **right
   half** (`rec_flow.js` `HALF`; as the player puts them side by side), vertically centred; a screen of any other box keeps the small popup
   next to the pointer. Checks: `checks/ui_recordings.py` (both halves, the how-to on the screen, its hover, *show how*, the next step).
+  *Changed since* (FR188): no small how-to picture in the step's text and nothing over the left half on hover — the caption only.
 - **FR172. The USB stick burns once it has installed the server.** (User, 2026-12-15, next_steps3.md F-G: *I think the usb is destroyed
   after the first installation. So it should be set on fire.*) How the code works: the stick's installer (the backend's
   `installer/sp-install.sh`, req 193) puts the credentials on the server's disk and overwrites the stick's block with a "used" mark — a
@@ -2411,6 +2416,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   - **The step's text** (in a story) is split in three: **Explanation** (the caption — `[text](https://…)` is a link — double-click
     edits it, FR137), **Commands** (FR152's dash lines, copy on click) and **Visual** (FR162's how-to picture, and under *what the
     drawing shows* the step's `visual`: what the moving figures do — its own words, kept apart from the explanation).
+    *Changed since* (FR188): Visual is only *what the drawing shows*; the how-to picture is gone.
   - **The controls** (⇤ ⏮ ⏪ ⏸ ⏩ ⏭ ✕, the clock, the in-step and speed buttons — FR128/FR137/FR154/FR165) are a separate bar,
     **`#stepnav`**, under the pane.
   Mirrored in `gen_flow_svg.py` (`pane_svg`, `warn_svg`, `caption_svg`, `legend_svg`; `is_warn`): a static SVG of a story step or of
@@ -2434,6 +2440,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
     *Tor = the only way in* with a fifth point, *Only way* (`labelWhen`).
   - **A warning an earlier step brought in is folded** to its heading in a later step (a click opens it, and folds it again); the step
     whose `show` list names it shows it whole — so a step's own text stays in sight. Mirrored in `gen_flow_svg.py` (`warn_svg(folded=)`).
+    *Changed since* (FR188): no folding — every warning stays open, as it is.
   - **A saved view (FR112) is shown in what the side pane leaves free**: scaled by its free width and centred there (`savedView`);
     `currentView` stores it back as across the whole width, so a load and a save change nothing.
 - **FR185. The Cloudflare stories keep the server's keys in KeePass too** (captions_proposal2.md: *cfkeep*, *tckeep*). `cfkeep` (after
@@ -2460,6 +2467,24 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   The defaults are `usb` and `0d`, so a link without them opens the USB stick on wifi-only — and, as the matrix's default selection is
   the catalog's first entry (req 187), `catalog.json` lists the methods `usb, cable, wifi, vm`, the networks `0d, 0a, 0b, 0c` and the
   setups in that order (a reordering only; `checks/fr187_install_toggle_apply.py`). Check: `checks/ui_install_menu.py`.
+- **FR188. The warnings stay open and run round the legend; a by-hand step shows only its caption.** (User, 2026-12-16: *Don't fold in
+  the warning box after n seconds/steps keep it as is. (Make the top right edge of the warning box run around (bottom left corner) the
+  legend, not behind it). So the warning box is not a perfect square anymore, it has a small square outtake in top right)* — and on
+  `…reach=tailscale;scenario=first;tor=on;step=1`: the how-to block *At Tailscale, by hand · checked … / 1. Sign up … / show how /
+  source* under *You make a Tailscale account and get an API access token.* — *It should only give the sentence I gave, that whole
+  textblock should go away.*)
+  - **No folding** (FR184's is gone): every warning card is open in every step.
+  - **The notch**: a card's dashed edge is drawn (an SVG path behind its text, `edgeWarnings` / `warnEdgePath`), no longer a CSS border.
+    Where a card lies beside the legend, its top right runs round the legend's bottom-left corner — a square outtake, 4 px clear of the
+    legend (`WN_GAP`), rounded corners — instead of behind it; a card that ends beside the legend is narrowed instead. The legend's
+    margin (13 px left, 10 px below) = the gap + the card's padding, so the text keeps its distance from the notch. Redrawn whenever a
+    card or the legend changes size (a `ResizeObserver`). Mirrored in `gen_flow_svg.py` (`warn_edge_path`, `warn_svg` — its lines beside
+    the legend `LEG_CHARS` = 16 shorter); both renderers mark such a card (`data-notch`), and `checks/parity_steps.py` compares which.
+  - **A step done by hand at a company's site** (`ts0`, `tsr0`, `cf1` — a step's `howto`, FR162 / FR166) shows only its caption: no
+    how-to block (the heading, the numbered rows, the *show how* picture and its large view over the left half — FR171 / FR177 —, the
+    source link), in the editor and in the static SVG. The steps keep their `howto`; the how-tos, their pictures, `howto_check.py` and the
+    weekly workflow stay. Check: `checks/ui_howto.py` (rewritten: every view of those three steps, both renderers) and
+    `checks/ui_recordings.py` (the account step: no block, no picture).
 - **FR189. Tor's role in the top bar: Reach › *Tor only (.onion)*, and a *Fallback* toggle (Tor · None) right after Reach.** (User,
   2026-12-16: *Currently it says "ONion" and "tor" as togle I think it is a bit double up at the same time I want to be clear those
   networks like cloudflare and tailscale can have tor as secondary backup network, and that tor/onion domains are a separate

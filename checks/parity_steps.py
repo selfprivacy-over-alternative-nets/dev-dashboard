@@ -1,5 +1,5 @@
 # parity_steps.py — FR124: per step of a view, the editor (localhost:8099) and the static renderer show the same boxes +
-# lines, animate the runner alike (every animateMotion / animate / animateTransform in the .actor group: path, key
+# lines (FR183: and the side pane's warnings — FR188: the same cards run round the legend), animate the runner alike (every animateMotion / animate / animateTransform in the .actor group: path, key
 # points, key times, values, dur) and carry the same caption. Run from dev-dashboard. Never saves (aborts **/save**).
 import glob, sys, json, re, html
 sys.path.insert(0, "docs"); import gen_flow_svg as G
@@ -71,7 +71,7 @@ with sync_playwright() as p:
         pg.goto("about:blank"); pg.goto(f"http://localhost:8099/flow.html#{h}", wait_until="networkidle"); pg.wait_for_timeout(300)
         js = pg.evaluate("""() => { const A = document.querySelector('.actor'), cap = document.getElementById('stepcap');
           return { nodes: [...document.querySelectorAll('#nodes > .node[data-id]')].map(g => g.getAttribute('data-id')).sort(),
-                   warns: [...document.querySelectorAll('#warnings .warn')].map(w => w.dataset.id + (w.classList.contains('folded') ? ':folded' : '')),   // FR183: the warnings in the side pane (FR184: an earlier step's folded)
+                   warns: [...document.querySelectorAll('#warnings .warn')].map(w => w.dataset.id + (w.dataset.notch ? ':notch' : '')),   // FR183: the warnings in the side pane (FR188: which runs round the legend)
                    edges: [...document.querySelectorAll('.edge[data-edge]:not(.gatehouse)')].map(g => g.getAttribute('data-edge')).sort(),
                    anims: A ? [...A.querySelectorAll('animateMotion, animate, animateTransform')].map(a => [a.tagName, ...['attributeName','path','keyPoints','keyTimes','values','dur','type','repeatCount','fill','begin'].map(k => a.getAttribute(k) || '')]) : [],
                    cap: cap && !cap.hidden ? cap.querySelector('.sc-body').textContent : null, hash: location.hash,
@@ -90,9 +90,9 @@ with sync_playwright() as p:
         pe = sorted(e["id"] for e in d["edges"] if G.shown(e, tog) and e["from"] in pset and e["to"] in pset and end_ok(e.get("fromOn")) and end_ok(e.get("toOn")))
         pa = py_anims(svg)
         s_ = [s for s in d["steps"] if G.when_ok(s.get("showWhen"), tog)][step]
-        pw = [i_ + (":folded" if f_ else "") for f_, i_ in re.findall(r'<g class="warn( folded)?" data-id="([^"]+)"', svg)]   # FR183: the side pane's warnings, in the same order
-        ok_vis = js["nodes"] == pn and js["edges"] == pe and js["warns"] == pw == [x["id"] + ("" if x["id"] in (s_.get("show") or []) else ":folded")
-                                                                                  for x in d["nodes"] if G.shown(x, tog) and G.is_warn(x, d["edges"])]
+        pw = [i_ + (":notch" if f_ else "") for i_, f_ in re.findall(r'<g class="warn" data-id="([^"]+)"( data-notch)?', svg)]   # FR183: the side pane's warnings, in the same order (FR188: the notch)
+        ok_vis = js["nodes"] == pn and js["edges"] == pe and js["warns"] == pw and [w.split(":")[0] for w in pw] == [x["id"] for x in d["nodes"] if G.shown(x, tog) and G.is_warn(x, d["edges"])] \
+                 and all(":notch" in w for w in pw[:1])   # (the first card always runs round the legend)
         ok_cnt = len(js["anims"]) == len(pa)
         mism = []
         for i, (a, q) in enumerate(zip(js["anims"], pa)):

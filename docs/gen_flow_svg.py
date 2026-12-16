@@ -2469,66 +2469,41 @@ def caption_lines(s, state=None):   # FR124: the explanation wrapped (FR183: for
 
 
 CMD_CHARS = 54   # FR152: a command line is cut here (monospace 10 px in the side pane, FR183); the whole command is in its title
-HOWTO_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "howto", "howto.json")   # FR162: the dated, versioned how-tos — mirrors flow.js HOWTO_FILE
-_HOWTO = {}
-
-
-def howto_all():
-    if "all" not in _HOWTO:
-        try:
-            _HOWTO["all"] = json.load(open(HOWTO_FILE))
-        except (OSError, ValueError):
-            _HOWTO["all"] = {}
-    return _HOWTO["all"]
-
-
-def how_of(s):   # FR162: the step's how-to, its NEWEST version — mirrors flow.js howOf
-    L = howto_all().get(s.get("howto")) if s.get("howto") else None
-    return L[-1] if isinstance(L, list) and L else None
-
-
-def how_rows(h):   # FR162: the block's rows (text, link) — mirrors flow.js howRows
-    return ([{"k": "head", "text": f"At {h['site']}, by hand · checked {h['checked']} · v{h['v']}", "href": ""}]
-            + [{"k": "row", "text": f"{i}. {r['say']}", "href": r.get("href") or ""} for i, r in enumerate(h.get("rows") or [], 1)]
-            + [{"k": "show", "text": f"show how ({h.get('imageKind')})", "href": h.get("image") or ""},
-               {"k": "source", "text": f"source: {h['site']}'s docs", "href": h.get("source") or ""}])
-
-
-HOW_CHARS = 58   # FR162: a how-to row wraps here (11 px in the side pane, FR183)
-
-
-def how_lines(h):   # [(row, its wrapped lines)] — the head and the two links share the block's first / last line
-    out = []
-    for r in how_rows(h):
-        words, lines, cur = r["text"].split(), [], ""
-        for w in words:
-            if cur and len(cur) + 1 + len(w) > HOW_CHARS:
-                lines.append(cur); cur = w
-            else:
-                cur = (cur + " " + w).strip()
-        out.append((r, lines + ([cur] if cur else [])))
-    return out
-
-
 PANE_W = 380   # FR183: the side pane — mirrors flow.js PANE_W
-WARN_CHARS, WARN_HEAD = 52, 48   # a warning's point / heading wraps here (12 px; 22 px less for the number); beside the legend, LEG_W + 8 px less
-LEG_CHARS = 14
+WARN_CHARS, WARN_HEAD = 52, 48   # a warning's point / heading wraps here (12 px; 22 px less for the number); beside the legend, LEG_W + 13 px less
+LEG_CHARS = 16
+WN_GAP, WN_R = 4, 5   # FR188: the notch round the legend — its gap to the legend, the corners' radius — mirrors flow.js WN_GAP / WN_R
 
 
-def warn_svg(n, x, y, beside, state, folded=False):   # FR183: one warning — a dashed red card, its heading, its points numbered (a hanging indent) — mirrors flow.js drawWarnings
-    # FR184: folded (an earlier step's warning, in a story step) = its heading only, with ▸
+def warn_edge_path(x, y, w, h, nx=None, ny=None):   # FR188: a card's outline; nx / ny: the notch's left edge / its bottom, from the card's
+    # top left (None: no notch); a card that ends beside the legend is narrowed instead — mirrors flow.js warnEdgePath
+    r, X0, Y0, W, H = WN_R, x, y, x + w, y + h
+    A = lambda px, py: f"A{r} {r} 0 0 1 {px:g} {py:g}"
+    C = lambda px, py: f"A{r} {r} 0 0 0 {px:g} {py:g}"
+    if nx is None:
+        return f"M{X0 + r:g} {Y0:g}H{W - r:g}{A(W, Y0 + r)}V{H - r:g}{A(W - r, H)}H{X0 + r:g}{A(X0, H - r)}V{Y0 + r:g}{A(X0 + r, Y0)}Z"
+    X, Y = x + nx, y + ny
+    if Y >= H - 2 * r:
+        return f"M{X0 + r:g} {Y0:g}H{X - r:g}{A(X, Y0 + r)}V{H - r:g}{A(X - r, H)}H{X0 + r:g}{A(X0, H - r)}V{Y0 + r:g}{A(X0 + r, Y0)}Z"
+    return (f"M{X0 + r:g} {Y0:g}H{X - r:g}{A(X, Y0 + r)}V{Y - r:g}{C(X + r, Y)}H{W - r:g}{A(W, Y + r)}V{H - r:g}{A(W - r, H)}"
+            f"H{X0 + r:g}{A(X0, H - r)}V{Y0 + r:g}{A(X0 + r, Y0)}Z")
+
+
+def warn_svg(n, x, y, beside, state):   # FR183: one warning — a dashed red card, its heading, its points numbered (a hanging indent) — mirrors flow.js drawWarnings
+    # FR188: never folded; beside = the notch's bottom (the legend's bottom + WN_GAP; y itself when there is no legend): above it the card's
+    # top right runs round the legend's bottom-left corner, and its lines are LEG_CHARS shorter
     W, parts, rows = PANE_W - 20, warn_parts(label_of(n, state)), []
-    room = lambda k, full: full - (LEG_CHARS if y + 8 + 16 * k < beside else 0)
+    room = lambda k, full: full - (LEG_CHARS if y + 4 + 16 * k < beside else 0)
     for ln in wrap_words([(w, "") for w in parts["head"].split()], lambda k: room(k, WARN_HEAD)):
         rows.append(("head", None, " ".join(w for w, _ in ln)))
-    if folded:
-        rows[-1] = ("head", None, rows[-1][2] + " ▸")
-    for i, it in enumerate([] if folded else parts["items"], 1):
+    for i, it in enumerate(parts["items"], 1):
         words = ([(w, "b") for w in it["b"].split()] + ([("—", "")] if it["b"] and it["t"] else [])) + [(w, "") for w in it["t"].split()]
         for j, ln in enumerate(wrap_words(words, lambda k: room(len(rows) + k, WARN_CHARS))):
             rows.append(("item", i if j == 0 else None, ln))
-    H = (12 if not folded else 9) + 16 * len(rows)
-    o = [f'<g class="warn{" folded" if folded else ""}" data-id="{html.escape(n["id"])}"><rect x="{x:.0f}" y="{y:.0f}" width="{W}" height="{H}" rx="5" fill="#e5484d" fill-opacity="0.10" stroke="#e5484d" stroke-dasharray="3 3"/>']
+    H = 12 + 16 * len(rows)
+    notch = (W - LEG_W - WN_GAP, beside - y) if beside > y else (None, None)
+    o = [f'<g class="warn" data-id="{html.escape(n["id"])}"{f' data-notch="{notch[0]:g},{notch[1]:g}"' if notch[0] is not None else ""}>'
+         f'<path d="{warn_edge_path(round(x), round(y), W, H, *notch)}" fill="#e5484d" fill-opacity="0.10" stroke="#e5484d" stroke-dasharray="3 3"/>']
     for k, (kind, num, ln) in enumerate(rows):
         ty = y + 19 + 16 * k
         if kind == "head":
@@ -2543,7 +2518,7 @@ def warn_svg(n, x, y, beside, state, folded=False):   # FR183: one warning — a
 
 
 def caption_svg(s, i, x, y, state=None):   # FR124 (FR183): the step's text in the side pane — its head, then Explanation · Commands · Visual (the editor: #stepcap)
-    W, lh, cmds, h, vis = PANE_W - 20, 16, cmds_of(s, state or {}), how_of(s), reword(s.get("visual") or "", state)
+    W, lh, cmds, vis = PANE_W - 20, 16, cmds_of(s, state or {}), reword(s.get("visual") or "", state)
     o = [f'<g class="stepcap">',
          f'<text x="{x:.0f}" y="{y + 11:.0f}" font-size="10" fill="{DIM}" letter-spacing="0.6">STEP {i}</text>',
          f'<text x="{x + 46:.0f}" y="{y + 11:.0f}" font-size="12" fill="{FG}" font-weight="700">{html.escape(reword(s.get("title") or s.get("id", ""), state))}</text>']
@@ -2568,21 +2543,8 @@ def caption_svg(s, i, x, y, state=None):   # FR124 (FR183): the step's text in t
         o.append(f'<g class="stepcmd"><title>{html.escape(c)}</title><rect x="{x:.0f}" y="{cy:.0f}" width="{W}" height="14" rx="3" fill="#0b0e14" stroke="{DIM}"/>'
                  f'<text x="{x + 4:.0f}" y="{cy + 11:.0f}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="{FG}">{html.escape(cut)}</text></g>')
         cy += 17
-    if h or vis:
+    if vis:   # FR188: a step done by hand at a company's site shows only its caption — no how-to block (FR162's rows, FR171's picture)
         lab("Visual")
-    if h:   # FR162: the how-to block — a dark box; each row a <g class="stephow"> with its text in a title and its link (the editor: links, the picture on hover)
-        hh = how_height(h)
-        o.append(f'<rect class="stephowbox" x="{x:.0f}" y="{cy:.0f}" width="{W}" height="{hh - 6}" rx="4" fill="#0b0e14" stroke="{DIM}"/>')
-        ly, fx = cy + 14, x + 8
-        for r, ls in how_lines(h):
-            col = DIM if r["k"] == "head" else ("#f2cc60" if r["k"] == "show" else ("#58a6ff" if r["href"] else FG))
-            tx = "".join(f'<text x="{(fx if r["k"] != "source" else x + W / 2):.0f}" y="{(ly + j * 15) if r["k"] in ("head", "row") else ly:.0f}" font-size="{10 if r["k"] == "head" else 11}" fill="{col}">'
-                         f'{html.escape(("▸ " if r["k"] == "show" else "") + t + (" ↗" if r["href"] and r["k"] in ("row", "source") and j == len(ls) - 1 else ""))}</text>' for j, t in enumerate(ls))
-            a0, a1 = (f'<a href="{html.escape(r["href"])}" target="_blank">', "</a>") if r["href"] else ("", "")
-            o.append(f'<g class="stephow" data-k="{r["k"]}" data-href="{html.escape(r["href"])}"><title>{html.escape(r["text"])}</title>{a0}{tx}{a1}</g>')
-            if r["k"] in ("head", "row"):
-                ly += 15 * len(ls)
-        cy += hh
     if vis:   # FR184: what the drawing shows, word for word — the live page opens it; here its title
         o.append(f'<g class="stepvisual"><title>{html.escape(vis)}</title><text x="{x:.0f}" y="{cy + 12:.0f}" font-size="11" fill="{DIM}">▸ what the drawing shows</text></g>')
         cy += 18
@@ -2590,18 +2552,11 @@ def caption_svg(s, i, x, y, state=None):   # FR124 (FR183): the step's text in t
     return "".join(o), cy - y
 
 
-def how_height(h):
-    if not h:
-        return 0
-    rows = how_lines(h)
-    return 10 + 15 * (sum(len(ls) for r, ls in rows if r["k"] in ("head", "row")) + 1) + 6
-
-
 def pane_svg(px, py, warns, step_s, step_i, legend, state):   # FR183: the side pane — the legend top right, the warnings flowing around it, the step's text
     o, cy = [], py + 8
-    beside = (py + 8 + legend_height() + 4) if legend else py
-    for n in warns:   # FR184: in a story step, a warning an earlier step brought in is folded (the step's own show list does not name it)
-        g, H = warn_svg(n, px + 10, cy, beside, state, folded=step_s is not None and n["id"] not in (step_s.get("show") or []))
+    beside = (py + 8 + legend_height() + WN_GAP) if legend else py   # FR188: the notch's bottom
+    for n in warns:   # FR188: always open (FR184's folding is gone)
+        g, H = warn_svg(n, px + 10, cy, beside, state)
         o.append(g); cy += H + 8
     if step_s is not None:
         cy = max(cy, beside + 4) if not warns else cy

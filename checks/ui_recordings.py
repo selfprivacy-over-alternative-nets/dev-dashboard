@@ -98,7 +98,7 @@ try:
         pg.mouse.move(5, 300); pg.wait_for_timeout(200)
         check(pg.evaluate("() => document.getElementById('recpop').hidden"), "away from the screen it is gone")
         # FR177 (next_steps4.md): the CLI plays on your computer's screen from the story's first step on — a how-to never takes the
-        # screen over; the how-to is the caption's small picture, large over the left half on hover (FR171)
+        # screen over (FR188: nor is it in the caption)
         go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=0")
         check(not pg.evaluate("() => document.querySelectorAll('.howscreen').length") and [x["rec"] for x in screens() if x["node"] == "you"] == ["fx-usb-notor"],
               "FR177: the first step (start the install line) plays the install line on your computer's screen")
@@ -122,18 +122,11 @@ try:
         check(pg.request.get(SITE + "docs/keepass.html").status == 200, "FR178: the whole list (docs/keepass.html, the vault's click target) is served")
         go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=1")
         check(not pg.evaluate("() => document.querySelectorAll('.howscreen').length") and [x["rec"] for x in screens() if x["node"] == "you"] == ["fx-usb-notor"],
-              "FR177: the account step (its how-to in the caption) still plays the install line on the screen")
+              "FR177: the account step still plays the install line on the screen")
         check(bool(pg.evaluate("() => document.querySelector('.kp-hot')")), "FR177: the vault is still parked there in the next step")
-        th = rect("#stepcap .sc-hshow img")
-        check(th and 0 < th["h"] <= 60 and "ts-account-key" in pg.evaluate("() => document.querySelector('#stepcap .sc-hshow img').getAttribute('src')"),
-              f"FR171: the how-to is the caption's small picture ({th})")
-        pg.hover("#stepcap .sc-hshow"); pg.wait_for_timeout(300)
-        r = rect("#howpop")
-        check(r and "hp-half" in r["cls"] and r["x"] <= 20 and abs(r["x"] + r["w"] - VW / 2) <= 14 and "ts-account-key" in pg.evaluate("() => document.querySelector('#howpop img').getAttribute('src')"),
-              f"FR171: the pointer over it shows the picture large, over the left half ({r})")
-        if OUT: pg.screenshot(path=OUT + "/how-hover.png")
-        pg.mouse.move(5, 300); pg.wait_for_timeout(200)
-        check(rect("#howpop") is None, "away from it the picture is gone")
+        # FR188 (changed FR171): the account step shows only its caption — no how-to block, no small picture, nothing over the left half
+        check(not pg.evaluate("() => document.querySelectorAll('#stepcap .sc-how, #stepcap img, #howpop').length"),
+              "FR188: the account step's text is its caption only — no how-to block, no picture")
         # FR177: a view whose own recording is not made yet (tor=on, and only the tor=off one exists) plays that one — never a
         # black screen; a recording that holds exactly still wins (fx-usb names only method and matches tor=on above)
         go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=on;step=0")

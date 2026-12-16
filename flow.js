@@ -30,7 +30,7 @@
   const svg = $("svg"), gViewport = $("viewport"), gNodes = $("nodes"), gEdges = $("edges"), gUnder = $("under");
 
   const S = {
-    id: null, data: null, index: { diagrams: [], root: "overview" }, howto: {},   // FR162: the how-tos, by id (each a list of versions)
+    id: null, data: null, index: { diagrams: [], root: "overview" },
     backend: false, dirty: false,
     sel: null, selEdge: null,
     undo: [], redo: [], base: null, saved: null, pendingEdit: false,   // FR97 history (snapshots of S.data)
@@ -609,13 +609,6 @@
   // FR152: a step's commands per view: s.cmdWhen = {toggle: {value: cmd}} (like labelWhen), else s.cmd — one string or a list, one line each
   const isCmd = (v) => typeof v === "string" || Array.isArray(v);
   const cmdsOf = (s) => { const r = s.cmdWhen ? pickWhen(s.cmdWhen, "cmd", isCmd) : null, v = r != null ? r : s.cmd; return v == null ? [] : (Array.isArray(v) ? v : [v]).map((c) => reword(c)); };   // req 214: a toggle's `says` reword commands too
-  // FR162: a step done by hand at a company's website — the step names a how-to (docs/howto/howto.json, dated and versioned) and shows its
-  // NEWEST version: where to log in, the page (a deep link with :account — no account ID in it), what to do there, the picture on hover
-  const HOWTO_FILE = "docs/howto/howto.json";
-  const howOf = (s) => { const L = s && s.howto && S.howto && S.howto[s.howto]; return Array.isArray(L) && L.length ? L[L.length - 1] : null; };
-  const howRows = (h) => [{ k: "head", text: `At ${h.site}, by hand · checked ${h.checked} · v${h.v}`, href: "" }]   // (mirrored in docs/gen_flow_svg.py how_rows)
-    .concat((h.rows || []).map((r, i) => ({ k: "row", text: `${i + 1}. ${r.say}`, href: r.href || "" })))
-    .concat([{ k: "show", text: `show how (${h.imageKind})`, href: h.image || "" }, { k: "source", text: `source: ${h.site}'s docs`, href: h.source || "" }]);
   const entryOf = (n) => { const r = n.entryWhen ? pickWhen(n.entryWhen, "entry") : null; return r != null ? r : String(n.entry || ""); };
   // FR167: a toggle option may redraw boxes and reword the story — o.looks = {box id: {icon, color, label}} (the Backup toggle: the backup
   // device drawn as Backblaze's storage or as your own device) and o.says = [[words, instead], …] on step titles, captions and commands
@@ -813,26 +806,47 @@
     }
     return { head: (L[0] || "").trim(), items: items.map((x) => { const m = /^\*\*(.+?)\*\*\s*(?:—\s*)?(.*)$/.exec(x); return m ? { b: m[1], t: m[2] } : { b: "", t: x }; }) };
   }
-  // FR184: in a story step, a warning that an EARLIER step brought in is folded to its heading (a click opens it — and folds it again), so
-  // the step's own text stays in sight; the step that brings it in shows it whole (its show list names it) — mirrors gen_flow_svg.py
-  const WOPEN = new Set();
-  const warnFolded = (n) => { const s = S.step != null && stepsNow()[S.step]; return !!s && !(s.show || []).includes(n.id) && !WOPEN.has(n.id); };
-  function drawWarnings() {   // FR183: the view's warnings at the top of the side pane, the legend in their top-right corner
+  function drawWarnings() {   // FR183: the view's warnings at the top of the side pane, the legend in their top-right corner (FR188: always open, never folded)
     const host = $("warnings"), ws = warnsNow(); host.textContent = ""; host.hidden = !ws.length;
     for (const n of ws) {
-      const { head, items } = warnParts(labelOf(n)), c = document.createElement("div"), fold = warnFolded(n), s = S.step != null && stepsNow()[S.step];
-      c.className = "warn" + (fold ? " folded" : ""); c.dataset.id = n.id;
+      const { head, items } = warnParts(labelOf(n)), c = document.createElement("div");
+      c.className = "warn"; c.dataset.id = n.id;
       const h = document.createElement("div"); h.className = "wn-head"; h.textContent = head; c.appendChild(h);
-      if (s && !(s.show || []).includes(n.id)) {   // (from an earlier step: the heading folds / opens it)
-        h.classList.add("fold"); h.title = fold ? "an earlier step's warning — click to read it" : "click to fold it";
-        h.onclick = () => { if (fold) WOPEN.add(n.id); else WOPEN.delete(n.id); drawWarnings(); }; }
-      if (items.length && !fold) { const ol = document.createElement("ol");
+      if (items.length) { const ol = document.createElement("ol");
         for (const it of items) { const li = document.createElement("li");
           if (it.b) { const b = document.createElement("b"); b.textContent = it.b; li.append(b, it.t ? " — " + it.t : ""); } else li.textContent = it.t;
           ol.appendChild(li); }
         c.appendChild(ol); }
       host.appendChild(c); }
+    edgeWarnings();
   }
+  // FR188: each card's dashed edge, drawn: where the card lies beside the legend its top right runs ROUND the legend's bottom-left corner
+  // (a square notch, WN_GAP px clear of the legend), not behind it; a card that ends beside the legend is narrowed instead — mirrors
+  // gen_flow_svg.py warn_edge. Redrawn whenever a card or the legend changes size (fonts, the pane shown again).
+  const WN_GAP = 4, WN_R = 5;
+  function warnEdgePath(w, h, nx, ny) {   // the outline of a w × h card; nx/ny: the notch's left edge / its bottom (null: none); half-pixel lines
+    const a = 0.5, r = WN_R, W = w - a, H = h - a, A = (x, y) => `A${r} ${r} 0 0 1 ${x} ${y}`, C = (x, y) => `A${r} ${r} 0 0 0 ${x} ${y}`;
+    if (nx == null) return `M${a + r} ${a}H${W - r}${A(W, a + r)}V${H - r}${A(W - r, H)}H${a + r}${A(a, H - r)}V${a + r}${A(a + r, a)}Z`;
+    const X = nx + a, Y = ny + a;
+    if (Y >= H - 2 * r) return `M${a + r} ${a}H${X - r}${A(X, a + r)}V${H - r}${A(X - r, H)}H${a + r}${A(a, H - r)}V${a + r}${A(a + r, a)}Z`;
+    return `M${a + r} ${a}H${X - r}${A(X, a + r)}V${Y - r}${C(X + r, Y)}H${W - r}${A(W, Y + r)}V${H - r}${A(W - r, H)}H${a + r}${A(a, H - r)}V${a + r}${A(a + r, a)}Z`;
+  }
+  function edgeWarnings() {
+    const lg = $("legend"), L = !lg.hidden && lg.getBoundingClientRect();
+    for (const c of document.querySelectorAll("#warnings .warn")) {
+      const r = c.getBoundingClientRect(); if (!r.width) continue;
+      let nx = null, ny = null;
+      if (L && L.width && L.top < r.bottom && L.bottom + WN_GAP > r.top && L.left - WN_GAP < r.right) {
+        nx = Math.round(L.left - WN_GAP - r.left); ny = Math.round(L.bottom + WN_GAP - r.top); }
+      c.dataset.notch = nx == null ? "" : `${nx},${ny}`;
+      let sv = c.querySelector(":scope > svg.wn-edge");
+      if (!sv) { sv = document.createElementNS(SVGNS, "svg"); sv.setAttribute("class", "wn-edge"); c.prepend(sv);
+        el("path", { fill: "#e5484d", "fill-opacity": 0.10, stroke: "#e5484d", "stroke-dasharray": "3 3" }, sv); }
+      const w = Math.round(r.width), h = Math.round(r.height);
+      sv.setAttribute("width", w); sv.setAttribute("height", h);
+      sv.firstChild.setAttribute("d", warnEdgePath(w, h, nx, ny)); }
+  }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => edgeWarnings()); ro.observe($("warnings")); ro.observe($("legend")); }
   function layoutPane() {   // FR183: shown while it holds something; the navigation bar (or ▶ step by step) under it; collapsed or open
     const pane = $("sidepane"), body = $("sp-body"), c = paneCollapsed();
     const big = !$("warnings").hidden || !$("stepcap").hidden;
@@ -1753,20 +1767,6 @@
   window.addEventListener("pointerdown", (ev) => { kpPress = ev.button === 0 && kpHit(ev) ? { x: ev.clientX, y: ev.clientY } : null; }, true);
   window.addEventListener("pointerup", (ev) => { const p = kpPress; kpPress = null;   // a press and a release on the spot = the click (a drag stays the diagram's)
     if (p && Math.hypot(ev.clientX - p.x, ev.clientY - p.y) <= 5) { kpPop(false); window.open("docs/keepass.html", "_blank", "noopener"); } }, true);
-  function howPop(h, on, side) {   // FR162: the how-to's picture over the drawing, above the caption, while "show how" is hovered (FR171: side "left" = over the left half)
-    let p = $("howpop");
-    if (!p) { p = document.createElement("div"); p.id = "howpop"; p.hidden = true; const im = document.createElement("img"), c = document.createElement("div");
-      im.alt = "how to do it"; c.className = "hp-cap"; p.append(im, c); document.body.appendChild(p); }
-    if (!on) { p.hidden = true; return; }
-    const im = p.querySelector("img"); if (im.getAttribute("src") !== h.image) im.src = h.image;
-    p.querySelector(".hp-cap").textContent = `${h.title} — ${h.imageKind === "schematic" ? "a schematic after " + h.site + "'s docs, not a screenshot" : "recorded in " + h.site + "'s dashboard, secrets masked"} · checked ${h.checked} · v${h.v}`;
-    p.classList.toggle("hp-half", side === "left");
-    if (side === "left") { p.style.bottom = ""; p.style.setProperty("--room", Math.max(160, window.innerHeight - 72) + "px"); p.hidden = false;
-      p.style.top = Math.max(12, Math.round((window.innerHeight - p.offsetHeight) / 2)) + "px"; return; }
-    p.style.top = "";
-    const top = $("stepcap").getBoundingClientRect().top;
-    p.style.bottom = Math.round(window.innerHeight - top + 8) + "px"; p.style.setProperty("--room", Math.max(160, Math.round(top - 60)) + "px"); p.hidden = false;
-  }
   function richText(host, txt) {   // FR184: a caption's [text](https://…) is a link; the rest plain text — mirrors gen_flow_svg.py rich_parts
     host.textContent = "";
     for (const [t, href] of richParts(txt)) {
@@ -1776,9 +1776,9 @@
   function drawStep(SP, boxOf) {   // the active step's text (the side pane, FR183) and its runners; its navigation is a bar of its own
     const cap = $("stepcap"), nav = $("stepnav"), st = stepsNow(), s = S.step != null && st[S.step];
     $("stepenter").hidden = !!s || !st.length;   // FR137: the whole view of a story offers to tell it step by step
-    if (!s) { cap.hidden = true; nav.hidden = true; S.capEdit = null; S.stepDur = 0; if ($("howpop")) $("howpop").hidden = true; layoutPane(); return; }
+    if (!s) { cap.hidden = true; nav.hidden = true; S.capEdit = null; S.stepDur = 0; layoutPane(); return; }
     if (S.capEdit !== s) {   // (left as it is while its text is being edited)
-      S.capEdit = null; cap.hidden = false; nav.hidden = false; cap.textContent = ""; nav.textContent = ""; if ($("howpop")) $("howpop").hidden = true;
+      S.capEdit = null; cap.hidden = false; nav.hidden = false; cap.textContent = ""; nav.textContent = "";
       const head = document.createElement("div"); head.className = "sc-head";
       const no = document.createElement("span"); no.textContent = `step ${S.step}`;
       const title = document.createElement("b"); title.textContent = titleOf(s);
@@ -1804,18 +1804,8 @@
         const pre = document.createElement("pre"); pre.textContent = c; pre.title = c;
         const cp = btn("⧉", "copy this command"); cp.onclick = async () => { try { await navigator.clipboard.writeText(c); status("command copied"); } catch (_) { status("could not copy — select the line and copy it"); } };
         row.append(pre, cp); cap.appendChild(row); }
-      const h = howOf(s), vis = visualOf(s);
-      if (h || vis) lab("Visual");
-      if (h) {   // FR162: what to do at the company's website, by hand — dated and versioned; the picture shows on hover over "show how"
-        const box = document.createElement("div"); box.className = "sc-how"; const foot = document.createElement("div"); foot.className = "sc-hfoot";
-        for (const r of howRows(h)) {
-          const t = r.href ? document.createElement("a") : document.createElement("div"); t.textContent = r.text; t.dataset.how = r.text; t.className = "sc-h" + r.k;
-          if (r.href) { t.href = r.href; t.target = "_blank"; t.rel = "noopener noreferrer"; t.title = r.k === "show" ? "hover: the picture, large · click: open it" : r.href.replace(":account", "‹your account›"); }
-          if (r.k === "show") {   // FR171 (changed by FR177): the how-to is the caption's SMALL picture; the pointer over it shows it large, over the left half
-            t.textContent = ""; const im = document.createElement("img"); im.src = h.image; im.alt = r.text; im.className = "sc-hthumb"; t.appendChild(im);
-            t.onmouseenter = () => howPop(h, true, "left"); t.onmouseleave = () => howPop(h, false); t.onfocus = t.onmouseenter; t.onblur = t.onmouseleave; }
-          (r.k === "show" || r.k === "source" ? foot : box).appendChild(t); }
-        box.appendChild(foot); cap.appendChild(box); }
+      const vis = visualOf(s);   // FR188: a step done by hand at a company's site shows only its caption — no how-to block (FR162's rows, FR171's picture)
+      if (vis) lab("Visual");
       if (vis) {   // FR184: what the drawing shows, word for word (closed: the explanation above says it short)
         const d = document.createElement("details"); d.className = "sc-visual"; const sm = document.createElement("summary"); sm.textContent = "what the drawing shows";
         const tx = document.createElement("div"); tx.textContent = vis; d.append(sm, tx); cap.appendChild(d); }
@@ -2512,9 +2502,6 @@
     catch (_) { S.backend = false; }
     const m = $("mode"); m.textContent = S.backend ? "edit" : "view"; m.className = S.backend ? "edit" : "view";
     $("save").textContent = S.backend ? "💾 save" : "⬇ download";
-  }
-  async function loadHowto() {   // FR162: the dated, versioned how-tos the story steps name (none = no block in any caption)
-    try { const r = await fetch(HOWTO_FILE, { cache: "no-store" }); if (r.ok) S.howto = await r.json(); } catch (_) { S.howto = {}; }
   }
   async function loadIndex() {
     try { const r = await fetch(S.backend ? "/api/diagrams" : `${DIAG_DIR}/index.json`, { cache: "no-store" });
@@ -3287,7 +3274,7 @@
     } catch (_) {}
   }
   (async function init() {
-    buildSwatches(); await injectIcons(); await detectBackend(); await loadIndex(); await loadHowto();
+    buildSwatches(); await injectIcons(); await detectBackend(); await loadIndex();
     const h = parseHash();
     const want = h.id || S.index.root || "overview";
     await openDiagram(want, h.toggle);
