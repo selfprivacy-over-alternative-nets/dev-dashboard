@@ -17,7 +17,8 @@
   and http://localhost:8099/matrix.html (per code state); or `grep <id> testresults/results.jsonl`. Each record
   carries `commit`,`dirty`,`diff_hash`,`status`,`duration_s`,`error`,`method` (setup),`reach`,`reach_name`,
   `transport`,`diagram_view`,`log_path` (full output in `testresults/logs/<run_id>.log`).
-- **Storing ≠ publishing:** results stay local; push them with `./dash publish` only when you mean to.
+- **Storing ≠ publishing:** results stay local; push them with `./dash publish` only when you mean to. testresults is public:
+  publish puts the stand-ins in for every real value, scans, and pushes only `results.jsonl` and `logs/` (req 226).
 - Re-map a test→command: edit `catalog.json`. Fix a recorded row: edit its line in
   `testresults/results.jsonl` or re-`report` it.
 

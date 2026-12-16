@@ -63,6 +63,8 @@
 46. Commit all test-result data except videos.
 47. Videos are local-only artifacts; never committed.
 48. Store results in a separate repo (testresults) so recording results never dirties or changes the code commit.
+   *Changed since (2026-12-17):* req 226 — testresults is public: `./dash publish` pushes only `results.jsonl` and `logs/`, with
+   the stand-ins put in and scanned first; screenshots and the CLI's media stay on this computer; its history was rewritten.
 49. Results are keyed by the code state, so recording a result does not change that state.
 50. Easily see which commands were already run and what their output was, per commit/state.
 51. Be able to correct what is recorded for which test.
@@ -721,7 +723,9 @@
    every streamed line; the installer/apply scripts print a command that READS the token over SSH
    (`tools/net_lib.sh token_cmd`), never its value (logs are committed by `./dash publish`; round0 R1).
    *Changed since (2026-12-17, verify item 55):* the token is also kept off the command line itself — the L3 lines and `./dash app`
-   / `apk` ask it hidden or read it from KeePass (req 99), so the shell's history never holds it.
+   / `apk` ask it hidden or read it from KeePass (req 99), so the shell's history never holds it. And `./dash publish` now puts the
+   stand-ins in and scans before it pushes (req 226): a token value a log still held, a `*_TOKEN=` value or a 64-hex string is
+   replaced, anything else found stops the publish.
 177. **`reach.*` applies never wait on a hidden prompt:** under `./dash run reach.<row>` every input is on the
    command line (req 172), so `dash` sets `SP_NONINTERACTIVE=1` and `add-cloudflare.sh` fails fast on a missing
    value instead of prompting (a prompt could not show through dash's line-by-line output relay).
@@ -2811,6 +2815,29 @@
      `flutter pub get`; Manager ff78664) — ours is newer than upstream's (3.35.7).
    - **Nothing goes upstream:** the app's `upstream` remote has no push address (`NO_PUSH_TO_UPSTREAM_the_users_rule`); the prepared
      `upstream-pr/*` branches live on our GitHub only.
+226. **testresults is public: what it publishes holds no real value, and its history holds none.** (Asked 2026-12-17, verify item
+     55: *"testresults has not been published since 2026-10-10. Fix that."*, with the answer *Rewrite + safe publish*; it continues
+     req 200's *"Remove all that data from public record."*, which had left this repo out.)
+   - **The history** (`selfprivacy-over-alternative-nets/testresults`, one branch, no forks, no pull requests, no Actions runs) was
+     rewritten on 2026-12-17 with req 200's stand-ins, plus any `.onion` address → `redacted-onion-address` and a printed password →
+     `REDACTED-password`; the app's 400 screenshots of 2026-08/09 (`media/*.png`) were taken out of every commit — a picture cannot be
+     looked through. `0f6bef9` → `f1f7ad3`, force-pushed; every file version and message of the new history scanned: nothing but the
+     stand-ins. The rules, the old mirror and a bundle of the local checkout before: `~/selfprivacy-private/history-rewrite-2026-12-17-testresults/`
+     and `…/history-backup-2026-12-17-testresults/`. GitHub keeps the old commits reachable by their IDs until GitHub Support purges
+     them (the repo owner asks).
+   - **`./dash publish`** pushes only `results.jsonl` and `logs/` (`PUBLISH_PATHS`). It first rewrites each waiting file IN PLACE
+     (`publish_redact`: what is in testresults is what is public) — every value of the private deny list → req 200's stand-in for its
+     placeholder (`PUBLISH_STANDINS`, `publish_standin`; VirtualBox's two addresses kept, as req 200 kept them), any `.onion` address
+     (also a bare 56-letter one), a printed password (also a JSON `"password": …`), a `*_TOKEN=` value and a 64-hex secret → a
+     stand-in — then scans them with `scan_sensitive.py`'s own patterns and the deny list (`publish_findings`; a test's verdict
+     `✓ Pass: …` / `PASS: …` and the stand-ins are not findings). Anything found (the file named, the value masked), a `dash run`,
+     `record`, `here`, `rerecord` or `wrap` still going whose dash has this testresults beside it (`other_dash_runs`; a worktree's
+     dash writes into its own `data/`), no scanner or deny list on this computer, or no testresults repo
+     = nothing committed, exit 1. The fallback that committed `data/`, `logs/` and `catalog.json` into dev-dashboard is gone.
+     `dash here` says *results published* only when they were.
+   - **`media/` never leaves this computer** (testresults' `.gitignore`: everything but `.gitkeep`) — the app's screenshots, the
+     CLI's casts, GIFs and videos (req 221 said "local only"; the old `.gitignore` held only the videos).
+   - Test: `python3 tools/test_publish.py ./dash` (a stand-in remote, a made-up deny list).
 
 227. **The app's recordings show what this fork changed — the second way in, as the app has it — and the app is on the server's name;
    the quick tunnel's recording no longer depends on a resolver here.** (Asked 2026-12-17, verify items 29 and 30.)

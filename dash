@@ -17,7 +17,7 @@ Usage:
   ./dash report <id> --status pass --duration 720 [--error ..] [--config ..] [--env ci]
                                     # log a result that ran elsewhere (USB install, remote box)
   ./dash serve [port]               # serve the dashboard locally (default 8099)
-  ./dash publish [-m msg]           # commit data/logs and push (updates GitHub Pages)
+  ./dash publish [-m msg]           # push results.jsonl + logs to the public testresults repo, real values replaced (req 226)
 
 Env: results are tagged env=ci when CI or GITHUB_ACTIONS is set, else env=local.
 """
@@ -5580,21 +5580,179 @@ def cmd_serve(args):
     srv.serve_forever()
 
 
+# ── publish (req 226): testresults is PUBLIC — what it pushes holds no real value ───────────────────────────────────────────
+# The stand-ins of the 2026-12-09 history rewrite (req 200), by the deny list's placeholder names: the real values are only in the
+# private map (~/selfprivacy-private/redaction-map.txt), never in this file.
+PUBLISH_STANDINS = {
+    "<your-domain>": "your-domain.example", "<your-domain-label>": "your-domain", "<wifi-ssid-1>": "Example WiFi",
+    "<tailnet-1>": "tail-example", "<mac-1>": "02:00:00:00:00:01", "<test-token-1>": "throwaway-vm-test-token-public",
+    "<lan-ip-1>": "192.168.1.201", "<lan-ip-2>": "192.168.1.202", "<lan-ip-3>": "192.168.100.250",
+    "<lan-ip-6>": "192.168.49.206", "<lan-ip-7>": "192.168.49.207",
+}
+PUBLISH_KEPT = ("<lan-ip-4>", "<lan-ip-5>")   # VirtualBox's host-only and NAT addresses: the same on every computer (req 200 kept them)
+PUBLISH_PATHS = ("results.jsonl", "logs")     # media/ (screenshots, the CLI's casts and GIFs, videos) stays on this computer
+_PUB_PASSWORD_RE = re.compile(r"(?i)\b(password|passwd|psk|secret)([`'\"]?\s*[:=]\s*[`'\"]?(?:\x1b\[[0-9;]*m|\\u001b\[[0-9;]*m)?)"
+                              r"[^\s`'\"<>\x1b\\]{6,}")
+_PUB_TOKEN_RE = re.compile(r"\b([A-Z_]*TOKEN=)(?!<)(?!\$)[A-Za-z0-9._-]{16,}")
+
+
+def publish_standin(ph):
+    """The stand-in a placeholder's value is published as: req 200's table, its patterns for the numbered ones, else redacted-<name>."""
+    if ph in PUBLISH_STANDINS:
+        return PUBLISH_STANDINS[ph]
+    name = ph.strip("<>")
+    m = re.fullmatch(r"(onion|public-ip)-(\d+)", name)
+    if m:
+        return f"redacted-onion-address-{m[2]}" if m[1] == "onion" else f"203.0.113.{m[2]}"
+    if name.startswith("api-token"):
+        return "REDACTED-api-token" + ("" if name.endswith("-full") else "-short")
+    if name.startswith("recovery-password"):
+        return "REDACTED-recovery-password"
+    return f"redacted-{name}"
+
+
+def read_deny_map(path):
+    """[(placeholder, real value)] from the private map, as scan_sensitive.py reads it (`placeholder<TAB>value`)."""
+    out = []
+    for line in open(path, encoding="utf-8"):
+        if line.startswith("#") or "\t" not in line:
+            continue
+        ph, real = line.rstrip("\n").split("\t", 1)
+        real = real.split(":", 1)[1] if real.startswith("TOKEN-PARTIAL:") else real
+        if real and not re.fullmatch(r"<.*>", real):
+            out.append((ph, real))
+    return out
+
+
+def publish_redact(text, deny):
+    """Text as it may be published: every value of the deny list → its stand-in (longest first: a domain holds its label), every
+    .onion address (also a bare 56-letter one) → redacted-onion-address, a printed password (also a JSON "password": …), a *_TOKEN= value and a 64-hex secret → REDACTED."""
+    for ph, real in sorted(deny, key=lambda pr: -len(pr[1])):
+        if ph not in PUBLISH_KEPT:
+            text = text.replace(real, publish_standin(ph))
+    text = re.sub(r"\b[a-z2-7]{16,56}(?=\.onion\b)|\b[a-z2-7]{56}\b", "redacted-onion-address", text)
+    text = _PUB_PASSWORD_RE.sub(lambda m: m[1] + m[2] + "REDACTED-password", text)
+    text = _PUB_TOKEN_RE.sub(lambda m: m[1] + "REDACTED-token", text)
+    return _HEX64_RE.sub("REDACTED-hex64", text)
+
+
+def publish_findings(text, deny, patterns):
+    """What scan_sensitive.py would find in a redacted text, but for the stand-ins themselves and a test's verdict (`✓ Pass: …`,
+    `PASS: …`, which its password pattern takes for a password): [(what, masked)]. Anything here stops the publish."""
+    def mask(v):
+        return v[:4] + "…" + (v[-3:] if len(v) > 10 else "")
+    found = [(f"real value of {ph}", mask(real)) for ph, real in deny if ph not in PUBLISH_KEPT and real in text]
+    for name, rx in patterns.items():
+        for m in re.finditer(rx, text):
+            v = m.group(0)
+            if name == "password = value" and (m.group(1) in ("Pass", "PASS") or "REDACTED-password" in v):
+                continue
+            found.append((name, mask(v)))
+    return found
+
+
+PUBLISH_WRITERS = ("run", "record", "here", "rerecord", "wrap")   # the dash commands that write results (record: between its runs too)
+
+
+def other_dash_runs(tr=None):
+    """The dash processes going now that write into testresults (`dash run`, `dash record` …), other than this one: [(pid, command)].
+    With `tr`, only those whose dash has THAT testresults beside it — a worktree's dash has none and writes into its own data/; one
+    whose folder cannot be read is counted."""
+    out = []
+    for p in os.listdir("/proc"):
+        if not p.isdigit() or int(p) == os.getpid():
+            continue
+        try:
+            argv = [a.decode(errors="replace") for a in open(f"/proc/{p}/cmdline", "rb").read().split(b"\0") if a]
+        except OSError:
+            continue
+        for i, a in enumerate(argv[:3]):
+            if os.path.basename(a) == "dash" and argv[i + 1:i + 2] and argv[i + 1] in PUBLISH_WRITERS:
+                try:
+                    beside = os.path.join(os.path.dirname(os.path.join(os.readlink(f"/proc/{p}/cwd"), a)), "testresults")
+                except OSError:
+                    beside = None
+                if not tr or beside is None or os.path.realpath(beside) == os.path.realpath(tr):
+                    out.append((int(p), " ".join(argv)))
+                break
+    return out
+
+
+def _publish_tools():
+    """(scanner path, deny map path): next to the MAIN checkout (a worktree shares its .git), as the pre-push hook finds them."""
+    common = subprocess.run(["git", "-C", ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                            capture_output=True, text=True).stdout.strip()
+    beside = os.path.dirname(os.path.dirname(common)) if common else os.path.dirname(ROOT)
+    return (os.environ.get("SP_SCANNER") or os.path.join(beside, "selfprivacy-context", "tools", "scan_sensitive.py"),
+            os.environ.get("SP_DENY_MAP") or os.path.expanduser("~/selfprivacy-private/redaction-map.txt"))
+
+
 def cmd_publish(args):
+    """Push the waiting results to the PUBLIC testresults repo (req 226): only results.jsonl and logs/, each file first rewritten
+    in place with the stand-ins (publish_redact: what is in testresults is what is public), then scanned — any finding, a run that
+    is still writing, or no scanner / deny list here = nothing is committed. Returns 0 when there was nothing to do or it pushed."""
+    tr = getattr(args, "testresults", None) or _TR
     msg = args.message or f"results @ {now_iso()}"
-    # Prefer the separate testresults repo (results committed there, not in the code/dashboard repo).
-    if os.path.isdir(os.path.join(_TR, ".git")):
-        subprocess.run(["git", "-C", _TR, "add", "results.jsonl", "logs", "media"], check=False)
-        r = subprocess.run(["git", "-C", _TR, "commit", "-m", msg], capture_output=True, text=True)
+    if not os.path.isdir(os.path.join(tr, ".git")):
+        print(f"{RED}not published{OFF}: no testresults repo at {tr} (clone selfprivacy-over-alternative-nets/testresults there). "
+              f"Results are never committed into this repo.")
+        return 1
+    runs = other_dash_runs(tr)
+    if runs:
+        print(f"{AMBER}not published{OFF}: a run or a recording is still writing its results — publish after it ends:")
+        for pid, cmd in runs:
+            print(f"  {pid}  {cmd[:160]}")
+        return 1
+    scanner, deny_path = _publish_tools()
+    if not (os.path.isfile(scanner) and os.path.isfile(deny_path)):
+        print(f"{RED}not published{OFF}: testresults is public, and the look for real values needs {scanner} and {deny_path} "
+              f"— neither is on this computer, or one is missing.")
+        return 1
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("scan_sensitive", scanner)
+    scan = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scan)
+    deny = read_deny_map(deny_path)
+    st = subprocess.run(["git", "-C", tr, "status", "--porcelain", "-z", "--untracked-files=all", "--", *PUBLISH_PATHS],
+                        capture_output=True, text=True).stdout
+    paths = [e[3:] for e in st.split("\0") if e[3:] and e[:2] != " D"]
+    findings, changed = [], 0
+    for rel in paths:
+        f = os.path.join(tr, rel)
+        if not os.path.isfile(f):
+            continue
+        raw = open(f, encoding="utf-8", errors="surrogateescape").read()
+        text = publish_redact(raw, deny)
+        if text != raw:
+            tmp = f + ".publish-tmp"
+            with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as out:
+                out.write(text)
+            shutil.copymode(f, tmp)
+            os.replace(tmp, f)
+            changed += 1
+        findings += [(rel, w, v) for w, v in publish_findings(text, deny, scan.PATTERNS)]
+    findings += [("(the commit message)", w, v) for w, v in publish_findings(msg, deny, scan.PATTERNS)]
+    if findings:
+        print(f"{RED}not published{OFF}: after the stand-ins, testresults still holds what must not be public (values masked):")
+        for rel, w, v in findings[:40]:
+            print(f"  {rel}: {w} ({v})")
+        print(f"  {len(findings)} finding(s). Take them out of the file (or add the value to the deny list), then publish again.")
+        return 1
+    if not paths:
+        print(f"{GREY}nothing new to publish in {tr}{OFF}")
+        return 0
+    subprocess.run(["git", "-C", tr, "add", "-A", "--", *PUBLISH_PATHS], check=True)
+    r = subprocess.run(["git", "-C", tr, "commit", "-q", "-m", msg], capture_output=True, text=True)
+    if r.returncode:
         print(r.stdout or r.stderr)
-        push = subprocess.run(["git", "-C", _TR, "push"], capture_output=True, text=True)
-        print(push.stdout or push.stderr)
-    else:
-        subprocess.run(["git", "-C", ROOT, "add", "data", "logs", "catalog.json"], check=False)
-        r = subprocess.run(["git", "-C", ROOT, "commit", "-m", msg], capture_output=True, text=True)
-        print(r.stdout or r.stderr)
-        push = subprocess.run(["git", "-C", ROOT, "push"], capture_output=True, text=True)
-        print(push.stdout or push.stderr)
+        return 1
+    push = subprocess.run(["git", "-C", tr, "push", "-q"], capture_output=True, text=True)
+    if push.returncode:
+        print(f"{RED}committed, not pushed{OFF}: {(push.stderr or push.stdout).strip()[-600:]}")
+        return 1
+    print(f"{GREEN}published{OFF} {len(paths)} file(s) of {os.path.basename(tr)} ({changed} with stand-ins put in) — "
+          f"{subprocess.run(['git', '-C', tr, 'log', '-1', '--format=%h %s'], capture_output=True, text=True).stdout.strip()}")
+    return 0
 
 
 # ── `here`: run everything this (Ubuntu) host can, end-to-end ─────────────────
@@ -6786,9 +6944,8 @@ def cmd_here(args):
         why = "no backend .onion" if not onion else ("flutter missing" if not pf["flutter"] else "no display")
         print(f"{AMBER}skip L3{OFF} — {why}. (Run {CYAN}./dash here --long{OFF} once flutter deps are installed.)")
 
-    if not args.no_publish:
-        cmd_publish(argparse.Namespace(message=f"dash here @ {now_iso()}"))
-    print(f"\n{BOLD}dash here done.{OFF} View: ./dash serve" + ("" if args.no_publish else "  ·  pushed to the live board"))
+    published = not args.no_publish and cmd_publish(argparse.Namespace(message=f"dash here @ {now_iso()}")) == 0
+    print(f"\n{BOLD}dash here done.{OFF} View: ./dash serve" + ("  ·  results published" if published else ""))
 
 
 L3_FLOWS = ["connect", "login", "services", "providers", "nextcloud", "users", "menus", "addremove"]
@@ -7022,7 +7179,7 @@ def main():
 
     pub = sub.add_parser("publish")
     pub.add_argument("-m", "--message")
-    pub.set_defaults(fn=cmd_publish)
+    pub.set_defaults(fn=lambda a: sys.exit(cmd_publish(a)))
 
     h = sub.add_parser("here", help="run everything this host can (L1 + L2 + recorded L3), then publish")
     h.add_argument("--long", action="store_true",

@@ -106,10 +106,10 @@ and video; the left sidebar switches between code states.
 ### Publish
 
 ```bash
-./dash publish      # commits results.jsonl + logs + screenshots INSIDE the testresults repo and pushes
+./dash publish      # pushes results.jsonl + logs of the PUBLIC testresults repo: real values replaced, scanned first (req 226)
 ```
 
-Videos are git-ignored (local only); the code repos are untouched. GitHub Pages redeploys on push.
+`media/` (screenshots, the CLI's casts / GIFs, videos) is git-ignored there — local only; the code repos are untouched.
 
 
 ## Data model

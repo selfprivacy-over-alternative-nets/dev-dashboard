@@ -314,6 +314,9 @@ server's backups, a second server joining them with the key (a wrong key refused
   Its history was rewritten on 2026-12-09 to take such values out (req 200): a value a run needs (`HTTPS_DEV_DOMAIN`,
   `DOMAIN`, `PIN_IP`, `--domain`) is given on the run, never a default in a file. `git config core.hooksPath .githooks`
   also turns on the pre-push guard, which refuses a push whose commits hold a value of the deny list.
+- `testresults/` (its own repo) is public too: only `./dash publish` pushes it (req 226) — `results.jsonl` and `logs/` only, each file
+  rewritten in place with req 200's stand-ins (`publish_redact`), then scanned (`publish_findings`): a finding, a running `dash run`, no
+  scanner / deny list = nothing committed. `media/` never leaves this computer. Test: `python3 tools/test_publish.py ./dash`.
 - Several Claude chats may work in this checkout at once; commit and push only when asked.
 
 The work's wider context —
