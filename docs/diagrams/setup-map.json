@@ -1338,21 +1338,29 @@
     "title": "Setup map",
     "toggles": [
       {
-        "default": "cable",
+        "default": "usb",
         "id": "method",
         "label": "Install",
+        "menu": {
+          "usb": [
+            "cable",
+            "wifi"
+          ]
+        },
         "options": [
           {
+            "label": "USB stick",
+            "value": "usb"
+          },
+          {
+            "grayed": "Basically the same thing: the script just reaches the target SelfPrivacy server via the LAN instead of via the USB stick.",
             "label": "LAN cable",
             "value": "cable"
           },
           {
+            "grayed": "Basically the same thing: the script just reaches the target SelfPrivacy server via the wifi instead of via the USB stick.",
             "label": "Wifi",
             "value": "wifi"
-          },
-          {
-            "label": "USB stick",
-            "value": "usb"
           },
           {
             "label": "VM",
@@ -1375,8 +1383,9 @@
           "w1": "0a",
           "w2": "0d"
         },
-        "default": "0a",
+        "default": "0d",
         "id": "net",
+        "kind": "select",
         "label": "Network",
         "naWhy": {
           "method": {
@@ -1385,18 +1394,21 @@
         },
         "options": [
           {
-            "label": "cable→R",
-            "value": "0a"
-          },
-          {
-            "label": "cable+wifi→R",
-            "value": "0b"
-          },
-          {
             "label": "wifi-only",
             "value": "0d"
           },
           {
+            "grayed": "If the target cannot find the internet via ethernet or a LAN cable, the user gets a CLI popup on the target SelfPrivacy server, to pick a wifi.",
+            "label": "cable→R",
+            "value": "0a"
+          },
+          {
+            "grayed": "If the target cannot find the internet via ethernet or a LAN cable, the user gets a CLI popup on the target SelfPrivacy server, to pick a wifi.",
+            "label": "cable+wifi→R",
+            "value": "0b"
+          },
+          {
+            "grayed": "If the target cannot find the internet via ethernet or a LAN cable, the user gets a CLI popup on the target SelfPrivacy server, to pick a wifi.",
             "label": "cable→R, wifi→Y",
             "value": "0c"
           }

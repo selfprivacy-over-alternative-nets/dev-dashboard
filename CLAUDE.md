@@ -32,6 +32,9 @@ and a step's text in three parts: *Explanation* (`caption`), *Commands* (`cmd`/`
 moving figures show). The step controls are a bar of their own, `#stepnav` (checks press the buttons there). In a story step a
 warning an earlier step brought in is folded to its heading (FR184). A caption is the user's reviewed text (FR184,
 `~/selfprivacy-private/feedback/cli_cleanup/captions_proposal*.md`): keep its words; what the figures do goes in `visual`.
+The defaults are Install › USB stick on Network › wifi-only (FR187): Install reads *USB stick ▾ · VM* (LAN cable and Wifi grayed in the
+stick's menu, a toggle's `menu` + an option's `grayed`), Network is a dropdown with the others grayed; a link still opens a grayed
+choice. `catalog.json` lists methods / networks / setups in the toggles' order (req 187: its first entry = the diagram's default).
 Step mode draws only the union of the steps' `show` lists: a box that is in no list (a warning box, the token note) never shows in a
 story — put it in the first step's list (FR160). In a story step the USB stick is a plan track that moves only under a runner on its line
 (FR159; the NT10 loop is the whole view's) and burns once the server is built from it — a story that does not install from it (a restore) never
@@ -205,7 +208,7 @@ scenario's `show.when`), a click opens the player (`rec_player.js`: both videos 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
 `parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
-`overlap_scan.py`, `smoke_all_views.py`, `ui_howto.py`, `ui_backup.py`, `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves, the caption's small how-to picture; FR177: the CLI from the first step, the parked vault, the tor stand-in; FR178: the vault's table and page) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
+`overlap_scan.py`, `smoke_all_views.py` (more than 20 minutes), `ui_howto.py`, `ui_backup.py`, `ui_install_menu.py` (FR187), `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves, the caption's small how-to picture; FR177: the CLI from the first step, the parked vault, the tor stand-in; FR178: the vault's table and page) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
 server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json`, `python3 tools/test_record_howto.py` and
 `python3 checks/fr172_stick_burns.py` (FR172: in every USB story the stick burns once, when the server is built from it; restores never draw it). Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.

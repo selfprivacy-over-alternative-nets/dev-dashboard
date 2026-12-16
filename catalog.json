@@ -38,6 +38,19 @@
     "doc": "The matrix axes ARE the setup diagram's toggles (docs/diagrams/setup-map.json meta.toggles): setup (--on) = Install+Network, reach row (--reach/--name) = Reach+Name, scenarios = the Scenario toggle (reaches[].scenarios = the stories each Reach tells; the first entry of every list is the diagram's default = the matrix's default selection), vpns = the VPN toggle, four levels of what a VPN product gives the setup (reaches[].vpns and methods[].vpns = where the diagram offers it: Direct IPv6 all four, Port-forward without 'IPv6 only', the box views). scenario_arg = the dash flag that files a run under a scenario — null until dash takes one (req 187): a run that recorded no scenario is a first install (req 159). vpn_arg = the dash flag that says which level a run uses — the visitor's side is this computer (Mullvad), the server's side a WireGuard tunnel on the box: a run that recorded no vpn went without one (req 191). `./dash setups` checks they still match the diagram.",
     "methods": [
       {
+        "id": "usb",
+        "label": "USB stick",
+        "family": "usb",
+        "install": "install.usb",
+        "vpns": [
+          "off",
+          "v6",
+          "pf",
+          "v6pf"
+        ],
+        "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer)."
+      },
+      {
         "id": "cable",
         "label": "LAN cable",
         "family": "lan",
@@ -64,19 +77,6 @@
         "desc": "Your computer is on router R's wifi; the server netboots THROUGH R (needs R configured for network boot)."
       },
       {
-        "id": "usb",
-        "label": "USB stick",
-        "family": "usb",
-        "install": "install.usb",
-        "vpns": [
-          "off",
-          "v6",
-          "pf",
-          "v6pf"
-        ],
-        "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer)."
-      },
-      {
         "id": "vm",
         "label": "VM",
         "family": "vm",
@@ -87,6 +87,11 @@
     ],
     "nets": [
       {
+        "id": "0d",
+        "label": "wifi-only",
+        "desc": "no cable: the server runs on wifi only (wifi that reaches the internet)"
+      },
+      {
         "id": "0a",
         "label": "cable→R",
         "desc": "the server's LAN cable goes into your router R (internet via the cable); no wifi"
@@ -95,11 +100,6 @@
         "id": "0b",
         "label": "cable+wifi→R",
         "desc": "cable into R, plus a wifi config for the SAME router R"
-      },
-      {
-        "id": "0d",
-        "label": "wifi-only",
-        "desc": "no cable: the server runs on wifi only (wifi that reaches the internet)"
       },
       {
         "id": "0c",
@@ -246,6 +246,56 @@
   },
   "setups": [
     {
+      "id": "usb-0d",
+      "method": "usb",
+      "net": "0d",
+      "backend": "box",
+      "label": "USB stick · wifi-only",
+      "target_wifi": true,
+      "aliases": [],
+      "diagram": "flow.html#setup-map;method=usb;net=0d",
+      "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
+      "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
+    },
+    {
+      "id": "usb-0a",
+      "method": "usb",
+      "net": "0a",
+      "backend": "box",
+      "label": "USB stick · cable→R",
+      "target_wifi": false,
+      "aliases": [],
+      "diagram": "flow.html#setup-map;method=usb;net=0a",
+      "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
+      "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
+    },
+    {
+      "id": "usb-0c",
+      "method": "usb",
+      "net": "0c",
+      "backend": "box",
+      "label": "USB stick · cable→R, wifi→Y",
+      "target_wifi": true,
+      "aliases": [],
+      "diagram": "flow.html#setup-map;method=usb;net=0c",
+      "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: cable into R, plus a wifi config for ANOTHER router Y.",
+      "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: cable into router R + wifi config for another router Y\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+  wifi   +----------+\n           \\------->| router Y |"
+    },
+    {
+      "id": "cable-0d",
+      "method": "cable",
+      "net": "0d",
+      "backend": "box",
+      "label": "LAN cable · wifi-only",
+      "target_wifi": true,
+      "aliases": [
+        "lan-setup-0d"
+      ],
+      "diagram": "flow.html#setup-map;method=cable;net=0d",
+      "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere. After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
+      "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
+    },
+    {
       "id": "cable-0a",
       "method": "cable",
       "net": "0a",
@@ -274,20 +324,6 @@
       "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for the same R\n  +--------+  cable + wifi  +----------+\n  | server |=============>| router R |---> internet\n  +--------+               +----------+"
     },
     {
-      "id": "cable-0d",
-      "method": "cable",
-      "net": "0d",
-      "backend": "box",
-      "label": "LAN cable · wifi-only",
-      "target_wifi": true,
-      "aliases": [
-        "lan-setup-0d"
-      ],
-      "diagram": "flow.html#setup-map;method=cable;net=0d",
-      "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere. After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
-      "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
-    },
-    {
       "id": "cable-0c",
       "method": "cable",
       "net": "0c",
@@ -300,20 +336,6 @@
       "diagram": "flow.html#setup-map;method=cable;net=0c",
       "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere. After install: cable into R, plus a wifi config for ANOTHER router Y.",
       "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for another router Y\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+  wifi   +----------+\n           \\------->| router Y |"
-    },
-    {
-      "id": "wifi-0a",
-      "method": "wifi",
-      "net": "0a",
-      "backend": "box",
-      "label": "Wifi · cable→R",
-      "target_wifi": false,
-      "aliases": [
-        "lan-setup-1"
-      ],
-      "diagram": "flow.html#setup-map;method=wifi;net=0a",
-      "desc": "Your computer is on router R's wifi; the server netboots THROUGH R (needs R configured for network boot). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
-      "topology": "install: your computer on router R's wifi, the server netboots through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
     },
     {
       "id": "wifi-0d",
@@ -330,40 +352,18 @@
       "topology": "install: your computer on router R's wifi, the server netboots through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
     },
     {
-      "id": "usb-0a",
-      "method": "usb",
+      "id": "wifi-0a",
+      "method": "wifi",
       "net": "0a",
       "backend": "box",
-      "label": "USB stick · cable→R",
+      "label": "Wifi · cable→R",
       "target_wifi": false,
-      "aliases": [],
-      "diagram": "flow.html#setup-map;method=usb;net=0a",
-      "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
-      "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
-    },
-    {
-      "id": "usb-0d",
-      "method": "usb",
-      "net": "0d",
-      "backend": "box",
-      "label": "USB stick · wifi-only",
-      "target_wifi": true,
-      "aliases": [],
-      "diagram": "flow.html#setup-map;method=usb;net=0d",
-      "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
-      "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
-    },
-    {
-      "id": "usb-0c",
-      "method": "usb",
-      "net": "0c",
-      "backend": "box",
-      "label": "USB stick · cable→R, wifi→Y",
-      "target_wifi": true,
-      "aliases": [],
-      "diagram": "flow.html#setup-map;method=usb;net=0c",
-      "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: cable into R, plus a wifi config for ANOTHER router Y.",
-      "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: cable into router R + wifi config for another router Y\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+  wifi   +----------+\n           \\------->| router Y |"
+      "aliases": [
+        "lan-setup-1"
+      ],
+      "diagram": "flow.html#setup-map;method=wifi;net=0a",
+      "desc": "Your computer is on router R's wifi; the server netboots THROUGH R (needs R configured for network boot). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
+      "topology": "install: your computer on router R's wifi, the server netboots through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
     },
     {
       "id": "vm",

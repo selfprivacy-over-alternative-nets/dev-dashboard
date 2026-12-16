@@ -2445,6 +2445,18 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `checks/fr186_onion_steps_apply.py` (the ninth step script, after req214's), its commands by `checks/onion_step_cmds.py` (the matrix's
   install cell + `--reach onion`, the `.onion · app over Tor` row's L3 cells; `./dash setups --check` runs its `--check`); its own share
   line `e_shareon`. Other installs on the onion route have no story yet (the Scenario toggle's *n/a* says so).
+- **FR187. Install = USB stick ▾ · VM; Network = a dropdown; the defaults are the USB stick on wifi-only.** (User, 2026-12-15,
+  captions_proposal2.md *Additional changes*: *I want USB and VM to become a toggle. If USB stick is chosen it is a dropdown with Lan cable
+  and wifi grayed out, and if the user hovers over that, it just shows a pop saying: "bassically same thing, just script reaches target
+  selfprivacy server via lan or wifi instead of via usb stick". Same for network, wifi only is default, still dropdown, other options are
+  grayed out, saying: If target cannot find internet via ethernet or lan cable, then user gets CLI popup in target SelfPrivacy server.*)
+  The Install toggle shows two buttons: **USB stick ▾** — a menu of the USB stick and, grayed, *LAN cable* and *Wifi* (a toggle's
+  `menu: {usb: [cable, wifi]}`; an option's `grayed` = why, shown on hover) — and **VM**. **Network** is a dropdown (`kind: select`, FR156's)
+  reading *wifi-only ▾*, the other three grayed with that reason; on the VM it reads *— n/a* as before. A grayed choice can't be picked in
+  the top bar, but a link still opens it (the matrix, old links, the checks): then its button names it (*LAN cable ▾*, *cable→R ▾*).
+  The defaults are `usb` and `0d`, so a link without them opens the USB stick on wifi-only — and, as the matrix's default selection is
+  the catalog's first entry (req 187), `catalog.json` lists the methods `usb, cable, wifi, vm`, the networks `0d, 0a, 0b, 0c` and the
+  setups in that order (a reordering only; `checks/fr187_install_toggle_apply.py`). Check: `checks/ui_install_menu.py`.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

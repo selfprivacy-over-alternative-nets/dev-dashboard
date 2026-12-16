@@ -2296,7 +2296,7 @@
       if (!opts.length && t.inKey === false) continue;   // FR167: a toggle that only changes how a view looks is left out where it doesn't apply (it would change nothing)
       const wrap = document.createElement("span"); wrap.className = "tg";
       const lab = document.createElement("label"); lab.textContent = t.label || t.id; wrap.appendChild(lab);
-      if (t.kind === "select") { selectToggle(t, opts, wrap); bar.appendChild(wrap); continue; }   // FR156: a dropdown, shown even where nothing is offered (all grayed)
+      if (t.kind === "select" && (opts.length || (t.groups || []).length)) { selectToggle(t, opts, wrap); bar.appendChild(wrap); continue; }   // FR156: a dropdown, shown even where nothing is offered (all grayed) — FR187: one without groups (Network) reads "— n/a" there
       if (!opts.length) { const e = document.createElement("span"); e.className = "empty"; e.textContent = "— n/a";
         // FR155: hovering "— n/a" says why this view offers no choice: t.naWhy = {toggle: {value: text}}, resolved like labelWhen
         const why = t.naWhy ? pickWhen(t.naWhy, "text") : null;
@@ -2304,7 +2304,10 @@
           e.addEventListener("mouseenter", () => showTip(e)); e.addEventListener("mouseleave", () => { tip.style.display = "none"; }); }
         wrap.appendChild(e); bar.appendChild(wrap); continue; }
       const seg = document.createElement("span"); seg.className = "seg";
+      const menu = t.menu || {}, inMenu = new Set(Object.values(menu).flat());   // FR187: Install — USB stick ▾ (LAN cable, Wifi in its menu) · VM
       for (const o of opts) {
+        if (inMenu.has(o.value)) continue;
+        if (menu[o.value]) { seg.appendChild(menuButton(t, o)); continue; }
         const b = document.createElement("button");
         b.textContent = o.label || o.value; b.className = S.toggle[t.id] === o.value ? "on" : "";
         b.onclick = () => pickToggle(t, o.value);
@@ -2329,10 +2332,21 @@
   let SELPANEL = null;
   function closeSel() { if (SELPANEL) { SELPANEL.remove(); SELPANEL = null; } tip.style.display = "none"; }
   function helpOn(el, html, side) { el.setAttribute("data-help", html); el.addEventListener("mouseenter", () => showTip(el, side)); el.addEventListener("mouseleave", () => { tip.style.display = "none"; }); }
+  // FR187: an option with a menu (t.menu[value] = the values under it): its button reads the chosen one of them (else itself) with ▾ and
+  // opens the menu — the option and those under it, a grayed one (o.grayed = why, on hover) never picked; a link still opens it
+  function menuButton(t, o) {
+    const fam = [o, ...(t.options || []).filter((x) => (t.menu[o.value] || []).includes(x.value))], cur = fam.find((x) => x.value === S.toggle[t.id]) || null;
+    const b = document.createElement("button"); b.className = "menubtn" + (cur ? " on" : ""); b.dataset.value = o.value;
+    b.textContent = (cur || o).label + " ▾";
+    b.onclick = (ev) => { ev.stopPropagation(); const open = SELPANEL && SELPANEL.dataset.for === t.id; closeSel();
+      if (!open) openSel({ id: t.id, label: t.label, options: fam, groups: [] }, b, new Set(fam.filter((x) => !x.grayed).map((x) => x.value)), cur,
+                         () => "Not applicable in this view.", () => null); };
+    return b;
+  }
   function selectToggle(t, opts, wrap) {
     const all = t.options || [], na = !opts.length;
     // where the toggle doesn't apply at all, the picture is the one without it: its ungrouped option ("No VPN") reads as the current one, not grayed
-    const on = new Set((na ? all.filter((o) => !o.group) : opts).map((o) => o.value));
+    const on = new Set((na ? all.filter((o) => !o.group) : opts).filter((o) => !o.grayed).map((o) => o.value));   // FR187: a grayed option is never picked here
     const cur = (!na && all.find((o) => o.value === S.toggle[t.id])) || all.find((o) => !o.group) || all[0];
     const grp = (v) => (t.groups || []).find((g) => g.value === v), naWhy = t.naWhy ? pickWhen(t.naWhy, "text") : null;
     const why = (g) => (t.groupWhy && t.groupWhy[g] ? pickWhen(t.groupWhy[g], "text") : null) || naWhy || "Not applicable in this view.";
@@ -2351,8 +2365,9 @@
       if (o.side) { const sd = document.createElement("span"); sd.className = "side"; sd.textContent = o.side; r.appendChild(sd); }
       if (o.href) { const a = document.createElement("a"); a.className = "ext"; a.href = o.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = "↗";
         a.onclick = (ev) => ev.stopPropagation(); helpOn(a, `<b>Open its page</b><br>${escHtml(o.href)}`, "right"); r.appendChild(a); }
-      if (live) { r.onclick = () => { closeSel(); if (cur && cur.value !== o.value) pickToggle(t, o.value); };
+      if (live) { r.onclick = () => { closeSel(); if (!cur || cur.value !== o.value) pickToggle(t, o.value); };   // (FR187: from VM, nothing in the USB stick's menu is chosen yet)
         if (o.help) helpOn(r, `<b>${escHtml(o.label)}</b><br>${escHtml(o.help)}`, "right"); }
+      else if (o.grayed) helpOn(r, `<b>${escHtml(o.label)}</b><br>${escHtml(o.grayed)}`, "right");   // FR187: why it is grayed
       else helpOn(r, `<b>${escHtml(o.group && grp(o.group) ? grp(o.group).label : o.label)} — not applicable here</b><br>${escHtml(why(o.group))}`, "right");
       return r; };
     for (const o of (t.options || []).filter((x) => !x.group)) P.appendChild(row(o, false));
@@ -2367,7 +2382,7 @@
     const r = btn.getBoundingClientRect(); P.style.left = Math.max(4, Math.min(r.left, window.innerWidth - P.offsetWidth - 4)) + "px"; P.style.top = (r.bottom + 4) + "px";
     P.style.maxHeight = Math.max(120, window.innerHeight - r.bottom - 12) + "px";   // a short window: the panel scrolls inside what is left below the button
   }
-  document.addEventListener("pointerdown", (ev) => { if (SELPANEL && !SELPANEL.contains(ev.target) && !(ev.target.closest && ev.target.closest(".selbtn"))) closeSel(); });
+  document.addEventListener("pointerdown", (ev) => { if (SELPANEL && !SELPANEL.contains(ev.target) && !(ev.target.closest && ev.target.closest(".selbtn, .menubtn"))) closeSel(); });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && SELPANEL) closeSel(); }, true);
   const selObj = () => S.selEdge ? S.data.edges.find((e) => e.id === S.selEdge) : S.sel ? node(S.sel) : null;   // the selected box or line
   function startStep(i) {   // FR124 / FR125: show step i from its start state (null = the whole view); the selection is kept so ☐ in step can add it
