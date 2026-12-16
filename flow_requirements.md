@@ -2925,11 +2925,17 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   before has no pointer until it is made again. **The Tor recordings:** `usb-tor`, `app-tor`, `usb-onion`, `app-onion` (and
   `usb-trycf-tor`) were never made because `./dash record` looks for Tor at 127.0.0.1:9050 (`tor_here`) and nothing listened there —
   the computer's own Tor is masked —; on 2026-12-16 at 22:01 a Tor here bootstrapped in 6 s. With a Tor on 9050 for the run,
-  `./dash record all` makes them; until each is made the phone plays `app-https` (FR197). `app-trycf` also waits until the quick
+  `./dash record all` makes them; until each is made the phone plays `app-https` (FR197) — except on the Tor-only route: it reads Tor
+  n/a, so the app through Tor and the app over https both differ from it only in `tor`, and the one through Tor (its `when` says
+  `tor: on`) stands in there (`rec_flow.js` `pick`: `app-tor` reaches its server's onion address through Tor, as `app-onion` will).
+  A network may let Tor in at nine and keep it out at eleven (2026-12-16: from 23:03), so `./dash record` looks again before EACH
+  recording that needs Tor — an app on a server named by its onion address too (`app_over_tor`) —, `--wait-tor <hours>` is one
+  deadline for the whole command, and an app left out removes its server. `app-trycf` also waits until the quick
   tunnel's name resolves here three times in a row (`wait_name`, 15 minutes at most) before its flows start: the name comes and goes
   at first. Checks: `checks/ui_recordings.py` (the phone's popup over the left half), `tools/test_recordings.py` (the pointer drawn
   at the click's moment and place in the joined video, nowhere else, the video not re-timed; where the pointer is before, during and
-  after a glide and a click; a flow's stretch without presses has none).
+  after a glide and a click; a flow's stretch without presses has none; Tor looked at before each recording, one deadline, the app on
+  an onion-only server left out with its server removed); `checks/ui_recordings.py` also: Tor only plays the app through Tor.
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

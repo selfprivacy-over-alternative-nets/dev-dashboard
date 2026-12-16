@@ -54,7 +54,7 @@ in the JSON by hand (the scripts keep an existing item's layout).
 A step done by hand at a company's website names a how-to (`"howto": "<id>"`, FR162): `docs/howto/howto.json` holds its dated versions
 (login, deep link with `:account` — never an account ID —, the rows, a picture). Since FR188 the step's text shows ONLY its caption — no
 how-to block, no picture; a how-to never takes the laptop's screen either: the CLI recording plays from the story's first step on (FR177),
-and a view whose own recording is not made yet plays the one differing only in `tor`. The Tailscale first-install story starts
+and a view whose own recording is not made yet plays the one differing only in `tor` (on the Tor-only route, which reads Tor n/a, the Tor one: FR198). The Tailscale first-install story starts
 with `tscli` (*Start the install line*): the KeePass vault slides out of the CLI and parks at the laptop's lower-left corner
 (`{"put": …, "beside": …}`, engine branch), and in `tskeep` a keyring (the server's keys) rides home into it (FR177); hovering the
 parked vault shows what dash keeps in the database, a click opens `docs/keepass.html` — the whole list per method (FR178; keep that

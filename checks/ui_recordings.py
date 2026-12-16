@@ -47,6 +47,10 @@ INDEX = {"recordings": [
 ]}
 json.dump(INDEX, open(tmp + "/index.json", "w"))
 json.dump({"recordings": [rec("fx2-notor", "USB install, no Tor", {"method": ["usb"], "tor": ["off"]})]}, open(tmp + "/index2.json", "w"))   # FR177: a world with ONLY the tor=off recording
+app_only = lambda i, t, when: dict(rec(i, t, when, panes=[pane("app", t, 4)]), show={"diagram": "setup-map", "when": when, "screens": {"myphone": "app"}})
+json.dump({"recordings": [app_only("fx3-app-https", "The app, https", {"method": ["usb"], "tor": ["off"]}),
+                          app_only("fx3-app-tor", "The app, through Tor", {"method": ["usb"], "tor": ["on"]})]},
+          open(tmp + "/index3.json", "w"))   # FR198: the two apps, https FIRST, and none of the onion route
 
 
 class H(RangeRequestMixin, http.server.SimpleHTTPRequestHandler):
@@ -150,6 +154,15 @@ try:
         go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=on;step=0")
         tor_you = [x["rec"] for x in screens() if x["node"] == "you"]
         check(tor_you == ["fx2-notor"], f"FR177: with only the tor=off recording made, tor=on plays it (its title says --no-tor; {tor_you})")
+        pg.unroute("**/media/recordings/index.json")
+        # FR198: the Tor-only route reads Tor n/a — both apps differ from it only in tor; the one through Tor stands in, even listed second
+        pg.route("**/media/recordings/index.json", lambda r: r.fulfill(path=tmp + "/index3.json", content_type="application/json"))
+        go("setup-map;method=usb;net=0d;reach=onion;tor=on;step=all")
+        on_phone = [x["rec"] for x in screens() if x["node"] == "myphone"]
+        check(on_phone == ["fx3-app-tor"], f"FR198: Tor only (.onion) with no app recording of its own: the phone plays the app through Tor ({on_phone})")
+        go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=all")
+        on_phone = [x["rec"] for x in screens() if x["node"] == "myphone"]
+        check(on_phone == ["fx3-app-https"], f"FR198: and Tor off still plays the https one ({on_phone})")
         pg.unroute("**/media/recordings/index.json")
         # FR197: in the story your phone (and its tunnel) comes with the friend's — the share step (step 5 of the Tailscale story) —, not before
         go("setup-map;method=usb;net=0d;reach=tailscale;scenario=first;tor=off;step=4")

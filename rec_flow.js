@@ -36,7 +36,11 @@
       if ((s.diagram || "setup-map") !== diagram || !s.screens || (nodeId != null && !s.screens[nodeId])) continue;
       const w = s.when || {}, keys = Object.keys(w), off = keys.filter((k) => !(w[k] || []).includes(toggle[k]));
       if (!off.length && keys.length > bestN) { best = r; bestN = keys.length; }
-      else if (off.length === 1 && off[0] === "tor" && keys.length > nearN) { near = r; nearN = keys.length; }
+      else if (off.length === 1 && off[0] === "tor") {
+        // FR198: where the Tor toggle reads n/a (the onion route: Tor IS the way in) a Tor recording stands in before an https one
+        const rank = keys.length + (toggle.tor == null && (w.tor || []).includes("on") ? 0.5 : 0);
+        if (rank > nearN) { near = r; nearN = rank; }
+      }
     }
     return best || near;
   }
