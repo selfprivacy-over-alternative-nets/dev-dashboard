@@ -208,7 +208,8 @@ screen, against that same server (`tools/rec_forward.py` names the made-up domai
 - **Never record the real install**, a real domain, a real account. A route that needs a company's account (Cloudflare, Tailscale)
   has no recording until it can run against something made up.
 - **Memory:** the VM runs in a systemd scope of its own (its memory + 3 GB), the terminal and the app's build in theirs; one VM at
-  a time (`rec_vm.sh` refuses while another VirtualBox VM or a KVM guest runs). Run it as a unit, so a VS Code reload does not end it:
+  a time (`rec_vm.sh` refuses while another VirtualBox VM or a KVM guest runs; `record.py` first waits up to an hour for a KVM
+  guest — another chat's NixOS VM test — to end: `wait_kvm`, `SP_REC_KVM_WAIT_MIN`). Run it as a unit, so a VS Code reload does not end it:
   `systemd-run --user --unit sp-rec --working-directory="$PWD" ./dash record all`.
 - **The app's flows when filmed:** every `flutter/*_flow_test.dart` waits `SHOT_HOLD_MS` on each screen it calls `shot` for (the
   recorder sets 1500; dash's L3 runs do not set it). A flow for a recording must hold on the server the stick installs — no user

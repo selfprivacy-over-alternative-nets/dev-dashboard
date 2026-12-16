@@ -28,7 +28,8 @@ stick is a file), the home folder the line runs in (~/.cache/sp-rec/home: its Ke
 The recordings are never in git (media/ is ignored): they are made on the computer that shows them.
 
 Memory: the VM has 4 GB; every other step runs in a systemd scope with a cap (an out-of-memory kill takes the desktop with it).
-One VM at a time: this refuses while another VirtualBox VM or a KVM guest (a NixOS VM test) runs.
+One VM at a time: this refuses while another VirtualBox VM runs, and waits for a KVM guest (a NixOS VM test) to end — an hour at
+most (SP_REC_KVM_WAIT_MIN) — before it starts its own.
 """
 import argparse, datetime, json, os, re, secrets, shutil, subprocess, sys, time
 
@@ -183,9 +184,32 @@ def hostonly():
     return name, ip.rsplit(".", 1)[0]
 
 
+KVM_WAIT = float(os.environ.get("SP_REC_KVM_WAIT_MIN", "60"))   # minutes a recording waits for a KVM guest to end before it gives up
+
+
+def kvm_guest():
+    return subprocess.run(["pgrep", "-f", "[q]emu-system"], capture_output=True).returncode == 0
+
+
+def wait_kvm():
+    """A KVM guest is another chat's or run's NixOS VM test (minutes): wait for it to end rather than fail — a refused install also
+    loses the app's recording on its server (2026-12-16: usb-trycf-https and app-trycf both, for a test that ended a minute later).
+    Free = no guest at two looks 30 s apart (a test may start its next guest at once)."""
+    if not kvm_guest():
+        return
+    until = time.time() + KVM_WAIT * 60
+    say("   %sa KVM guest (qemu-system) runs%s — a VirtualBox VM started now would kill it: waiting for it to end (%d min at most)" % (Y, O, KVM_WAIT))
+    while time.time() < until:
+        time.sleep(30)
+        if not kvm_guest():
+            time.sleep(30)
+            if not kvm_guest():
+                return
+    raise SystemExit("a KVM guest (qemu-system) still runs after %d min — a VirtualBox VM started now would kill it. Wait for its tests to end." % KVM_WAIT)
+
+
 def nothing_else_runs():
-    if subprocess.run(["pgrep", "-f", "[q]emu-system"], capture_output=True).returncode == 0:
-        raise SystemExit("a KVM guest (qemu-system) runs — a VirtualBox VM started now would kill it. Wait for it to end.")
+    wait_kvm()
     vms = subprocess.run(["VBoxManage", "list", "runningvms"], capture_output=True, text=True).stdout.strip()
     if vms:
         raise SystemExit("a VirtualBox VM runs already (%s) — one VM at a time. Stop it first." % vms.split()[0])

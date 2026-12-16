@@ -368,6 +368,21 @@ def test_record(tmp):
         record.WORK = work_orig
         check(rc == 0 and calls == [("install", "s1", True), ("remove", "s1")],
               "Tor kept out after the onion server's line: its app is left out, not failed, and the server is removed (%s)" % calls)
+        # a KVM guest (another chat's NixOS VM test): waited for, not a failure; free = two looks in a row without one
+        kvm_orig, sleep_orig, wait_orig = record.kvm_guest, time.sleep, record.KVM_WAIT
+        slept = []
+        time.sleep = lambda n: slept.append(n)
+        looks = iter([True, True, False, True, False, False])
+        record.kvm_guest = lambda: next(looks)
+        record.wait_kvm()
+        check(len(slept) == 5 and next(looks, "done") == "done", "a KVM guest: waited for until two looks 30 s apart find none (a guest between them: waited on) (%s)" % slept)
+        record.kvm_guest, record.KVM_WAIT = (lambda: True), 0
+        try:
+            record.wait_kvm()
+            check(False, "a KVM guest that does not end: refused when the wait is over")
+        except SystemExit as e:
+            check("still runs" in str(e), "a KVM guest that does not end: refused when the wait is over")
+        record.kvm_guest, time.sleep, record.KVM_WAIT = kvm_orig, sleep_orig, wait_orig
     finally:
         record.record_install, record.record_app, record.remove_server, record.load_scenarios = orig
         record.tor_here = tor_orig
