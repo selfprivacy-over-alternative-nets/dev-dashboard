@@ -2585,9 +2585,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the right one is still blurry on the …reach=tailscale;tor=on;scenario=first;step=4*) The server's screen is a picture of a screen,
   not a terminal (no text to draw, FR193): its preview GIF is 480 × 300, and over the right half (FR171) it was stretched about 2×. The
   popup (`rec_flow.js`, `#recpop`) now plays the pane's **video** (`mp4`, the screen's own pixels) — muted, round and round, as fast as
-  the GIF was (the recording's `speedup`, at most 16×: what browsers play), its poster first, paused when the pointer leaves. The GIF
+  the GIF was (the recording's `speedup`, at most 16×: what browsers play — the caption says the speed it plays at), its poster
+  first, paused when the pointer leaves. The GIF
   stays for the small screens in the drawing. Check: `checks/ui_cast_view.py` (the video shown, playing, at the GIF's speed, never
-  wider than about its own pixels; stopped when the pointer leaves).
+  wider than about its own pixels, the caption's speed; stopped when the pointer leaves).
 - **FR196. The server's recorded screen has letters as big as the install line's.** (User, 2026-12-16: *on the …step=6;play=0 view the
   right half (so server (cli) gif) is sharp/not blurry but its fontsize is too small, make the font size of the right gif the same size
   as the right gif for future recordings and re-record.*) The install line's terminal is recorded at 110 × 32 characters (1010 × 644

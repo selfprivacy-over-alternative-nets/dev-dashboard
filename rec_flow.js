@@ -99,7 +99,8 @@
         vid.onloadedmetadata = () => { vid.playbackRate = rate; };
       }
       else img.src = R.url(rec, pane.gif);
-      pop.querySelector(".rp-cap").textContent = pane.label + " — " + rec.title + (pane.speedup > 1 ? "  ·  this preview: " + Math.round(pane.speedup) + "× faster, " + R.clock(pane.seconds) + " in all" : "")
+      const fast = film ? Math.min(16, pane.speedup || 1) : pane.speedup;   // (what this popup plays at: a video at most 16×)
+      pop.querySelector(".rp-cap").textContent = pane.label + " — " + rec.title + (fast > 1 ? "  ·  this preview: " + Math.round(fast) + "× faster, " + R.clock(pane.seconds) + " in all" : "")
         + "  ·  click: watch it";
     }
     if (term) term.play();

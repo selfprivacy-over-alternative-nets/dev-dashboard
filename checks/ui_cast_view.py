@@ -95,12 +95,13 @@ with sync_playwright() as p:
             pg.mouse.move(bb["x"] + bb["width"] / 3, bb["y"] + bb["height"] / 3); pg.wait_for_timeout(1500)
             v = pg.evaluate("""() => { const p = document.querySelector('#recpop'), v = p.querySelector('video'), r = v.getBoundingClientRect();
                 return { shown: !p.hidden && !v.hidden && v.offsetParent !== null, src: v.currentSrc, t: v.currentTime, paused: v.paused, rate: v.playbackRate,
-                         nat: v.videoWidth, w: r.width, gif: !p.querySelector('img').hidden }; }""")
+                         nat: v.videoWidth, w: r.width, gif: !p.querySelector('img').hidden, cap: p.querySelector('.rp-cap').textContent }; }""")
             v["src"] = v["src"].split("?")[0]   # (the address carries the recording's date: ?v=…)
             rec = next((r for r in json.load(open("media/recordings/index.json"))["recordings"] for q in r.get("panes", []) if q.get("mp4") and v["src"].endswith(q["mp4"])), None)
             want = next((q.get("speedup") for q in (rec or {}).get("panes", []) if v["src"].endswith(q.get("mp4") or "-")), None)
             check(s["shown"] and v["shown"] and not v["gif"] and not s["term"] and v["src"].endswith(".mp4"), f"the server's screen opens its video, not the GIF ({v['src'].rsplit('/', 2)[-2:]})")
             check(not v["paused"] and v["t"] > 0 and want and abs(v["rate"] - min(16, want)) < 0.01, f"…playing, as fast as its preview ({v['rate']:.2f}× — the recording's {want}×; at {v['t']:.1f} s)")
+            check(("%d× faster" % round(v["rate"])) in v["cap"], f"…and its caption says the speed it plays at ({v['cap'].split('·')[1].strip() if '·' in v['cap'] else v['cap']!r})")
             check(v["nat"] and v["w"] <= v["nat"] * 1.15, f"…at about its own pixels, never stretched blurry ({v['w']:.0f} px shown of its {v['nat']})")
             pg.mouse.move(5, 5); pg.wait_for_timeout(200)
             check(pg.evaluate("document.querySelector('#recpop video').paused"), "…and it stops when the pointer leaves")
