@@ -335,6 +335,39 @@ def test_record(tmp):
         record.record_app = lambda sc_, r, a: (_ for _ in ()).throw(SystemExit("no server"))
         rc = record.main(["a1"])
         check(rc == 1 and calls == [("remove", "s1")], "an app recording that cannot start is a failed one, and leaves no server behind (%s)" % calls)
+        record.record_app = lambda sc_, r, a: calls.append(("app", r["id"], a.keep_vm)) or True
+        # Tor is looked at again before EACH recording that needs it (2026-12-16: in at nine, kept out at eleven)
+        two["recordings"][0]["needs"] = two["recordings"][2]["needs"] = ["tor"]
+        looks = iter([True, False])
+        record.tor_here = lambda: next(looks)
+        calls.clear()
+        rc = record.main(["s1", "s2"])
+        check(rc == 0 and calls == [("install", "s1", False)], "Tor in at the first, kept out at the second: the second is left out (%s)" % calls)
+        # --wait-tor: ONE deadline for the whole command, not the hours again for each recording
+        waits, wait_orig = [], record.wait_for_tor
+        record.wait_for_tor = lambda until: waits.append(until) or False
+        record.tor_here = lambda: False
+        calls.clear()
+        t0 = time.time()
+        record.main(["s1", "s2", "--wait-tor", "2"])
+        record.wait_for_tor = wait_orig
+        check(calls == [] and len(waits) == 2 and waits[0] == waits[1] and abs(waits[0] - t0 - 7200) < 60,
+              "--wait-tor 2: both wait for the same moment, two hours after the start (%s)" % waits)
+        del two["recordings"][0]["needs"], two["recordings"][2]["needs"]
+        # the app on a server the line named by its onion address needs Tor too; left out, its server does not stay on
+        work_orig = record.WORK
+        record.WORK = os.path.join(tmp, "work")
+        os.makedirs(os.path.join(record.WORK, "run", "s1"))
+        with open(os.path.join(record.WORK, "run", "s1", "server.json"), "w") as f:
+            json.dump({"ok": True, "app": {"domain": "a" * 56 + ".onion"}}, f)
+        check(record.app_over_tor(two["recordings"][1]) and not record.app_over_tor(two["recordings"][0]), "app_over_tor: the app on an onion-only server")
+        looks = iter([False])
+        record.tor_here = lambda: next(looks)
+        calls.clear()
+        rc = record.main(["s1", "a1"])
+        record.WORK = work_orig
+        check(rc == 0 and calls == [("install", "s1", True), ("remove", "s1")],
+              "Tor kept out after the onion server's line: its app is left out, not failed, and the server is removed (%s)" % calls)
     finally:
         record.record_install, record.record_app, record.remove_server, record.load_scenarios = orig
         record.tor_here = tor_orig

@@ -7,7 +7,9 @@ server whose screen is recorded too, with made-up values. One command makes them
             [--keep-vm]                      leave the last recording's server running (to look at it, or to record the app on it)
             [--wait-tor <hours>]             a recording that needs Tor: wait for Tor on this computer to get into the Tor network
                                              (looked at every 10 minutes, that long at most) instead of leaving it out — for a
-                                             network that keeps Tor out at times (start it before you go, as a unit)
+                                             network that keeps Tor out at times (start it before you go, as a unit). Looked at
+                                             again before EACH recording that needs it (the app on a Tor-only server too): Tor can
+                                             get in at nine and be kept out at eleven. The hours are for the whole command.
     ./dash record index                      write media/recordings/index.json again from what is there
     ./dash record status                     which recordings are older than the code on GitHub
 
@@ -321,6 +323,18 @@ def remove_server(rid):
         os.remove(os.path.join(rw, "usb-stick.img"))
     except OSError:
         pass
+
+
+def app_over_tor(r):
+    """An app's recording on a server the install line named by its onion address only (--reach onion): the app reaches it only
+    through Tor, so it needs Tor here as an install line that checks the onion does (read from the server's server.json)."""
+    if r.get("kind") != "app":
+        return False
+    try:
+        with open(os.path.join(WORK, "run", r["server"], "server.json")) as f:
+            return ((json.load(f).get("app") or {}).get("domain") or "").endswith(".onion")
+    except (OSError, ValueError):
+        return False
 
 
 # ── one recording of the app, on a recording's server ─────────────────────────────────────────────────────────────────────────
@@ -678,10 +692,9 @@ def tor_here():
     return False
 
 
-def wait_for_tor(hours):
-    """Looks every 10 minutes, for `hours` at most, whether Tor here gets into the Tor network (tor_here); True the moment it does.
-    For a network that keeps Tor out at times: `--wait-tor 8` as a unit, and the Tor recordings are made when the way opens."""
-    until = time.time() + hours * 3600
+def wait_for_tor(until):
+    """Looks every 10 minutes, until the time `until` at most, whether Tor here gets into the Tor network (tor_here); True the moment
+    it does. For a network that keeps Tor out at times: `--wait-tor 8` as a unit, and the Tor recordings are made when the way opens."""
     n = 0
     while time.time() < until:
         n += 1
@@ -741,20 +754,25 @@ def main(argv=None):
     todo = [find(sc, i) for i in ids]
     server_of = lambda r: r["id"] if r.get("kind", "install") == "install" else r.get("server")
     bad, left = 0, {}
-    tor = None
+    tor_until = time.time() + a.wait_tor * 3600   # --wait-tor: the hours are for the whole command, not for each recording
     for i, r in enumerate(todo):
         # A recording that needs what this computer does not have now is left out, not made as a failure: its video would show
         # this network, not the program (a line that checks the server's onion address, on a network that keeps Tor out).
-        if "tor" in r.get("needs", []):
-            tor = tor_here() if tor is None else tor
-            if not tor and a.wait_tor > 0:
-                tor = wait_for_tor(a.wait_tor)
-            if not tor:
-                left[r["id"]] = "Tor on this computer does not get into the Tor network now (looked through 127.0.0.1:9050)"
+        # Looked at again before each one: a network may let Tor in at nine and keep it out at eleven (2026-12-16: usb-tor and
+        # app-tor made, then Tor kept out from 23:03 — app-onion failed and usb-trycf-tor began with a Tor that got nowhere).
         if r.get("kind") == "app" and r.get("server") in left:
             left[r["id"]] = "its server's recording (%s) was left out" % r["server"]
+        elif "tor" in r.get("needs", []) or app_over_tor(r):
+            tor = tor_here()
+            if not tor and time.time() < tor_until:
+                tor = wait_for_tor(tor_until)
+            if not tor:
+                left[r["id"]] = "Tor on this computer does not get into the Tor network now (looked through 127.0.0.1:9050)"
         if r["id"] in left:
-            say("%s— %s left out:%s %s. Make it where that is different: ./dash record %s" % (Y, r["id"], O, left[r["id"]], r["id"]))
+            again = r["id"] if r.get("kind") != "app" else "%s %s" % (r["server"], r["id"])
+            say("%s— %s left out:%s %s. Make it where that is different: ./dash record %s" % (Y, r["id"], O, left[r["id"]], again))
+            if r.get("kind") == "app" and r["server"] not in left:
+                remove_server(r["server"])   # its install stayed on for it: nothing is left running
             continue
         # a server stays on for the recording after it when that one is of the app on this server (and after the last with --keep-vm)
         nxt = todo[i + 1] if i + 1 < len(todo) else None
