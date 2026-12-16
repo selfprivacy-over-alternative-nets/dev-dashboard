@@ -208,10 +208,12 @@ def record_install(sc, r, a):
         raise SystemExit("the recording's server could not be made:\n" + (p.stderr or p.stdout).strip())
     binp = lsblk_shim(rw, sc["stick"])
     line = r["line"].format(stick=sc["stick"]["path"], domain=sc["domain"])
+    m = re.search(r"--domain\s+(\S+)", line)
+    dom = m.group(1) if m else sc["domain"]   # (the placeholder selfprivacy.box where a route names the server: the database is named after it)
     pw = secrets.token_urlsafe(54)   # the KeePass database's password: made here, typed hidden, kept only in this recording's folder
     with open(os.open(os.path.join(rw, "keepass.pw"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         f.write(pw + "\n")
-    dom_ = re.escape(sc["domain"].replace(".", "_"))
+    dom_ = re.escape(dom.replace(".", "_"))
     answers = [
         {"name": "the KeePass database's folder", "expect": r"Folder for it \(paste its path\): $", "send": "~/Documents"},
         {"name": "the KeePass database's tag", "expect": r"selfprivacy_" + dom_ + r"_\d{4}-\d\d-\d\d_$", "send": "demo"},
@@ -250,13 +252,40 @@ def record_install(sc, r, a):
     keys = sorted((os.path.join(home, ".ssh", f) for f in os.listdir(os.path.join(home, ".ssh")) if f.endswith("_ed25519")),
                   key=os.path.getmtime) if os.path.isdir(os.path.join(home, ".ssh")) else []
     with open(os.path.join(rw, "server.json"), "w") as f:   # (what a recording of the app on this server needs to find it)
-        json.dump({"domain": sc["domain"], "ip": subprocess.run(["bash", vm, "ip", "--hostonly", net], capture_output=True, text=True).stdout.strip(),
-                   "key": keys[-1] if keys else "", "state": state, "ok": exit_ == 0 and rc_rec == 0}, f)
+        json.dump({"domain": dom, "ip": subprocess.run(["bash", vm, "ip", "--hostonly", net], capture_output=True, text=True).stdout.strip(),
+                   "key": keys[-1] if keys else "", "state": state, "ok": exit_ == 0 and rc_rec == 0, "app": app_address(cast)}, f)
     if a.keep_vm and state == "running":
         say("   %sthe server runs on%s (VM sp-rec-%s) — remove it: bash tools/rec_vm.sh gone --tag %s --work %s" % (Y, O, rid, rid, rw))
     else:
         remove_server(rid)
     return finish(sc, r, rw, heads, marks, line, exit_, rc_rec)
+
+
+ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[@-Z\\-_]|\r")
+
+
+def app_address(cast):
+    """The address the install line named for the app at its end — `./dash app --domain <host> [--apex|--no-apex] …` in its *Commands
+    for this server* (req 201) —, read from the recorded terminal: {"domain", "apex", "onion"}, or {} when the line did not get there.
+    A route names the server (the quick tunnel's random name, the onion address): the app of that recording is built for THAT, as a
+    person would build it, not for the placeholder the stick was written with."""
+    text = []
+    with open(cast, encoding="utf-8", errors="replace") as f:
+        f.readline()
+        for line in f:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if len(e) == 3 and e[1] == "o":
+                text.append(e[2])
+    last = None
+    for last in re.finditer(r"\./dash app --domain (\S+)(?: (--apex|--no-apex))?", ANSI.sub("", "".join(text))):
+        pass
+    if not last:
+        return {}
+    dom = last.group(1)
+    return {"domain": dom, "apex": last.group(2) == "--apex", "onion": dom.endswith(".onion")}
 
 
 def remove_server(rid):
@@ -345,9 +374,20 @@ def record_app(sc, r, a):
     token = p.stdout.strip()
     if p.returncode != 0 or len(token) < 20:
         raise SystemExit("the server's API token could not be read over SSH (%s)" % (p.stderr.strip() or "nothing came back"))
+    # the address the app is built for: the one the install line named at its end (app_address) — the made-up domain, or the name a
+    # route gave the server (the quick tunnel's, at the name itself: --apex; the onion address: through Tor, as ./dash app builds it)
+    app_at = info.get("app") or {}
+    at = app_at.get("domain") or dom
+    onion = at.endswith(".onion")
+    made_up = not onion and (at == sc["domain"] or at.endswith("." + sc["domain"]))   # in no DNS: the forwarder names it for the app
+    if onion and not tor_here():
+        raise SystemExit("the app reaches an onion address only through Tor, and Tor on this computer (127.0.0.1:9050) does not get into the Tor network now")
+    defines = {"ONION_DOMAIN": at, "API_TOKEN": token} if onion else {"HTTPS_DOMAIN": at, "API_TOKEN": token, **({"HTTPS_APEX": "1"} if app_at.get("apex") else {})}
+    talks_to = "https://%s" % (at if onion or app_at.get("apex") else "api." + at)
+    say("   the app is built for %s%s" % (talks_to, " — through Tor" if onion else " — the way anyone reaches it" if not made_up else " (a made-up name: a forwarder on this computer takes it to the virtual server)"))
     defs = os.path.join(rw, "app-defines.json")   # (the values the app is built with: a file only this user reads, as ./dash app does)
     with open(os.open(defs, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-        json.dump({"HTTPS_DOMAIN": dom, "API_TOKEN": token}, f)
+        json.dump(defines, f)
     flows = r["flows"]
     src = os.path.join(ws, "dev-dashboard", "flutter")
     for fl in flows:
@@ -368,8 +408,8 @@ def record_app(sc, r, a):
     inner += ["flutter pub get || exit 91"]
     for fl in flows:
         inner += ["echo \"@@flow %s start $(date +%%s.%%N)\"" % fl["flow"],
-                  "https_proxy=\"http://127.0.0.1:$(cat %s)\" no_proxy=127.0.0.1,localhost flutter test integration_test/%s_flow_test.dart -d linux --dart-define-from-file=%s; rc=$?"
-                  % (shq(fwd_port), fl["flow"], shq(defs)),
+                  "%sflutter test integration_test/%s_flow_test.dart -d linux --dart-define-from-file=%s; rc=$?"
+                  % ("https_proxy=\"http://127.0.0.1:$(cat %s)\" no_proxy=127.0.0.1,localhost " % shq(fwd_port) if made_up else "", fl["flow"], shq(defs)),
                   "echo \"@@flow %s end $(date +%%s.%%N) exit $rc\"" % fl["flow"]]
     script = os.path.join(rw, "flows.sh")
     with open(script, "w") as f:
@@ -386,7 +426,7 @@ def record_app(sc, r, a):
     say("   the app's screen: Xvfb %s (%s), filmed; the flows: %s" % (disp, APP_SIZE, ", ".join(fl["flow"] for fl in flows)))
     say("   (it can be followed: tail -f %s — the first flow builds the app: minutes)" % log)
     fwd = subprocess.Popen([sys.executable, os.path.join(HERE, "rec_forward.py"), "--under", "%s=%s" % (dom, ip), "--port-file", fwd_port, "--log", fwd_log],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if made_up else None
     xvfb = subprocess.Popen(["Xvfb", disp, "-screen", "0", APP_SIZE + "x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ff = None
     t0 = time.time()
@@ -397,7 +437,7 @@ def record_app(sc, r, a):
                                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p", "-g", "24", cap],
                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with open(log, "w") as lf:
-            if not os.path.isfile(fwd_port) or fwd.poll() is not None:
+            if made_up and (not os.path.isfile(fwd_port) or fwd.poll() is not None):
                 raise SystemExit("the forwarder that names %s for the app did not start (tools/rec_forward.py)" % dom)
             rc = capped(["timeout", str(int(r.get("timeout", 3600))), "nix", "develop", ".#linux", "-c", "bash", script], mem=r.get("memory", "8G"),
                         stdout=lf, stderr=subprocess.STDOUT, env=env, cwd=app).returncode
@@ -426,12 +466,13 @@ def record_app(sc, r, a):
         marks.setdefault(m.group(1), {}).update(end=float(m.group(2)), exit=int(m.group(3)))
     say("   the flows ended after %d min (exit %d): %s" % ((time.time() - t0) / 60, rc, "  ".join(
         "%s %s" % (fl["flow"], "✓" if marks.get(fl["flow"], {}).get("exit") == 0 else "✗") for fl in flows)))
-    try:
-        with open(fwd_log) as f:
-            went = f.read().count("to the named server")
-    except OSError:
-        went = 0
-    say("   the app made %d connection(s) to the virtual server" % went)
+    if made_up:
+        try:
+            with open(fwd_log) as f:
+                went = f.read().count("to the named server")
+        except OSError:
+            went = 0
+        say("   the app made %d connection(s) to the virtual server" % went)
     parts, chapters, t, gone = [], [], 0.0, []
     for fl in flows:
         mk = marks.get(fl["flow"], {})
@@ -463,7 +504,7 @@ def record_app(sc, r, a):
     rec = {"id": rid, "title": r["title"], "group": r.get("group", "Recordings"), "kind": "app",
            "recorded": datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "commits": {short(k): v for k, v in heads.items()},
-           "command": "flutter test integration_test/<flow>_flow_test.dart -d linux   # built for https://api.%s, the flows: %s" % (dom, " ".join(fl["flow"] for fl in flows)),
+           "command": "flutter test integration_test/<flow>_flow_test.dart -d linux   # built for %s%s, the flows: %s" % (talks_to, " (through Tor)" if onion else "", " ".join(fl["flow"] for fl in flows)),
            "result": {"ok": ok, "exit": rc, "text": why}, "speed": r.get("speed", 1), "panes": panes, "chapters": chapters, "show": r.get("show", {}),
            "notes": list(r.get("notes", [])) + list(sc.get("notes", [])), "scan": "a video only: no text to look through"}
     with open(os.path.join(out, "recording.json"), "w", encoding="utf-8") as f:

@@ -3700,6 +3700,108 @@ def classify(exit_code, duration, budget):
     return "fail"
 
 
+class TermCast:
+    """req 221: a recording of what a run shows on this screen — every piece of text dash writes while the run goes (its own lines,
+    the relayed ones, the progress bars, the result line), with the moment it came, as an asciicast v2 file (one JSON line per piece:
+    [seconds, "o", text]), the same file a terminal recording of tools/rec_term.py is. tools/rec_render.py then draws it as a small GIF,
+    a video and a poster, which are filed with the run (artifacts: cli_cast, cli_gif, cli_mp4, cli_poster; cli_seconds, cli_speedup) and
+    shown in the matrix's cell. Nothing is added, left out or re-timed: it is the screen's text as it went by. Stands in for sys.stdout
+    for the run's time and writes through to the real one — nested (an install line's route is a run of its own, req 192), each run
+    gets its own file. SP_CLI_CAST=0 switches it off."""
+    LIMIT = 64 * 1024 * 1024   # (a run that prints without end must not fill the disk)
+
+    def __init__(self, path, cmd_line, cols, rows, title):
+        self.real, self.path, self.size = sys.stdout, path, 0
+        self.t0 = time.monotonic()
+        self.f = open(path, "w", encoding="utf-8")
+        self.f.write(json.dumps({"version": 2, "width": cols, "height": rows, "timestamp": int(time.time()), "title": title,
+                                 "env": {"TERM": os.environ.get("TERM") or "xterm-256color", "SHELL": "/bin/bash"}}) + "\n")
+        self._event("$ " + cmd_line + "\n")
+
+    @classmethod
+    def start(cls, run_id, entry_id, cmd_line):
+        """A recording of this run, or None (switched off, or its folder cannot be written)."""
+        if os.environ.get("SP_CLI_CAST", "1") == "0":
+            return None
+        try:
+            os.makedirs(MEDIA, exist_ok=True)
+            size = shutil.get_terminal_size((110, 32))
+            cast = cls(os.path.join(MEDIA, run_id + ".cli.cast"), cmd_line, min(max(size.columns, 80), 160), min(max(size.lines, 24), 50), entry_id)
+        except OSError:
+            return None
+        sys.stdout = cast
+        return cast
+
+    def _event(self, text):
+        if self.size >= self.LIMIT:
+            return
+        line = json.dumps([round(time.monotonic() - self.t0, 6), "o", text.replace("\r\n", "\n").replace("\n", "\r\n")], ensure_ascii=False) + "\n"
+        self.f.write(line)
+        self.size += len(line)
+
+    def write(self, text):
+        n = self.real.write(text)
+        if text:
+            try:
+                self._event(text)
+            except (OSError, ValueError):
+                pass
+        return n
+
+    def flush(self):
+        self.real.flush()
+        try:
+            self.f.flush()
+        except (OSError, ValueError):
+            pass
+
+    def isatty(self):
+        return self.real.isatty()
+
+    def fileno(self):
+        return self.real.fileno()
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+    def stop(self):
+        """The screen's text ends here: the file closed, sys.stdout given back, the GIF / video / poster drawn (tools/rec_render.py term,
+        in a memory-capped scope, ten minutes at most). {artifact: value}: the cast always; the pictures when they could be drawn, else
+        cli_note says why."""
+        try:
+            self.f.close()
+        except OSError:
+            pass
+        if sys.stdout is self:
+            sys.stdout = self.real
+        arts = {"cli_cast": os.path.relpath(self.path, ROOT)}
+        out = self.path[:-len(".cast")]
+        cmd = [sys.executable, os.path.join(ROOT, "tools", "rec_render.py"), "term", "--cast", self.path, "--out", out, "--name", "cli", "--preview-seconds", "30"]
+        if shutil.which("systemd-run"):
+            cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=3G", "-p", "MemorySwapMax=0"] + cmd
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            arts["cli_note"] = "the screen recording was not drawn: tools/rec_render.py took more than 10 minutes"
+            return arts
+        except OSError as ex:
+            arts["cli_note"] = f"the screen recording was not drawn: {ex}"
+            return arts
+        if p.returncode != 0:
+            arts["cli_note"] = "the screen recording was not drawn: " + " ".join((p.stderr or p.stdout or "").split())[-300:]
+            return arts
+        try:
+            h = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            arts["cli_note"] = "the screen recording was not drawn: rec_render.py said nothing"
+            return arts
+        for k, name in (("cli_mp4", "mp4"), ("cli_gif", "gif"), ("cli_poster", "poster")):
+            arts[k] = os.path.relpath(os.path.join(out, h[name]), ROOT)
+        arts["cli_seconds"], arts["cli_speedup"] = h["seconds"], h["speedup"]
+        print(f"{GREY}(the run's screen, recorded: {arts['cli_gif']}){OFF}")
+        return arts
+
+
 def start_recording(run_id):
     """Record the app UI. Prefer a HEADLESS Xvfb: on Wayland/GNOME, x11grab of the real :0 captures
     black (rootless XWayland), so we render the app into a private Xvfb framebuffer and capture that —
@@ -4311,6 +4413,7 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
     run_env.setdefault("SP_COLOR", "1" if _tty and not os.environ.get("NO_COLOR") else "0")
     if _tty:
         run_env.setdefault("SP_PROGRESS_ALL", "1")
+    _cast = TermCast.start(run_id, entry["id"], base["cmd_full"])   # req 221: the run's own screen, recorded (None: switched off)
     _bar = ProgressBar()
     start = datetime.datetime.now()
     out_lines = 0
@@ -4397,9 +4500,6 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
                          "server_log": server_log_path, "video": video,
                          "screenshots": screenshots},
            **({"found": found} if found else {})}
-    append_record(rec)
-    if app_to:
-        rec["_app"] = app_to   # after the record is written: for the end of this run only (req 201)
     col = {"pass": GREEN, "slow": AMBER, "fail": RED}.get(status, GREY)
     # req 217: in an install line a step that passed said so with its own ✓ lines — its result line and what it found are for the log
     _said = detail if _quiet and status in ("pass", "slow") and not _forced else print
@@ -4412,6 +4512,11 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         print(f"{GREY}  (substituted: output fetched from a binary cache — built elsewhere, not run here){OFF}")
     if _forced:
         print(f"{AMBER}  FORCED past: {', '.join(_forced)} (--allow-dirty) — recorded as a forced run, not a clean pass{OFF}")
+    if _cast:   # req 221: the screen's recording ends with the result line above; drawn, then filed with the run
+        rec["artifacts"].update(_cast.stop())
+    append_record(rec)
+    if app_to:
+        rec["_app"] = app_to   # after the record is written: for the end of this run only (req 201)
     # After a box install, run the guided finish (reboot → online → public IP → DNS records → verify)
     # on the REAL terminal — and only AFTER the record is written, so the human's time inside it can
     # never inflate the install's recorded duration (which would mis-mark a clean install "slow").

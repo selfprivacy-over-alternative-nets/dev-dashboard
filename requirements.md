@@ -2536,6 +2536,17 @@
      the forwarder (the name and names under it → the address given, others as asked, bytes unread, only CONNECT, its log holds no
      address); `python3 tools/test_range_http.py`;
      `checks/ui_recordings.py` (FR170).
+   - **Changed since (2026-12-16):** the list has nine recordings — the plain line with and without Tor (`usb-https` / `usb-tor`, the
+     install line of the Direct IPv6 and Port-forward routes, whose names are set by hand; the Tailscale and Cloudflare-with-your-own-domain
+     views play `usb-https` as a stand-in: their lines need an account at that company), Tor the only way in (`usb-onion`, `--reach onion`),
+     Cloudflare's free quick tunnel with and without Tor (`usb-trycf-https` / `usb-trycf-tor`, `--reach cloudflare --name trycf`: no
+     account, no domain — the server gets a random public name from Cloudflare), and the app on each kind of server (`app-https`, `app-tor`,
+     `app-trycf`, `app-onion`). An app recording is built for the address the install line named at its end (`record.py app_address`:
+     the quick tunnel's name at the name itself, `--apex`; the onion address, through Tor — no forwarder for those: only the made-up
+     example.org needs one). A line that names the server with the placeholder (`--domain selfprivacy.box`) names its KeePass database
+     after it. What needs Tor on this computer (`needs: ["tor"]`: the onion, every Tor-on line and the app on such a server) is left out
+     where Tor does not get into the Tor network. Not recordable at all under this requirement: the Tailscale route and Cloudflare with
+     a bought domain — both need your account and show its names (the tailnet, the domain).
 
 220. **An install line with `--keepass` also saves the install's SSH key and what you typed during the run.** (Asked 2026-12-15,
      after "Does it also save the tailscale api key …?": *yes save the ssh key and typed tokens in keepass.*) Until now the one way
@@ -2554,3 +2565,21 @@
    - **Checks:** `tools/test_app_at_end.py` §9 (the real keepassxc-cli on a throwaway database: the entry, the fastened pair byte
      for byte, the typed title, the end's lines, no secret on the screen), `tools/test_install_args.py` (what typing with a
      database records, once per title).
+
+221. **Every run leaves a recording of its own screen — the matrix shows it with the run.** (Asked 2026-12-16, on
+   `index.html#method=usb;net=0d;reach=ipv6;name=buy;scenario=first;vpn=off`: *"ensure all tests that can be ran locally are ran and
+   filled with the appropriate (CLI) gifs"*.)
+   - **What is recorded:** everything dash writes to the screen while a run goes — its own lines, the relayed ones, the progress bars, the
+     result line — with the moment each piece came, as an asciicast v2 file (`TermCast` in dash: stands in for `sys.stdout` for the run's
+     time, writes through; the same file format as a terminal recording of `tools/rec_term.py`). The first line is the dash command as
+     recorded with the run (`cmd_full`, redacted); the relayed lines are the redacted ones the screen got. Nothing is added, left out or
+     re-timed. A run inside a run (an install line's route, req 192) gets a file of its own, as it gets a record of its own.
+   - **Drawn:** at the run's end `tools/rec_render.py term` makes the video at the run's own speed, a small preview GIF sped up to about
+     30 s, and a poster — in a memory-capped scope, ten minutes at most; when that fails the cast is still filed and `cli_note` says why.
+   - **Filed** with the run (`artifacts`): `cli_cast`, `cli_gif`, `cli_mp4`, `cli_poster`, `cli_seconds`, `cli_speedup` — under
+     `testresults/media/<run id>.cli.cast` and `<run id>.cli/`, local only (never on Pages). The record is written once the result line
+     is on the screen, so the recording ends with it.
+   - **Shown:** a run chip with a recording carries ⌨; the pointer over it shows the moving preview (`#clipop`), the cell's details show
+     the preview, ▶ the video and the recording as text. On Pages the mark says *run locally to view*.
+   - **Off:** `SP_CLI_CAST=0`. **Check:** `tools/test_short_end.py` and `tools/test_app_at_end.py` go through `run_entry` as before (a
+     record carries the recording's files); the recorder's own parts are tested by `tools/test_recordings.py` (`rec_render.py term`).

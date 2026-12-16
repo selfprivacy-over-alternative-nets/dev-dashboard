@@ -110,6 +110,15 @@ th.env { text-align:center; font-size:9px; color: var(--dim2); font-weight:400; 
 .st-fail .d { color: var(--red); } .st-skip .d { color: var(--dim); }
 .run.demo .d { color: var(--violet); }
 .vidmark { color: var(--blue); }
+.climark { color: var(--blue); cursor: help; }                             /* req 221: this run's screen was recorded */
+#clipop { position: fixed; z-index: 45; width: min(520px, calc(100vw - 28px)); background: #14181f; border: 1px solid #2c3847; border-radius: 6px;
+  padding: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.5); pointer-events: none; }
+#clipop img { display: block; width: 100%; border-radius: 3px; background: #000; }
+#clipop .cp-cap { color: #8b98a8; font: 11px/1.4 ui-sans-serif, system-ui, sans-serif; margin-top: 4px; }
+.detail .cli { margin-top: 6px; }
+.detail .cli .cligif img { display: block; width: 320px; max-width: 100%; border: 1px solid var(--border); border-radius: 3px; background: #000; }
+.detail .cli .cligif:hover img { border-color: var(--blue); }
+.detail .cli .clilinks { margin-top: 3px; }
 .more { color: var(--dim2); font-size: 10px; padding: 0 2px; cursor: pointer; }
 .todo { color: var(--dim2); } .norun { color: var(--dim2); }
 

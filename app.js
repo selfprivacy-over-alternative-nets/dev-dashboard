@@ -584,14 +584,48 @@ function cellHtml(runs, entry) {
 function runChip(r) {
   const st = r.status || "skip";
   const vid = r.artifacts && r.artifacts.video ? ` <span class="vidmark" title="screen recording">▶</span>` : "";
+  // req 221: the run's own screen (its terminal, as it went by) — the small moving preview on hover, the whole thing in the cell's details
+  const cli = r.artifacts && r.artifacts.cli_gif && !IS_PAGES
+    ? ` <span class="climark" data-gif="${esc(r.artifacts.cli_gif)}" data-cap="${esc(cliCaption(r))}" title="this run's screen, recorded (hover: the preview · click the cell: the video)">⌨</span>` : "";
   const when = fmtWhen(r.ts);
   const where = `${r.repo || ""}@${r.commit || ""}${r.dirty ? ` (dirty ${r.diff_hash})` : ""}`;
   const cfg = r.config_label ? ` · cfg: ${r.config_label}` : "";
   const forced = r.forced ? ` · FORCED past: ${(r.forced_reasons || []).join(", ")}` : "";
   const title = `${st} · ${fmtDur(r.duration_s)} · ${when} · ${where}${cfg}${forced}${r.error ? ` · ${r.error}` : ""}`;
   return `<span class="run st-${st} ${r.demo ? "demo" : ""} ${r.forced ? "forced" : ""}" title="${esc(title)}">` +
-    `<span class="g">${GLYPH[st] || "⚪"}</span>${r.forced ? `<span class="fq" title="forced past a gate with --allow-dirty">!</span>` : ""}<span class="d">${st === "skip" ? "—" : fmtDur(r.duration_s)}</span>${vid}</span>`;
+    `<span class="g">${GLYPH[st] || "⚪"}</span>${r.forced ? `<span class="fq" title="forced past a gate with --allow-dirty">!</span>` : ""}<span class="d">${st === "skip" ? "—" : fmtDur(r.duration_s)}</span>${vid}${cli}</span>`;
 }
+// req 221: what the preview of a run's screen says under itself
+function cliCaption(r) {
+  const a = r.artifacts || {};
+  const sp = a.cli_speedup > 1 ? ` · this preview: ${Math.round(a.cli_speedup)}× faster, ${fmtDur(a.cli_seconds)} in all` : "";
+  return `${r.id} · ${r.status} · ${fmtWhen(r.ts)}${sp}`;
+}
+// the preview of a run's screen follows the pointer over its ⌨ mark (one popup for the page, as the diagram's rec_flow.js has)
+let cliPop = null;
+document.addEventListener("pointermove", (ev) => {
+  const t = ev.target && ev.target.closest ? ev.target.closest(".climark") : null;
+  if (!t) { if (cliPop) cliPop.hidden = true; return; }
+  if (!cliPop) {
+    cliPop = document.createElement("div"); cliPop.id = "clipop"; cliPop.hidden = true;
+    cliPop.appendChild(document.createElement("img"));
+    cliPop.appendChild(document.createElement("div")).className = "cp-cap";
+    document.body.appendChild(cliPop);
+  }
+  const gif = t.getAttribute("data-gif");
+  if (cliPop.getAttribute("data-gif") !== gif) {
+    cliPop.setAttribute("data-gif", gif);
+    cliPop.firstChild.src = gif;
+    cliPop.lastChild.textContent = t.getAttribute("data-cap") + "  ·  click the cell: the video, the text";
+  }
+  cliPop.hidden = false;
+  const bw = cliPop.offsetWidth || 500, bh = cliPop.offsetHeight || 340, m = 14;
+  let px = ev.clientX + 18, py = ev.clientY + 18;
+  if (px + bw + m > innerWidth) px = ev.clientX - bw - 18;
+  if (py + bh + m > innerHeight) py = ev.clientY - bh - 18;
+  cliPop.style.left = Math.max(m, px) + "px"; cliPop.style.top = Math.max(m, py) + "px";
+}, true);
+document.addEventListener("pointerleave", () => { if (cliPop) cliPop.hidden = true; }, true);
 function detailRow(cid, runs, entry, total, cmd, diag) {
   if (!OPEN.has(cid)) return "";
   const inner = runs.length ? runs.map(runDetail).join("")
@@ -640,11 +674,19 @@ function runDetail(r) {
   const media = (label, p) => !p ? "" : (IS_PAGES ? `<span class="local">${label} (local only)</span>` : `<a href="${esc(p)}" target="_blank">${label}</a>`);
   const a = r.artifacts || {};
   let arts = "";
-  if (r.level === "L3" || a.client_log || a.server_log || a.video || (a.screenshots && a.screenshots.length)) {
+  if (r.level === "L3" || a.client_log || a.server_log || a.video || (a.screenshots && a.screenshots.length) || a.cli_cast || a.cli_note) {
     const vid = a.video ? (IS_PAGES ? `<span class="video">▶ video — run locally to view</span>` : `<a class="video" href="${esc(a.video)}" target="_blank">▶ play recording</a>`)
       : (r.records_video ? `<span class="local">▶ video pending</span>` : "");
     arts = `<div class="arts">${media("client CLI log", a.client_log)}${media("server log", a.server_log)}${vid}</div>`;
     const shots = a.screenshots || [];
+    // req 221: the run's own screen, as it went by — the preview (moving), the video at the run's own speed, the recording as text
+    if (a.cli_cast || a.cli_note) {
+      const sp = a.cli_speedup > 1 ? ` (${Math.round(a.cli_speedup)}× faster; ${fmtDur(a.cli_seconds)} at its own speed)` : "";
+      arts += IS_PAGES
+        ? `<div class="cli"><span class="local">⌨ the run's screen, recorded — run locally to view</span></div>`
+        : `<div class="cli">` + (a.cli_gif ? `<a class="cligif" href="${esc(a.cli_mp4 || a.cli_gif)}" target="_blank" title="the video, at the run's own speed"><img loading="lazy" src="${esc(a.cli_gif)}" alt="the run's screen"></a>` : "")
+          + `<div class="clilinks">⌨ the run's screen${sp}: ${a.cli_mp4 ? `<a href="${esc(a.cli_mp4)}" target="_blank">▶ play the video</a> · ` : ""}${a.cli_cast ? `<a href="${esc(a.cli_cast)}" target="_blank">the recording as text (asciicast)</a>` : ""}${a.cli_note ? ` · <span class="local">${esc(a.cli_note)}</span>` : ""}</div></div>`;
+    }
     if (shots.length) {
       arts += IS_PAGES
         ? `<div class="shots"><span class="local">📷 ${shots.length} step screenshot(s) — run locally to view</span></div>`

@@ -177,7 +177,8 @@ def test_record(tmp):
         ok &= kind in ("install", "app") and bool(r.get("title")) and bool(r.get("group"))
         if kind == "install":
             line = r["line"].format(stick=sc["stick"]["path"], domain=sc["domain"])
-            ok &= line.startswith("./dash run install --to-usb ") and sc["domain"] in line
+            # the made-up domain, or — where a route names the server (--reach onion / tailscale / cloudflare trycf) — the placeholder
+            ok &= line.startswith("./dash run install --to-usb ") and (sc["domain"] in line or ("--reach " in line and "--domain selfprivacy.box " in line))
         else:
             ok &= r.get("server") in ids and ids.index(r["server"]) < ids.index(r["id"]) and bool(r.get("flows"))
             ok &= all(os.path.isfile(os.path.join(REPO, "flutter", f["flow"] + "_flow_test.dart")) and f.get("text") for f in r.get("flows", []))
@@ -195,6 +196,22 @@ def test_record(tmp):
     held = [f for f in flows if "Platform.environment['SHOT_HOLD_MS']" in open(f).read() and "if (shotHoldMs > 0) {" in open(f).read()]
     check(flows and held == flows, "every flow waits on a screen it has a check for when it is filmed (SHOT_HOLD_MS), and only then (%d of %d)" % (len(held), len(flows)))
     check(sc["domain"] == "example.org", "the domain every recording uses is example.org")
+    # the address the line named for the app, read from the recorded terminal (the app of a route's recording is built for THAT)
+    cast = os.path.join(tmp, "app-address.cast")
+    with open(cast, "w") as f:
+        f.write('{"version": 2, "width": 110, "height": 32}\n')
+        for t, text in ((0.5, "\x1b[1m== Commands for this server ==\x1b[0m\r\n"), (0.6, "      \x1b[1m./dash app --domain example.org --no-apex --token \"$TOKEN\"\x1b[0m\r\n"),
+                        (0.7, "      ./dash app --domain cold-pine-1234.trycloudflare.com --apex --token \"$TOKEN\"\r\n")):
+            f.write(json.dumps([t, "o", text]) + "\n")
+    got = record.app_address(cast)
+    check(got == {"domain": "cold-pine-1234.trycloudflare.com", "apex": True, "onion": False}, "app_address: the LAST ./dash app line the install named, its --apex read (%s)" % got)
+    with open(cast, "w") as f:
+        f.write('{"version": 2}\n' + json.dumps([1.0, "o", "./dash app --domain " + "a" * 56 + ".onion --token \"$TOKEN\"\r\n"]) + "\n")
+    got = record.app_address(cast)
+    check(got.get("onion") is True and got.get("apex") is False, "app_address: an onion address is one, without --apex (%s)" % got)
+    with open(cast, "w") as f:
+        f.write('{"version": 2}\n' + json.dumps([1.0, "o", "the line stopped before its end\r\n"]) + "\n")
+    check(record.app_address(cast) == {}, "app_address: nothing named = {}")
 
     # lsblk: only the overview is made up
     rw = os.path.join(tmp, "rw")

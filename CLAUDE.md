@@ -205,6 +205,17 @@ scenario's `show.when`), a click opens the player (`rec_player.js`: both videos 
   yet, monitoring on (long pages: scroll to what is checked) — not only on the test VM.
 - A new recording: an entry in `scenarios.json` (`line`, `answers` for questions only that line asks, `show`), then
   `python3 tools/test_recordings.py` (the scenarios are checked against the diagram's toggles) and `./dash record <id>`.
+- **The nine recordings (req 219, 2026-12-16):** `usb-https` / `usb-tor` (the plain line, `--no-tor` or not: the Direct IPv6 and
+  Port-forward routes' line; the Tailscale and Cloudflare-with-a-bought-domain views play `usb-https` as a stand-in — their own lines
+  need an account), `usb-onion` (`--reach onion`), `usb-trycf-https` / `usb-trycf-tor` (`--reach cloudflare --name trycf`: no account, no
+  domain), and the app on each (`app-https`, `app-tor`, `app-trycf`, `app-onion`). An app is built for the address the install line named
+  at its end (`record.py app_address`: the quick tunnel's name `--apex`, an onion through Tor; the forwarder only for the made-up
+  example.org). `needs: ["tor"]` recordings are left out while Tor does not get into the Tor network here (it stays at "Bootstrapped 5%"
+  on this network at times — `tor_here()` looks before each `./dash record`).
+- **Every `./dash run` records its own screen (req 221):** `TermCast` in dash writes an asciicast of what the run showed, `rec_render.py
+  term` draws it, and the record's `artifacts` carry `cli_cast` / `cli_gif` / `cli_mp4` / `cli_poster` (`testresults/media/<run id>.cli*`,
+  local only); the matrix's run chip shows ⌨ (hover: the preview; the cell's details: the video and the text). `SP_CLI_CAST=0` turns it
+  off (a test that runs `run_entry` many times).
 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
