@@ -822,6 +822,9 @@
    `IdentitiesOnly=yes` (dash `_ssh_base`, the chains, add-cloudflare.sh, finish_box_setup.sh, retarget_device.sh, the verify).
    Not verified on hardware: a complete fresh USB install (the cardinal rule). The backend's key module lives on this checkout
    until it is pushed; the public-repo image carries it only from then on.
+   *(2026-12-04, the user, on giving the stick's folder: "normal users just go to the usb drive, open its root folder, then copy that
+   path" — a stick formatted whole, without a partition table, was refused until then.)* *Changed by req 216:* on an install line
+   the `ran as …` line, the new key's line, Tor's and the disk rule's go to the run's log; the record keeps `cmd_full` as before.
 
 191. **The setup diagram's VPN toggle is a matrix axis — four levels — and `dash` checks a run's level against what it can see.**
    (User: *I want to add an option for "use vpn" … show the options No / Yes (IPv6 & port forwarding) / Yes (IPv6 only) / Yes (port forwarding
@@ -922,6 +925,15 @@
    hand. So store all credentials on the usb"* — *"at best ask the user a password for the keepass database that contains all tokens
    required for the setup … Ensure all credentials are known a-priori and are stored onto the usb drive that are needed for the whole
    selfprivacy target device to come live."*) This replaces the chain's by-hand step 3 (req 192's gaps 1, 2, 4, 5).
+   *Changed since:* the configuration is upstream's server layout (req 207: `nixos-install …#default`, the boot loader in
+   `userdata.json`; `selfprivacy-https`, `sp-box.nix`, `boot-device` gone); the wait for the internet is a 3-minute countdown, then the
+   server's own wifi menu (req 216, req 213); a Tor-only server is `--reach onion` (req 209, 214); real installs with both disk fixes
+   below passed on the same computer on 2026-12-10 and 2026-12-11. **What rides on the stick** (as built; the user asked for *all
+   credentials* on it): the Cloudflare tunnel token and the wifi's name and password only. The Tailscale one-time key (req 202) and the
+   server's Backblaze key (req 205) are handed over SSH after the install; the API token is made on the server. For the wifi the stick
+   carries the name and password, not this computer's network settings: the server gets a WPA2-Personal connection (`key-mgmt=wpa-psk`,
+   addresses by DHCP); a WPA3-only or a company's (802.1X) wifi is not joined from the stick — the wifi menu on the server's screen
+   knows WPA3; else a cable.
    **The line** is still `./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> [--wifi <SSID>] [--reach cloudflare --name
    buy] [--disk only|ask|<serial number>] [--keepass <FILE.kdbx>]`. Everything is asked on YOUR computer before the stick is written: the drive's
    name (req 190), then the secrets — each hidden (req 192), or **one password, the KeePass database's** (`--keepass`: asked once, handed
@@ -1178,6 +1190,8 @@
    was tried with its own classes and the recorded lines of a real install on a pseudo-terminal (one line redrawn 506 times, 25
    screen lines in all). **NOT verified:** a whole `./dash run install …` on a terminal with the bar (the VM runs call the chain,
    whose output goes to a file — the first real run after this shows it); the colours on a real computer's screen.
+   *Changed by req 216:* under dash the stick's lines go into the run's one log (`run-logs/<start>.log`), `install-logs/` only when
+   the chain runs by itself; the steps' headings are numbered n/N.
 
 195. **dash checks before it asks; the same files are the same code; a server's stamp always says what was installed.**
    *From the first real install, 2026-12-04: its first try asked for the drive and the wifi's password and was then refused
@@ -1211,6 +1225,7 @@
    no difference left; the plan of the user's own line is `install.usb-0d`, then `reach.cloudflare-buy`, both free to run.
    **NOT verified:** a whole `reach.cloudflare-buy` run on that server (it needs the domain on Cloudflare first); a stamp written by
    a new dash-run install (the VM runs call the chain without dash; the function is tried with dash's own empty view).
+   *Changed by req 212:* for a step against an installed server, Manager's and the API's checkouts are a note, not a refusal.
 
 196. **A route over Cloudflare with your own domain: the settings at Cloudflare and at your registrar are looked at before anything is asked — and so before a stick is written.**
    *From the third real install, 2026-12-08: the install passed in 6 minutes, then `reach.cloudflare-buy` printed "address not
@@ -1285,6 +1300,10 @@
      registrar ✓, DNSSEC ✓ (off), Cloudflare's edge without a certificate → *not activated yet: Pending Nameserver Update*, the
      resolvers ✓ → exit 1. The edge's certificate answer was first tried by hand: one Cloudflare address hands out the
      certificate of any active domain (five unrelated ones), and none for a domain not active there.
+   - *Changed by req 207:* six names (`auth` too). *Changed by req 216:* on an install line Cloudflare's part shows under
+     *Configuring Cloudflare for the <domain> tunnel*, above the token's question; what is right shows short, the closing words go to
+     the run's log. The look's own heading *Cloudflare: is <domain> ready for the tunnel?* still shows when its Cloudflare part has a
+     point to put right, and on the make-reachable step run by itself.
 197. **The settings at your registrar get a look of their own — read at the registry, where every one of them that plays a part ends up.**
    - **Asked 2026-12-08**, with the registrar's own DNSSEC page (*not active · this domain uses external nameservers · no DNSSEC
      keys*) next to a look (req 196) that still stopped at its Cloudflare point: "Can you make a separate check on the registrar
@@ -1340,6 +1359,9 @@
    nothing left to do at the registrar; as part of the look, an hour later — the same four ✓, then Cloudflare: the five names
    proxied ✓ (the domain had become active), no certificate for them yet ✗ → exit 1. **NOT verified against a real domain:**
    every registrar state other than "everything right" (pretend internet only), and a registry without a database.
+   *Changed by req 216:* on an install line dash says *Checking if your registrar settings for <domain> work for Cloudflare* before
+   the look, and this part's own heading goes to the run's log; a point that is right is one short line; the closing words and the
+   *(Read from the registry …)* note go to the log — the note still shows when a point is to be put right at the registrar.
 198. **The Tailscale route on a USB stick: one line installs and makes the server reachable — Tailscale is looked at, and the auth key asked, before the stick is written.**
    - **Asked 2026-12-08**, on step 1 of `setup-map;method=usb;net=0d;reach=tailscale;scenario=first`: "That does not show the
      command I need to run to install tailscale over usb. Ensure it does, then ensure the tailscale usb command also performs
@@ -1419,6 +1441,8 @@
    settings are seen beforehand only where the Tailscale app runs on this computer; `tailscaled-sp` on the server is started
    from `/run` and is gone after a restart of the server (as before this requirement; *changed by req 203*: a service of the installed
    system, which starts with the server).
+   *Changed by req 202:* no auth key is asked — the Tailscale API access token is (`TAILSCALE_API_TOKEN`, KeePass *Tailscale API
+   access token*); dash makes the server's one-time key itself. The look on an install line is `ts_check.py --fresh --net-only`.
 199. **`./dash app` starts the app from a Linux build dir configured with this computer's compiler — like the L3 run does with its shell's (req 180).**
    - **Hit 2026-12-08**, right after a USB install with `--reach cloudflare --name buy` passed: the `./dash app …` line that
      install printed stopped before the app built — `CMake Error in …/flutter_secure_storage_linux/linux/CMakeLists.txt:
@@ -1468,7 +1492,11 @@
      address is refused, a new branch of commits the remote has goes; the scan of every rewritten branch finds no value
      of the deny list. **NOT verified:** an `L3 https` run with the variable set, a cable install with `PIN_IP` given.
      *What stays outside git:* GitHub keeps the old commits reachable by ID (and in its pull-request refs) until its
-     support purges them; old Actions logs; forks and clones made before.
+     support purges them; forks and clones made before.
+   - **Done the same night** (asked: *"Do that for me"*, of deleting the old Actions logs, cancelling the queued L3 run and setting
+     `HTTPS_DEV_DOMAIN`): every Actions run from before the rewrite deleted in the four repos (426, with their 11 artifacts and 280
+     Pages deployment records; the queued run on the old workflow among them); the L3 name set as the repo **secret**
+     `HTTPS_DEV_DOMAIN` — asked as a repo variable, but a variable is printed in a public log — with the variable `L3_HTTPS=on`.
 201. **A USB install that makes the server reachable ENDS with the app's two commands: open it on this computer, then build it for an Android phone (.apk) — both for the server just installed.**
    - **Asked 2026-12-09**: "Ensure the command to run the flutter app (on this ubuntu device) such that it connects to the usb
      (cloudflare or tailscale) setup that was just installed is given at the end of the installation. Follow it with the command to
@@ -1505,6 +1533,14 @@
      `nightly-35`, Android 7 (SDK 24) and up; the address and the token are in the app's code (`kernel_blob.bin`), so it sets itself
      up; the app's checkout stayed clean; the values' file and the build's folder were gone. **NOT verified:** the .apk on a phone,
      and a whole USB install line ending with the two commands (no install was run for this requirement).
+   - *Changed by req 217 (and 216, 220):* *Commands for this server* reads the token once into `TOKEN`, and both commands take
+     `--token "$TOKEN"`; the Tor section and *Your KeePass database* follow them, the latter last.
+   - **The app's first request goes to the server on the command line** (asked 2026-12-09, after the app first asked the day
+     before's server: *"the app should reach out to the device specified in the CLI and not to some old server that may or may not be
+     running"* — *"fix it."*). A debug build that `./dash app` / `./dash apk` sets up for a server starts no connection before it is
+     set up for it (app `lib/main.dart`: `getItSetup(startConnections: false)`, then `ForkDevSetup.run()`, then the connections; app
+     37f84134, kept through the 0.14.0 merge in `lib/config/fork_dev_setup.dart`). Before, its start-up asked the server saved by an
+     earlier build first.
 202. **The Tailscale route with ONE thing from you — an API access token: dash sets your tailnet up through Tailscale's API and makes the server's key itself.**
    - **Asked 2026-12-09**, after the how-to pictures of the Tailscale step (flow_requirements.md FR166) and the answer that
      Tailscale has an API for all of it but the sign-up: "Yes just build the api so that it is configured automatically for
@@ -1566,6 +1602,8 @@
    against it), `python3 tools/test_install_args.py ./dash`, `python3 tools/test_ts_check.py ./dash`, `bash
    tools/test_ts_reach.sh`. **NOT verified:** anything against Tailscale's real API — no token was made or used for this
    requirement; the API's answers in the test are written after Tailscale's API docs (read 2026-12-09), not recorded.
+   *Since:* the user's own Tailscale USB install line of 2026-12-10 ran it against Tailscale's real API (the server's key made,
+   *valid 6 hours, withdrawn when this run ends*); the test's API answers are still not recorded ones.
 203. **The Tailscale route survives a restart of the server: Tailscale is a service of the installed system, like the Cloudflare tunnel.**
    - **Asked 2026-12-09**, after the user held the server's power button, started it again and the app no longer connected
      (`HandshakeException: Connection terminated during handshake`, every 10 s): "I think that is indeed true and causing
@@ -1579,7 +1617,7 @@
      and its Funnel setting were still in `/var/lib/tailscale/tailscaled.state`.
    - **Built.**
      - **The installed system has the service** — the backend's `nixos/sp-tailscale.nix`, in `nixosConfigurations.selfprivacy-https`
-       next to `sp-box.nix`: `selfprivacy-tailscaled` (tailscaled in userspace networking, state in `/var/lib/tailscale`,
+       next to `sp-box.nix` (since req 207: imported by `nixos/sp-server.nix`): `selfprivacy-tailscaled` (tailscaled in userspace networking, state in `/var/lib/tailscale`,
        socket `/run/tailscale/tailscaled.sock`, `Restart=always`), wanted by `multi-user.target`, started only where
        `/etc/selfprivacy/tailscale` exists — like `selfprivacy-cloudflared` and its token file. The `tailscale` command is
        the system's: the version the image's flake pins (1.90.9 on nixos-25.11; 1.104.5 since the backend moved to nixos-26.05,
@@ -1607,6 +1645,8 @@
    file — passed 2026-12-10); the whole `selfprivacy-https` system evaluates with it. **NOT verified:** a real install with
    it (it needs the backend on the public `main` first) — the test that counts is a fresh install, the app, a restart, the
    app again (req 159).
+   *Since:* a real Tailscale install with it passed on 2026-12-10 (Manager 467536b); a restart of the real server, then the app: not
+   tried.
 
 204. **Upstream's whole API test suite is an L1 entry: `./dash run L1.api-suite` runs what SelfPrivacy's own CI runs on the API.**
    - **Asked 2026-12-10**, after "Why is that not included in our setup?" about upstream's test suite: "Oke, add the full suite as
@@ -1642,7 +1682,7 @@
      the keepass database automatically without the user having to make one." So **`--keepass <FILE.kdbx>` is required** on any
      line that sets up backups (`--backup …` or `backup.*`; refused before anything is asked — the path is written out, as every
      value of a line); a file that is not there yet is **made** by dash (`KeePass.create`: keepassxc-cli `db-create`, the file
-     0600, a new password of at least 12 characters asked twice, hidden — *63 since 2026-12-12, req 216*) — never inside a git checkout (checkouts are thrown
+     0600, a new password of at least 12 characters asked twice, hidden — *63 since 2026-12-12, asked once, req 216*) — never inside a git checkout (checkouts are thrown
      away and cloned again, memory `feedback-nothing-lasting-on-the-laptop`; and a file there can end up in a commit): it would
      hold the only key that opens the backups. The master key is read from the database, or — not in it
      yet — asked in the terminal (hidden, "dash puts it there itself") and **saved as soon as Backblaze accepts it**
@@ -1767,6 +1807,7 @@
    **NOT verified:** anything against Cloudflare's real API — no API token was made or used for this requirement; the stand-in's
    answers are written after Cloudflare's OpenAPI schema and docs (read 2026-12-10), not recorded. The first real run is the
    user's next install (req 159): its hand-made tunnel is then replaced by a new one, after a yes.
+   *Changed by req 207:* six names and routes — `auth` too (Kanidm, Nextcloud's login).
 
 207. **The server the stick installs is upstream SelfPrivacy's own server configuration, and Nextcloud runs on it from the start.**
    - **Asked 2026-12-10**: "do step 4" — step 4 of `selfprivacy-private/feedback/answers1.md`: "Make one service really run on the
@@ -1823,6 +1864,14 @@
      `test_cf_check.py`, `test_cf_api.py`, `test_cf_reach.sh`, `test_sp_install.sh`, `test_install_args.sh` and the four parity
      checks pass. **NOT verified:** a real install, a login with a password through Kanidm in a browser, Nextcloud through
      Cloudflare or from the app — the test that counts is a fresh install, the app, Nextcloud in a browser (req 159).
+   - **Seen on the real server, 2026-12-11** (the user; installs of 2026-12-10 and 2026-12-11): Nextcloud through Cloudflare streams
+     a full-HD film to a phone in another house, on another network. Jitsi, switched on in the app, fails as soon as a second person
+     joins (a tunnel carries no UDP 10000: parked). Nextcloud is 34 — upstream's module's latest; asked *"for nextcloud also pick the
+     newest version"*, the user then chose upstream's module (*"For 5 yes use upstream"*), while nixos-26.05 offers 35.
+   - **The test VM's two gaps, put right** (asked 2026-12-10: *"it has no hostname in its settings, and its Kanidm admin reset fails
+     … Can we fix that?"*): its `userdata.json` names `hostname` (`selfprivacy`, as the installer writes); with
+     `SELFPRIVACY_USERS=json` the API never calls Kanidm — credential type `any`, no groups, the start-up users migration skipped (API
+     c9c3f4ea + 4f750469, Manager 24c710f). A fresh VM: L3 over https 8/8, none of those errors in the API's journal.
    Code: backend `nixos/sp-server.nix` (new), `nixos/sp-cloudflared.nix` (new, out of `sp-box.nix`), `server/` (new),
    `installer/sp-install.sh`, `flake.nix` (`checks.server`, `checks.server-pins`, `nixosConfigurations.sp-server-example`, the
    image's `storeContents`), `tests/server.py`, `tests/server_layout.sh`; API `repositories/users/__init__.py`; dev-dashboard
@@ -1865,11 +1914,13 @@
      installer's start — the VM process itself hung (spinning, deaf to power-off) while the host was loaded by other chats' builds —
      so it proves nothing either way; instead `nix-diff` of the image against main's: the backend's copied source is the ONLY
      difference — the system, its initrd and the squashfs are the same derivations, so the line changes nothing but the warning.
+   - *Changed by req 216:* the *Running install.usb-0d, then reach.tailscale on the server it installs* line is in the run's log only.
 
 209. **The second way in: every installed server is also an onion service — Tor, next to its first way in (Cloudflare or Tailscale), or as its only one.**
    *Changed by req 214: Tor is a setting (on from our sticks unless `--no-tor`; the app switches it), the module is upstream's
    configuration's own in our fork of it (`tor/tor.nix`), the onion in `/var/lib/tor/onion/selfprivacy-api`; `nixos/sp-onion.nix` and
-   `tools/test_onion_vm.sh` below are gone.*
+   `tools/test_onion_vm.sh` below are gone. Nextcloud's own onion and the diagram's Tor toggle are built (req 214); the app's commands
+   at the end changed (req 214, then req 217); on 2026-12-10 the user's real install line passed step 10 through the real Tor network.*
    - **Asked 2026-12-10** (~01:45): "Regarding answers1.md step 6, set up tor as the second way in." The answers (step 6 and their
      *Tor* part): every route is a way *in* and all open routes work at the same time — the server does not choose, the *client*
      does, by the address it was given (the app talks to an address that ends in `.onion` through Tor, to any other over https:
@@ -1980,6 +2031,9 @@
      share one name — as they would share the machine name `selfprivacy` in one tailnet today.
    Code: dev-dashboard `dash` (`KeePass`: `server`, `stamp`, `server_of`, `_mark`, `copy_path`, `_keep_copy`; `git_checkout_of`;
    `cmd_run`). Tests: `tools/test_backup.py` (section 16b).
+   *Changed by req 216 (2026-12-12):* a new database is named `selfprivacy_<domain, dots as _>_<date>_<yourname>.kdbx` (the user's
+   format), asked for when the line has no `--keepass`; a run for another server is pointed at a file of that form; the dated copies
+   per run are unchanged.
 
 211. **The Cloudflare API token in one form, filled in: dash shows a link that opens Cloudflare's token form with the three permissions already chosen — you choose your domain and create it.**
    - **Asked 2026-12-10**, after the first real install line with req 206 stopped at *<YOUR_DOMAIN> is not among the domains
@@ -2014,6 +2068,8 @@
    `link`, `link --how`, the how-to's link = dash's; 10: dash's question with the link above it), `checks/ui_howto.py` (the deep link
    is the form; no 32-hex string in the caption but the Tunnel group's public ID), `tools/howto_docs_check.py` (v2's 13 texts on
    Cloudflare's live pages).
+   *Changed by req 216:* on an install line the screen shows *Paste your Cloudflare API token below (cfat_…).*, *No token yet? Log
+   in and make it at:* and the link; the other lines go to the run's log.
 
 212. **A step against an installed server looks three ways — the server, GitHub, this computer — and only "the server changed since it was installed" stops it.**
    - **Asked 2026-12-10**, after the user's install line passed and its Cloudflare step was refused with *stale-box … selfprivacy-api:
@@ -2090,8 +2146,13 @@
      journal (`journalctl -u selfprivacy-wifi-prompt`), never a password and never onto the screen.
    - **Not done:** the keyboard is read as a US one (the console's keymap: a password with characters that sit elsewhere on another
      layout must be typed as on a US keyboard); a cable into a router without internet keeps the default route on the cable while a
-     wifi with internet is joined (NetworkManager prefers the cable) — the server then still counts as offline; the stick's install
-     itself asks nothing on the target (req 193).
+     wifi with internet is joined (NetworkManager prefers the cable) — the server then still counts as offline. (Since req 216 the
+     stick's installer shows this same wifi menu after 3 minutes without internet.)
+   - **Asked 2026-12-10 ~21:00, after the first real try** (the password typed six times, *no internet* each time): *"Can there be
+     something wrong with how you try to make it connect? Give me the option to show the password when I type it."* — **NOT on
+     main.** Written and VM-tested that evening (`s` + Enter shows the password as typed; the internet looked at per address, IPv4
+     first; why a join failed, on the screen) but never committed (Manager local branch `wifi-prompt-2`, a worktree on a base from
+     before req 216). The screen hides the password; a wifi whose IPv6 swallows packets can still read as *no internet*.
    Code: Manager `backend/nixos/sp-wifi-prompt.nix`, `backend/nixos/sp-wifi-prompt.sh`, `backend/nixos/sp-server.nix` (import, the
    console's text), `backend/installer/sp-install.sh` (`SERVER_MODULES`). Tests: `bash tools/test_wifi_prompt_vm.sh --flake <backend
    dir>` (a NixOS VM on the server's nixpkgs with simulated wifi — mac80211_hwsim, an access point in a network namespace of its own
@@ -2280,7 +2341,9 @@
      tool run by itself, the tests) every line is shown, as before. A test that runs `cmd_run` gives `RUN_LOGS` (or `SP_RUN_LOGS_DIR`) a folder
      of its own — never the real one.
    - **Before anything is written:** the registrar's look as one short line per point that is right (*DNSSEC: off*; a point to put right shows
-     whole); *USB drive preparation* (*You gave:* the path, *Choices:* the ▶ drive, then **Type ERASE** — three other answers: nothing written);
+     whole — and then the note *(Read from the registry …)* shows too); *USB drive preparation* (the path in *(You gave: …):*, a blank line,
+     the ▶ drive, then *Type ERASE to delete all its data and prepare the USB stick (blank = abort)* — the user's words were *Type ERASE delete
+     all its data (and prepare the usb)*; three other answers: nothing written);
      *Cloudflare: is X ready for the tunnel?* with the token's question, then the API's ✓ lines and the look's, short; *Wifi*: the password is
      compared with the one this computer is connected to that wifi with (the key both make, PBKDF2; `nmcli -s` as you) — a wrong one is asked
      again, a computer on another wifi says *not checked*. **New:** the wifi named by `--wifi` is looked for in a scan before any question
@@ -2290,7 +2353,11 @@
      greys the disks that are never erased; the `====` line before step 8.
    - **The stick (Manager `backend/installer/sp-install.sh`):** its log marks a detail `~ ` (nixos-install's own lines too), a heading `## `,
      a count `[sp-progress] …`. The countdown's ✓ lines, then *✓ countdown over — <disk> is erased once the internet is there* (it is erased
-     at step 1/6, not before). **Getting internet access:** a cable at once; else the stick's wifi, tried in the background and counted down
+     at step 1/6, not before; the user's proposal said *✓ Erasing completed.*). The countdown line shows twice: once under the chain's
+     *The server's disk* step and again under the stick's step. The user's *✓ checked: startup procedure and IDs* is said in full (*✓ checked:
+     what the server waits for at its start (/ and /boot) is on this disk, under those IDs*); 4/6 keeps *reading the configuration and working
+     out what this server needs (minutes without news are normal) …* above its bar. Not on the screen (log only): the user's *EXTRA CHECK:*
+     label on the registrar line and the Cloudflare block's last line *<domain> exists in DNS ✓*. **Getting internet access:** a cable at once; else the stick's wifi, tried in the background and counted down
      for 3 minutes (`SP_WIFI_WAIT`); then, on a computer with wifi, the state `wifi` and the installed server's own wifi menu
      (`nixos/sp-wifi-prompt.sh prompt`) on its screen — a wifi picked there goes onto the server's disk too (the stick's own then only when it
      is another wifi); 60 minutes in all with a wifi device, 10 without. Then *Installing SelfPrivacy for X on DISK*, steps 1/6 to 4/6,
@@ -2385,7 +2452,9 @@
      paste path in cli (The gui annoyed me)."* — `choose_keepass`: that one line, then *Folder for it (paste its path):* (it must exist, be
      writable, lie outside every git checkout; `~` understood; the path of a `.kdbx` that is there = that database, no tag asked), then the
      name's start `selfprivacy_<domain>_<date>_` as the prompt — the tag typed after it (`.kdbx` typed too is fine); blank or wrong: said,
-     asked again (3 tries). **No save window any more** (`save_dialog`, zenity / kdialog: gone). `KeePass.create`: the question in the
+     asked again (3 tries). The earlier line *Store this new database's password in your original KeePass database …* is gone (the
+     question says it); blank or shorter: *please enter a valid password (min 63 chars) — that one has N*, asked again, 10 tries at most.
+     **No save window any more** (`save_dialog`, zenity / kdialog: gone). `KeePass.create`: the question in the
      user's words, *(min 63 chars)*, **asked once** (pasted from the user's own KeePass, where it is kept — no second time), then *✓ saved.*;
      *there is no KeePass database at …*, *made ✓ …* and the run's copy (*a copy of the database as this run leaves it …*) go to the run's
      log only (`detail`; on the screen where there is no run log).
@@ -2440,6 +2509,8 @@
    `read_box_token`, `api_token_accepted`, `check_token`, `run_token_check`, `link`, `app_binary`, `cmd_app`, `cmd_apk`),
    `tools/verify_install_native_ethernet.py`, `tools/onion_lib.sh`, `tools/e2e_install_usb.sh` (steps 8–10), `tools/add-cloudflare.sh`,
    `tools/cf_lib.sh`.
+   *(The user's propoasal2 kept "public reachability — how will the box be reached …", "0/4 checking the box @ <ip>" and "box ok —
+   internal domain …" on the screen; they went to the log with the other headings that carry no news.)*
 218. **A server installed from a stick shows its resource usage in the app from its first start: monitoring is on from the install.**
    - **Asked 2026-12-12**, after *"Why can't I see the Resource usage in the flutter app?"* (answer: the stick installed the server with only
      Nextcloud in `userdata.json`; the API's first start turned monitoring on there — upstream's migration `add_monitoring` — but nothing
@@ -2539,7 +2610,9 @@
      the forwarder (the name and names under it → the address given, others as asked, bytes unread, only CONNECT, its log holds no
      address); `python3 tools/test_range_http.py`;
      `checks/ui_recordings.py` (FR170).
-   - **Changed since (2026-12-16):** the list has nine recordings — the plain line with and without Tor (`usb-https` / `usb-tor`, the
+   - **Changed since (2026-12-16)** (the user: *I think the CLI gifs are not complete for all options, tailscale, portforward ipv6 onion,
+     tailscale+tor, cloudlfare+tor, and that the ui gifs for the selfprivacy app are not all generated for those options. Can you
+     ensure they are?*): the list has nine recordings — the plain line with and without Tor (`usb-https` / `usb-tor`, the
      install line of the Direct IPv6 and Port-forward routes, whose names are set by hand; the Tailscale and Cloudflare-with-your-own-domain
      views play `usb-https` as a stand-in: their lines need an account at that company), Tor the only way in (`usb-onion`, `--reach onion`),
      Cloudflare's free quick tunnel with and without Tor (`usb-trycf-https` / `usb-trycf-tor`, `--reach cloudflare --name trycf`: no
@@ -2550,6 +2623,19 @@
      after it. What needs Tor on this computer (`needs: ["tor"]`: the onion, every Tor-on line and the app on such a server) is left out
      where Tor does not get into the Tor network. Not recordable at all under this requirement: the Tailscale route and Cloudflare with
      a bought domain — both need your account and show its names (the tailnet, the domain).
+     **Made on this computer by 2026-12-16:** `usb-https` and `usb-trycf-https` (both again after FR196) and `app-https` (2026-12-12, on an
+     earlier server). **Not made:** the five that need Tor (Tor does not get into the Tor network here) and `app-trycf` (twice the quick
+     tunnel's name stopped resolving before the app's flows ran; `record.py` does not wait for the name). `./dash record all --wait-tor
+     <hours>` looks every 10 minutes whether Tor here gets in (`record.py tor_here`) and makes the five Tor recordings the moment it does;
+     without the flag they are left out as before.
+   - **Changed since (2026-12-16, flow_requirements.md FR196):** the recording's VM has a VBoxSVGA screen of 880 × 560 (110 × 35
+     characters: the install line's columns), not VMSVGA's 1280 × 800, so the server's letters are as big as the install line's;
+     `rec_vm.sh` keeps NetworkManager off the host-only network while it records (`guard_net`).
+   - **Not built** (asked 2026-12-12 as optional): *C* — *how one can make an account for a Nextcloud user, and then another account for
+     a phone so you can share an open source movie* (*would be nice but is not required for now*); *D* — *how the flutter app is built
+     and launched and android app is built and installed* (*Optionally*) — the app's video leaves the build minutes out. Nor does the
+     app's recording show what our fork changed in the app (the Tor switch, a service's onion checkbox): its flows are the project's
+     connect, login, services, nextcloud and menus.
 
 220. **An install line with `--keepass` also saves the install's SSH key and what you typed during the run.** (Asked 2026-12-15,
      after "Does it also save the tailscale api key …?": *yes save the ssh key and typed tokens in keepass.*) Until now the one way
@@ -2586,6 +2672,22 @@
      the preview, ▶ the video and the recording as text. On Pages the mark says *run locally to view*.
    - **Off:** `SP_CLI_CAST=0`. **Check:** `tools/test_short_end.py` and `tools/test_app_at_end.py` go through `run_entry` as before (a
      record carries the recording's files); the recorder's own parts are tested by `tools/test_recordings.py` (`rec_render.py term`).
+   - **Run on 2026-12-16** for that view, each with its ⌨: L1.onion-routing (pass), L1.api-suite (fail: *i18n files are stale* — the
+     API's fix is on its branch `fix/i18n-stale`, not merged), L2.server (pass), L2.backend over Tor and over https (pass — with
+     tor-tests on its branch `fix/pins-2026-12-16`, not merged). Not run here: `reach.ipv6-buy` and the L3 rows over IPv6 / port
+     forwarding (they need a public IPv6 address or a forwarded port). The `./dash record` recordings (req 219) show in the matrix
+     since req 222.
+
+222. **The matrix shows the recordings `./dash record` made, in the cells they are of (2026-12-16; proposed on a branch, accepted by
+     the user).** The matrix reads `media/recordings/index.json` (req 219's recordings; local only — never on Pages, `IS_PAGES`) into
+     `RECS`. An install recording is of the install cell of the setup its line is filed under (its `--on`, else `--wifi` → usb-0d,
+     else usb-0a: dash's own rule) and, with `--reach` / `--name`, of that route's `reach.<row>` cell — the plain line of every Direct
+     IPv6 / Port-forward row it plays for (`recLine`); an app recording is of the `L3.<flow>.desktop` cells of its flows, in the
+     column of its server (the scenario's `with`; `recsFor`). Such a cell carries a violet 🎞 (`.climark.recmark`; a run's own screen
+     recording stays the blue ⌨, req 221) — the pointer over it shows the preview GIF with the recording's title and date
+     (`recMarks`); the cell's details list each one with its poster and ▶ the player (`recordings.html#rec=<id>`, `recDetails`),
+     marked as a recording on a virtual server, not a run of the cell. `app.js` + `style.css`; checked with a Playwright check
+     against `./dash serve`.
 
 223. **Every `./dash run` caps the memory of the test it runs (req 223, 2026-12-16).** The test's command runs in a systemd
      scope of its own (`capped` in dash: `systemd-run --user --scope -p MemoryMax=$SP_RUN_MEMMAX -p MemorySwapMax=0 sh -c …`, default
@@ -2602,3 +2704,26 @@
      `sp-rec-*`, one you started) stops the command with its name — KVM and VirtualBox cannot share VT-x, and a guest started beside the
      other dies ("KVM: entry failed, hardware error") — where it used to power the harness's VM off hard; only that VM is still powered
      off. **Check:** `./dash here --help`; `_other_vbox_vms()` against `VBoxManage list runningvms`.
+
+225. **Our forks follow upstream, with upstream's history — the API, the app, the server configuration (req 214) — and nothing is
+     sent upstream.** (Recorded 2026-12-16 from the chats of 2026-12-09/10; built then.)
+   - **Asked:** *"Bring the API fork up to upstream"*; *"Why can't we update our repos to also use 26.05, if upstream does it why
+     cant we?"*; for the app *"make it a clean fork (Ensure upstream doesn't get any pr or noise from me)"*, *"The test servers
+     (server*.py, hello_world.py) and the throwaway cert.pem/key.pem are still in the app. Can they be removed"*, *"just name it the
+     same as the upstream repo is named"*, *"see what my commit and file changes are w.r.t. upstream and how far behind upstream it is
+     (in commits)"*, *"Catch the app up with upstream's 334 commits … on a side branch, then a build and a real run, then main"*,
+     *"yes change flutter version"*, and of a daily job on this laptop: *"Make it a weekly CI job on github if that is necessary. Or
+     just check it before the push, or trigger it when I/you push"*.
+   - **The API** (`main` = `tor-support`): upstream's master merged in on 2026-12-10 (79 commits; a merge, not a rebase — Manager pins
+     the API by commit), plus the fixes upstream's own checks asked for; `L1.api-suite` (req 204) runs upstream's CI on it. The
+     backend, the stick and the server moved to nixos-26.05 with it, as upstream did (Manager efdc484).
+   - **The app** (`selfprivacy-over-alternative-nets/selfprivacy.org.app`, upstream's name): our commits replayed onto upstream
+     8b0aa795, the copy it began as (the old history on `pre-fork-history-2026-12-10`); the test servers and the throwaway TLS key
+     removed; upstream 0.14.0 (334 commits) merged on the side branch `sync-upstream-2026-12-10`, then main after a build and VM runs
+     (L3 over https and Tor — the user's real server was off then). The branch `upstream-master` holds SelfPrivacy's master, copied by
+     `.github/workflows/upstream-master.yml` on every push to main, weekly and on demand (nothing runs on this computer); the README
+     shows ahead / behind and links both comparisons. Not in upstream's fork network (*"a fork is not the right time now"*). Manager's
+     old GitHub address replaced. Manager's GitHub app builds use the app's Flutter 3.44.4 (they pinned 3.32.2 and failed at
+     `flutter pub get`; Manager ff78664) — ours is newer than upstream's (3.35.7).
+   - **Nothing goes upstream:** the app's `upstream` remote has no push address (`NO_PUSH_TO_UPSTREAM_the_users_rule`); the prepared
+     `upstream-pr/*` branches live on our GitHub only.

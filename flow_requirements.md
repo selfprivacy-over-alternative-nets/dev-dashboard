@@ -1946,7 +1946,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   Mario takes a token, shuts A, a KeePass vault appears, he opens it and **puts the token in** (`{"put": "token", "in": "vault"}` — new:
   into what he holds, FR161's `holds`), shuts it, walks down, the scene fades, he runs home and the vault goes onto your computer's
   screen as before. The step shows Cloudflare, the internet and the way between them from here on (as `ts0`). Scripts:
-  `checks/fr145_cloudflare_steps_apply.py` (`put`s the line; the step).
+  `checks/fr145_cloudflare_steps_apply.py` (`put`s the line; the step). *Changed since:* FR168 — safe A holds the API token, not a
+  tunnel token; FR185 — the vault is parked at your computer's lower-left corner, not put on its screen.
 - **FR159. The USB stick moves only when it really goes from one computer to the other.** (User: *the USB stick light keeps going up
   and down all the time; it must only move when it really goes from the controller PC to the target PC, and back when it really goes
   back, e.g. with the password from the built SelfPrivacy device.*) The NT10 loop (`usbTrip`) is drawn in the **whole view only**
@@ -1958,6 +1959,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   back to your computer when Mario goes home (the keep-the-key step, the share step), to the server again in a restore. The plan is
   never empty where a USB line is drawn (the stick's track alone counts). Mirrored in `docs/gen_flow_svg.py` (`STK`, `track_svg`'s
   stick look, the `usb_trip_svg` guard). Checked by `parity_steps.py` in every USB view (the stick's track is one more animateMotion).
+  *Changed since:* FR172 — the stick burns once it has installed the server and never rides back (what goes home is FR177's keyring);
+  FR174 — the big icon without its circle, carried upright over the penguin's head. The whole view (no story, `;step=all`) still
+  plays NT10's loop: there the stick goes up and down all the time.
 - **FR160. The limits per plan are back in the stories, with the numbers.** (User: *the disadvantages of the methods disappeared from
   the overview — Tailscale and Cloudflare, which has free vs buy-a-domain; I want again a small window with warnings naming the
   limitations per tier / subscription / choice that affect SelfPrivacy use; I don't know the numbers.*) The warning boxes (FR107 /
@@ -1982,6 +1986,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
     at once, no SSE, no cap published) + **the free plan's limits too: 100 MB uploads, 125 s, no UDP (Jitsi video)**.
   - **`duckwarn`**: unchanged (FR107), now shown by the DuckDNS stories' first step.
   (Upload sizes: 100 MB Free and Pro, 200 MB Business, up to 5 GB Enterprise; only the free one is named.)
+  *Changed since:* FR183 — the boxes are cards in the side pane, not boxes in the drawing; FR184 — their texts are the user's
+  reviewed, numbered points (`tswarn` shown from `tscli` on; `cfwarn` without the nameservers, 125 s and leaked-token lines); the
+  lines above are the 2026-12-02 version. `duckwarn` keeps its bullets (no reviewed text for it).
 - **FR161. The backup device is a vault of stamped copies; the oldest burns; a restore takes the newest out.** (User: *a big laptop
   with a big vault in it, in which small laptops with a date stamp are stored as backups — a copy of the state made at a certain
   time; a small fire at the bottom of the vault, the oldest laptop burned each time: backups are not infinite; at restore show what
@@ -2009,7 +2016,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   **Checks** (2026-12-02, the final state): `parity_steps.py` 157 views, 0 problems, no page errors; the rest of the suite and
   `./dash setups --check` as the handover says. Looked at: the copy going into the vault and *Nov 29* falling into the fire, the
   restore's copy coming out with its stamp, the vault and the key at the rebuilt server, Cloudflare's safe scene, the stick parked and
-  riding, the four warning boxes in their first steps, the three restore views whole.
+  riding, the four warning boxes in their first steps, the three restore views whole. *Changed since* (FR168): the Cloudflare
+  restore takes the API token out of the vault and makes a new tunnel — the same addresses, not the same tunnel.
 
 - **FR162. A step done by hand at a company's website says where and how: the login, a deep link, the exact values, and on hover a
   picture — dated and versioned.** (User, on `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first;step=1`: *step 1 should
@@ -2061,7 +2069,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   Not done: a recording in Cloudflare's real dashboard (it needs your login); how-tos for the other by-hand steps (step 0 — the domain
   into Cloudflare, step 3 — the five names: *Routes › Add route › Published application*, the same mechanism).
   *Changed since* (FR188): the step's text no longer shows the how-to — only the caption; the how-tos, their pictures and the weekly
-  checks stay (`docs/howto/howto.json`).
+  checks stay (`docs/howto/howto.json`). That holds for every by-hand step, this Cloudflare one (`cf1`) too, though the user asked it
+  for the Tailscale step: no deep link, no *show how* in the diagram now. `checks/ui_howto.py` now checks that no block is shown.
+  Every picture is a schematic (`imageKind: schematic`): none was recorded at the real site (`tools/record_howto.py` never run there),
+  and the recording in CI with a made-up account was not built — the weekly check of the docs stands in.
 
 - **FR163. The Cloudflare stories show their dash commands; on a USB stick one line installs and makes the server reachable.** (User,
   2026-12-04, on step 2 of `setup-map;method=usb;net=0a;reach=cloudflare;name=buy;scenario=first`: *what should I run to install to the USB
@@ -2084,7 +2095,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `python3 checks/fr145_cloudflare_steps_apply.py --check docs/diagrams/setup-map.json` exits 1 when a Cloudflare step's commands are not
   what the catalog gives — `./dash setups --check` runs it too (only the commands: the script's other edits are later scripts' to change).
   Still without commands: the Tailscale and Direct IPv6 stories (FR152's promise, not kept there yet). *Changed since:* the Tailscale
-  story has them (FR164).
+  story has them (FR164); FR168 / req 206 — the line asks for the Cloudflare API token (not the tunnel token) and makes the tunnel
+  itself; FR184 — the captions are the user's.
 
 - **FR164. The Tailscale story shows its dash commands; on a USB stick one line installs and makes the server reachable.** (User,
   2026-12-08, on step 1 of `setup-map;method=usb;net=0d;reach=tailscale;scenario=first`: *That does not show the command I need to run to
@@ -2105,7 +2117,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the run would stop at its last step. **Checks:** `checks/parity_cmds.py` compares every Tailscale view (10 setups × first and reinstall)
   with its matrix twin's cells, and that a USB line ends in `--reach tailscale` with no key on it; `python3 checks/ts_step_cmds.py --check
   docs/diagrams/setup-map.json` exits 1 when a Tailscale step's commands are not what the catalog gives — `./dash setups --check` runs it
-  too. Still without commands: the Direct IPv6 stories.
+  too. Still without commands: the Direct IPv6 stories. *Changed since:* FR177 / FR184 — the install line is the command of the
+  story's first step `tscli` (*Start the install line*), no longer `ts1`'s; it asks for a Tailscale API access token (req 202), not an
+  auth key; the captions are the user's.
 - **FR165. A story jumps back to its start in one click.** (User, 2026-12-09, on step 5 of
   `setup-map;method=cable;net=0a;reach=tailscale;scenario=first`: *Add a (jump to start button at the start of the buttons in the
   bottom), don't change the existing navigation buttons in the bottom right.*) The caption's last row (FR154) gets a seventh button,
@@ -2117,6 +2131,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   nothing to mirror. **Checks:** `checks/ui_controls.py` — the seven buttons on the same pixels in every step of four stories; ⇤ from
   step 4 → step 0 still paused, in step 0 → step 0 with nothing moved, while playing → step 0 playing from its start; with ⇤ taken out
   of the row the six others are on the same pixels as with it. `checks/ui_steps.py` finds ▶/⏸ as the row's fourth button.
+  *Changed since:* FR183 / FR191 (the user's) — the buttons are the side pane's navigation bar `#stepnav`, at its top; ⇤ is still the
+  first, left of ⏮.
 - **FR166. The Tailscale story's by-hand step shows where to click.** (User, 2026-12-09, on
   `setup-map;method=usb;net=0a;reach=tailscale;scenario=first;step=0`: *Can you add a small gif/video that shows where to click to make
   the account where to configure the tailscale settings etc.?*) Step 0 of the first install (`ts0`) names the how-to **`ts-account-key`**
@@ -2141,8 +2157,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   sign up · Welcome › Personal use · Settings › Keys › API access tokens › Generate access token (Description: selfprivacy; 1 day is
   enough) · copy the tskey-api-… token into KeePass — no DNS, Funnel or auth key rows (dash does those). `tsr0` names **`ts-api-token`**
   (log in, the same two token rows; only when the token in KeePass has run out) — `ts-auth-key` and its picture are gone. `tsr1` needs no
-  how-to: dash deletes the old machine once you say yes. The `tswarn` line *switch Funnel on once, in your browser* is now *Funnel: still
-  beta; dash switches it on*. Both pictures redrawn (v1, 2026-12-09: never published before this change).
+  how-to: dash deletes the old machine once you say yes. The `tswarn` line *switch Funnel on once, in your browser* became *Funnel: still
+  beta; dash switches it on*, later left out of `tswarn` (FR184). Both pictures redrawn (v1, 2026-12-09: never published before this change).
   *Changed since* (FR188): the step's text no longer shows the how-to — only the caption; the how-tos, their pictures and the weekly
   checks stay (`docs/howto/howto.json`).
 - **FR167. Where the backups go: Backblaze or your own device, a choice in the top bar of the restore stories.** (User, 2026-12-10, on
@@ -2214,7 +2230,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   service of the server since req 193). `cf-tunnel-create` v1 stays in the manifest (versions are never deleted). **Checks:**
   `checks/ui_howto.py` — step 1's block is `cf-api-token`'s newest version in the editor and the static SVG (USB stick, LAN cable, wifi,
   VM), the deep link is the profile page, hover shows its picture; `checks/howto_check.py` takes a `/profile/` link without `:account`;
-  `python3 tools/howto_docs_check.py` — every text the rows rest on is on Cloudflare's live pages.
+  `python3 tools/howto_docs_check.py` — every text the rows rest on is on Cloudflare's live pages. *Changed since:* req 207 — six
+  routes and names (auth added): *tunnel + 6 routes ✓ — api · auth · cloud · git · matrix · meet*; FR184 — `cfwarn` is the user's
+  reviewed card, without the leaked-token line; FR188 — the how-to is not shown in the step.
 - **FR169. The token step opens Cloudflare's form filled in.** (User, 2026-12-10: *Is there an easier way to make the api token?* —
   *yes build the prefilled token link*; requirements.md req 211.) Story step **cf1**'s caption: *dash shows a link to Cloudflare's form
   with the three already chosen: you pick your domain and create it. Cloudflare shows it once (cfat_…)* (written by
@@ -2226,7 +2244,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   Entire Account › Cloudflare Tunnel › Edit · 5. Token expiration › Review token › Create token · 6. copy the `cfat_…` token into
   KeePass (entry *Cloudflare API token*). A schematic of 8 frames; v1 (the profile page, from scratch, `cfut_`) stays in the manifest.
   **Checks:** `checks/ui_howto.py` — the deep link is the form as dash makes it, and the caption holds no 32-hex string but the
-  Tunnel permission's public ID (never an account's); `tools/test_cf_api.py` — the how-to's link is dash's.
+  Tunnel permission's public ID (never an account's); `tools/test_cf_api.py` — the how-to's link is dash's. *Changed since:* FR184 —
+  `cf1`'s caption is the user's (*You make ONE API token that the software uses to set up Cloudflare for you.*); FR188 — the how-to,
+  and with it the filled-in link, is not shown in the diagram: the link is printed by dash's install line (req 211).
 
 - **FR170. The recordings play on the diagram's screens; a click opens them side by side.** (User, 2026-12-12: *I want A and B to be
   displayed into the diagrams (ideally on the screens of the laptop and then if the user clicks on it/hovers over it, I want them to jump
@@ -2261,7 +2281,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   was), the list and its links; `tools/test_range_http.py`. Code: `rec_flow.js`, `rec_player.js`, `rec_player.css`, `recordings.html`,
   `flow.js` (`render`), `flow.html`, `dash` (`cmd_serve`). *Changed since:* the pointer over the screen of *Your computer* opens the preview
   over the left half of the page, the server's over the right half (FR171); a view whose own recording is not made yet plays the one
-  that differs only in `tor`, and a how-to never takes the screen (FR177).
+  that differs only in `tor`, and a how-to never takes the screen (FR177); the install line's hover preview is drawn as text
+  (FR193), the server's plays its own video (FR195). A view with no recording of its own route plays the plain line's (`usb-https`,
+  whose `when` names no route): the Tailscale and Cloudflare-with-your-own-domain views, and Tor only until `usb-onion` is made (req 219).
 - **FR171. Your computer's screen shows what you do in that step; its preview opens over half the page.** (User, 2026-12-15,
   next_steps3.md F-A: *During the tailscale creating an account it shows a gif of the cli. However, instead it should show a gif of creating
   the tailscale account.* F-B: *When I hover over the "Your computer" the gif doesn't occupy the left half of the screen, just a small popup
@@ -2320,7 +2342,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   90° clockwise to upright — carries it 34 px over his head exactly in step with him** (the carry window is trimmed by the 0.25 s
   pick-up/lay-down at each end and the path trimmed by the same fraction, so it never drifts off the penguin), and **lays it down turned
   90° clockwise again, its plug into the far box's side** — so the FR172 burn flames stand on the stick,
-  clear of the penguin. *(Changed 2026-12-15, with FR177: it is laid at the far box's lower corner on the side it was carried in from —
+  clear of the penguin. *(Changed 2026-12-15 — the user: *Make the usb stick the penguin carries … go to bottom right
+  (into/touching edge of left bottom side of laptop) instead of the usb stick hanging left behind penguin.* — with FR177: it is laid at the far box's lower corner on the side it was carried in from —
   at the server: touching the laptop's lower-left edge, the plug 2 px into it — not left of the line's end behind the penguin; when the
   destination box is not drawn, the old spot under the line's end stands.)* Its name, **“USB stick”, is drawn by the track outside the turn** (level, above the stick) and **fades in only
   while it is carried**, so it moves with it; in a story that installs from the stick the usb line's own mid-line label stands aside
@@ -2360,6 +2383,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `docs/gen_flow_svg.py`: the `beside` branch, the parked-vault put, `keyring`, `end.stored` carries `beside`). Checks:
   `checks/parity_steps.py`, `checks/ui_steps.py` (the story is a step longer; the book times from the plan), `checks/ui_recordings.py`
   (the CLI from step 0, the parked vault, the tor stand-in), `checks/ui_howto.py`, `checks/fr172_stick_burns.py`.
+  Told this way in the Tailscale, Cloudflare (both names, FR185) and Tor-only (FR186) first installs; the Direct IPv6 and
+  Port-forward stories are as they were (no start-the-CLI step, the vault made at the DuckDNS step and laid on the laptop's screen, no
+  keyring). The keyring rides home along the install's own line (`e_usb` / `e_cable`, the stick already burnt) — no SSH line is drawn.
 - **FR178. The KeePass vault tells what lies in it.** (User, 2026-12-15: *when one hovers over the keypass icon … the above table should
   pop up, and if one clicks it, one should go to the full table where for each installation method the list of things that are stored
   (and not stored with short motivation of why they are not stored).*) The parked vault (FR177) carries an invisible hit area
@@ -2370,6 +2396,13 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the diagram's) opens **`docs/keepass.html`**: the whole list per install method, with the motivations. The page follows `dash`
   (`ask_secrets`, `keep_in_keepass` — req 216/220, `b2_keep_master` — req 205); a change there is a change here. The static SVG draws
   the parked vault but has no hover (as FR171's). Checks: `checks/ui_recordings.py` (the table on hover, gone after; the page served).
+  *Changed 2026-12-15* (the user: *if the mouse hovers over the keepass vault icon, put it to right of screen in stead of left. Use
+  green and red text colour also in pop up window. What does: Missing → asked hidden. mean in wifi? remove it. … (you put it there
+  once, or an earlier run did) Make it more consise: You enter(ed) it in CLI*): `#kppop` stands at the right edge of the window, its
+  section heads green (in the database) and red (never in it) as on the page; the wifi row's *Missing → asked hidden.* is gone and the
+  page says *(you entered it in the CLI)*.
+  Only the parked vault has the hover: the vault in the Direct IPv6 / Port-forward DuckDNS steps (`v6d0`, `pfd0`, laid on the laptop's
+  screen), in the backup and restore stories, and while it is carried has none.
 - **FR179. The legend holds only the line colours, drawn solid.** (User, 2026-12-15, next_steps4.md *## Additional*: *The legend has
   colour lines dashed, but that confuses me as I feel like the meaning is described since it is dashed, but actually the colour has the
   meaning, so even though the lines are dashed in the plots, make the colour lines continuous.* And: *The boxes icon seems not used. …
@@ -2389,8 +2422,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   stream movie icon.* — the background: on the real server Jitsi fails as soon as a second person joins, while Nextcloud streams full
   HD, so the thing the friend fetches off the server is shown as a movie.) The `jitsi` plan item (FR136) keeps its id — every story's
   plays still say `show`/`get`/`give jitsi` — but its look is now `meta.images.movie` (a screen with a play triangle, one white path on
-  the blue badge; `checks/fr181_movie_apply.py`, which also removes `meta.images.jitsi`) and its tag *the movie*. The steps' captions
-  still say "call you on Jitsi Meet" — their rewording is the captions proposal's, still pending the user's edit. Mirrored in
+  the blue badge; `checks/fr181_movie_apply.py`, which also removes `meta.images.jitsi`) and its tag *the movie*. The Tailscale, Cloudflare,
+  quick-tunnel and Tor-only captions are the user's reviewed ones (FR184), which never say Jitsi; the Direct IPv6 and Port-forward
+  friend steps (about 20: `v6b5`, `v6d5`, `pfb5`, `pfd5` and their VPN variants) still say "call you on Jitsi Meet" — they were in no
+  captions proposal. Mirrored in
   `gen_flow_svg.py` (`ACT_ITEMS`). *Changed since* (the user, 2026-12-16: *At the crab/friend that is denied for the ipv4 at ipv6 setup,
   it still says "no call" instead of "no file access".*): the IPv4-only friend's red sign after the bounce (FR149 / FR150, and the
   server6 tunnel of a VPN level) reads **✕ no file access** — `C4(pop=…)` in `checks/fr141_ipv6_steps_apply.py` and
@@ -2431,7 +2466,19 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
 - **FR184. The reviewed texts: each step's Explanation, its Visual, and the red boxes.** (User, 2026-12-15: the captions shortened by hand
   in the private `captions_proposal.md` — *look at how I reduced the text suggestions* — and the rest done in that style,
   `captions_proposal2.md`, edited by the user; next_steps5.md: *The reviewed text should be split in explanation, commands and visual*.)
-  - **Explanation** = the user's text, word for word apart from typos (Tailscale `tscli`…`ts3`, Cloudflare `cf0`…`cf5`, the quick tunnel
+  The ask that started it (2026-12-15): *give proposal, file with per step the text you propose so I can edit it. Same for red
+  warning boxes. (Same for cloudflare steps usb) and tor, and tailscale+tor, and cloudflare+tor. (… if the texts are 90% overlap,
+  just give the 2/n canonical verisons and let me just edit the +tor delta …)* — the Tor part went in once, as a delta; the user's
+  edit dropped the `+tor:` lines, so Tor lives in the `torinfo` card.
+  - **Exceptions to "word for word"** (Claude's, never picked by the user): the user's ts2 text is split over `ts1` — which opens
+    with Claude's *The USB stick installs your SelfPrivacy server, which joins Tailscale with a one-time join key.* — and `ts2`
+    (*Tailscale updates …* for the user's *They update …*); `tskeep` ends *even after a restart* (the user: *even after reboots and
+    reinstalls*; a reinstall makes a new tunnel key) and adds *The CLI locks the keys to your new server in your KeePass vault.*;
+    `ts0`'s link is Tailscale's plain Keys page (the user asked for a deep link with the token's settings filled in: Tailscale has
+    none); the red boxes answer the user's questions in them (`tswarn` 4 *(for those, choose another route)* for *So nothing
+    works?*, `torinfo` 3 *slower: full HD often plays, 4K usually stutters*), `trywarn` says *requests* for *visitors* and has a
+    5th point *One name*, the onion card a 5th point *Only way*.
+  - **Explanation** = the user's text, word for word apart from typos and the exceptions above (Tailscale `tscli`…`ts3`, Cloudflare `cf0`…`cf5`, the quick tunnel
     `tc0`…`tc4`; the [STICK] sentence on each install, the [SHARE] sentence where your friend can reach your cloud). The Tailscale and
     quick-tunnel share steps say *You send your friend the link.* instead of [SHARE]: there only the app's name is public (one name), so
     co-editing in your own cloud is not what your friend gets. The account step links the API access token to Tailscale's Keys page
@@ -2448,13 +2495,15 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
     whose `show` list names it shows it whole — so a step's own text stays in sight. Mirrored in `gen_flow_svg.py` (`warn_svg(folded=)`).
     *Changed since* (FR188): no folding — every warning stays open, as it is.
   - **A saved view (FR112) is shown in what the side pane leaves free**: scaled by its free width and centred there (`savedView`);
-    `currentView` stores it back as across the whole width, so a load and a save change nothing.
+    `currentView` stores it back as across the whole width, so a load and a save change nothing. *Changed since* (FR190): gone —
+    the diagram holds no view; a pan / zoom is kept per browser.
 - **FR185. The Cloudflare stories keep the server's keys in KeePass too** (captions_proposal2.md: *cfkeep*, *tckeep*). `cfkeep` (after
   `cf3`: *The CLI locks the keys to your new server in your KeePass vault, next to your Cloudflare API token.*) and `tckeep` (after `tc2`)
   play as `tskeep` (FR177): a keyring from the server rides home and is locked into the vault parked at your computer's lower-left corner.
   So `cf1` parks the vault beside your computer (it put it on the screen) and `tc0` starts as `tscli` (the vault slides out of the CLI and
   parks); the share steps after them start at home (no way home first). The Cloudflare first-install stories have 7 and 6 steps.
-- **FR186. The Tor-only story** (captions_proposal2.md, *Tor only*): Install › USB stick, Reach › .onion now tells `on0`…`on4` — the
+- **FR186. The Tor-only story** (captions_proposal2.md, *Tor only*): Install › USB stick, Reach › .onion (since FR189 it reads
+  *Tor only (.onion)*) now tells `on0`…`on4` — the
   install line `… --domain selfprivacy.box --reach onion` (*No account, no domain, no company, no nothing!*), the server makes its onion
   address and announces it in the Tor network, the CLI keeps the keys, [SHARE] (Nextcloud has its own onion), and your friend comes in
   with Tor Browser / Orbot through three relays and back with the movie — no DNS phonebook on the way. Written by
