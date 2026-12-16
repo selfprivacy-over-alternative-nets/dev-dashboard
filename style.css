@@ -113,7 +113,10 @@ th.env { text-align:center; font-size:9px; color: var(--dim2); font-weight:400; 
 .climark { color: var(--blue); cursor: help; }                             /* req 221: this run's screen was recorded */
 #clipop { position: fixed; z-index: 45; width: min(520px, calc(100vw - 28px)); background: #14181f; border: 1px solid #2c3847; border-radius: 6px;
   padding: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.5); pointer-events: none; }
+#clipop [hidden] { display: none !important; }   /* FR193: the GIF or the terminal, one of them */
 #clipop img { display: block; width: 100%; border-radius: 3px; background: #000; }
+#clipop.cp-text { width: min(1100px, calc(100vw - 28px)); }   /* FR193: the terminal as text — sharp at any size, so larger */
+#clipop .cp-term .castview { width: fit-content; max-width: 100%; }   /* FR193 (sized to the room by cast_view.js) */
 #clipop .cp-cap { color: #8b98a8; font: 11px/1.4 ui-sans-serif, system-ui, sans-serif; margin-top: 4px; }
 .detail .cli { margin-top: 6px; }
 .detail .cli .cligif img { display: block; width: 320px; max-width: 100%; border: 1px solid var(--border); border-radius: 3px; background: #000; }

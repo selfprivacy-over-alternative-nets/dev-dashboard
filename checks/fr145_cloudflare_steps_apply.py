@@ -44,7 +44,8 @@ put(d["edges"], {"id": "e4cf", "from": "you", "to": "relayCF", "kind": "plain", 
                  "so": 648, "mo": 382, "eo": 21, "showWhen": {"method": ["cable", "wifi", "usb"], "reach": ["cloudflare"], "name": ["buy"]}})
 # FR160: what the free plan does and doesn't give this setup (Cloudflare's own pages, 2026-12-02) — in the picture from the first step on
 # (FR184: the user's shorter text; left out: the nameservers move — cf0 says it —, a leaked token, HTTPS only)
-put(d["nodes"], {"id": "cfwarn", "nodeType": "info", "color": "red", "x": 1295, "y": -150, "w": 310, "h": 262, "showWhen": {"reach": ["cloudflare"], "name": ["buy"]},
+# FR192: red ("paid") — the route needs a bought domain (€/yr)
+put(d["nodes"], {"id": "cfwarn", "nodeType": "info", "color": "red", "cost": "paid", "x": 1295, "y": -150, "w": 310, "h": 262, "showWhen": {"reach": ["cloudflare"], "name": ["buy"]},
                  # FR184 (captions_proposal2.md, the user's text): numbered points, a bold first word — a warning card in the side pane (FR183)
                  "label": "Free Cloudflare Tunnel = at a company\n"
                           "1. **Domain** — you need to purchase a domain at a(nother) company (€/yr)\n"

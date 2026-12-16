@@ -432,9 +432,9 @@ def legend_height():
     return 4 + 12 + 15 * len(COST) + 3
 
 
-def legend_svg(lx, ly):   # FR183: the line colours only (FR179), a short word each, the whole meaning in its title — mirrors flow.js buildLegend
+def legend_svg(lx, ly):   # FR183: the cost colours only (FR179) — of a line and of a warning (FR192) —, a short word each, the whole meaning in its title — mirrors flow.js buildLegend
     out = [f'<g class="legend"><rect x="{lx:g}" y="{ly:g}" width="{LEG_W}" height="{legend_height()}" rx="5" fill="#14181f" stroke="#30363d"/>',
-           f'<text x="{lx + 7:g}" y="{ly + 12:g}" font-size="9" letter-spacing="0.6" fill="#484f58">LINE COLOUR</text>']
+           f'<text x="{lx + 7:g}" y="{ly + 12:g}" font-size="9" letter-spacing="0.6" fill="#484f58"><title>the colour of a line or of a warning</title>COLOUR</text>']
     for i, (k, (col, label, short)) in enumerate(COST.items()):   # drawn SOLID: the colour carries the meaning (FR179)
         by = ly + 16 + i * 15
         out.append(f'<g><title>{html.escape(label)}</title><line x1="{lx + 8:g}" y1="{by + 7:g}" x2="{lx + 24:g}" y2="{by + 7:g}" stroke="{col}" stroke-width="3"/>'
@@ -445,6 +445,15 @@ def legend_svg(lx, ly):   # FR183: the line colours only (FR179), a short word e
 
 def is_warn(n, edges):   # FR183: a red information box no line touches is a WARNING — told in the side pane, not drawn — mirrors flow.js isWarn
     return bool(n) and n.get("color") == "red" and n.get("nodeType") == "info" and not any(e.get("from") == n["id"] or e.get("to") == n["id"] for e in edges)
+
+
+# FR192: a warning is coloured as a line is (the legend's colours): red = it costs money, orange = at a company, yellow = free and not a
+# company (Tor) — its `cost`, as a line's; without one it stays red. Mirrors flow.js WARN_TEXT / warnCost
+WARN_TEXT = {"paid": "#ff7b7f", "central": "#ffa45c", "free": "#f2cc60"}
+
+
+def warn_cost(n):
+    return n.get("cost") if n.get("cost") in COST else "paid"
 
 
 def warn_parts(label):   # FR183: its first line the heading, then its points ("1. **Word** — text" / "• text"; a line that starts with neither
@@ -2502,15 +2511,16 @@ def warn_svg(n, x, y, beside, state):   # FR183: one warning — a dashed red ca
             rows.append(("item", i if j == 0 else None, ln))
     H = 12 + 16 * len(rows)
     notch = (W - LEG_W - WN_GAP, beside - y) if beside > y else (None, None)
-    o = [f'<g class="warn" data-id="{html.escape(n["id"])}"{f' data-notch="{notch[0]:g},{notch[1]:g}"' if notch[0] is not None else ""}>'
-         f'<path d="{warn_edge_path(round(x), round(y), W, H, *notch)}" fill="#e5484d" fill-opacity="0.10" stroke="#e5484d" stroke-dasharray="3 3"/>']
+    cost = warn_cost(n); col, txt = COST[cost][0], WARN_TEXT[cost]   # FR192: the warning's own colour
+    o = [f'<g class="warn" data-id="{html.escape(n["id"])}" data-cost="{cost}"{f' data-notch="{notch[0]:g},{notch[1]:g}"' if notch[0] is not None else ""}>'
+         f'<path d="{warn_edge_path(round(x), round(y), W, H, *notch)}" fill="{col}" fill-opacity="0.10" stroke="{col}" stroke-dasharray="3 3"/>']
     for k, (kind, num, ln) in enumerate(rows):
         ty = y + 19 + 16 * k
         if kind == "head":
-            o.append(f'<text x="{x + 9:.0f}" y="{ty:.0f}" font-size="12" font-weight="700" fill="#ff7b7f">{"⚠ " if k == 0 else ""}{html.escape(ln)}</text>')
+            o.append(f'<text x="{x + 9:.0f}" y="{ty:.0f}" font-size="12" font-weight="700" fill="{txt}">{"⚠ " if k == 0 else ""}{html.escape(ln)}</text>')
             continue
         if num:
-            o.append(f'<text x="{x + 27:.0f}" y="{ty:.0f}" font-size="11" fill="#ff7b7f" text-anchor="end">{num}.</text>')
+            o.append(f'<text x="{x + 27:.0f}" y="{ty:.0f}" font-size="11" fill="{txt}" text-anchor="end">{num}.</text>')
         sp = "".join(f'<tspan{" font-weight=\"700\"" if b else ""}>{html.escape(w)}</tspan> ' for w, b in ln)
         o.append(f'<text x="{x + 31:.0f}" y="{ty:.0f}" font-size="12" fill="{FG}">{sp.rstrip()}</text>')
     o.append("</g>")
@@ -2552,21 +2562,33 @@ def caption_svg(s, i, x, y, state=None):   # FR124 (FR183): the step's text in t
     return "".join(o), cy - y
 
 
-def pane_svg(px, py, warns, step_s, step_i, legend, state):   # FR183: the side pane — the legend top right, the warnings flowing around it, the step's text
-    o, cy = [], py + 8
-    beside = (py + 8 + legend_height() + WN_GAP) if legend else py   # FR188: the notch's bottom
-    for n in warns:   # FR188: always open (FR184's folding is gone)
-        g, H = warn_svg(n, px + 10, cy, beside, state)
-        o.append(g); cy += H + 8
+def pane_svg(px, py, warns, step_s, step_i, legend, state, bottom=None):   # FR183 (FR191): the side pane — from the top the step's text (the live page has
+    # its navigation above it), at the bottom (down to `bottom`, the drawing's foot) the warnings with the legend in their top-right corner,
+    # each a card of its own — mirrors flow.html #sp-body / #sp-warn and flow.js layoutPane
+    card = lambda y, h: f'<rect x="{px:.0f}" y="{y:.0f}" width="{PANE_W}" height="{h:.0f}" rx="6" fill="#14181f" fill-opacity="0.94" stroke="#30363d"/>'
+    o, cy = [], py
     if step_s is not None:
-        cy = max(cy, beside + 4) if not warns else cy
-        g, H = caption_svg(step_s, step_i, px + 10, cy, state)
-        o.append(g); cy += H + 8
-    if legend:
-        o.append(legend_svg(px + PANE_W - 10 - LEG_W, py + 8))
-        cy = max(cy, beside + 4)
-    ph = cy - py + 2
-    return [f'<g class="sidepane"><rect x="{px:.0f}" y="{py:.0f}" width="{PANE_W}" height="{ph:.0f}" rx="6" fill="#14181f" fill-opacity="0.94" stroke="#30363d"/>'] + o + ["</g>"], ph
+        g, H = caption_svg(step_s, step_i, px + 10, cy + 8, state)
+        o += [card(cy, H + 18), g]; cy += H + 18 + 8
+    def block(top):   # the warnings' card from `top`: (its pieces, its height)
+        out, wy = [], top + 8
+        beside = (top + 8 + legend_height() + WN_GAP) if legend else top   # FR188: the notch's bottom
+        for n in warns:   # FR188: always open (FR184's folding is gone)
+            g, H = warn_svg(n, px + 10, wy, beside, state)
+            out.append(g); wy += H + 8
+        if legend:
+            out.append(legend_svg(px + PANE_W - 10 - LEG_W, top + 8))
+            wy = max(wy, beside + 4)
+        if not warns:   # only the key: its small box alone (flow.html #sp-warn.legendonly)
+            return out, legend_height() + 16
+        return [card(top, wy - top + 2)] + out, wy - top + 2
+    if warns or legend:
+        _, bh = block(cy)
+        top = max(cy, bottom - bh) if bottom is not None else cy   # FR191: at the bottom right
+        g, bh = block(top)
+        o += g; cy = top + bh
+    ph = cy - py
+    return ['<g class="sidepane">'] + o + ["</g>"], ph
 
 
 def render(d):
@@ -2877,7 +2899,7 @@ def render(d):
             o.append(actor_svg(SP["P"], lambda nid: anc(nid) if nid in box else None, bg, images, labels))
     if big_pane:   # FR183: the side pane, right of the drawing — the drawing grows to hold it (the svg tag, the background, the ground follow)
         px, py = x1 + 8, y0 + 8
-        g, ph = pane_svg(px, py, warns, steps_now[step] if step is not None else None, step, used_costs, state)
+        g, ph = pane_svg(px, py, warns, steps_now[step] if step is not None else None, step, used_costs, state, bottom=y1 - 8)
         o.extend(g)
         x1, y1 = px + PANE_W + 8, max(y1, py + ph + 8)
         w, h = int(round(x1 - x0)), int(round(y1 - y0))

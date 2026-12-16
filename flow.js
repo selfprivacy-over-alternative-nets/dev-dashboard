@@ -205,21 +205,23 @@
   }
 
   /* ---------- render ---------- */
-  // FR94: each diagram's pan + zoom is remembered per browser (localStorage, never in the diagram JSON), so a page
-  // load / reload / re-open comes back exactly where you were; ⤢ fit is used only when nothing is remembered yet.
+  // FR94 (FR190): a pan or zoom YOU made is remembered per diagram, per browser (localStorage, never in the diagram JSON), so opening
+  // the page again comes back where you were — but only while the same ./dash serve runs: it is stamped with the server's start
+  // (/api/ping `start`), and a new start of dash opens every diagram fitted again (fit, below). ⤢ fit forgets it.
   const VIEW_KEY = (id) => "flow.view." + id;
   let viewSaveT = null;
   function rememberView() {
     clearTimeout(viewSaveT);
-    viewSaveT = setTimeout(() => { try { if (S.id) localStorage.setItem(VIEW_KEY(S.id), JSON.stringify(S.view)); } catch (_) {} }, 250);
+    const id = S.id, v = { ...S.view, start: S.serverStart || null };
+    viewSaveT = setTimeout(() => { try { if (id) localStorage.setItem(VIEW_KEY(id), JSON.stringify(v)); } catch (_) {} }, 250);
   }
+  function forgetView() { clearTimeout(viewSaveT); try { if (S.id) localStorage.removeItem(VIEW_KEY(S.id)); } catch (_) {} }
   function recallView(id) {
     try { const v = JSON.parse(localStorage.getItem(VIEW_KEY(id)) || "null");
-      if (v && [v.x, v.y, v.k].every((n) => typeof n === "number" && isFinite(n)) && v.k >= 0.2 && v.k <= 3) return v; } catch (_) {}
+      if (v && (v.start || null) === (S.serverStart || null) && [v.x, v.y, v.k].every((n) => typeof n === "number" && isFinite(n)) && v.k >= 0.2 && v.k <= 3) return v; } catch (_) {}
     return null;
   }
   function applyView() { gViewport.setAttribute("transform", `translate(${S.view.x},${S.view.y}) scale(${S.view.k})`);
-    rememberView();
     if (S.selEdge && S.data) updateEdgePanel(); }   // zoom/pan/fit: the arrow box follows its arrow (FR78)
   const SMIL = { animate: 1, animateMotion: 1, animateTransform: 1, set: 1 };
   let STEP_BEGIN = null;   // FR126: with a step on, its loops (phonebook, gates, USB stick) start when the step starts, not with the page
@@ -690,23 +692,11 @@
     const n = node(id); if (!n || !visible(n)) return null;
     const c = center(anchorBox(n, rbox(n))); return { x: S.view.x + c.x * S.view.k, y: S.view.y + c.y * S.view.k };
   }
-  // FR112: moving / zooming the whole diagram is a change you can save — the save button lights up (no undo step), and
-  // Save stores the view in the diagram (meta.view = the diagram point at the canvas centre + the zoom, so it holds on any
-  // window size). A load uses the saved view first, else this browser's remembered one (FR94), else ⤢ fit. While ⌖ is
-  // anchored (FR104) the anchor spot moves along with your pan / zoom, so the anchor never snaps the view back.
-  function currentView() {
-    const r = svg.getBoundingClientRect(), k = S.view.k, W = r.width - paneRoom().right;   // FR184: the centre of what the side pane leaves free, the zoom as
-    return { cx: Math.round((W / 2 - S.view.x) / k * 10) / 10, cy: Math.round((r.height / 2 - S.view.y) / k * 10) / 10, k: Math.round(k * r.width / W * 1000) / 1000 };   // across the whole width
-  }
-  function savedView() {   // the diagram's saved view as a pan/zoom for this window, or null
-    const v = S.data && S.data.meta && S.data.meta.view;
-    if (!v || ![v.cx, v.cy, v.k].every((n) => typeof n === "number" && isFinite(n)) || v.k < 0.2 || v.k > 3) return null;
-    // FR184: what the saved view showed across the whole width is shown in what the side pane leaves free (scaled, centred there — as ⤢ fit)
-    const r = svg.getBoundingClientRect(), W = r.width - paneRoom().right, k = v.k * W / r.width;
-    return { x: W / 2 - v.cx * k, y: r.height / 2 - v.cy * k, k };
-  }
-  function viewMoved() {   // the user panned / zoomed / fitted: unsaved change + keep an active anchor in step
-    setDirty(true);
+  // FR190: a load opens the view fitted (fit, below) unless you moved it yourself while this ./dash serve runs (FR94). The view is no longer
+  // saved in the diagram (FR112's meta.view: a Save drops it), so moving it is no change to save. While ⌖ is anchored (FR104) the anchor
+  // spot moves along with your pan / zoom, so the anchor never snaps the view back.
+  function viewMoved() {   // the user panned / zoomed: remember it (FR94) + keep an active anchor in step
+    S.userView = true; rememberView();
     const a = getAnchor(), p = a && itemScreen(a.id);
     if (p) setAnchor({ ...a, x: Math.round(p.x), y: Math.round(p.y) });
   }
@@ -773,11 +763,12 @@
     btn.addEventListener("mouseenter", () => showTip(btn)); btn.addEventListener("mouseleave", () => { $("tooltip").style.display = "none"; });
     btn.onclick = toggleAnchor; return btn;
   }
-  function buildLegend() {   // FR183: a minimal key in the side pane's top-right corner: ONLY the line colours (FR179), a short word each (the whole meaning on hover)
+  function buildLegend() {   // FR183: a minimal key in the warnings' top-right corner (FR191: at the bottom of the side pane): ONLY the cost colours (FR179) — of a line, and
+    // of a warning (FR192) —, a short word each (the whole meaning on hover)
     const host = $("legend");
     host.hidden = !S.data.edges.some((e) => COST[e.cost]); host.textContent = "";
     if (!host.hidden) {
-      const c = document.createElement("div"); c.className = "lgcap"; c.textContent = "line colour"; host.appendChild(c);
+      const c = document.createElement("div"); c.className = "lgcap"; c.textContent = "colour"; c.title = "the colour of a line or of a warning"; host.appendChild(c);
       for (const k of Object.keys(COST)) {
         const r = document.createElement("div"); r.className = "lg"; r.title = COST[k].label;
         const sv = document.createElementNS(SVGNS, "svg"); sv.setAttribute("width", 18); sv.setAttribute("height", 8);
@@ -787,14 +778,22 @@
     layoutPane();
   }
   // FR183: the side pane — the view's warnings, the legend and the step's text; collapsible (remembered per browser)
-  const PANE_W = 380, PANE_KEY = "flow.pane.collapsed";
+  const PANE_W = 380, PANE_KEY = "flow.pane.collapsed", TOGGLE_W = 30;
   const paneCollapsed = () => { try { return localStorage.getItem(PANE_KEY) === "1"; } catch (_) { return false; } };
   const warnsNow = () => (S.data ? S.data.nodes.filter((n) => isWarn(n) && visible(n)) : []);
-  function paneRoom() {   // what fit keeps free: the pane's width while it tells something (a warning, a step), else the legend's band at the top
-    if (!S.data || paneCollapsed()) return { right: 0, top: 0 };
-    if (warnsNow().length || (S.step != null && stepsNow()[S.step])) return { right: PANE_W + 16, top: 0 };
-    return { right: 0, top: S.data.edges.some((e) => COST[e.cost]) ? 62 : 0 };
+  function paneRoom() {   // what fit keeps free (FR190): the pane's column and its ▸ while it tells something (a warning, a step's text), else the band
+    // at the top that the rest of it takes (▸, the navigation or ▶ step by step, the key alone) — measured as laid out
+    const pane = $("sidepane");
+    if (!S.data || pane.hidden) return { right: 0, top: 0 };
+    if (!paneCollapsed() && (!$("warnings").hidden || !$("stepcap").hidden)) return { right: 8 + PANE_W + TOGGLE_W, top: 0 };
+    const top = svg.getBoundingClientRect().top;
+    let low = 0; for (const e of [$("sidetoggle"), $("stepnav"), $("stepenter"), $("sp-warn")]) { const b = e.getBoundingClientRect(); if (b.height) low = Math.max(low, b.bottom - top); }
+    return { right: 0, top: low ? low + 4 : 0 };
   }
+  // FR192: a warning is coloured as a line is (the legend's colours): red = it costs money, orange = at a company, yellow = free and not a
+  // company (Tor) — its `cost`, as a line's; without one it stays red. Mirrors gen_flow_svg.py WARN_TEXT / warn_color
+  const WARN_TEXT = { paid: "#ff7b7f", central: "#ffa45c", free: "#f2cc60" };
+  const warnCost = (n) => (COST[n.cost] ? n.cost : "paid");
   function warnParts(label) {   // FR183: a warning's text — the first line its heading; then its points: "1. **Word** — text" / "• text" lines (a line
     // that starts with neither goes on with the point before), or paragraphs between blank lines — mirrors gen_flow_svg.py warn_parts
     const L = String(label || "").split("\n"), items = []; let open = false;
@@ -806,11 +805,11 @@
     }
     return { head: (L[0] || "").trim(), items: items.map((x) => { const m = /^\*\*(.+?)\*\*\s*(?:—\s*)?(.*)$/.exec(x); return m ? { b: m[1], t: m[2] } : { b: "", t: x }; }) };
   }
-  function drawWarnings() {   // FR183: the view's warnings at the top of the side pane, the legend in their top-right corner (FR188: always open, never folded)
+  function drawWarnings() {   // FR183: the view's warnings at the bottom of the side pane (FR191), the legend in their top-right corner (FR188: always open, never folded)
     const host = $("warnings"), ws = warnsNow(); host.textContent = ""; host.hidden = !ws.length;
     for (const n of ws) {
-      const { head, items } = warnParts(labelOf(n)), c = document.createElement("div");
-      c.className = "warn"; c.dataset.id = n.id;
+      const { head, items } = warnParts(labelOf(n)), c = document.createElement("div"), cost = warnCost(n);
+      c.className = "warn"; c.dataset.id = n.id; c.dataset.cost = cost; c.style.setProperty("--wn-text", WARN_TEXT[cost]);   // FR192
       const h = document.createElement("div"); h.className = "wn-head"; h.textContent = head; c.appendChild(h);
       if (items.length) { const ol = document.createElement("ol");
         for (const it of items) { const li = document.createElement("li");
@@ -841,28 +840,32 @@
       c.dataset.notch = nx == null ? "" : `${nx},${ny}`;
       let sv = c.querySelector(":scope > svg.wn-edge");
       if (!sv) { sv = document.createElementNS(SVGNS, "svg"); sv.setAttribute("class", "wn-edge"); c.prepend(sv);
-        el("path", { fill: "#e5484d", "fill-opacity": 0.10, stroke: "#e5484d", "stroke-dasharray": "3 3" }, sv); }
+        const col = COST[c.dataset.cost || "paid"].color;   // FR192: the warning's own colour
+        el("path", { fill: col, "fill-opacity": 0.10, stroke: col, "stroke-dasharray": "3 3" }, sv); }
       const w = Math.round(r.width), h = Math.round(r.height);
       sv.setAttribute("width", w); sv.setAttribute("height", h);
       sv.firstChild.setAttribute("d", warnEdgePath(w, h, nx, ny)); }
   }
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => edgeWarnings()); ro.observe($("warnings")); ro.observe($("legend")); }
-  function layoutPane() {   // FR183: shown while it holds something; the navigation bar (or ▶ step by step) under it; collapsed or open
-    const pane = $("sidepane"), body = $("sp-body"), c = paneCollapsed();
-    const big = !$("warnings").hidden || !$("stepcap").hidden;
-    pane.hidden = $("legend").hidden && !big;
-    pane.classList.toggle("withnav", !$("stepnav").hidden || !$("stepenter").hidden);
+  function layoutPane() {   // FR183 (FR191): shown while it holds something — from the top the navigation (or ▶ step by step), the step's text, and at the
+    // bottom the warnings with the legend; collapsed (only ▸ and the navigation) or open
+    const pane = $("sidepane"), c = paneCollapsed(), warn = $("sp-warn");
+    const big = !$("warnings").hidden || !$("stepcap").hidden, nav = !$("stepnav").hidden || !$("stepenter").hidden;
+    pane.hidden = $("legend").hidden && !big && !nav;
+    $("sp-body").hidden = $("stepcap").hidden;
+    warn.hidden = $("legend").hidden && $("warnings").hidden;
     pane.classList.toggle("collapsed", c);
-    body.classList.toggle("legendonly", !big);
+    pane.classList.toggle("legendonly", !big);
+    warn.classList.toggle("legendonly", $("warnings").hidden);
     const t = $("sidetoggle"); t.textContent = c ? "◂" : "▸";
-    t.title = c ? "show the side pane (the warnings, the legend, the step's text)" : "hide the side pane (the drawing gets the room)";
+    t.title = c ? "show the side pane (the step's text, the warnings, the legend)" : "hide the side pane (the drawing gets the room)";
   }
   $("sidetoggle").addEventListener("click", () => {
     try { localStorage.setItem(PANE_KEY, paneCollapsed() ? "0" : "1"); } catch (_) {}
-    layoutPane(); fit(); viewMoved(); status(paneCollapsed() ? "side pane hidden — ◂ shows it again" : "side pane shown");
+    layoutPane(); if (!S.userView) fit(); status(paneCollapsed() ? "side pane hidden — ◂ shows it again" : "side pane shown");   // FR190: a fitted view fits the new room
   });
-  function drawGround(parent, gy) {   // SMB brick ground strip (FR53)
-    const x0 = -4000, W = 16000, H = 90, mortar = "#5c2f0d";
+  function drawGround(into, gy) {   // SMB brick ground strip (FR53) — a group of its own (FR190: the fit leaves it out)
+    const x0 = -4000, W = 16000, H = 90, mortar = "#5c2f0d", parent = el("g", { class: "ground" }, into);
     el("rect", { x: x0, y: gy, width: W, height: H, fill: "#9a5523" }, parent);
     el("rect", { x: x0, y: gy, width: W, height: 5, fill: mortar }, parent);
     el("line", { x1: x0, y1: gy + 44, x2: x0 + W, y2: gy + 44, stroke: mortar, "stroke-width": 3 }, parent);
@@ -2498,7 +2501,7 @@
 
   /* ---------- load / save ---------- */
   async function detectBackend() {
-    try { const r = await fetch("/api/ping", { cache: "no-store" }); if (r.ok) S.backend = !!(await r.json()).edit; }
+    try { const r = await fetch("/api/ping", { cache: "no-store" }); if (r.ok) { const j = await r.json(); S.backend = !!j.edit; S.serverStart = j.start || null; } }   // FR190: which start of ./dash serve
     catch (_) { S.backend = false; }
     const m = $("mode"); m.textContent = S.backend ? "edit" : "view"; m.className = S.backend ? "edit" : "view";
     $("save").textContent = S.backend ? "💾 save" : "⬇ download";
@@ -2525,14 +2528,16 @@
       clearTimeout(S.playTimer); S.stepT0 = svg.getCurrentTime();
       normalizeToggles(); clampStep(); lastByDefault(); writeHash();
       buildCrumbs(); buildPicker(); buildToggles(); buildLegend();
-      const v = savedView() || recallView(id); if (v) { S.view = { x: v.x, y: v.y, k: v.k }; applyView(); } else fit();   // FR112, FR94
-      applyAnchor();   // FR104: an anchored box sits on its spot in this diagram too (its zoom kept)
-      render(); applyPause(); schedule();   // FR125: a step opened from a link plays on (FR128: or stands still, paused)
+      render();   // FR190: drawn first — the fit measures what is drawn and what the side pane holds
+      const v = recallView(id); S.userView = !!v;
+      if (v) { S.view = { x: v.x, y: v.y, k: v.k }; applyView(); } else fit();   // FR94: your own view of this dash start, else the fit
+      if (applyAnchor()) render();   // FR104: an anchored box sits on its spot in this diagram too (its zoom kept)
+      applyPause(); schedule();   // FR125: a step opened from a link plays on (FR128: or stands still, paused)
       status(`loaded <b>${id}</b> — ${S.data.nodes.length} nodes, ${S.data.edges.length} edges`);
     } catch (e) { status(`could not load ${id}.json — ${e.message}`); }
   }
   async function save() {
-    S.data.meta.view = currentView();   // FR112: the view is saved with the diagram
+    delete S.data.meta.view;   // FR190: the view is no longer the diagram's (FR112's meta.view): a load fits, or opens your own view (FR94)
     if (!S.pendingEdit) S.base = snap();
     const body = serialize(S.data);
     if (S.backend) {
@@ -2559,18 +2564,45 @@
     const wx = (cx - r.left - S.view.x) / S.view.k, wy = (cy - r.top - S.view.y) / S.view.k;
     S.view.k = k; S.view.x = cx - r.left - wx * k; S.view.y = cy - r.top - wy * k; applyView(); viewMoved();
   }
-  function fit() {
-    const vis = S.data.nodes.filter(drawn);
-    if (!vis.length) { S.view = { x: 40, y: 40, k: 1 }; applyView(); return; }
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const n of vis) { const b = rbox(n); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
-      x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); }
-    const pad = 50, r = svg.getBoundingClientRect(), room = paneRoom();   // FR183: the side pane's room (FR82: or the legend's band) stays clear of boxes
-    const top = pad + room.top, W = r.width - room.right;
-    const k = Math.min(3, Math.max(0.2, Math.min((W - pad * 2) / (x1 - x0 || 1), (r.height - pad - top) / (y1 - y0 || 1))));
-    S.view.k = k; S.view.x = pad - x0 * k + (W - pad * 2 - (x1 - x0) * k) / 2;
-    S.view.y = top - y0 * k + (r.height - pad - top - (y1 - y0) * k) / 2; applyView();
+  // FR190: the fit frames the OUTERMOST points of what is drawn — the boxes and the lines, their labels included (not
+  // the runners, not the ground strip) — 2 % of the canvas's height from its top, 1 % from its bottom, 2 % of the free width from its
+  // left and from the side pane (with its ▸): whichever pair is reached first sets the zoom; the other way it is centred (sideways) or
+  // starts at the top. In a story it frames the story's last step (every step draws a part of it, FR124), so no step runs off the screen.
+  const FIT = { top: 0.02, bottom: 0.01, side: 0.02 };
+  // what is left out: what moves (the runners, the USB stick's trip, the gates' and the phonebook's lights — before its start a moving thing
+  // sits at its group's origin), the ground strip, the edit handles; and what is never painted itself (clip paths, markers, titles)
+  const FIT_SKIP = ["actor", "ground", "handle", "usb-trip", "gh-anim", "pb-anim", "blocked"];
+  const FIT_NOPAINT = { clipPath: 1, mask: 1, defs: 1, marker: 1, title: 1, desc: 1, symbol: 1, pattern: 1, linearGradient: 1, radialGradient: 1, filter: 1, style: 1 };
+  function drawnBounds() {   // the drawing's outermost points (drawing units), as drawn now — or null
+    const r = svg.getBoundingClientRect(), k = S.view.k; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const walk = (e) => {
+      if (FIT_NOPAINT[e.tagName] || SMIL[e.tagName] || FIT_SKIP.some((c) => e.classList.contains(c))) return;
+      for (const c of e.children) if (c.tagName === "animateMotion" || c.tagName === "animateTransform") return;   // (it moves)
+      if (e.tagName === "g" || e.tagName === "a" || e.tagName === "svg") { for (const c of e.children) walk(c); return; }
+      const b = e.getBoundingClientRect(); if (!b.width && !b.height) return;
+      x0 = Math.min(x0, b.left); y0 = Math.min(y0, b.top); x1 = Math.max(x1, b.right); y1 = Math.max(y1, b.bottom);
+    };
+    for (const g of [gUnder, gEdges, gNodes]) for (const c of g.children) walk(c);
+    if (x0 > x1) return null;
+    const w = (X, Y) => ({ x: (X - r.left - S.view.x) / k, y: (Y - r.top - S.view.y) / k }), a = w(x0, y0), b = w(x1, y1);
+    return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
   }
+  function storyBounds() {   // drawnBounds of the story's last step while a step is on (drawn and drawn back: the caller sees no change)
+    const st = stepsNow(), last = st.length - 1;
+    if (S.step == null || !st[S.step] || S.step === last || S.capEdit) return drawnBounds();   // (not while its caption is being edited)
+    const keep = S.step; S.step = last; render(); const b = drawnBounds(); S.step = keep; render(); return b;
+  }
+  function fit() {
+    const b = S.data && S.data.nodes.some(drawn) && storyBounds(), r = svg.getBoundingClientRect(), room = paneRoom();
+    if (!b) { S.view = { x: 40, y: 40, k: 1 }; applyView(); return; }
+    const W = r.width - room.right, H = r.height - room.top, sx = W * FIT.side, top = room.top + r.height * FIT.top, bot = r.height * FIT.bottom;
+    const k = Math.min(3, Math.max(0.2, Math.min((W - 2 * sx) / (b.x1 - b.x0 || 1), (H - r.height * FIT.top - bot) / (b.y1 - b.y0 || 1))));
+    S.view.k = k; S.view.x = sx - b.x0 * k + (W - 2 * sx - (b.x1 - b.x0) * k) / 2; S.view.y = top - b.y0 * k; applyView();
+  }
+  // FR190: the window's size changed (or the side pane's room did) while the view is still the fitted one: fit again
+  let refitT = null;
+  function refit() { if (S.data && !S.userView) { clearTimeout(refitT); refitT = setTimeout(() => { if (!S.userView) fit(); }, 120); } }
+  window.addEventListener("resize", refit);
 
   /* ---------- editing ops ---------- */
   const uid = (p, has) => { let i = 1; while (has(p + i)) i++; return p + i; };
@@ -3023,7 +3055,7 @@
   $("settype").onclick = setType;
   $("setcontainer").onclick = setContainer;
   $("edittoggles").onclick = editToggles;
-  $("fit").onclick = () => { fit(); viewMoved(); };
+  $("fit").onclick = () => { fit(); S.userView = false; forgetView(); const a = getAnchor(), p = a && itemScreen(a.id); if (p) setAnchor({ ...a, x: Math.round(p.x), y: Math.round(p.y) }); };   // FR190: back to the fitted view (and it is the default again)
   const mid = () => ({ x: svg.getBoundingClientRect().left + svg.clientWidth / 2, y: svg.getBoundingClientRect().top + svg.clientHeight / 2 });
   $("zin").onclick = () => { const m = mid(); zoomAt(m.x, m.y, 1.2); };
   $("zout").onclick = () => { const m = mid(); zoomAt(m.x, m.y, 1 / 1.2); };

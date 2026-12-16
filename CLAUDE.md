@@ -26,12 +26,16 @@ python3 checks/fr186_onion_steps_apply.py docs/diagrams/setup-map.json
 ```
 They keep the layout of items that already exist (`checks/keep_layout.py`), so a re-run never undoes an editor change.
 A link without `;step=` opens a story at its last step; `;step=all` is the whole view (FR148).
-The page's right side is ONE collapsible pane (FR183, `#sidepane`; `pane_svg` in the static SVGs): the minimal legend at its top right,
-the warnings flowing round it — a red info box that no line touches (`isWarn` / `is_warn`) is a card there, never a box in the drawing —
-and a step's text in three parts: *Explanation* (`caption`), *Commands* (`cmd`/`cmdWhen`), *Visual* (`visual`: what the
-moving figures show). The step controls are a bar of their own, `#stepnav` (checks press the buttons there). Warnings are never
-folded; a card beside the legend runs round its bottom-left corner — a notch, its edge an SVG path (FR188: `edgeWarnings` /
-`warn_edge_path`). A caption is the user's reviewed text (FR184,
+The page's right side is ONE collapsible pane (FR183, `#sidepane`; `pane_svg` in the static SVGs), read from the top (FR191): the step
+controls `#stepnav` (checks press the buttons there; *▶ step by step* in a whole view), the step's text in three parts right under them —
+*Explanation* (`caption`), *Commands* (`cmd`/`cmdWhen`), *Visual* (`visual`: what the moving figures show) —, and at the bottom the
+warnings with the minimal legend in their top-right corner: a red info box that no line touches (`isWarn` / `is_warn`) is a card there,
+never a box in the drawing. Warnings are never folded; a card beside the legend runs round its bottom-left corner — a notch, its edge an
+SVG path (FR188: `edgeWarnings` / `warn_edge_path`). A warning's colour is its `cost`, as a line's (FR192: red money · orange a company
+· yellow neither — Tor; none = red); the box stays `"color": "red"`, which is what makes it a warning.
+A diagram opens fitted (FR190, `fit`): its outermost DRAWN points (not what moves) 2 % of the canvas's height from the top, 1 % from the
+bottom, 2 % of the free width from the left and from the pane; a story is framed at its last step. A pan / zoom you make is kept per
+browser until `./dash serve` is started again (`/api/ping` `start`); the diagram JSON holds no view (FR112's `meta.view` is dropped). A caption is the user's reviewed text (FR184,
 `~/selfprivacy-private/feedback/cli_cleanup/captions_proposal*.md`): keep its words; what the figures do goes in `visual`.
 The defaults are Install › USB stick on Network › wifi-only (FR187): Install reads *USB stick ▾ · VM* (LAN cable and Wifi grayed in the
 stick's menu, a toggle's `menu` + an option's `grayed`), Network is a dropdown with the others grayed; a link still opens a grayed
@@ -214,13 +218,15 @@ scenario's `show.when`), a click opens the player (`rec_player.js`: both videos 
   on this network at times — `tor_here()` looks before each `./dash record`).
 - **Every `./dash run` records its own screen (req 221):** `TermCast` in dash writes an asciicast of what the run showed, `rec_render.py
   term` draws it, and the record's `artifacts` carry `cli_cast` / `cli_gif` / `cli_mp4` / `cli_poster` (`testresults/media/<run id>.cli*`,
-  local only); the matrix's run chip shows ⌨ (hover: the preview; the cell's details: the video and the text). `SP_CLI_CAST=0` turns it
+  local only); the matrix's run chip shows ⌨ (hover: the preview — FR193: the cast drawn as text by `cast_view.js`, sharp, as the diagram's
+  "Your computer" screen does; the cell's details: the video and the text). `SP_CLI_CAST=0` turns it
   off (a test that runs `run_entry` many times).
 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.
 `parity_steps.py`, `parity_cmds.py`, `ui_steps.py`, `ui_controls.py`, `ui_scenarios.py`, `ui_vpn.py`, `ui_na_help.py`, `parity_lines.py`, `parity_phonebook.py`,
-`overlap_scan.py`, `smoke_all_views.py` (more than 20 minutes), `ui_howto.py` (FR188: a by-hand step shows only its caption), `ui_backup.py`, `ui_install_menu.py` (FR187), `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves; FR188: no how-to in the caption; FR177: the CLI from the first step, the parked vault, the tor stand-in; FR178: the vault's table and page) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
+`overlap_scan.py`, `smoke_all_views.py` (more than 20 minutes), `ui_howto.py` (FR188: a by-hand step shows only its caption), `ui_fit.py` (FR190: the fit at
+four window sizes, your own view per dash start), `ui_cast_view.py` (FR193: the CLI's hover preview as text — the terminal, every local recording, both popups), `ui_backup.py`, `ui_install_menu.py` (FR187), `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves; FR188: no how-to in the caption; FR177: the CLI from the first step, the parked vault, the tor stand-in; FR178: the vault's table and page) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
 server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json`, `python3 tools/test_record_howto.py` and
 `python3 checks/fr172_stick_burns.py` (FR172: in every USB story the stick burns once, when the server is built from it; restores never draw it). Pictures: `checks/frames_view.py`,
 `checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.

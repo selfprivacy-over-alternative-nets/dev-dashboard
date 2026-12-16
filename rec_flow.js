@@ -64,25 +64,34 @@
     grp.style.cursor = "pointer";
   }
 
-  // ── the pointer over a screen: the same preview, larger ──
+  // ── the pointer over a screen: the same preview, larger — a terminal's (the install line: its `cast`) drawn as text (FR193, cast_view.js:
+  // sharp at any size; the GIF is 480 pixels wide), any other screen's as its preview GIF ──
+  let term = null;   // the playing terminal of the popup (paused while it is hidden)
+  function hide() { if (pop) pop.hidden = true; if (term) term.pause(); }
   function hover(target, ev) {
-    if (!target || R.isOpen()) { if (pop) pop.hidden = true; return; }
+    if (!target || R.isOpen()) { hide(); return; }
     const rec = (recs || []).find((r) => r.id === target.getAttribute("data-rec"));
     const pane = rec && (rec.panes || []).find((p) => p.key === target.getAttribute("data-pane"));
-    if (!pane) { if (pop) pop.hidden = true; return; }
+    if (!pane) { hide(); return; }
     if (!pop) {
       pop = document.createElement("div"); pop.id = "recpop"; pop.hidden = true;
       pop.appendChild(document.createElement("img"));
+      pop.appendChild(document.createElement("div")).className = "rp-term";
       pop.appendChild(document.createElement("div")).className = "rp-cap";
       document.body.appendChild(pop);
     }
-    const key = rec.id + "/" + pane.key;
+    const key = rec.id + "/" + pane.key, img = pop.querySelector("img"), box = pop.querySelector(".rp-term");
     if (pop.getAttribute("data-key") !== key) {
       pop.setAttribute("data-key", key);
-      pop.firstChild.src = R.url(rec, pane.gif);
-      pop.lastChild.textContent = pane.label + " — " + rec.title + (pane.speedup > 1 ? "  ·  this preview: " + Math.round(pane.speedup) + "× faster, " + R.clock(pane.seconds) + " in all" : "")
+      if (term) { term.stop(); term = null; }
+      const text = !!(pane.cast && window.SPCast);
+      img.hidden = text; box.hidden = !text;
+      if (text) { img.removeAttribute("src"); term = window.SPCast.mount(box, R.url(rec, pane.cast), { speedup: pane.speedup, maxHeight: () => innerHeight - 110 }); }
+      else img.src = R.url(rec, pane.gif);
+      pop.querySelector(".rp-cap").textContent = pane.label + " — " + rec.title + (pane.speedup > 1 ? "  ·  this preview: " + Math.round(pane.speedup) + "× faster, " + R.clock(pane.seconds) + " in all" : "")
         + "  ·  click: watch it";
     }
+    if (term) term.play();
     // FR171: the screen of "Your computer" opens over the LEFT half of the page, the server's over the RIGHT half (as the player puts
     // them side by side); a screen of any other box keeps the small popup next to the pointer
     const side = HALF[(target.closest(".node") || { getAttribute: () => null }).getAttribute("data-id")] || null;
@@ -101,7 +110,7 @@
   const HALF = { you: "left", server: "right" };   // FR171: which half of the page a box's screen opens over
   const hit = (ev) => (ev.target && ev.target.closest ? ev.target.closest(".recscreen") : null);
   document.addEventListener("pointermove", (ev) => hover(hit(ev), ev), true);
-  document.addEventListener("pointerleave", () => { if (pop) pop.hidden = true; }, true);
+  document.addEventListener("pointerleave", hide, true);
 
   // ── a click on a screen: the player. flow.js redraws on a press (the screen's element is replaced, so no `click` event
   // comes): a press and a release at the same spot is the click; a drag stays what it is in the diagram (move / pan). ──
@@ -112,7 +121,7 @@
   window.addEventListener("pointerup", (ev) => {
     const p = press; press = null;
     if (!p || Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > 5 || Date.now() - p.at > 700) return;
-    if (pop) pop.hidden = true;
+    hide();
     R.open(p.id, { play: true });
   }, true);
 

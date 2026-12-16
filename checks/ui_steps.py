@@ -66,7 +66,13 @@ with sync_playwright() as p:
     check(hsh().endswith(";step=2"), "hash gets ;step=2")
     check(cnt() == [5, 5], f"step 2 (install) shows 5 boxes + 5 lines (got {cnt()})")   # (FR183: the warning box is in the side pane, not a box)
     wn = pg.evaluate("() => [...document.querySelectorAll('#warnings .warn')].map(w => w.dataset.id)")
-    check(wn == ["tswarn"] and pg.locator("#sidepane").is_visible(), f"FR183: the warning is a card at the top of the side pane ({wn})")
+    check(wn == ["tswarn"] and pg.locator("#sidepane").is_visible(), f"FR183: the warning is a card in the side pane ({wn})")
+    # FR191: from the top the navigation, the step's text right under it, the warnings at the bottom right
+    lay = pg.evaluate("""() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), p = r('sidepane');
+      return { nav: r('stepnav').top - p.top, gap: r('sp-body').top - r('stepnav').bottom, cap: r('sp-body').bottom <= r('sp-warn').top, foot: p.bottom - r('sp-warn').bottom }; }""")
+    check(abs(lay["nav"]) < 1 and abs(lay["gap"] - 8) < 1 and lay["cap"] and abs(lay["foot"]) < 1, f"FR191: navigation on top, the step's text under it, the warnings at the bottom ({lay})")
+    col = pg.evaluate("() => [...document.querySelectorAll('#warnings .warn')].map(w => [w.dataset.cost, getComputedStyle(w.querySelector('.wn-head')).color, w.querySelector('svg.wn-edge path').getAttribute('stroke')])")
+    check(col == [["central", "rgb(255, 164, 92)", "#f97316"]], f"FR192: Tailscale's warning is orange — a company ({col})")
     check(pg.locator("#stepcap b").text_content() == "Install, then register at Tailscale", "caption title")
     check([t for t in pg.locator("#stepnav .sc-ctl button").all_text_contents()] == ["⇤", "⏮", "⏪", "⏸", "⏩", "⏭", "✕"], f"caption controls {pg.locator('#stepnav .sc-ctl button').all_text_contents()}")
     check(playbtn().text_content() == "⏸" and not clock()[0], "playing by default (⏸ offered, the clock runs)")

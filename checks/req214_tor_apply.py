@@ -45,7 +45,8 @@ TOR_POINTS = ("1. **Address** — a long onion address, made by your server\n"
               "2. **Apps** — Tor Browser on a computer, Orbot on a phone\n"
               "3. **Speed** — slower: full HD often plays, 4K usually stutters\n"
               "4. **Harassment** — the security officers of your networks may call you to ask why you use Tor")
-TORINFO = {"id": "torinfo", "nodeType": "info", "color": "red", "x": 50, "y": -150, "w": 300, "h": 150,
+# FR192: coloured as the legend says — yellow ("free"): Tor is no company and costs nothing (the box stays "red" = a warning, FR183)
+TORINFO = {"id": "torinfo", "nodeType": "info", "color": "red", "cost": "free", "x": 50, "y": -150, "w": 300, "h": 150,
            "showWhen": {"method": ["usb"], "tor": ["on", None]},
            "label": "Tor = the second way in\n" + TOR_POINTS,
            "labelWhen": {"reach": {"onion": "Tor = the only way in\n" + TOR_POINTS + "\n5. **Only way** — without Tor nobody reaches your server"}}}

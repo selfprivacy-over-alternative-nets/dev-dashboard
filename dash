@@ -5430,6 +5430,9 @@ def cmd_serve(args):
     writable = loopback or os.environ.get("DASH_ALLOW_REMOTE_EDIT") == "1"
     DIAG = os.path.join(ROOT, "docs", "diagrams")
     NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+    # FR190: which start of `dash serve` this is — the diagram page remembers a view you moved yourself only until dash is started again
+    # (then every diagram opens fitted to the screen)
+    START = "%d-%d" % (time.time(), os.getpid())
 
     def _dump(obj):
         # Deterministic serialisation — MUST mirror flow.js serialize() (sorted keys, 2-space indent,
@@ -5482,7 +5485,7 @@ def cmd_serve(args):
 
         def do_GET(self):
             if self.path == "/api/ping":
-                return self._json(200, {"ok": True, "edit": writable})
+                return self._json(200, {"ok": True, "edit": writable, "start": START})
             if self.path == "/api/diagrams":
                 return self._json(200, _reindex())
             return super().do_GET()

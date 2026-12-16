@@ -2012,12 +2012,7 @@
           ]
         ]
       }
-    ],
-    "view": {
-      "cx": 1035.1,
-      "cy": 108.8,
-      "k": 0.869
-    }
+    ]
   },
   "nodes": [
     {
@@ -2425,6 +2420,7 @@
     },
     {
       "color": "red",
+      "cost": "central",
       "h": 210,
       "icon": "warn",
       "id": "trywarn",
@@ -2444,6 +2440,7 @@
     },
     {
       "color": "red",
+      "cost": "central",
       "h": 190,
       "icon": "warn",
       "id": "duckwarn",
@@ -2464,6 +2461,7 @@
     },
     {
       "color": "red",
+      "cost": "central",
       "h": 285,
       "icon": "warn",
       "id": "tswarn",
@@ -3201,6 +3199,7 @@
     },
     {
       "color": "red",
+      "cost": "central",
       "h": 275,
       "icon": "warn",
       "id": "tslife",
@@ -3394,6 +3393,7 @@
     },
     {
       "color": "red",
+      "cost": "paid",
       "h": 262,
       "id": "cfwarn",
       "label": "Free Cloudflare Tunnel = at a company\n1. **Domain** — you need to purchase a domain at a(nother) company (€/yr)\n2. **Account** — a (free) Cloudflare account\n3. **Privacy** — Cloudflare unlocks your traffic on the way: it can read everything that SelfPrivacy does not encrypt\n4. **Size** — uploads up to 100 MB; a slow request stops after 2 minutes\n5. **No video calls** — Jitsi's sound and video can't pass\n6. **Movies** — Cloudflare may slow down a site that is mostly video or big files",
@@ -3412,6 +3412,7 @@
     },
     {
       "color": "red",
+      "cost": "free",
       "h": 150,
       "id": "torinfo",
       "label": "Tor = the second way in\n1. **Address** — a long onion address, made by your server\n2. **Apps** — Tor Browser on a computer, Orbot on a phone\n3. **Speed** — slower: full HD often plays, 4K usually stutters\n4. **Harassment** — the security officers of your networks may call you to ask why you use Tor",

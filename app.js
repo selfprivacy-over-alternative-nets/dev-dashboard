@@ -596,7 +596,7 @@ function runChip(r) {
   const vid = r.artifacts && r.artifacts.video ? ` <span class="vidmark" title="screen recording">▶</span>` : "";
   // req 221: the run's own screen (its terminal, as it went by) — the small moving preview on hover, the whole thing in the cell's details
   const cli = r.artifacts && r.artifacts.cli_gif && !IS_PAGES
-    ? ` <span class="climark" data-gif="${esc(r.artifacts.cli_gif)}" data-cap="${esc(cliCaption(r))}" title="this run's screen, recorded (hover: the preview · click the cell: the video)">⌨</span>` : "";
+    ? ` <span class="climark" data-gif="${esc(r.artifacts.cli_gif)}" data-cast="${esc(r.artifacts.cli_cast || "")}" data-speedup="${esc(String(r.artifacts.cli_speedup || 1))}" data-cap="${esc(cliCaption(r))}" title="this run's screen, recorded (hover: the preview · click the cell: the video)">⌨</span>` : "";
   const when = fmtWhen(r.ts);
   const where = `${r.repo || ""}@${r.commit || ""}${r.dirty ? ` (dirty ${r.diff_hash})` : ""}`;
   const cfg = r.config_label ? ` · cfg: ${r.config_label}` : "";
@@ -611,23 +611,31 @@ function cliCaption(r) {
   const sp = a.cli_speedup > 1 ? ` · this preview: ${Math.round(a.cli_speedup)}× faster, ${fmtDur(a.cli_seconds)} in all` : "";
   return `${r.id} · ${r.status} · ${fmtWhen(r.ts)}${sp}`;
 }
-// the preview of a run's screen follows the pointer over its ⌨ mark (one popup for the page, as the diagram's rec_flow.js has)
-let cliPop = null;
+// the preview of a run's screen follows the pointer over its ⌨ mark (one popup for the page, as the diagram's rec_flow.js has) — FR193: the
+// run's terminal drawn as TEXT from its cast (cast_view.js: sharp at any size), as fast as the GIF; the GIF only where there is no cast
+let cliPop = null, cliTerm = null;
+const cliHide = () => { if (cliPop) cliPop.hidden = true; if (cliTerm) cliTerm.pause(); };
 document.addEventListener("pointermove", (ev) => {
   const t = ev.target && ev.target.closest ? ev.target.closest(".climark") : null;
-  if (!t) { if (cliPop) cliPop.hidden = true; return; }
+  if (!t) { cliHide(); return; }
   if (!cliPop) {
     cliPop = document.createElement("div"); cliPop.id = "clipop"; cliPop.hidden = true;
     cliPop.appendChild(document.createElement("img"));
+    cliPop.appendChild(document.createElement("div")).className = "cp-term";
     cliPop.appendChild(document.createElement("div")).className = "cp-cap";
     document.body.appendChild(cliPop);
   }
-  const gif = t.getAttribute("data-gif");
+  const gif = t.getAttribute("data-gif"), cast = t.getAttribute("data-cast"), img = cliPop.querySelector("img"), box = cliPop.querySelector(".cp-term");
   if (cliPop.getAttribute("data-gif") !== gif) {
     cliPop.setAttribute("data-gif", gif);
-    cliPop.firstChild.src = gif;
-    cliPop.lastChild.textContent = t.getAttribute("data-cap") + "  ·  click the cell: the video, the text";
+    if (cliTerm) { cliTerm.stop(); cliTerm = null; }
+    const text = !!(cast && window.SPCast);
+    img.hidden = text; box.hidden = !text; cliPop.classList.toggle("cp-text", text);
+    if (text) { img.removeAttribute("src"); cliTerm = window.SPCast.mount(box, cast, { speedup: +t.getAttribute("data-speedup") || 1, maxHeight: () => innerHeight - 90 }); }
+    else img.src = gif;
+    cliPop.querySelector(".cp-cap").textContent = t.getAttribute("data-cap") + "  ·  click the cell: the video, the text";
   }
+  if (cliTerm) cliTerm.play();
   cliPop.hidden = false;
   const bw = cliPop.offsetWidth || 500, bh = cliPop.offsetHeight || 340, m = 14;
   let px = ev.clientX + 18, py = ev.clientY + 18;
@@ -635,7 +643,7 @@ document.addEventListener("pointermove", (ev) => {
   if (py + bh + m > innerHeight) py = ev.clientY - bh - 18;
   cliPop.style.left = Math.max(m, px) + "px"; cliPop.style.top = Math.max(m, py) + "px";
 }, true);
-document.addEventListener("pointerleave", () => { if (cliPop) cliPop.hidden = true; }, true);
+document.addEventListener("pointerleave", cliHide, true);
 function detailRow(cid, runs, entry, total, cmd, diag) {
   if (!OPEN.has(cid)) return "";
   const inner = runs.length ? runs.map(runDetail).join("")

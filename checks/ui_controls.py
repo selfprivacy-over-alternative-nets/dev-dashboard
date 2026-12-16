@@ -1,5 +1,6 @@
-# ui_controls.py — FR154: the story's controls in the editor (localhost:8099). The caption's buttons ⇤ ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ are its last row,
-# bottom-right, on the same pixels in every step and story whatever the text above them (short and long captions, dash commands,
+# ui_controls.py — FR154: the story's controls in the editor (localhost:8099). The buttons ⇤ ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕ are a bar of their own —
+# since FR191 the side pane's top card, top-right of the canvas —, on the same pixels in every step and story (counted from the canvas's
+# top: the toggles above it take one row or two, by view) whatever the text under them (short and long captions, dash commands,
 # a selected box's ☐ in step), so a button can be clicked over and over without moving the mouse; space pauses where everything is
 # and plays on; ← / → jump 2 s, held they go to the step before / after; ⇤ (FR165) goes back to step 0 and moves none of the six
 # others. Never saves (aborts **/save**). Run from dev-dashboard.
@@ -19,7 +20,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.route("**/save**", lambda r: (errs.append("SAVE " + r.request.url), r.abort()))
     hsh = lambda: pg.evaluate("location.hash")
     stepno = lambda: (lambda m: int(m.group(1)) if m else None)(re.search(r";step=(\d+)", hsh()))
-    boxes = lambda: pg.evaluate("() => [...document.querySelectorAll('#stepnav .sc-ctl button')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent, Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10, Math.round(r.width), Math.round(r.height)]; })")
+    boxes = lambda: pg.evaluate("() => { const t = document.getElementById('svg').getBoundingClientRect().top; return [...document.querySelectorAll('#stepnav .sc-ctl button')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent, Math.round(r.x * 10) / 10, Math.round((r.y - t) * 10) / 10, Math.round(r.width), Math.round(r.height)]; }); }")   # (y: from the canvas's top)
     looks = lambda: pg.evaluate("() => { const c = document.getElementById('stepcap'), r = c.getBoundingClientRect(); return [Math.round(r.height), c.querySelector('.sc-body').textContent.length, c.querySelectorAll('.sc-cmd').length, !!c.querySelector('.sc-foot')]; }")
     clock = lambda: pg.evaluate("() => { const s = document.getElementById('svg'), bs = [...document.querySelectorAll('.actor [begin][fill=freeze]')].map(a => parseFloat(a.getAttribute('begin')));"
                                 " return [s.animationsPaused(), s.getCurrentTime(), bs.length ? Math.min(...bs) : null]; }")   # the step's start = the begin of its run-once animations (not the fire's flicker loops)
@@ -45,7 +46,7 @@ with sync_playwright() as p:
           f"texts {min(s[1] for s in seen)}–{max(s[1] for s in seen)} chars, with and without dash commands ({moved[:2]})")
     check([x[0] for x in ref] == ["⇤", "⏮", "⏪", "▶", "⏩", "⏭", "✕"] and len({x[3] for x in ref}) == 1, f"⇤ ⏮ ⏪ ▶/⏸ ⏩ ⏭ ✕, all as wide ({ref})")
     vw = pg.viewport_size
-    check(ref[-1][1] + ref[-1][3] > vw["width"] - 40 and ref[-1][2] + ref[-1][4] > vw["height"] - 80, f"bottom-right of the canvas ({ref[-1]}, viewport {vw})")
+    check(ref[-1][1] + ref[-1][3] > vw["width"] - 40 and 0 < ref[-1][2] < 30, f"FR191: top-right of the canvas ({ref[-1]}, viewport {vw})")
     # ▶ ⏸ swap in place; a selected box's ☐ in step row goes above the buttons
     open_(TS + ";step=1;play=0"); b0 = boxes()
     pg.locator("#stepnav .sc-ctl button").nth(3).click(); pg.wait_for_timeout(150)
@@ -60,10 +61,10 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     # smashing: clicks on one spot, the mouse never moved — each one takes the next step
     open_(TS + ";step=0;play=0")
-    nx = [x for x in boxes() if x[0] == "⏭"][0]; px = [x for x in boxes() if x[0] == "⏮"][0]
-    for _ in range(4): pg.mouse.click(nx[1] + nx[3] / 2, nx[2] + nx[4] / 2); pg.wait_for_timeout(60)
+    nx = [x for x in boxes() if x[0] == "⏭"][0]; px = [x for x in boxes() if x[0] == "⏮"][0]; top = pg.evaluate("document.getElementById('svg').getBoundingClientRect().top")
+    for _ in range(4): pg.mouse.click(nx[1] + nx[3] / 2, top + nx[2] + nx[4] / 2); pg.wait_for_timeout(60)
     a4 = stepno()
-    for _ in range(3): pg.mouse.click(px[1] + px[3] / 2, px[2] + px[4] / 2); pg.wait_for_timeout(60)
+    for _ in range(3): pg.mouse.click(px[1] + px[3] / 2, top + px[2] + px[4] / 2); pg.wait_for_timeout(60)
     check(a4 == 4 and stepno() == 1, f"⏭ clicked 4× fast on one spot: step 4 ({a4}); ⏮ 3× fast: step 1 ({stepno()})")
 
     # FR165: ⇤ = back to step 0 in one click, from anywhere in the story, paused or playing as it was; it adds a button on the left

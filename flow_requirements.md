@@ -680,6 +680,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   view the remembered one. Saving never changes the view. Each diagram keeps its own view. Storage failures
   (private window, blocked site data) silently fall back to fit. `tools/shot_flow.py` is unaffected (fresh
   browser profile + it clicks ⤢ fit).
+  *Changed since:* FR190 — only a pan or zoom YOU make is remembered, stamped with the start of `./dash serve`; a new start opens
+  every diagram fitted again, and ⤢ fit forgets the remembered view instead of storing the fitted one.
 - **FR97. Undo / redo.** **Ctrl+Z** (⌘Z) undoes the last change to the diagram; **Ctrl+Shift+Z** or **Ctrl+Y**
   redoes it; toolbar buttons **↶ / ↷** do the same (with hover help, FR73). One *gesture* is one step: a whole box
   drag / resize / drop-snap, an edge drag or re-attach, a Ctrl-drawn arrow, a button / prompt action (label, icon,
@@ -906,6 +908,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   zoom**, so it agrees with the view you saved. Verified (Save intercepted — nothing written): pan → dirty; Save sends
   `meta.view`; reload with the browser memory cleared restores the same pan + zoom, with and without an anchor.
 
+  *Changed since:* FR190 — the view is no longer the diagram's: a load never reads `meta.view` (a Save drops it), moving the view no
+  longer lights the save button.
 - **FR113. Adding and deleting work per view.** (User: *on `setup-map;method=cable;net=0c;reach=ipv6;name=buy`, if I
   add e12 it also appears in `…;reach=cloudflare;…`, and if I delete it in Cloudflare it is deleted in the IPv6 one as
   well.*) A view = one toggle combination. **A new line (Ctrl-drag) or box (＋ node) belongs to the view it was made
@@ -2422,6 +2426,8 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   Mirrored in `gen_flow_svg.py` (`pane_svg`, `warn_svg`, `caption_svg`, `legend_svg`; `is_warn`): a static SVG of a story step or of
   a view with a warning gets the pane to the right of the drawing; the static SVG has no controls. `checks/parity_steps.py` compares the
   warnings too; the UI checks press the controls in `#stepnav`.
+  *Changed since:* FR191 — the pane reads from the top: the navigation (or ▶ step by step), the step's text, and at the bottom the
+  warnings with the legend; FR192 — a warning has the colour of what it costs (red · orange · yellow).
 - **FR184. The reviewed texts: each step's Explanation, its Visual, and the red boxes.** (User, 2026-12-15: the captions shortened by hand
   in the private `captions_proposal.md` — *look at how I reduced the text suggestions* — and the rest done in that style,
   `captions_proposal2.md`, edited by the user; next_steps5.md: *The reviewed text should be split in explanation, commands and visual*.)
@@ -2498,6 +2504,63 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   every link keeps working; the hash now lists `tor=` right after `reach=` (the toggles' order). Written by `checks/req214_tor_apply.py`
   (the Reach label by hand in the JSON); the side pane's card keeps the user's reviewed words (*Tor = the second way in* / *Tor = the
   only way in*, FR184). Checks: `checks/ui_tor.py`, `checks/ui_vpn.py` (the links), `checks/ui_na_help.py`.
+
+- **FR190. A diagram opens fitted to the screen: its outermost points 2 % from the top, left and right, 1 % from the bottom.** (User,
+  2026-12-16, next_steps6.md: *Can you detect what the screen size is that is available in the browser and at the start/by default if a
+  page is loaded, zoom in/out of the diagram such that the top text "you send your friend the link is at most 2% from the top bar of the
+  website (basically the edge of the black background window, and that the arrow from bottom (e.g. into tailscale: …reach=tailscale;
+  tor=on;scenario=first;step=6;play=0)) is at most 1% from the bottom of the screen (and left 2 % and right 2% from that sidebar)
+  (Whichever limit horizontal or vertical is reached first). And ofcourse not specifically that line but the outer most points of the
+  diagram visualisation. (Allow users to zoom in and out and store it over opening websites again, but if I launch dash it should start
+  from the position specified above).*)
+  - **The fit** (`fit`, flow.js) measures what is DRAWN, not the boxes' frames: every painted shape of the boxes and the lines — a
+    line's route, its label, the friend's link line round the top — in screen pixels (`drawnBounds`); left out is what moves (the runners,
+    the USB stick's trip, the gates' and the phonebook's lights: before its start a moving light sits at its group's origin), the ground
+    strip, the edit handles and what is never painted (clip paths, markers, titles). Margins: 2 % of the canvas's height from its top,
+    1 % from its bottom, 2 % of the free width from the left and from the side pane (its ▸ included: `paneRoom` = 8 + 380 + 30 px while the
+    pane tells something; else the band its navigation / ▶ / legend take at the top). Whichever pair is reached first sets the zoom; the
+    other way the drawing is centred (sideways) or starts at the top. In a story the fit frames the story's LAST step (`storyBounds`
+    draws it, measures, draws the step back), so a step never runs off the screen and stepping never moves the view. The page draws
+    first and fits after (it used to fit before drawing, on the boxes alone).
+  - **Your own view** (FR94, changed): only a pan or a zoom you make is remembered (`localStorage` `flow.view.<id>`), stamped with
+    `/api/ping`'s new **`start`** (which start of `./dash serve` this is). Opening the page again while the same dash runs brings it
+    back; after dash is started again the stamp differs and the diagram opens fitted. **⤢ fit** fits and forgets it. A window resized
+    while the view is still the fitted one fits again; one you moved stays. The static site (no dash) keeps a moved view across visits.
+  - **FR112's saved view is gone**: a load never reads `meta.view` (it overrode both of the above; Save now drops it from the JSON), and
+    moving the view is no longer a change to save (the save button stays as it is).
+  - Check: `checks/ui_fit.py` — three views (the user's, a whole view, a story at its last step) at 1500×900, 1920×1080, 2560×1300 and
+    1280×1000: inside the margins and one pair exact (to 1.5 px); a story's first step framed as its last; a zoom kept on reopening, stamped
+    with this start, dropped with another start; ⤢ fit; a resize.
+- **FR191. The side pane from the top: the navigation, the step's text right under it, the warnings at the bottom right.** (User,
+  2026-12-16, next_steps6.md: *Put the navigation bar in top of right pane, then follow with the steps directly below that, put the
+  warnings in the bottom right.*) `#sidepane` is one column (flow.html): **`#stepnav`** (or *▶ step by step* in a whole view) is its top
+  card, **`#sp-body`** (the step's Explanation · Commands · Visual) the card right under it, **`#sp-warn`** (the warning cards, the legend in
+  their top-right corner — FR188's notch unchanged) the card at the bottom (`margin-top: auto`). The cards scroll on their own when the
+  window is too low for both. Without a warning and a step's text the legend alone stands top right under ▶ (the fit keeps that band
+  free); folded (◂) only ▸ and the navigation stay. The navigation's buttons are on the same pixels in every step of a story (counted
+  from the canvas's top: the toggles above take one row or two, by view — `checks/ui_controls.py`). The static SVG
+  (`gen_flow_svg.py pane_svg`) mirrors it: the step's text on top, the warnings' card down at the drawing's foot. Checks:
+  `checks/ui_steps.py` (the order), `checks/ui_controls.py`, `checks/parity_steps.py`.
+- **FR192. A warning has the colour of what it costs — the legend's colours.** (User, 2026-12-16, next_steps6.md: *Use colour coding for
+  warnings (e.g. tor should not be red, it should be yellow cause its not a company, and it does not cost money).*) A warning box gets a
+  `cost` as a line has (FR103): **red** `paid` — it costs money; **orange** `central` — at a company; **yellow** `free` — no company, no
+  money. The card's dashed edge and fill take the line colour, its heading and numbers a lighter tint (`WARN_TEXT`); without a `cost` a
+  warning stays red. The box itself stays `"color": "red"` — that is what makes it a warning (FR183's `isWarn` / `is_warn`). Given:
+  `torinfo` yellow (by `checks/req214_tor_apply.py`), `cfwarn` red — the bought domain (by `checks/fr145_cloudflare_steps_apply.py`),
+  `tswarn`, `tslife`, `trywarn`, `duckwarn` orange (in the JSON by hand: no step script writes them). The legend's caption reads
+  *colour* (hover: of a line or of a warning). Both renderers (`warnCost` / `warn_cost`, a card's `data-cost`); `checks/parity_steps.py`
+  compares each card's colour, `checks/ui_steps.py` Tailscale's orange.
+- **FR193. The CLI's hover previews are sharp: the recorded terminal drawn as text.** (User, 2026-12-16, next_steps6.md: *The gifs popups
+  of the cli when I hover over them are unsharp. Fix it.*) The preview GIF is 480 pixels wide; the diagram's popup over the left half
+  (FR171) stretched it about 2× — 6× on a 6K screen. Where the recording is a terminal (the install line's `cast`, a `./dash run`'s
+  `cli_cast`, req 221), the popup now draws it as TEXT: **`cast_view.js`** plays the asciicast in a small terminal (text, wide and
+  combining characters, \r \n \b \t, colours 16 / 256 / true, bold / dim / italic / underline / inverse, erase in line and display, cursor
+  moves, scrolling; modes and OSC titles / links read and left out) in agg's *asciinema* colours — the videos' look —, as fast as the GIF
+  (the recording's `speedup`), looping with the last screen held 2 s; the font sized so the 110 columns fill the popup (or its 32 rows
+  the window's height). Pointer away = paused, back = on from there. Used by the diagram's "Your computer" screen (`rec_flow.js`,
+  `#recpop`) and the matrix's ⌨ (`app.js`, `#clipop`, now up to 1100 px wide). The server's screen and the app are pictures, not text:
+  they keep their GIF. Check: `checks/ui_cast_view.py` (the terminal on made-up lines, every recording on this computer played to its
+  end with no escape code left, both popups).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 
