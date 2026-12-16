@@ -4,7 +4,7 @@
     python3 tools/rec_render.py term   --cast <file.cast> --out <dir> --name host   [--preview-seconds 40]
     python3 tools/rec_render.py screen --video <file.webm|.mp4> --out <dir> --name server [--preview-seconds 40] [--from <s>] [--to <s>]
     python3 tools/rec_render.py frames --list <file.frames> --dir <file.frames.d> --out <dir> --name server [--size 880x560]
-    python3 tools/rec_render.py parts  --part <file>:<from>:<to> [--part …] --out <dir> --name app [--preview-seconds 40]
+    python3 tools/rec_render.py parts  --part <file>:<from>:<to> [--part …] --out <dir> --name app [--preview-seconds 40] [--pointer <events.json>]
 
 `term`   a terminal recording (tools/rec_term.py): agg draws its frames — every piece of output at the moment it came, no pause
          shortened (`--idle-time-limit` far above any wait) — and ffmpeg makes the video from them.
@@ -14,6 +14,10 @@
 `parts`  --part <file>:<from>:<to> [--part …]: those stretches of screen recordings one after the other, as one video (the app:
          each of its flows from the moment its window is on the screen until it closes — the minutes in between, while the
          next one is built and no window is open, are not in the video; the page says so).
+         --pointer <events.json> (FR198): a mouse pointer drawn on it — the flows' taps move no mouse on the filmed screen, so where
+         and when they pressed is logged ([[t, kind, x, y], …]: t in seconds of the parts' file, kind down|up|move|hover|scroll, x/y in
+         its pixels) and drawn: a white arrow in a yellow ring that glides to the next place it is used, a ring that flashes at each
+         click and stays filled while the button is held, small chevrons when the wheel turns. Nothing else of the picture changes.
 All write into <dir>:
     <name>.mp4            the whole recording at its own speed (constant frame rate, a keyframe every 2 s: the bar can be dragged)
     <name>.preview.gif    the whole recording again, small and sped up to about --preview-seconds: what plays inside the diagram
@@ -188,6 +192,114 @@ def frames(a):
     finish(a, mp4)
 
 
+# ── the pointer (FR198) ──
+GLIDE = 0.7       # s: the pointer glides to where the flow presses next — at most this long, shorter when the presses come faster
+FLASH = 0.7       # s: a click's flash
+WHEEL = 0.5       # s: the wheel's chevrons
+RING = 22         # px: the yellow ring's radius (on the app's 1280 × 720)
+YELLOW = (255, 214, 10)
+
+
+def pointer_segments(events, spans):
+    """The pointer's events per stretch of the joined video, in the video's time: [(t0, t1, [(t, kind, x, y), …])]."""
+    out, t0 = [], 0.0
+    for a, b in spans:
+        evs = sorted((t0 + (t - a), k, float(x), float(y)) for t, k, x, y in events if a <= t <= b)
+        out.append((t0, t0 + (b - a), evs))
+        t0 += b - a
+    return out
+
+
+def pointer_at(segments, T, w, h):
+    """Where the pointer is at T and what it does: {"x", "y", "held", "flash" (0…1 or None), "wheel" (0…1 or None)}, or None (a stretch
+    in which nothing was pressed has no pointer). It waits in the middle of the window until it goes to the first place it is used."""
+    for t0, t1, evs in segments:
+        if not (t0 <= T < t1) or not evs:
+            continue
+        px, py, prev_t, held = w / 2.0, h / 2.0, t0, False
+        x, y = px, py
+        flash = wheel = None
+        for t, k, ex, ey in evs:
+            if t > T:   # on its way there: it leaves for it at most GLIDE before (eased in and out)
+                start = max(prev_t, t - GLIDE)
+                if T > start and held is False:
+                    u = (T - start) / max(1e-6, t - start)
+                    u = u * u * (3 - 2 * u)
+                    x, y = px + (ex - px) * u, py + (ey - py) * u
+                elif held:   # a drag: straight along its moves
+                    u = (T - prev_t) / max(1e-6, t - prev_t)
+                    x, y = px + (ex - px) * u, py + (ey - py) * u
+                break
+            px, py, prev_t, x, y = ex, ey, t, ex, ey
+            if k == "down":
+                held, flash = True, (T - t) / FLASH
+            elif k == "up":
+                held = False
+            elif k == "scroll":
+                wheel = (T - t) / WHEEL
+        return {"x": x, "y": y, "held": held, "flash": flash if flash is not None and flash < 1 else None,
+                "wheel": wheel if wheel is not None and wheel < 1 else None}
+    return None
+
+
+def pointer_sprite(st):
+    """The pointer as a picture (RGBA, drawn 4 × larger and made smaller: smooth edges) and the place of its tip in it."""
+    from PIL import Image, ImageDraw
+    S, R = 4, RING
+    size = int(R * 2.6) * 2
+    c = size // 2
+    im = Image.new("RGBA", (size * S, size * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    def ring(r, width, a_line, a_fill):
+        d.ellipse([(c - r) * S, (c - r) * S, (c + r) * S, (c + r) * S], fill=YELLOW + (int(a_fill),), outline=YELLOW + (int(a_line),), width=int(width * S))
+    f = st.get("flash")
+    if f is not None:   # the click: a wave that runs out of the ring and fades, and the ring blinks twice
+        ring(R * (1 + 1.4 * f), 3, 255 * (1 - f), 0)
+        blink = 1 if (f < 0.2 or 0.4 <= f < 0.6) else 0
+        ring(R, 4, 255, 150 if blink else 70)
+    else:
+        ring(R, 3.5, 235, 110 if st.get("held") else 45)
+    if st.get("wheel") is not None:   # the wheel: two chevrons under the ring
+        a = int(255 * (1 - st["wheel"]))
+        for k in (0, 1):
+            yk = c + R + 6 + k * 7
+            d.line([((c - 6) * S, yk * S), (c * S, (yk + 5) * S), ((c + 6) * S, yk * S)], fill=YELLOW + (a,), width=3 * S)
+    arrow = [(0, 0), (0, 19), (4.6, 14.8), (7.6, 21.6), (10.6, 20.4), (7.7, 13.7), (13.6, 13.7)]   # a mouse pointer, its tip at (0, 0)
+    pts = [((c + x * 1.15) * S, (c + y * 1.15) * S) for x, y in arrow]
+    d.polygon(pts, fill=(255, 255, 255, 255), outline=(0, 0, 0, 255), width=int(1.6 * S))
+    return im.resize((size, size), Image.LANCZOS), c
+
+
+def draw_pointer(src, dst, segments, encode):
+    """The video `src` again as `dst`, the pointer drawn on each picture it is in (decoded, drawn, encoded again: same size, same frames)."""
+    from PIL import Image
+    _, w, h = probe(src)
+    dec = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", src, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (w, h),
+                            "-r", str(FPS), "-i", "-", "-vf", "format=yuv420p", "-an", *encode, dst], stdin=subprocess.PIPE)
+    n, i, drawn, cache = w * h * 3, 0, 0, {}
+    while True:
+        buf = dec.stdout.read(n)
+        if len(buf) < n:
+            break
+        st = pointer_at(segments, i / float(FPS), w, h)
+        if st:
+            key = (st["held"], None if st["flash"] is None else round(st["flash"], 2), None if st["wheel"] is None else round(st["wheel"], 2))
+            if key not in cache:
+                cache[key] = pointer_sprite(st)
+            sp, c = cache[key]
+            img = Image.frombytes("RGB", (w, h), buf)
+            img.paste(sp, (int(round(st["x"])) - c, int(round(st["y"])) - c), sp)
+            buf = img.tobytes()
+            drawn += 1
+        enc.stdin.write(buf)
+        i += 1
+    enc.stdin.close()
+    if dec.wait() != 0 or enc.wait() != 0:
+        raise SystemExit("rec_render: drawing the pointer failed (ffmpeg exit %s / %s)" % (dec.returncode, enc.returncode))
+    return i, drawn
+
+
 def parts(a):
     """Stretches of screen recordings, one after the other, as one video (the app's flows: each from the moment its window is on
     the screen until it closes). --part FILE:FROM:TO, seconds in that file."""
@@ -199,9 +311,16 @@ def parts(a):
         ins += ["-ss", "%.3f" % float(start), "-to", "%.3f" % float(end), "-i", f]
     n = len(a.part)
     fc = "".join("[%d:v]" % i for i in range(n)) + "concat=n=%d:v=1:a=0,fps=%d,scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos,format=yuv420p[v]" % (n, FPS)
-    run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *ins, "-filter_complex", fc, "-map", "[v]", "-an",
-         "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-g", str(FPS * 2), "-keyint_min", str(FPS * 2),
-         "-sc_threshold", "0", "-movflags", "+faststart", mp4])
+    encode = ["-c:v", "libx264", "-preset", "slow", "-crf", "24", "-g", str(FPS * 2), "-keyint_min", str(FPS * 2), "-sc_threshold", "0", "-movflags", "+faststart"]
+    joined = mp4 + ".joined.mp4" if a.pointer else mp4
+    run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *ins, "-filter_complex", fc, "-map", "[v]", "-an", *encode, joined])
+    if a.pointer:   # FR198: the pointer drawn where and when the flows pressed
+        with open(a.pointer) as f:
+            events = json.load(f)
+        spans = [(float(s.rsplit(":", 2)[1]), float(s.rsplit(":", 2)[2])) for s in a.part]
+        frames, drawn = draw_pointer(joined, mp4, pointer_segments(events, spans), encode)
+        os.remove(joined)
+        print("pointer: %d event(s), drawn on %d of %d picture(s)" % (len(events), drawn, frames), file=sys.stderr)
     finish(a, mp4)
 
 
@@ -217,6 +336,7 @@ def main():
     s.add_argument("--to", type=float)
     j = sub.add_parser("parts")
     j.add_argument("--part", action="append", required=True, metavar="FILE:FROM:TO")
+    j.add_argument("--pointer", metavar="EVENTS.json", help="FR198: draw the mouse pointer from these events ([[t, kind, x, y], …], t in the parts' file)")
     fr = sub.add_parser("frames")
     fr.add_argument("--list", required=True)
     fr.add_argument("--dir", required=True)

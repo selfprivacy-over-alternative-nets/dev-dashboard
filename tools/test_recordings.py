@@ -7,7 +7,7 @@
                          heading marked, something "done by hand", exit statuses, a question that waits is in the file at once,
                          a question asked too often ends the recording
   2. tools/rec_render.py `frames` (a server's screen from pictures of two sizes: each on the screen for its own time, none lost),
-                         `parts` (stretches of a screen recording, joined), `term` (when agg is here) — needs ffmpeg
+                         `parts` (stretches of a screen recording, joined; FR198: --pointer, the flows' presses drawn), `term` (when agg is here) — needs ffmpeg
   3. tools/record.py     the made-up USB stick in lsblk's overview only, the index (where the site shows a recording is the
                          scenario's word), which stretch of an app's recording shows its window, a server stays on exactly for the
                          app recording that follows it, and every scenario in docs/recordings/scenarios.json is well formed
@@ -181,6 +181,32 @@ def test_render(tmp):
         j = json.loads(p.stdout.strip().splitlines()[-1])
         check(abs(j["seconds"] - (span[1] - span[0] + 2.0)) < 0.5 and near(colour_at(os.path.join(out, "app.mp4"), 1.0), (255, 0, 255)),
               "parts: the stretches one after the other, nothing black between them (%.1f s)" % j["seconds"])
+    # FR198: parts --pointer — the flows' presses drawn as a pointer in a yellow ring, where and when they were (in the joined video's time)
+    ev = os.path.join(tmp, "pointer.json")
+    with open(ev, "w") as f:
+        json.dump([[3.0, "down", 100, 80], [3.01, "up", 100, 80], [4.0, "down", 250, 180], [4.01, "up", 250, 180], [9.0, "down", 10, 10]], f)
+    pout = os.path.join(tmp, "ptr")
+    p = subprocess.run([sys.executable, os.path.join(HERE, "rec_render.py"), "parts", "--part", "%s:2.0:5.0" % cap, "--out", pout, "--name", "app",
+                        "--preview-seconds", "5", "--pointer", ev], capture_output=True, text=True)
+    check(p.returncode == 0 and "drawn on" in p.stderr, "parts --pointer: renders (%s)" % (p.stderr.strip()[-200:] or "ok"))
+    if p.returncode == 0:
+        j, mp4 = json.loads(p.stdout.strip().splitlines()[-1]), os.path.join(pout, "app.mp4")
+        g = lambda t, x, y: (pixel_at(mp4, t, x, y) or (0, 0, 0))[1]   # magenta has no green; the yellow ring and the white arrow have
+        check(abs(j["seconds"] - 3.0) < 0.3, "parts --pointer: as long as the stretch — nothing re-timed (%.1f s)" % j["seconds"])
+        check(g(1.0, 120, 80) > 100 and g(1.0, 300, 220) < 50, "parts --pointer: the click at 3.0 s of the file is at 1.0 s of the video, a yellow ring round (100, 80); none far from it (%d / %d)"
+              % (g(1.0, 120, 80), g(1.0, 300, 220)))
+        check(g(2.0, 270, 180) > 100 and g(2.0, 120, 80) < 50, "parts --pointer: the next click — the pointer went there (%d / %d)" % (g(2.0, 270, 180), g(2.0, 120, 80)))
+    from tools import rec_render as RR
+    seg = RR.pointer_segments([[3.0, "down", 100, 80], [3.01, "up", 100, 80], [7.0, "down", 50, 50]], [(2.0, 5.0), (6.0, 8.0)])
+    a, b = RR.pointer_at(seg, 0.0, 320, 240), RR.pointer_at(seg, 1.0 - RR.GLIDE / 2, 320, 240)
+    c, d = RR.pointer_at(seg, 1.0 + RR.FLASH / 2, 320, 240), RR.pointer_at(seg, 2.9, 320, 240)
+    check(a and (a["x"], a["y"]) == (160, 120) and b and 100 < b["x"] < 160 and 80 < b["y"] < 120,
+          "pointer: it waits in the middle, then glides to where the flow presses (%s → %s)" % ((a or {}).get("x"), (b or {}).get("x")))
+    check(c and c["flash"] is not None and 0.4 < c["flash"] < 0.6 and not c["held"] and d and d["flash"] is None and (d["x"], d["y"]) == (100, 80),
+          "pointer: a click flashes for %.1f s, then the pointer stays where it clicked" % RR.FLASH)
+    e = RR.pointer_at(seg, 3.0, 320, 240)
+    check(e and (e["x"], e["y"]) == (160, 120) and RR.pointer_at(RR.pointer_segments([], [(0.0, 2.0)]), 1.0, 320, 240) is None,
+          "pointer: each flow's stretch starts it in the middle again; a stretch without presses has none")
     agg = shutil.which("agg") or (os.path.expanduser("~/.local/bin/agg") if os.access(os.path.expanduser("~/.local/bin/agg"), os.X_OK) else None)
     cast = os.path.join(tmp, "t.cast")
     if agg and os.path.exists(cast):

@@ -1,8 +1,8 @@
 # ui_recordings.py — FR170 / req 219: the recordings in the site, with made recordings of its own (two small videos, three
 # index entries, served by this check — media/recordings/ on this computer is not read and not touched):
 #   · flow.html: a recording of the view plays on the two laptops' screens (the one whose `when` names the most toggles wins;
-#     a view no recording is of shows none) and the app's on your phone (FR197: per box — from the story's share step on, over the
-#     right half); the pointer over a screen shows it larger; a click opens the player, a drag stays
+#     a view no recording is of shows none) and the app's on your phone (FR197: per box — from the story's share step on; FR198: over the
+#     left half); the pointer over a screen shows it larger; a click opens the player, a drag stays
 #     the diagram's; the player: two videos side by side, a click pauses / plays both, dragging one bar moves the other to the
 #     same moment (the server's video starts later: before that it waits), a chapter jumps, "goes with it" opens the app's
 #     recording, Esc closes; the diagram's link (its hash) is as it was; nothing is saved.
@@ -100,13 +100,13 @@ try:
         check(r and abs(r["x"] - VW / 2) <= 14 and abs(r["x"] + r["w"] - VW) <= 20 and "fx/server." in pg.evaluate(shown_src),
               f"FR171: the server's screen opens over the RIGHT half ({r})")
         if OUT: pg.screenshot(path=OUT + "/rec-hover-server.png")
-        # FR197: your phone's screen plays the app's recording; the pointer over it opens it over the RIGHT half, all of it in the window
+        # FR197: your phone's screen plays the app's recording; the pointer over it opens it over the LEFT half (FR198: the phone is at the right), all of it in the window
         # once the video knows its size (the popup is placed again when its size changes)
         pg.mouse.move(5, 300); pg.wait_for_timeout(200)
         pg.mouse.move(ph["x"] + ph["w"] / 2, ph["y"] + ph["h"] / 2); pg.wait_for_timeout(1200)
         r = rect("#recpop"); VH = pg.viewport_size["height"]
-        check(r and abs(r["x"] - VW / 2) <= 14 and abs(r["x"] + r["w"] - VW) <= 20 and "fx/app.mp4" in pg.evaluate(shown_src) and "The app" in pg.evaluate("() => document.getElementById('recpop').lastChild.textContent"),
-              f"FR197: your phone's screen opens the app's video over the RIGHT half ({r})")
+        check(r and r["x"] <= 20 and abs(r["x"] + r["w"] - VW / 2) <= 14 and "fx/app.mp4" in pg.evaluate(shown_src) and "The app" in pg.evaluate("() => document.getElementById('recpop').lastChild.textContent"),
+              f"FR198: your phone's screen opens the app's video over the LEFT half — the phone itself, at the right, stays in sight ({r})")
         check(r and r["y"] >= 0 and r["y"] + r["h"] <= VH + 1 and abs((r["y"] + r["h"] / 2) - VH / 2) <= 30, f"FR197: …all of it in the window, in the middle of its height ({r}, window {VH})")
         if OUT: pg.screenshot(path=OUT + "/rec-hover-phone.png")
         pg.mouse.move(5, 300); pg.wait_for_timeout(200)

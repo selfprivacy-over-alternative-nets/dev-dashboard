@@ -109,7 +109,8 @@
     if (term) term.play();
     if (!vid.hidden && vid.paused) vid.play().catch(() => {});
     // FR171: the screen of "Your computer" opens over the LEFT half of the page, the server's over the RIGHT half (as the player puts
-    // them side by side) — and so does your phone's (FR197: the app); a screen of any other box keeps the small popup next to the pointer
+    // them side by side); your phone's (the app) over the LEFT half — the phone stands at the right, where it stays in sight (FR197, FR198);
+    // a screen of any other box keeps the small popup next to the pointer
     const side = HALF[(target.closest(".node") || { getAttribute: () => null }).getAttribute("data-id")] || null;
     pop.classList.toggle("rp-half", !!side);
     pop.hidden = false;
@@ -131,7 +132,7 @@
     pop.style.left = Math.max(m, px) + "px";
     pop.style.top = Math.max(m, py) + "px";
   }
-  const HALF = { you: "left", server: "right", myphone: "right" };   // FR171 / FR197: which half of the page a box's screen opens over
+  const HALF = { you: "left", server: "right", myphone: "left" };   // FR171 / FR198: which half of the page a box's screen opens over
   const hit = (ev) => (ev.target && ev.target.closest ? ev.target.closest(".recscreen") : null);
   document.addEventListener("pointermove", (ev) => hover(hit(ev), ev), true);
   document.addEventListener("pointerleave", hide, true);

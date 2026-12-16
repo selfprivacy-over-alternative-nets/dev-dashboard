@@ -294,6 +294,23 @@ def app_address(cast):
     return {"domain": dom, "apex": last.group(2) == "--apex", "onion": dom.endswith(".onion")}
 
 
+def wait_name(host, need=3, every=10, most=900):
+    """A route's name (the quick tunnel's) resolves here `need` looks in a row before the app is started on it: right after the
+    tunnel is made its name comes and goes at the public resolvers for minutes (2026-12-16: app-trycf's flows met an NXDOMAIN)."""
+    import socket
+    end, row = time.time() + most, 0
+    while time.time() < end:
+        try:
+            socket.getaddrinfo(host, 443)
+            row += 1
+            if row >= need:
+                return True
+        except OSError:
+            row = 0
+        time.sleep(every)
+    return False
+
+
 def remove_server(rid):
     """A recording's server switched off and removed, with its disks and the stick's image (what was filmed stays)."""
     rw = os.path.join(WORK, "run", rid)
@@ -391,6 +408,11 @@ def record_app(sc, r, a):
     defines = {"ONION_DOMAIN": at, "API_TOKEN": token} if onion else {"HTTPS_DOMAIN": at, "API_TOKEN": token, **({"HTTPS_APEX": "1"} if app_at.get("apex") else {})}
     talks_to = "https://%s" % (at if onion or app_at.get("apex") else "api." + at)
     say("   the app is built for %s%s" % (talks_to, " — through Tor" if onion else " — the way anyone reaches it" if not made_up else " (a made-up name: a forwarder on this computer takes it to the virtual server)"))
+    if not onion and not made_up:
+        host = talks_to.split("://", 1)[1]
+        say("   waiting until %s resolves here three times in a row (a new tunnel's name comes and goes at first) …" % host)
+        if not wait_name(host):
+            raise SystemExit("%s did not resolve here three times in a row within 15 minutes — the app would not reach it" % host)
     defs = os.path.join(rw, "app-defines.json")   # (the values the app is built with: a file only this user reads, as ./dash app does)
     with open(os.open(defs, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(defines, f)
@@ -427,7 +449,8 @@ def record_app(sc, r, a):
     # (the flows of one recording share it, as an app that is started again does)
     # SHOT_HOLD_MS: a flow's screens worth a picture stay that long (the flows' own `shot`); a flow is as fast as its checks otherwise
     env = dict(os.environ, DISPLAY=disp, GDK_BACKEND="x11", LIBGL_ALWAYS_SOFTWARE="1", FRAME_POLICY_LIVE="1", TMPDIR=tmp,
-               XDG_DATA_HOME=os.path.join(rw, "xdg"), SHOT_HOLD_MS=str(int(r.get("hold_ms", 1500))))
+               XDG_DATA_HOME=os.path.join(rw, "xdg"), SHOT_HOLD_MS=str(int(r.get("hold_ms", 1500))),
+               SP_REC_POINTER="1")   # FR198: the flows print where and when they press; the pointer is drawn from that
     env.pop("WAYLAND_DISPLAY", None)
     say("   the app's screen: Xvfb %s (%s), filmed; the flows: %s" % (disp, APP_SIZE, ", ".join(fl["flow"] for fl in flows)))
     say("   (it can be followed: tail -f %s — the first flow builds the app: minutes)" % log)
@@ -468,6 +491,12 @@ def record_app(sc, r, a):
     with open(log, errors="replace") as f:
         text = f.read()
     marks = {m.group(1): {"start": float(m.group(2))} for m in re.finditer(r"^@@flow (\S+) start ([\d.]+)$", text, re.M)}
+    # FR198: the flows' pointer events, in seconds of the screen recording (its wall clock started at t_cap)
+    pointer = [[round(float(m.group(1)) - t_cap, 4), m.group(2), float(m.group(3)), float(m.group(4))]
+               for m in re.finditer(r"@@pointer ([\d.]+) (down|up|move|hover|scroll) (-?[\d.]+) (-?[\d.]+)", text)]
+    pfile = os.path.join(rw, "pointer.json")
+    with open(pfile, "w") as f:
+        json.dump(pointer, f)
     for m in re.finditer(r"^@@flow (\S+) end ([\d.]+) exit (\d+)$", text, re.M):
         marks.setdefault(m.group(1), {}).update(end=float(m.group(2)), exit=int(m.group(3)))
     say("   the flows ended after %d min (exit %d): %s" % ((time.time() - t0) / 60, rc, "  ".join(
@@ -496,7 +525,10 @@ def record_app(sc, r, a):
     panes = []
     if parts:
         say("   rendering …")
-        p = capped([sys.executable, os.path.join(HERE, "rec_render.py"), "parts"] + parts + ["--out", out, "--name", "app"], mem="4G", capture_output=True, text=True)
+        p = capped([sys.executable, os.path.join(HERE, "rec_render.py"), "parts"] + parts + ["--out", out, "--name", "app"]
+                   + (["--pointer", pfile] if pointer else []), mem="4G", capture_output=True, text=True)
+        if not pointer:
+            say("   %sno pointer events in the flows' log%s: the video has no pointer drawn (FR198)" % (Y, O))
         if p.returncode != 0:
             raise SystemExit("the app's screen recording could not be rendered:\n" + (p.stderr or p.stdout).strip())
         panes.append(dict(json.loads(p.stdout.strip().splitlines()[-1]), key="app", label="The app on your computer", offset=0))
@@ -512,7 +544,8 @@ def record_app(sc, r, a):
            "commits": {short(k): v for k, v in heads.items()},
            "command": "flutter test integration_test/<flow>_flow_test.dart -d linux   # built for %s%s, the flows: %s" % (talks_to, " (through Tor)" if onion else "", " ".join(fl["flow"] for fl in flows)),
            "result": {"ok": ok, "exit": rc, "text": why}, "speed": r.get("speed", 1), "panes": panes, "chapters": chapters, "show": r.get("show", {}),
-           "notes": list(r.get("notes", [])) + list(sc.get("notes", [])), "scan": "a video only: no text to look through"}
+           "notes": list(r.get("notes", [])) + list(sc.get("notes", [])), "scan": "a video only: no text to look through",
+           "pointer": {"presses": sum(1 for e in pointer if e[1] == "down"), "events": len(pointer)}}   # FR198: drawn from these
     with open(os.path.join(out, "recording.json"), "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1, ensure_ascii=False)
         f.write("\n")

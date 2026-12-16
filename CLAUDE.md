@@ -212,7 +212,11 @@ screen, against that same server (`tools/rec_forward.py` names the made-up domai
   `systemd-run --user --unit sp-rec --working-directory="$PWD" ./dash record all`.
 - **The app's flows when filmed:** every `flutter/*_flow_test.dart` waits `SHOT_HOLD_MS` on each screen it calls `shot` for (the
   recorder sets 1500; dash's L3 runs do not set it). A flow for a recording must hold on the server the stick installs — no user
-  yet, monitoring on (long pages: scroll to what is checked) — not only on the test VM.
+  yet, monitoring on (long pages: scroll to what is checked) — not only on the test VM. The flows' taps move no mouse on the filmed
+  screen, so with `SP_REC_POINTER=1` (the recorder sets it) each flow prints its pointer events (`@@pointer <time> <kind> <x> <y>`, a
+  global pointer route set up in its `main`) and `rec_render.py parts --pointer` draws the pointer from them — a white arrow in a yellow
+  ring that glides there and flashes at each click (FR198; a new flow file needs the same route). A Tor recording needs a Tor
+  listening on 127.0.0.1:9050 while `./dash record` runs (`tor_here` looks only there; this computer's own Tor is masked).
 - A new recording: an entry in `scenarios.json` (`line`, `answers` for questions only that line asks, `show`), then
   `python3 tools/test_recordings.py` (the scenarios are checked against the diagram's toggles) and `./dash record <id>`.
 - **The nine recordings (req 219, 2026-12-16):** `usb-https` / `usb-tor` (the plain line, `--no-tor` or not: the Direct IPv6 and

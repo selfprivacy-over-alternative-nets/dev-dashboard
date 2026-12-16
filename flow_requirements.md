@@ -2,7 +2,7 @@
 
 **Status:** v1 BUILT 2026-10-25 (see "Build status" below). Sibling to `requirements.md` (which runs
 to req 167); this file uses its own **FR#** namespace so the two don't collide.
-**Written:** 2026-10-25. *Since:* this file runs to FR197 + NT1–NT15, requirements.md to req 225 (2026-12-16).
+**Written:** 2026-10-25. *Since:* this file runs to FR198 + NT1–NT15, requirements.md to req 225 (2026-12-16).
 
 ## Build status (v1)
 Chosen stack: **zero-dependency vanilla SVG editor** (not Cytoscape/draw.io) — nothing to fetch, fully
@@ -2906,6 +2906,30 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   (`ResizeObserver`). `checks/ui_recordings.py` still read the popup's GIF, which FR195 replaced by the video (it stopped at that line):
   it reads whichever shows. Check: `checks/ui_recordings.py` (each box its recording — the phone the app's, upright; its popup over the
   right half, whole in the window; Tailscale step 4 without the phone, step 5 with it, its tunnel and the app).
+  *Changed since:* FR198 — the phone's popup opens over the LEFT half.
+- **FR198. The app's recording shows the pointer; the phone's popup on the left; the Tor recordings made.** (User, 2026-12-16:
+  *ok show the gif of the flutter app on the left. (Is it possible to show a mouse moving and clicking (with yellow circle around it
+  (flashing if it clicks))?) Because now it is difficult to follow. ALso why isnt the https+tor and the tor only a gif of the flutter
+  app?*) **The left half:** the phone stands at the drawing's right, so its popup over the right half covered it; `HALF.myphone` is
+  now `left` (`rec_flow.js`), the way "Your computer"'s opens. **The pointer:** the app is filmed on an Xvfb screen and its flows tap
+  through Flutter's test framework, which moves no mouse there (the live test binding's own crosshair lasts from a press until two
+  frames after its release — a tap is a few milliseconds: the 12-a-second film hardly ever has it). So each flow (all nine
+  `flutter/*_flow_test.dart`) adds a global route to the pointer router when the recorder sets `SP_REC_POINTER=1` and prints every
+  pointer event it sends — `@@pointer <wall clock> down|up|move|hover|scroll <x> <y>` in the window's pixels —; `tools/record.py`
+  reads them from the flows' log into seconds of the screen recording (`pointer.json`, `recording.json` `pointer`) and
+  `tools/rec_render.py parts --pointer` draws them onto the joined video, after joining (each event moved into the video's time
+  with its flow's stretch): a white arrow in a yellow ring that waits in the window's middle at each flow's start and glides (eased,
+  at most 0.7 s) to where the flow presses next, the ring filled while the button is held (a drag follows its moves), a wave running
+  out of it and the ring blinking twice at a click (0.7 s), two chevrons when the wheel turns. Nothing else of the picture changes,
+  and each app recording's notes say the pointer is drawn. dash's L3 runs set no `SP_REC_POINTER`: nothing printed. A recording made
+  before has no pointer until it is made again. **The Tor recordings:** `usb-tor`, `app-tor`, `usb-onion`, `app-onion` (and
+  `usb-trycf-tor`) were never made because `./dash record` looks for Tor at 127.0.0.1:9050 (`tor_here`) and nothing listened there —
+  the computer's own Tor is masked —; on 2026-12-16 at 22:01 a Tor here bootstrapped in 6 s. With a Tor on 9050 for the run,
+  `./dash record all` makes them; until each is made the phone plays `app-https` (FR197). `app-trycf` also waits until the quick
+  tunnel's name resolves here three times in a row (`wait_name`, 15 minutes at most) before its flows start: the name comes and goes
+  at first. Checks: `checks/ui_recordings.py` (the phone's popup over the left half), `tools/test_recordings.py` (the pointer drawn
+  at the click's moment and place in the joined video, nowhere else, the video not re-timed; where the pointer is before, during and
+  after a glide and a click; a flow's stretch without presses has none).
 
 ## Nested-tunnel scope (built on branch `nested-tunnels`, merged into main)
 

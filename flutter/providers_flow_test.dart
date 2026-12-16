@@ -22,6 +22,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -47,6 +48,24 @@ Future<bool> pumpUntil(
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // ./dash record (FR198): every pointer event the flow sends — a tap's press and release, a drag's moves, the mouse wheel —, with
+  // the wall clock's time and its place in the window's pixels. The flow's taps move no mouse on the filmed screen; the recorder
+  // draws one from these (tools/rec_render.py parts --pointer). Not set (dash's L3 runs): nothing is printed.
+  if (Platform.environment['SP_REC_POINTER'] == '1') {
+    GestureBinding.instance.pointerRouter.addGlobalRoute((PointerEvent e) {
+      final String? kind = e is PointerDownEvent ? 'down'
+          : e is PointerUpEvent ? 'up'
+          : e is PointerMoveEvent ? 'move'
+          : e is PointerHoverEvent ? 'hover'
+          : e is PointerScrollEvent ? 'scroll'
+          : null;
+      if (kind == null) return;
+      final double dpr = binding.platformDispatcher.implicitView?.devicePixelRatio ?? 1.0;
+      // ignore: avoid_print
+      print('@@pointer ${(DateTime.now().microsecondsSinceEpoch / 1e6).toStringAsFixed(6)} $kind '
+          '${(e.position.dx * dpr).toStringAsFixed(1)} ${(e.position.dy * dpr).toStringAsFixed(1)}');
+    });
+  }
   // Frame-policy tradeoff (hard-won): fullyLive presents EVERY frame the app schedules → a smooth
   // recording, but on this headless software-GL display it pegs the CPU and STARVES the app's async
   // socket I/O to Tor. The app then can't connect (getApiVersion → hostUnreachable) and
