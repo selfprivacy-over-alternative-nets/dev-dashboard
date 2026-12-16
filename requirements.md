@@ -2594,3 +2594,11 @@
      systemd-run the command runs as before. The run's log says the cap on its header line. Nested scopes are fine: a run started under
      `systemd-run --scope` of its own keeps both limits. **Check:** `python3 tools/test_short_end.py ./dash` goes through `run_entry` as
      before; `d.capped("…")` run as a command shows its scope's `memory.max`.
+
+224. **`./dash here` runs every row this computer can run on its own, and never stops a VM that is not its own (proposal 2026-12-16).**
+     Its KVM part is now all four local rows — `L1.onion-routing`, `L1.api-suite`, `L2.backend` (tor, https), `L2.server` — one after the
+     other (`--fast` keeps only the first); each is a `run_entry`, so each leaves its record, its log and its screen recording (req 221)
+     in the matrix. Before them it looks at VirtualBox: a running VM that is not the harness's own (`_other_vbox_vms`: a recording's
+     `sp-rec-*`, one you started) stops the command with its name — KVM and VirtualBox cannot share VT-x, and a guest started beside the
+     other dies ("KVM: entry failed, hardware error") — where it used to power the harness's VM off hard; only that VM is still powered
+     off. **Check:** `./dash here --help`; `_other_vbox_vms()` against `VBoxManage list runningvms`.

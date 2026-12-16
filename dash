@@ -5594,6 +5594,12 @@ def _vm_running():
     return VM_NAME in (_sh("VBoxManage list runningvms").stdout or "")
 
 
+def _other_vbox_vms():
+    """The names of the VirtualBox VMs running now that are NOT the harness's own: a recording's sp-rec-*, one the user started (req 224)."""
+    out = _sh("VBoxManage list runningvms").stdout or ""
+    return [m.group(1) for m in re.finditer(r'^"([^"]+)"', out, re.M) if m.group(1) != VM_NAME]
+
+
 def _vm_exists():
     return _sh(f'VBoxManage showvminfo "{VM_NAME}"').returncode == 0
 
@@ -6695,15 +6701,25 @@ def cmd_here(args):
     # L1 + L2 FIRST — they use nix/QEMU (KVM). The VirtualBox backend must NOT be running while these
     # run: VirtualBox and KVM both grab Intel VT-x, and the contention guru-meditates the VBox VM
     # (VERR_VMX_INVALID_VMXON_PTR). So the VBox backend is brought up only AFTER the KVM tests finish.
-    if pf["vbox"] and _vm_running():
-        print(f"{GREY}powering off the VBox VM during the KVM tests (VT-x can't be shared)…{OFF}")
-        _power_off_hard()
+    if pf["vbox"]:
+        others = _other_vbox_vms()
+        if others:   # req 224: never power off a VM that is not the harness's own — a recording's, or one the user started
+            print(f"{RED}not starting the KVM tests{OFF}: a VirtualBox VM runs — {', '.join(others)} — and KVM and VirtualBox cannot share "
+                  f"VT-x (the guest dies with 'KVM: entry failed, hardware error'). Stop it first (a recording: wait for "
+                  f"{CYAN}./dash record{OFF} to end), then run this again.")
+            sys.exit(1)
+        if _vm_running():
+            print(f"{GREY}powering off the harness's own VBox VM ({VM_NAME}) during the KVM tests (VT-x can't be shared)…{OFF}")
+            _power_off_hard()
+    # the rows that need no box, no account and no internet (L1, L2), one after the other (req 224)
     run_entry(entry_by_id(cat, "L1.onion-routing"))
     if args.fast:
-        print(f"{GREY}skipping L2 (--fast){OFF}")
+        print(f"{GREY}skipping the long rows — L1.api-suite, L2.backend, L2.server (--fast){OFF}")
     else:
+        run_entry(entry_by_id(cat, "L1.api-suite"))
         for net in ("tor", "https"):
             run_entry(entry_by_id(cat, "L2.backend"), net=net)
+        run_entry(entry_by_id(cat, "L2.server"))
 
     # Backend (VirtualBox) — AFTER the KVM tests, so nothing else is holding VT-x.
     onion = None
@@ -6982,7 +6998,7 @@ def main():
                    help="full bring-up: sudo-start Tor + build the VM via build-and-run.sh, then run+record the app")
     h.add_argument("--setup", action="store_true",
                    help="one-time: run the Manager's requirements.sh --app-linux first (Flutter + Linux build deps)")
-    h.add_argument("--fast", action="store_true", help="skip the long L2 nixosTests")
+    h.add_argument("--fast", action="store_true", help="skip the long rows: L1.api-suite, L2.backend, L2.server (KVM, 10–30 minutes)")
     h.add_argument("--no-install", action="store_true", help="(quick mode) don't start/create a VM")
     h.add_argument("--no-publish", action="store_true", help="don't commit+push results at the end")
     h.set_defaults(fn=cmd_here)
