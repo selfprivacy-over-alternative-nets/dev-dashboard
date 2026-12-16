@@ -29,7 +29,8 @@ The recordings are never in git (media/ is ignored): they are made on the comput
 
 Memory: the VM has 4 GB; every other step runs in a systemd scope with a cap (an out-of-memory kill takes the desktop with it).
 One VM at a time: this refuses while another VirtualBox VM runs, and waits for a KVM guest (a NixOS VM test) to end — an hour at
-most (SP_REC_KVM_WAIT_MIN) — before it starts its own.
+most (SP_REC_KVM_WAIT_MIN) — before it starts its own; it holds ~/.cache/sp-vm.lock (flock) from before the stick's image is built
+until its server is removed, so a VM test that takes that lock too never starts in between.
 """
 import argparse, datetime, json, os, re, secrets, shutil, subprocess, sys, time
 
@@ -208,8 +209,48 @@ def wait_kvm():
     raise SystemExit("a KVM guest (qemu-system) still runs after %d min — a VirtualBox VM started now would kill it. Wait for its tests to end." % KVM_WAIT)
 
 
+VM_LOCK = os.path.expanduser(os.environ.get("SP_VM_LOCK", "~/.cache/sp-vm.lock"))
+_vm_lock = None
+
+
+def vm_lock_take():
+    """The lock every VM run on this computer takes — flock(2), exclusive, on ~/.cache/sp-vm.lock (`flock ~/.cache/sp-vm.lock <test>`
+    in a shell): another chat's KVM test waits for it, and this waits for theirs. Taken before the stick's image is built — a
+    VirtualBox VM boots only minutes later, and a test that looked in between would see none — and held until the recording's
+    server is removed (vm_lock_give); never while only waiting for Tor. KVM_WAIT minutes at most."""
+    global _vm_lock
+    if _vm_lock is not None:
+        return
+    import fcntl
+    f = open(VM_LOCK, "a+")
+    until, told = time.time() + KVM_WAIT * 60, False
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _vm_lock = f
+            return
+        except BlockingIOError:
+            if time.time() >= until:
+                f.close()
+                raise SystemExit("another VM run has held %s for %d min — one VM at a time. Wait for it to end." % (VM_LOCK, KVM_WAIT))
+            if not told:
+                say("   %sanother VM run holds the VM lock%s (%s) — waiting for it (%d min at most)" % (Y, O, VM_LOCK, KVM_WAIT))
+                told = True
+            time.sleep(30)
+
+
+def vm_lock_give():
+    global _vm_lock
+    if _vm_lock is not None:
+        import fcntl
+        fcntl.flock(_vm_lock, fcntl.LOCK_UN)
+        _vm_lock.close()
+        _vm_lock = None
+
+
 def nothing_else_runs():
-    wait_kvm()
+    vm_lock_take()
+    wait_kvm()   # a guest started without the lock
     vms = subprocess.run(["VBoxManage", "list", "runningvms"], capture_output=True, text=True).stdout.strip()
     if vms:
         raise SystemExit("a VirtualBox VM runs already (%s) — one VM at a time. Stop it first." % vms.split()[0])
@@ -797,6 +838,7 @@ def main(argv=None):
             say("%s— %s left out:%s %s. Make it where that is different: ./dash record %s" % (Y, r["id"], O, left[r["id"]], again))
             if r.get("kind") == "app" and r["server"] not in left:
                 remove_server(r["server"])   # its install stayed on for it: nothing is left running
+                vm_lock_give()
             continue
         # a server stays on for the recording after it when that one is of the app on this server (and after the last with --keep-vm)
         nxt = todo[i + 1] if i + 1 < len(todo) else None
@@ -812,6 +854,8 @@ def main(argv=None):
         elif r.get("kind") == "app":
             say("   %sthe server runs on%s (VM sp-rec-%s) — remove it: bash tools/rec_vm.sh gone --tag %s --work %s" % (Y, O, r["server"], r["server"], os.path.join(WORK, "run", r["server"])))
         a.keep_vm = keep
+        if not stays:
+            vm_lock_give()   # no server of ours runs now: another VM run may start (with --keep-vm the lock goes when this ends)
         bad += 0 if ok else 1
     say("\n%d of %d recording(s) made%s%s" % (len(todo) - bad - len(left), len(todo), "" if not left else " — %d left out (%s)" % (len(left), ", ".join(left)),
                                              "" if not bad else " — %d did not pass (their videos are kept: they show where it stopped)" % bad))

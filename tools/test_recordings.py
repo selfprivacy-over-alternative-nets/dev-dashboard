@@ -383,6 +383,30 @@ def test_record(tmp):
         except SystemExit as e:
             check("still runs" in str(e), "a KVM guest that does not end: refused when the wait is over")
         record.kvm_guest, time.sleep, record.KVM_WAIT = kvm_orig, sleep_orig, wait_orig
+        # the VM lock (flock ~/.cache/sp-vm.lock, shared with other chats' KVM tests): exclusive while held, waited for, given back
+        lock_orig = record.VM_LOCK
+        record.VM_LOCK = os.path.join(tmp, "sp-vm.lock")
+        free = lambda: subprocess.run(["flock", "-n", record.VM_LOCK, "true"]).returncode == 0
+        record.vm_lock_take()
+        check(not free(), "the VM lock, taken: a test that takes it with flock(1) cannot start")
+        record.vm_lock_give()
+        check(free(), "given back: it can")
+        holder = subprocess.Popen(["flock", record.VM_LOCK, "sleep", "3"])
+        time.sleep(0.5)
+        t0 = time.time()
+        record.vm_lock_take()
+        waited = time.time() - t0
+        check(waited > 1.5 and holder.wait() == 0 and not free(), "held by another run: waited for (%.1f s), then ours" % waited)
+        record.vm_lock_give()
+        # the loop gives it back once no server of ours stays on — after the app on it, not between the install and its app
+        held = []
+        record.record_install = lambda sc_, r, a: (record.vm_lock_take(), held.append((r["id"], not free())))[1] or True
+        record.record_app = lambda sc_, r, a: held.append((r["id"], not free())) or True
+        record.remove_server = lambda rid: None
+        record.main(["s1", "a1", "s2"])
+        check(held == [("s1", True), ("a1", True), ("s2", True)] and free(),
+              "the lock is held from the install through the app on its server, and free when the command ends (%s)" % held)
+        record.VM_LOCK = lock_orig
     finally:
         record.record_install, record.record_app, record.remove_server, record.load_scenarios = orig
         record.tor_here = tor_orig
