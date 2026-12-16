@@ -225,6 +225,8 @@ scenario's `show.when`), a click opens the player (`rec_player.js`: both videos 
   local only); the matrix's run chip shows ⌨ (hover: the preview — FR193: the cast drawn as text by `cast_view.js`, sharp, as the diagram's
   "Your computer" screen does; the cell's details: the video and the text). `SP_CLI_CAST=0` turns it
   off (a test that runs `run_entry` many times).
+- **Every `./dash run` caps its test's memory (req 223):** `capped` runs the test's command in a systemd scope with `MemoryMax=$SP_RUN_MEMMAX`
+  (default 4G, no swap; `0` = off, no systemd-run = as before) — a runaway build dies in its scope, the desktop stays up.
 
 ## Checks (`checks/`)
 Run from this folder with `./dash serve 8099` running; they never press Save.

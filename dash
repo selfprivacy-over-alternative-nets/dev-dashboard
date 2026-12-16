@@ -3988,6 +3988,17 @@ def missing_local_cmd(cmd, run_dir):
     return None
 
 
+def capped(cmd):
+    """The argv that runs the shell command `cmd` under a memory cap (req 223): a systemd scope of its own with
+    MemoryMax=$SP_RUN_MEMMAX (default 4G; `0` = no cap) and no swap, so a test's build that runs away is killed by the kernel
+    instead of taking the desktop (VS Code, every chat) down with it. Without systemd-run, or with the cap off, the plain
+    `sh -c` — the same shell Popen(shell=True) would use. Returns (argv, cap or None)."""
+    cap = os.environ.get("SP_RUN_MEMMAX", "4G").strip()
+    if cap in ("", "0") or not shutil.which("systemd-run"):
+        return ["/bin/sh", "-c", cmd], None
+    return ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={cap}", "-p", "MemorySwapMax=0", "/bin/sh", "-c", cmd], cap
+
+
 def run_entry(entry, config_label=None, net=None, method=None, record=False, server_log=None, shots=False, ip=None, extra_env=None, allow_dirty=False, reach=None, reach_name=None, cmd_full=None, vpn=None, finish=True, step=None):
     # req 217: `step` — the install line's own number for this entry (its route after the install: INSTALL_LAST_STEP + 1). The entry
     # then shows the short version, as the install does (_quiet below), its look at the server is that step ("11. Checking what
@@ -4425,7 +4436,10 @@ def run_entry(entry, config_label=None, net=None, method=None, record=False, ser
         log.write(f"# {entry['id']}  net={net_tag} on={method_tag}\n# {_redact(cmd)}\n# ran as: {base['cmd_full']}\n# cwd {run_dir}\n# started {now_iso()}\n\n")
         log.flush()
         try:
-            proc = subprocess.Popen(cmd, shell=True, cwd=run_dir, stdout=subprocess.PIPE,
+            argv, cap = capped(cmd)   # req 223: the test's command under a memory cap, so a runaway build cannot take the desktop down
+            if cap:
+                log.write(f"# memory cap {cap} (a systemd scope; SP_RUN_MEMMAX=0 turns it off)\n")
+            proc = subprocess.Popen(argv, cwd=run_dir, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True, bufsize=1, env=run_env)
             for line in proc.stdout:
                 line = _redact(line)

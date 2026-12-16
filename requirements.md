@@ -2586,3 +2586,11 @@
      the preview, ▶ the video and the recording as text. On Pages the mark says *run locally to view*.
    - **Off:** `SP_CLI_CAST=0`. **Check:** `tools/test_short_end.py` and `tools/test_app_at_end.py` go through `run_entry` as before (a
      record carries the recording's files); the recorder's own parts are tested by `tools/test_recordings.py` (`rec_render.py term`).
+
+223. **Every `./dash run` caps the memory of the test it runs (req 223, proposal 2026-12-16).** The test's command runs in a systemd
+     scope of its own (`capped` in dash: `systemd-run --user --scope -p MemoryMax=$SP_RUN_MEMMAX -p MemorySwapMax=0 sh -c …`, default
+     **4G**), so a build or a VM that runs away is killed by the kernel inside that scope and never takes the desktop — VS Code and every
+     chat in it — down with it (it happened twice on 2026-12-10 at 26 GB). `SP_RUN_MEMMAX=6G` widens it, `0` turns it off; without
+     systemd-run the command runs as before. The run's log says the cap on its header line. Nested scopes are fine: a run started under
+     `systemd-run --scope` of its own keeps both limits. **Check:** `python3 tools/test_short_end.py ./dash` goes through `run_entry` as
+     before; `d.capped("…")` run as a command shows its scope's `memory.max`.
