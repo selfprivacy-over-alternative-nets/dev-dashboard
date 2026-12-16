@@ -113,4 +113,39 @@ with sync_playwright() as p:
             for lines in got.values():
                 for ln in lines or []:
                     check(not re.search(r"\d+\.\d+\.\d+\.\d+|tskey|AUTHKEY|eyJ", ln), f"{view}: no address or key in {ln[:60]}")
+    # verify item 50: the Direct IPv6 stories (DuckDNS, a bought domain), without a VPN — the install step (first and again) = on a USB
+    # stick the install cell + `--reach ipv6 --name <name>` (req 192; DuckDNS's token asked hidden, never on the line), elsewhere the
+    # install cell then the make-reachable cell, the VM its install cell and the matrix's "not wired" words; the friends' step = the L3
+    # cells (with --vpn off); every other step none (by hand, the server itself, or the app's restore)
+    from fr152_portfwd_steps_apply import NAME as V6_NAME
+    for s in cat["setups"]:
+        for nm in ("duckdns", "buy"):
+            for sc, ins_lbl, friend_lbl in (("first", "install", "friend" if s["method"] == "vm" else "friends"), ("reinstall", "install again", None)):   # (the VM: one friend)
+                st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "ipv6", "name": nm, "scenario": sc, "vpn": "off"})
+                steps = [x for x in d["steps"] if G.when_ok(x.get("showWhen"), st)]
+                view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=ipv6;name={nm};scenario={sc}"
+                by = {x["label"]: x for x in steps}
+                got = {k: G.cmds_of(v, st) for k, v in by.items()}
+                inst = cell(install_of[s["method"]], s["id"])
+                if s["method"] == "usb":
+                    want = [view_cmd(inst + f" --reach ipv6 --name {nm}", nm)]
+                elif s["method"] == "vm":
+                    want = [view_cmd(inst, nm), VM_REACH]
+                else:
+                    want = [view_cmd(inst, nm), view_cmd(cell(f"reach.ipv6-{nm}", s["id"]), nm)]
+                check(got.get(ins_lbl) == want, f"{view} {ins_lbl}: {got.get(ins_lbl)}")
+                if s["method"] == "usb":
+                    ln = got[ins_lbl][0]
+                    check(f" --domain {V6_NAME[nm]}" in ln and ln.endswith(f" --reach ipv6 --name {nm}"), f"{view}: one line installs and makes it reachable")
+                if friend_lbl:
+                    l3 = {f: cell(f"L3.{f}.desktop", s["id"], f"ipv6-{nm}") for f in FLOWS + ["addremove"]}
+                    if l3["connect"].startswith("#"):   # not wired: the matrix's words, line by line
+                        want_l3 = [view_cmd(x, nm) for x in l3["connect"].split("\n")]
+                    else:
+                        want_l3 = [view_cmd(l3["connect"].replace("L3.connect.desktop", " ".join(f"L3.{f}.desktop" for f in FLOWS), 1), nm), view_cmd(l3["addremove"], nm)]
+                    check(got.get(friend_lbl) == want_l3, f"{view} {friend_lbl}: {got.get(friend_lbl)}")
+                check(all(not got.get(k) for k in by if k not in (ins_lbl, friend_lbl)), f"{view}: the other steps show no command ({[k for k in by if got.get(k) and k not in (ins_lbl, friend_lbl)]})")
+                for lines in got.values():
+                    for ln in lines or []:
+                        check(not re.search(r"\d+\.\d+\.\d+\.\d+|DUCKDNS_TOKEN|TOKEN=", ln), f"{view}: no address or token in {ln[:60]}")
     print("page errors:", errs, "| total problems:", bad + len(errs)); b.close()

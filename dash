@@ -815,9 +815,27 @@ def cf_apitoken(v):
     return hits[0], None
 
 
+DUCKDNS_TOKEN_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+
+def duckdns_token(v):
+    """(token, None) or (None, why): what was pasted, reduced to a DuckDNS token (verify item 60, 2026-12-17: asked hidden or read from
+    KeePass like the companies' API tokens, never on a command line). duckdns.org shows it at the top of its page once you are logged
+    in: a UUID, 8-4-4-4-12 hex digits. A pasted update link (…/update?domains=…&token=…) is fine: its token is kept. Whether DuckDNS
+    takes it, the server's first update says. A refusal never repeats what was pasted."""
+    v = (v or "").strip()
+    if not v:
+        return None, "nothing was given: a DuckDNS token is 36 characters, like 1a2b3c4d-…, at the top of duckdns.org once you are logged in"
+    hits = sorted(set(m.lower() for m in DUCKDNS_TOKEN_RE.findall(v)))
+    if len(hits) != 1:
+        return None, ("that is not one whole DuckDNS token (8-4-4-4-12 hex digits with dashes, 36 characters) — cut off, or more than "
+                      "the token, while copying? duckdns.org shows it at the top of its page once you are logged in")
+    return hits[0], None
+
+
 ASK_CHECKS = {"cf_tunnel_token": cf_tunnel_token, "wpa_psk": wpa_psk, "ts_authkey": ts_authkey, "ts_apitoken": ts_apitoken,
               "b2_key_id": b2_key_id, "b2_app_key": b2_app_key, "backup_secret": backup_secret,
-              "cf_apitoken": cf_apitoken}
+              "cf_apitoken": cf_apitoken, "duckdns_token": duckdns_token}
 # a disk's NAME as Linux gives it at a start (the same check as tools/prompt_lib.sh is_disk_name): never a way to say which of the
 # server's disks a stick erases — it can be another disk at the next start; a serial number cannot (req 193)
 DISK_NAME = re.compile(r"(/dev/)?(sd[a-z]+|hd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)")
@@ -2035,6 +2053,10 @@ def cmd_setups(args):
             sys.exit(1)
         # FR186: … and the Tor-only story's (the USB install line with --reach onion, the friend's L3 lines over Tor)
         rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "onion_step_cmds.py"), "--check", DIAGRAM_JSON])
+        if rc:
+            sys.exit(1)
+        # verify item 50: … and the Direct IPv6 stories' (the USB install line with --reach ipv6 --name …, the friends' L3 lines)
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "checks", "v6_step_cmds.py"), "--check", DIAGRAM_JSON])
         if rc:
             sys.exit(1)
         # FR153: the VPN toggle and its story are what their script writes — an earlier step script re-run without it

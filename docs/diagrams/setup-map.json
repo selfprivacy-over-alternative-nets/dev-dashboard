@@ -4634,6 +4634,59 @@
     },
     {
       "caption": "The installer bakes the name into the install and builds SelfPrivacy on your server. At the end it finds the server's public IPv6 address and asks for the DuckDNS token: from now on the server keeps DuckDNS up to date by itself.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
+                "./dash run reach.ipv6-duckdns --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID> --reach ipv6 --name duckdns"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
+                "./dash run reach.ipv6-duckdns --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6d1",
       "label": "install",
       "play": [
@@ -5789,6 +5842,61 @@
     },
     {
       "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet; both phones ask DuckDNS. The phone on IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other phone has IPv4 only. Over IPv4 DuckDNS has at most your router's address (the server sends only its IPv6 one), and the router refuses: no port-forward, so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 call is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0b": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "vm": [
+            "# not wired: L3 over Direct IPv6 + DuckDNS · https on the VM has no automated test yet (the VM is not reachable over a public route)"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6d5",
       "label": "friends",
       "play": [
@@ -5958,6 +6066,61 @@
     },
     {
       "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets your server's IPv6 address from DuckDNS. Over IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this call is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0b": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "vm": [
+            "# not wired: L3 over Direct IPv6 + DuckDNS · https on the VM has no automated test yet (the VM is not reachable over a public route)"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name duckdns --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6d5vm",
       "label": "friend",
       "play": [
@@ -7982,6 +8145,59 @@
     },
     {
       "caption": "The installer builds SelfPrivacy again with the same name and takes the same token. But the server's IPv6 address is made from a secret created during the install, so it probably gets a new one.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
+                "./dash run reach.ipv6-duckdns --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID> --reach ipv6 --name duckdns"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
+                "./dash run reach.ipv6-duckdns --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-duckdns --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6dr1",
       "label": "install again",
       "play": [
@@ -9437,6 +9653,59 @@
     },
     {
       "caption": "The installer bakes the domain into the install and builds SelfPrivacy on your server. At the end it finds the server's public IPv6 address and prints it. On this route nothing on the server updates the phonebook.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.ipv6-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach ipv6 --name buy"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.ipv6-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6b1",
       "label": "install",
       "play": [
@@ -10590,6 +10859,61 @@
     },
     {
       "caption": "Your two friends open the link at the same time, to call you on Jitsi Meet; both phones ask the registrar's phonebook. The phone on IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other phone has IPv4 only, and the phonebook holds only the IPv6 records you wrote: no IPv4 address (one for your router wouldn't help: no port-forward), so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 call is still refused; no automatic certificate; the installer prints only the bare domain's record.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0b": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "vm": [
+            "# not wired: L3 over Direct IPv6 + bought domain · https on the VM has no automated test yet (the VM is not reachable over a public route)"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6b5",
       "label": "friends",
       "play": [
@@ -10759,6 +11083,61 @@
     },
     {
       "caption": "Your friend opens the link to call you on Jitsi Meet. The phone gets your server's IPv6 address from the registrar's phonebook. Over IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this call is still refused; no automatic certificate; the installer prints only the bare domain's record.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0b": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0b --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on cable-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0c": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0c --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on usb-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          },
+          "vm": [
+            "# not wired: L3 over Direct IPv6 + bought domain · https on the VM has no automated test yet (the VM is not reachable over a public route)"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0a --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ],
+              "0d": [
+                "./dash run L3.connect.desktop L3.login.desktop L3.services.desktop L3.providers.desktop L3.nextcloud.desktop L3.users.desktop L3.menus.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off",
+                "./dash run L3.addremove.desktop --on wifi-0d --reach ipv6 --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --token <API_TOKEN> --vpn off"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6b5vm",
       "label": "friend",
       "play": [
@@ -12770,6 +13149,59 @@
     },
     {
       "caption": "The installer builds SelfPrivacy again with the same domain. But the server's IPv6 address is made from a secret created during the install, so it probably gets a new one.",
+      "cmdWhen": {
+        "method": {
+          "cable": {
+            "net": {
+              "0a": [
+                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.ipv6-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0b": [
+                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0c": [
+                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          },
+          "usb": {
+            "net": {
+              "0a": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
+              ],
+              "0c": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach ipv6 --name buy"
+              ],
+              "0d": [
+                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
+              ]
+            }
+          },
+          "vm": [
+            "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+            "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH"
+          ],
+          "wifi": {
+            "net": {
+              "0a": [
+                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
+                "./dash run reach.ipv6-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ],
+              "0d": [
+                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
+                "./dash run reach.ipv6-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              ]
+            }
+          }
+        }
+      },
       "id": "v6br1",
       "label": "install again",
       "play": [

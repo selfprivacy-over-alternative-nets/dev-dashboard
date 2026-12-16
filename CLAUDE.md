@@ -66,12 +66,12 @@ The Tailscale stories' first steps have theirs too (FR166: `ts0` → `ts-account
 what a version may say for its picture beyond Cloudflare's (`tabs`, `also`, a row's `menu` / `where`, the acts `choose` / `say`) is at the top of
 `tools/howto_schematic.py`.
 A step's dash commands (`cmd` / `cmdWhen`, FR152) are literal strings the fr152 script (port-forward), the fr145 script (Cloudflare,
-FR163, via `checks/cf_step_cmds.py`) and the fr124 + fr139 scripts (Tailscale, FR164, via `checks/ts_step_cmds.py`) build from
-`catalog.json` the way the matrix does — never edit them by hand: change the catalog,
+FR163, via `checks/cf_step_cmds.py`), the fr124 + fr139 scripts (Tailscale, FR164, via `checks/ts_step_cmds.py`) and the fr141 script
+(Direct IPv6, verify item 50, via `checks/v6_step_cmds.py`) build from `catalog.json` the way the matrix does — never edit them by hand: change the catalog,
 re-run the scripts (each one's `--check` says whether the file is current; so does `./dash setups --check`). `catalog.json` is edited by
 hand: `tools/gen_catalog.py` is stale and would throw most of it away. On a USB stick the install step is ONE line that also makes the
 server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the Cloudflare API token — dash makes the tunnel, its
-routes and names and fetches the tunnel token with it, `tools/cf_api.py`, req 206 —, the wifi's password) is in the catalog
+routes and names and fetches the tunnel token with it, `tools/cf_api.py`, req 206 —, the DuckDNS token, the wifi's password) is in the catalog
 entry's `asks`: dash asks it hidden, or reads it from the user's KeePass database (`--keepass <file.kdbx>`: its password is asked once; an
 ask's `keepass` is the entry's title) — never put one on a command line or in a step's command.
 **The stick installs by itself (req 193): nothing is typed on the server.** `tools/e2e_install_usb.sh` puts the key, the domain, the disk

@@ -1912,8 +1912,15 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `--check` compares by content, since a later step script now runs after it.
   *Changed since:* FR183 / FR191 — the commands are the *Commands* part of the side pane's step text (static SVG: `pane_svg`, cut at
   54 characters, `CMD_CHARS`), not under the caption; FR163 / FR164 / FR186 — the Cloudflare, Tailscale and Tor-only stories carry
-  theirs too. Still without commands: the Direct IPv6 stories (`v6d*`, `v6b*`) — their only lines are the VPN tunnel steps' `# not
-  wired …`.
+  theirs too. *Changed since (2026-12-17, verify item 50 — the user: "Fix that"):* the Direct IPv6 stories carry theirs too
+  (`checks/v6_step_cmds.py`, written by the fr141 script): the install step (first and again) — on a USB stick ONE line that also makes
+  the server reachable, `./dash run install --to-usb … --domain <NAME>.duckdns.org|<YOUR_DOMAIN> --reach ipv6 --name duckdns|buy` (req
+  192), elsewhere the install cell then `./dash run reach.ipv6-… --on <setup> …`, the VM its install cell and the *not wired* words — and
+  the friends' step, the L3 lines ending in `--vpn off`. DuckDNS's token is asked hidden or read from KeePass (verify item 60), never on a
+  line. Not done yet: the VPN levels' own steps (the friend's VPN, the server's tunnel, their phonebook and friends' steps, in the Direct
+  IPv6 AND the port-forward views) still carry no command but the tunnel's `# not wired …`. Checks: `checks/parity_cmds.py` (every IPv6
+  view, 10 setups × first and reinstall, against the matrix's cells) and `python3 checks/v6_step_cmds.py --check
+  docs/diagrams/setup-map.json`, which `./dash setups --check` runs.
 
 - **FR153. "Use a VPN": a VPN toggle with four levels — what a VPN product gives this setup — each drawn where it helps; Mullvad's mole
   does the VPN's work.** (User: *I want to add an option for "use vpn". For example Mullvad VPN supports IPv6 exit. That may impact /
@@ -2337,7 +2344,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `python3 checks/fr145_cloudflare_steps_apply.py --check docs/diagrams/setup-map.json` exits 1 when a Cloudflare step's commands are not
   what the catalog gives — `./dash setups --check` runs it too (only the commands: the script's other edits are later scripts' to change).
   Still without commands: the Tailscale and Direct IPv6 stories (FR152's promise, not kept there yet). *Changed since:* the Tailscale
-  story has them (FR164); FR168 / req 206 — the line asks for the Cloudflare API token (not the tunnel token) and makes the tunnel
+  story has them (FR164), the Direct IPv6 stories too (2026-12-17, verify item 50 — see FR152); FR168 / req 206 — the line asks for the Cloudflare API token (not the tunnel token) and makes the tunnel
   itself; FR184 — the captions are the user's.
 
 - **FR164. The Tailscale story shows its dash commands; on a USB stick one line installs and makes the server reachable.** (User,
@@ -2359,7 +2366,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the run would stop at its last step. **Checks:** `checks/parity_cmds.py` compares every Tailscale view (10 setups × first and reinstall)
   with its matrix twin's cells, and that a USB line ends in `--reach tailscale` with no key on it; `python3 checks/ts_step_cmds.py --check
   docs/diagrams/setup-map.json` exits 1 when a Tailscale step's commands are not what the catalog gives — `./dash setups --check` runs it
-  too. Still without commands: the Direct IPv6 stories. *Changed since:* FR177 / FR184 — the install line is the command of the
+  too. Still without commands: the Direct IPv6 stories (*since 2026-12-17 they have them too*, verify item 50 — see FR152). *Changed since:* FR177 / FR184 — the install line is the command of the
   story's first step `tscli` (*Start the install line*), no longer `ts1`'s; it asks for a Tailscale API access token (req 202), not an
   auth key; the captions are the user's.
 - **FR165. A story jumps back to its start in one click.** (User, 2026-12-09, on step 5 of

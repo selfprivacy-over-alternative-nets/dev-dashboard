@@ -691,8 +691,10 @@
    an installed box over SSH with every input explicit (`--on <box setup> --ip --key` + the route's
    `--env` values); it is box-only (the VM's reach is fixed by the harness).
    *Changed since:* req 192 — a route's secrets are asked hidden before the run (the Cloudflare API token, req 206; the Tailscale
-   API token, req 202), never on the line; the other inputs stay explicit. `reach.ipv6-duckdns` still puts `--env DUCKDNS_TOKEN=<…>`
-   on the line (catalog.json).
+   API token, req 202), never on the line; the other inputs stay explicit. Since 2026-12-17 (verify item 60) the DuckDNS token too: `reach.ipv6-duckdns`
+   asks it (`asks`, checked by `duckdns_token`: 8-4-4-4-12 hex, a pasted update link cut down to it; KeePass title *DuckDNS token*,
+   `"stick": false` — it goes to the server over SSH, into its updater), `tools/add-cloudflare.sh` takes it from the environment, and a
+   USB install line can make the server reachable in the same run, `… --reach ipv6 --name duckdns` (req 192).
 173. **Old setup ids keep working as aliases** (`lan-setup-0a..0d` → `cable-0a..0d`, `lan-setup-1/2` →
    `wifi-0a/0d`, `vm-local` → `vm`; `install.<old>` → `install.<new>`) and old records land in the new columns;
    ids with no diagram view are refused with the reason (`usb-0b`; the coarse `lan-setup-0` / `usb` /

@@ -1754,7 +1754,7 @@
       ["what you typed during the run", "a company's API token, a wifi's password — read from here next time"],
       ["with backups: your Backblaze master key, the backups' encryption key", "once Backblaze accepts it / once the first backup stands"]]],
     ["Read from it (you entered it in the CLI)", "in", [
-      ["Tailscale API access token · Cloudflare API token · Wifi ‹name›", "dash reads them from here instead of asking"]]],
+      ["Tailscale API access token · Cloudflare API token · DuckDNS token · Wifi ‹name›", "dash reads them from here instead of asking"]]],
     ["Never in it, on purpose", "out", [
       ["the server's Tailscale join key", "works once, for 6 hours — dash withdraws it when the run ends"],
       ["the Cloudflare tunnel token", "goes onto the stick and the server; dash fetches it again with the API token"],

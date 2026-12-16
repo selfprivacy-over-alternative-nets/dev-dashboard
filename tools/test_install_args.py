@@ -293,6 +293,29 @@ red = d.redact_cmdline(f"x --cf-tunnel-token {FAKE} --env CF_TUNNEL_TOKEN={FAKE}
 check("a tunnel token is redacted wherever it shows (flag, env, bare)", FAKE not in red and FAKE[:20] not in red, red)
 red = d.redact_cmdline(f"x --env CF_API_TOKEN={APITOK} {APITOK}")
 check("…and so is a Cloudflare API token (env, bare)", APITOK not in red and APITOK[:12] not in red, red)
+# ---- verify item 60: the DuckDNS token is asked hidden (or read from KeePass), never on a command line ----
+DDT = "1a2b3c4d-" + "5e6f-4a7b-8c9d-0e1f2a3b4c5d"   # made up; in halves, so the scan stays quiet
+check("a DuckDNS token (8-4-4-4-12 hex) is taken as it is; upper case is lowered", d.duckdns_token(DDT) == (DDT, None) and d.duckdns_token(DDT.upper()) == (DDT, None))
+check("…a pasted update link is cut down to its token", d.duckdns_token(f"https://www.duckdns.org/update?domains=yourname&token={DDT}&ip=") == (DDT, None))
+for bad_in, why in ((DDT[:30], "not one whole DuckDNS token"), (f"{DDT} {DDT[:-1]}0", "not one whole DuckDNS token"), ("", "nothing was given")):
+    v, msg = d.duckdns_token(bad_in)
+    check(f"refused ({why}): {bad_in[:12]}…", v is None and why in (msg or "") and (not bad_in or bad_in[:20] not in msg), str(msg))
+DDE = d.entry_by_id(cat, "reach.ipv6-duckdns")
+check("the catalog's reach.ipv6-duckdns asks for DUCKDNS_TOKEN, checked as one, kept in KeePass as \"DuckDNS token\", never put on the stick",
+      [(a["env"], a["check"], a.get("stick"), a.get("keepass")) for a in DDE.get("asks") or []] == [("DUCKDNS_TOKEN", "duckdns_token", False, "DuckDNS token")], str(DDE.get("asks")))
+check("…and none of its command lines carries the token", all("DUCKDNS_TOKEN=" not in DDE[k] and "--duckdns-token" not in DDE[k] for k in ("cmd", "run", "cmd_template")), DDE["cmd_template"])
+with contextlib.redirect_stdout(io.StringIO()):
+    t = d.install_reach_prep(reach_args("ipv6", "duckdns"), {**prep, "env": [kv.replace("example.org", "yourname.duckdns.org") for kv in prep["env"]]}, cat,
+                             ask_secret=lambda p: DDT, isatty=True)
+check("--reach ipv6 --name duckdns on a USB install → reach.ipv6-duckdns with the install's key and name, and the DuckDNS token asked now",
+      t and t["entry"]["id"] == "reach.ipv6-duckdns" and sorted(t["env"]) == sorted([f"KEY={kp}", "DOMAIN=yourname.duckdns.org", f"DUCKDNS_TOKEN={DDT}"]), str(t and t["env"]))
+with contextlib.redirect_stdout(io.StringIO()):
+    t = d.install_reach_prep(reach_args("ipv6", "buy"), prep, cat, isatty=False)
+check("--reach ipv6 --name buy: nothing to ask, the key and the domain only", t and t["entry"]["id"] == "reach.ipv6-buy" and sorted(t["env"]) == sorted([f"KEY={kp}", "DOMAIN=example.org"]), str(t and t["env"]))
+full = d.reach_cmd_full("reach.ipv6-duckdns", "usb-0a", "198.51.100.7", [f"KEY={kp}", "DOMAIN=yourname.duckdns.org", f"DUCKDNS_TOKEN={DDT}"])
+check("the DuckDNS make-reachable run's written-out command never names the token", DDT not in full and "DUCKDNS" not in full, full)
+red = d.redact_cmdline(f"x --env DUCKDNS_TOKEN={DDT}")
+check("…and a DuckDNS token given with --env is redacted", DDT not in red, red)
 # ---- the whole run: the install (no guided finish, the route's secret kept from its chain), then the route on the found server ----
 calls_run = []
 def fake_run_entry(e, *a, **k):

@@ -1,5 +1,7 @@
 """FR141–FR144 — the Direct IPv6 stories: DuckDNS (FR141) and a bought domain (FR144), each told in the three scenarios (FR143),
-with the IPv4 way blocked at the router (FR142). Run from dev-dashboard AFTER fr124_steps_apply.py and fr139_scenarios_apply.py:
+with the IPv4 way blocked at the router (FR142); the steps that run something carry their dash commands (verify item 50, checks/v6_step_cmds.py:
+python3 checks/v6_step_cmds.py --check docs/diagrams/setup-map.json says whether the file's are current). Run from dev-dashboard AFTER
+fr124_steps_apply.py and fr139_scenarios_apply.py:
     python3 checks/fr141_ipv6_steps_apply.py docs/diagrams/setup-map.json
 Re-runnable: it replaces what it wrote before (the steps whose id starts with "v6", the IPv4 pipe e_v4, the IPv6 views' backup device,
 FR149 / FR150's second phone friend4 with its lines e_friend4 and e_share2)."""
@@ -232,6 +234,13 @@ for nm in ("duckdns", "buy"):
           play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×6 records → the new address"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
     S(nm, "s", 4, label="fire wall", title="Open the fire wall again", show=FW,
       caption="The fire wall opening named the old address, so open it once more, by hand, for the new one.", play=FW_AGAIN)
+# verify item 50 (FR152): the steps that run something carry their dash commands — the install line (on a USB stick it also makes the
+# server reachable, `--reach ipv6 --name …`; DuckDNS's token asked hidden or read from KeePass) and the friends' L3 lines (checks/v6_step_cmds.py)
+from v6_step_cmds import step_cmds
+for s in steps:
+    s.pop("cmd", None); s.pop("cmdWhen", None)
+    if s["id"] in step_cmds():
+        s["cmdWhen"] = step_cmds()[s["id"]]
 d["steps"] = [s for s in d["steps"] if not s["id"].startswith("v6")] + steps
 json.dump(d, open(p, "w"), indent=2, ensure_ascii=False, sort_keys=True)
 open(p, "a").write("\n")

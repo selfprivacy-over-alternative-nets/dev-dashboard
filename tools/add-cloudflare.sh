@@ -33,7 +33,8 @@ set -uo pipefail
 
 PLAN=0; KEY=""; IP=""; METHOD=""; DOMAIN_KIND=""; DOMAIN=""; CF_MODE=""; NGROK_TOKEN=""
 CF_TUNNEL_TOKEN="${CF_TUNNEL_TOKEN:-}"   # req 192: the tunnel token comes in the environment (dash asks it hidden), never on a command line
-PINGGY_TOKEN=""; LT_SUBDOMAIN=""; DOMAIN_SOURCE=""; DUCKDNS_TOKEN=""
+PINGGY_TOKEN=""; LT_SUBDOMAIN=""; DOMAIN_SOURCE=""
+DUCKDNS_TOKEN="${DUCKDNS_TOKEN:-}"   # verify item 60: the DuckDNS token comes in the environment too (dash asks it hidden), never on a command line
 TAILSCALE_AUTHKEY="${TAILSCALE_AUTHKEY:-}"   # req 198: the auth key comes in the environment too (dash asks it hidden), never on a command line
 DEFAULT_DOMAIN=""; SETUP="${SP_SETUP:-cable-0a}"; EXPERT_MODE=0
 while [ $# -gt 0 ]; do
@@ -751,7 +752,7 @@ EOF
       install_service duckdns-aaaa-sp "/bin/sh /root/duckdns-aaaa.sh"
       msg "${G}✓ AAAA ${B}$DOMAIN${G} → $V6 (auto-updated every 5 min via DuckDNS).${X}"
     else
-      msg "Set an ${B}AAAA${X} record ${B}$DOMAIN → $V6${X} at your DNS host (DuckDNS: pass --duckdns-token to auto-update)."
+      msg "Set an ${B}AAAA${X} record ${B}$DOMAIN → $V6${X} at your DNS host (DuckDNS: the token in the environment, DUCKDNS_TOKEN — dash asks it hidden — puts an updater on the server)."
     fi
     msg "${GR}Cert: the box runs Let's Encrypt for $DOMAIN itself (HTTP-01 over :80 opened in the router as above, or DNS-01). Visitors need IPv6 too.${X}"
     prove_public "api.$DOMAIN" "is the router's IPv6 firewall open for $V6 on TCP 443?"

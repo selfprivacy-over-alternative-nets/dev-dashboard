@@ -1266,9 +1266,20 @@
       "cwd": ".",
       "diagram": "flow.html#setup-map;reach=ipv6;name=duckdns",
       "desc": "Checks the box has a public IPv6 and installs a timer on the box that keeps <name>.duckdns.org's AAAA pointed at it. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
-      "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method ipv6 --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\" --duckdns-token \"${DUCKDNS_TOKEN:?--env DUCKDNS_TOKEN=<DuckDNS token> is required}\"",
-      "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.ipv6-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org --env DUCKDNS_TOKEN=<DUCKDNS_TOKEN>",
-      "cmd_template": "./dash run reach.ipv6-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org --env DUCKDNS_TOKEN=<DUCKDNS_TOKEN>"
+      "asks": [
+        {
+          "env": "DUCKDNS_TOKEN",
+          "what": "your DuckDNS token",
+          "check": "duckdns_token",
+          "stick": false,
+          "why": "Your DuckDNS token: with it the server keeps <name>.duckdns.org's AAAA record pointed at its IPv6 address, every 5 minutes. It is not used up, and it can change every name of your DuckDNS account, so it goes only to your server (over SSH, into its updater) — never onto the stick or a command line (duckdns.org ▸ log in ▸ the token at the top of the page: 8-4-4-4-12 hex digits).",
+          "prompt": "DuckDNS token (36 characters, hidden): ",
+          "keepass": "DuckDNS token"
+        }
+      ],
+      "cmd": ": \"${DUCKDNS_TOKEN:?dash asks the DuckDNS token (hidden, or from your KeePass database)}\"; bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method ipv6 --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
+      "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.ipv6-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+      "cmd_template": "./dash run reach.ipv6-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
     },
     {
       "id": "reach.portfwd-buy",
