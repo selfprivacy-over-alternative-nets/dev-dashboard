@@ -414,10 +414,10 @@ def build(d):
                 book[role] = step(f"vp{v}{role}4", W6(vals), label="phonebook", title="The phonebook: the tunnel's addresses", show=["e_duck_srv"] if role != "pf" else [], caption=cap, play=play)
             else:
                 pop = {"server6": "×6 AAAA → the tunnel's address", "pf": "×6 AAAA + ×6 A → your IPv6, the VPN's IPv4", "v6pf": "×6 A + ×6 AAAA → the VPN's addresses"}[role]
-                cap = {"server6": "You write the tunnel's IPv6 address in the registrar's phonebook by hand: an AAAA record for api., cloud., git., matrix. and meet. It never changes.",
+                cap = {"server6": "You write the tunnel's IPv6 address in the registrar's phonebook by hand: an AAAA record for api., auth., cloud., git., matrix. and meet. It never changes.",
                        "pf": "You write both by hand: AAAA records with your server's own IPv6 (for the friends on IPv6) and A records with the VPN's IPv4 (for everyone else), "
-                             "for api., cloud., git., matrix. and meet. The VPN's address never changes.",
-                       "v6pf": "You write the VPN's two addresses in the registrar's phonebook by hand: A and AAAA records for api., cloud., git., matrix. and meet. They never change."}[role]
+                             "for api., auth., cloud., git., matrix. and meet. The VPN's address never changes.",
+                       "v6pf": "You write the VPN's two addresses in the registrar's phonebook by hand: A and AAAA records for api., auth., cloud., git., matrix. and meet. They never change."}[role]
                 book[role] = step(f"vp{v}{role}4", W6(vals), label="phonebook", title="Write the addresses in the phonebook, by hand", show=[], caption=cap, play=by_hand("pbook", "e_pb_you", pop))
             friends.append(step(f"vp{v}{role}6", W6(vals), label="friends", title="Two friends open the link", show=["e_friend", lk],
                                 texts={"answer4": ANSWER4[nm] if role == "server6" else f"ip {A4}"}, caption=friends_cap(role, nm), play=friends_tunnel(role, nm)))
@@ -469,7 +469,7 @@ def build(d):
                 pbook.append(step(f"vp{v}{role}p4", WP(vals), label="phonebook", title="The phonebook: the VPN's address", show=["e_duck_srv"] if role == "v6pf" else [], caption=cap, play=play))
             else:
                 pop = {"pf": f"×6 A → {A4}", "v6pf": "×6 A + ×6 AAAA → the VPN's addresses"}[role]
-                cap = ("You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., cloud., git., matrix. and meet. It never changes, so this is once."
+                cap = ("You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., auth., cloud., git., matrix. and meet. It never changes, so this is once."
                        + (" The AAAA records with the tunnel's IPv6 too, for the friends on IPv6." if role == "v6pf" else ""))
                 pbook.append(step(f"vp{v}{role}p4", WP(vals), label="phonebook", title="Write the VPN's address in the phonebook, by hand", show=[], caption=cap, play=by_hand("pbook", "e_pb_you", pop)))
             cap = ("Your friend opens the link to call you on Jitsi Meet. The phone asks " + BOOKNAME[nm] + ", gets the VPN's public IPv4 and the call goes to the VPN, "

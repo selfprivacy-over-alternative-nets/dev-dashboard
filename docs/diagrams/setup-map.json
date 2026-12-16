@@ -10187,7 +10187,7 @@
       "title": "The server dials out: the tunnel is up"
     },
     {
-      "caption": "You write the server's IPv6 address in the registrar's phonebook yourself: an AAAA record for api.yourdomain.org, and the same for cloud., git., matrix. and meet. (Gap today: the installer prints only one record, for the bare domain.)",
+      "caption": "You write the server's IPv6 address in the registrar's phonebook yourself: an AAAA record for api.yourdomain.org, and the same for auth., cloud., git., matrix. and meet. (Gap today: the installer prints only one record, for the bare domain.)",
       "id": "v6b2",
       "label": "phonebook",
       "play": [
@@ -10239,7 +10239,7 @@
       "title": "Write the address in the phonebook, by hand"
     },
     {
-      "caption": "You write the tunnel's IPv6 address in the registrar's phonebook by hand: an AAAA record for api., cloud., git., matrix. and meet. It never changes.",
+      "caption": "You write the tunnel's IPv6 address in the registrar's phonebook by hand: an AAAA record for api., auth., cloud., git., matrix. and meet. It never changes.",
       "id": "vpbserver64",
       "label": "phonebook",
       "play": [
@@ -10283,7 +10283,7 @@
       "title": "Write the addresses in the phonebook, by hand"
     },
     {
-      "caption": "You write the VPN's two addresses in the registrar's phonebook by hand: A and AAAA records for api., cloud., git., matrix. and meet. They never change.",
+      "caption": "You write the VPN's two addresses in the registrar's phonebook by hand: A and AAAA records for api., auth., cloud., git., matrix. and meet. They never change.",
       "id": "vpbv6pf4",
       "label": "phonebook",
       "play": [
@@ -10331,7 +10331,7 @@
       "title": "Write the addresses in the phonebook, by hand"
     },
     {
-      "caption": "You write both by hand: AAAA records with your server's own IPv6 (for the friends on IPv6) and A records with the VPN's IPv4 (for everyone else), for api., cloud., git., matrix. and meet. The VPN's address never changes.",
+      "caption": "You write both by hand: AAAA records with your server's own IPv6 (for the friends on IPv6) and A records with the VPN's IPv4 (for everyone else), for api., auth., cloud., git., matrix. and meet. The VPN's address never changes.",
       "id": "vpbpf4",
       "label": "phonebook",
       "play": [
@@ -17960,7 +17960,7 @@
       "title": "The server dials out: the tunnel is up"
     },
     {
-      "caption": "You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., cloud., git., matrix. and meet. It never changes, so this is once.",
+      "caption": "You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., auth., cloud., git., matrix. and meet. It never changes, so this is once.",
       "id": "vpbpfp4",
       "label": "phonebook",
       "play": [
@@ -18003,7 +18003,7 @@
       "title": "Write the VPN's address in the phonebook, by hand"
     },
     {
-      "caption": "You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., cloud., git., matrix. and meet. It never changes, so this is once. The AAAA records with the tunnel's IPv6 too, for the friends on IPv6.",
+      "caption": "You write the VPN's IPv4 in the registrar's phonebook by hand: A records for api., auth., cloud., git., matrix. and meet. It never changes, so this is once. The AAAA records with the tunnel's IPv6 too, for the friends on IPv6.",
       "id": "vpbv6pfp4",
       "label": "phonebook",
       "play": [

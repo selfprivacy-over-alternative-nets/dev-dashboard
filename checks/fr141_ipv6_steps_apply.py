@@ -147,7 +147,7 @@ for nm in ("duckdns", "buy"):
           play=INSTALL_PLAY([], False, "IPv6 found ✓"))
         S(nm, "", 2, label="phonebook", title="Write the address in the phonebook, by hand", show=[],
           caption="You write the server's IPv6 address in the registrar's phonebook yourself: an AAAA record for api.yourdomain.org, and the same "
-                  "for cloud., git., matrix. and meet. (Gap today: the installer prints only one record, for the bare domain.)",
+                  "for auth., cloud., git., matrix. and meet. (Gap today: the installer prints only one record, for the bare domain.)",
           play=HOME + [{"run": "e_pb_you"}, {"write": "pbook"}, {"pop": "×6: api · auth · cloud · git · matrix · meet"}, {"run": "e_pb_you", "back": True}, {"wait": 0.4}])
     S(nm, "", 3, label="fire wall", title="Open the router's fire wall by hand", show=FW,
       caption="On IPv6 the router has no receptionist (no port-forward), only a fire wall, and most home routers let no visitor in until you open "

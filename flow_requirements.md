@@ -1698,8 +1698,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   check); frames of the purchase, the writing by hand, Jazz at the registrar's book looked at.
   *Changed since:* FR147 — Jazz is first bounced at the IPv4 pipe; FR148 — no step 6, the gaps close the friend's caption; FR150 —
   two friends in the box views, the IPv4-only one bounced with *no IPv4 address*; req 207 — six records (auth added): the sign reads
-  *×6: api · auth · cloud · git · matrix · meet*. The captions of `v6b2` and of the VPN steps `vpbserver64`, `vpbv6pf4`, `vpbpf4`,
-  `vpbpfp4`, `vpbv6pfp4` still list five names, without auth (`pfb2` lists all six).
+  *×6: api · auth · cloud · git · matrix · meet*; verify item 53 (2026-12-17) — the captions of `v6b2` (fr141 script) and of the VPN
+  steps `vpbserver64`, `vpbv6pf4`, `vpbpf4`, `vpbpfp4`, `vpbv6pfp4` (fr153 script) list all six too: *api., auth., cloud., git.,
+  matrix. and meet.* (they listed five, without auth; `pfb2` already listed six).
 - **FR145. The Cloudflare Tunnel route with a bought domain told in steps, in three scenarios.** (User: *now do the same for
   cloudflare.*) **The story** (`checks/fr145_cloudflare_steps_apply.py`, run fourth, after the Tailscale and IPv6 scripts; view
   `setup-map;method=cable;net=0a;reach=cloudflare;name=buy`): **0 domain** — Mario runs your line to *Buy a domain* (*bought ✓

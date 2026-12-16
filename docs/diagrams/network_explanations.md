@@ -379,7 +379,7 @@ Sources: [DuckDNS spec](https://www.duckdns.org/spec.jsp) (`ipv6=` update, share
 
 ## ipv6-buy
 
-Direct IPv6 with a domain you buy gives your server `https://api.yourdomain.org` (and the other four names) with
+Direct IPv6 with a domain you buy gives your server `https://api.yourdomain.org` (and the other five names: `auth.`, `cloud.`, `git.`, `matrix.`, `meet.`) with
 no company in between, like [ipv6-duckdns](#ipv6-duckdns). The difference: you have your own name, and you edit
 the phonebook by hand. Diagram:
 [setup-map, reach = Direct IPv6, name = buy](../../flow.html#setup-map;method=cable;net=0a;reach=ipv6;name=buy).
