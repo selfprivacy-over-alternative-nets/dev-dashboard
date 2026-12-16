@@ -326,7 +326,7 @@ function cellCmd0(e, setupId, row) {
   const s = setupById(setupId);
   if (e.cmd_template) return e.cmd_template.split("{setup}").join(setupId).replace("{wifi}", s && s.target_wifi ? ((e.wifi_args_by_setup || {})[setupId] ?? (e.wifi_args || "")) : "");   // (usb-0c names itself: --on usb-0c --wifi …)
   if (e.level === "L1") return `./dash run ${e.id}`;
-  if (e.level === "L2") return `./dash run ${e.id} --net ${row.net}`;
+  if (e.level === "L2") return row && row.net ? `./dash run ${e.id} --net ${row.net}` : `./dash run ${e.id}`;
   if (e.level === "L3") {
     const reach = `--reach ${row.reach}${row.name ? " --name " + row.name : ""} --net ${row.net}`;
     const boxArgs = kindOf(s) === "box" ? " --ip <BOX_LAN_IP> --key <SSH_KEY>" : "";
@@ -395,8 +395,8 @@ function runsFor(idx, id, row, setup, env) {
   return l;
 }
 // One matrix cell: its <td> plus (when unfolded) the full-width detail row with the exact command + diagram view.
-function cell(cid, runs, entry, cmd, diag, total, cls = "") {
-  return [`<td class="cell ${OPEN.has(cid) ? "open" : ""}${cls}" data-cell="${esc(cid)}">${cellHtml(runs, entry)}</td>`,
+function cell(cid, runs, entry, cmd, diag, total, cls = "", span = 1) {
+  return [`<td class="cell ${OPEN.has(cid) ? "open" : ""}${cls}" data-cell="${esc(cid)}"${span > 1 ? ` colspan="${span}"` : ""}>${cellHtml(runs, entry)}</td>`,
           detailRow(cid, runs, entry, total, cmd, diag)];
 }
 
@@ -430,6 +430,16 @@ function renderL2(idx, states) {
   const body = tests.map((t) => {
     let tds = `<td class="rowname" title="${esc(t.desc + runTip(t))}"><span class="lvl">L2 · </span>${esc(t.name)}</td>`;
     let details = "";
+    if (!(t.reach_rows || []).length) {   // a row with no net of its own (L2.server, req 207): one cell per env across the nets
+      for (const env of ENVS) {
+        const runs = runsFor(idx, t.id, undefined, undefined, env);
+        states.push(runs.length ? runs[0].status : "norun");
+        const cid = `${t.id}|test-vm|-|${env}`;
+        const [td, det] = cell(cid, runs, t, cellCmd(t, "test-vm"), "", total, "", rows.length);
+        tds += td; details += det;
+      }
+      return `<tr>${tds}</tr>` + details;
+    }
     for (const r of rows) {
       for (const env of ENVS) {
         const runs = runsFor(idx, t.id, r.id, undefined, env);

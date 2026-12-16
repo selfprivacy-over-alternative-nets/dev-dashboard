@@ -1828,6 +1828,9 @@
    image's `storeContents`), `tests/server.py`, `tests/server_layout.sh`; API `repositories/users/__init__.py`; dev-dashboard
    `catalog.json` (`L2.server`), the files named above, `tools/e2e_install_usb.sh` and `tools/test_sp_install.sh` (an image must
    carry `nixos/sp-server.nix` and `server/flake.nix`), `tools/test_usb_vm.sh`.
+     - **Changed since (2026-12-16):** the matrix's L2 section showed `L2.server`'s runs nowhere — its columns are the nets of the L2 rows'
+       `reach_rows`, and this row has none. A row with no net of its own now gets ONE cell per env across the net columns (`renderL2`); its
+       command is `./dash run L2.server` (`cellCmd0`, no `--net`).
 
 208. **What a USB install line prints, tidied: the busy stick's "close it" line red, the placeholder name not looked up, the
    installer image built as ONE progress bar, both commands named, no ZFS warning.**
