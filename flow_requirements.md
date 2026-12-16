@@ -132,8 +132,19 @@ the UI so no one expects "Save" to persist on the public URL.
   rule: commit/push only when asked). `dash publish`-style commit of diagrams is opt-in, not automatic.
 - **FR21.** The snapshot pipeline (FR18) is enforced by the existing hook + CI so a committed JSON and
   its `.svg` can't drift (same guarantee the `.puml` diagrams have today).
-  *Built as:* the hook and CI re-render when a `docs/*.py` or `.puml` changes; a diagram JSON change is re-rendered by running
-  `docs/gen_flow_svg.py` (the apply scripts do), and the hook leaves `docs/diagrams/*.svg` unstaged (FR83).
+  *Built as (2026-12-17, verify item 37 — before, only a `docs/*.py` / `.puml` change re-rendered, a JSON change relied on someone
+  running `docs/gen_flow_svg.py`, and neither the hook nor CI staged `docs/diagrams/*.svg`):* the pre-commit hook
+  (`.githooks/pre-commit`) draws every diagram from what is STAGED whenever a `docs/diagrams/*.json`, `docs/gen_flow_svg.py` or
+  `docs/icons.svg` is staged (added, changed or deleted) — not from the working tree, which may hold another chat's or the editor's
+  unsaved edits — and stages each `docs/diagrams/<id>.svg` with its JSON (the working tree's picture too when its JSON is the staged
+  one); the picture of a deleted JSON goes with it (`gen_flow_svg.py` also removes such a picture when it runs). A staged `.puml`
+  re-renders the PlantUML pictures as before; another `docs/gen_*.py` runs only that generator (no more PlantUML churn from this
+  computer's PlantUML). CI (`.github/workflows/diagrams.yml`) also runs on a `docs/diagrams/*.json` / `docs/icons.svg` push, draws
+  everything again and commits what changed, `docs/diagrams/*.svg` included, then starts the Pages workflow (a commit pushed with
+  the workflow's token starts none by itself); on a PR it fails while a diagram's picture is not its JSON's. The hook is on once
+  `core.hooksPath` is `.githooks`: selfprivacy-context's `bootstrap.sh` sets it for a new clone. `gen_flow_svg.py`'s output is the
+  same under Python 3.12 (CI) and 3.13 (here). Test: `bash tools/test_diagram_hook.sh` (a throwaway clone: a JSON change, a half-
+  staged JSON, a new and a deleted diagram, `gen_levels.py` alone, an unrelated commit).
 
 ### G. Security / safety of the write endpoint
 - **FR22.** The localhost write endpoint only accepts writes **within `docs/diagrams/`**, rejects path
@@ -602,8 +613,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   `pipePoly`, Mario pipes, arrowheads + line trimming, `midOfPoly`, containment/`snapSide`, auto see-through,
   block types, legend) — whenever one changes, the other changes in the same edit. The `.svg` files are
   generated: **never edit an `.svg` by hand**; edit the `.json` / `.js` / `.py` and let the pre-commit hook
-  re-render (FR18/FR21). After every `flow.js` edit run `node --check flow.js`. Note the hook re-renders
-  but leaves the new `.svg` **unstaged** — stage them into the same commit.
+  re-render (FR18/FR21). After every `flow.js` edit run `node --check flow.js`. ~~Note the hook re-renders
+  but leaves the new `.svg` **unstaged** — stage them into the same commit.~~ *Changed since:* FR21 as built 2026-12-17 — the hook
+  stages each diagram's picture itself, drawn from the staged JSON.
 - **FR84. (PROPOSED by Claude, not yet requested or built) Don't let a stale tab overwrite newer JSON.**
   Seen in practice: Claude added fields to `setup-map.json` while an editor tab that had loaded the OLDER
   file was still open; its 💾 save silently wrote the old content back and dropped Claude's change (FR10's
@@ -1213,15 +1225,21 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   account step gets an API access token, and dash makes the one-time key, switches Funnel on and deletes the old machine once you
   say yes; FR184 — `tswarn` / `tslife` are the user's reviewed cards (`tslife`: Restart / move — same server, same address ·
   Reinstall — say yes when the CLI offers to delete the old machine · 180 days; no Funnel line in `tswarn`); FR183 / FR192 — orange
-  cards in the side pane, not red notes in the drawing. `tskey` (*Auth key: tskey-auth-… one-time entry ticket*, *make an account,
-  copy a key*, *pasted at the end, sent to your server*) and `e_ts_srv` still draw the auth key of before req 202. **The other
+  cards in the side pane, not red notes in the drawing; verify item 42 (2026-12-17) — `tskey` is in Cloudflare's form (FR158 /
+  FR168): *API key (from your Tailscale account)*, `e_ts_you` *account + one API key*, `e_ts_srv` *the CLI makes the server's
+  one-time join key* (it drew the auth key of before req 202: *Auth key: tskey-auth-… one-time entry ticket*, *make an account, copy
+  a key*, *pasted at the end, sent to your server*); the parked vault's table (FR178) and `docs/keepass.html` call the server's key
+  the *join key* (keepass.html adds Tailscale's name, auth key). The moving key's tag is verify item 23's. **The other
   routes explained the same way** (User, 2026-11-01: *write an equivalent explanation for* the Cloudflare bought-domain and
   trycloudflare.com views and the Direct IPv6 DuckDNS and bought-domain views): `docs/diagrams/network_explanations.md` has a
   section for each (cloudflare-buy, cloudflare-trycf, ipv6-duckdns, ipv6-buy), laid out like § tailscale — Setting it up · When a
   friend opens the link · Reboot, new home IP, reinstall, expiry · Sources; the IPv6 ones add *Gaps in this project today*. The
-  Direct IPv6 (FR141) and Cloudflare (FR145 / FR146) stories are told from them. § tailscale itself still describes the route before
-  reqs 198 / 202 / 203 (the auth key pasted at the end, Funnel switched on in the browser, the old machine deleted by hand, the
-  tunnel lost on a restart).
+  Direct IPv6 (FR141) and Cloudflare (FR145 / FR146) stories are told from them. § tailscale was rewritten 2026-12-17 (verify item
+  46) to the route as built after reqs 198 / 202 / 203 / 213 / 220: one API key made by hand, the CLI sets the tailnet up (MagicDNS,
+  HTTPS certificates, Funnel's policy line), deletes the old machine once you say yes, makes the server's one-time join key and
+  hands it over SSH, withdraws it at the run's end; Tailscale a service of the server's system (a restart keeps the tunnel); its
+  *Steps and components* list is the story as built (`tscli` … `ts3`). Before, it described the auth key pasted at the end, Funnel
+  switched on in the browser, the old machine deleted by hand and the tunnel lost on a restart.
 - **FR124. Step mode: a view is told in steps, each showing only what matters then, acted out by a runner.** (User,
   `docs/diagrams/network_explanations.md` § Change requirements + § Steps and components: *the overview was a bit
   overwhelming — build the diagrams up in steps, based on what the user will do, and only show the components that are

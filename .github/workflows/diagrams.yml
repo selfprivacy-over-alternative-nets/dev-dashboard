@@ -1,8 +1,11 @@
 name: diagrams
 
-# Keep docs/*.svg in sync with their docs/*.puml source. On a push to main that changes a diagram
-# source (or the renderer), re-render with the PINNED plantuml and commit the refreshed SVG so the
-# picture embedded in the README never drifts. On PRs, just render to prove the source compiles.
+# Keep every picture in step with its source (flow_requirements.md FR18 / FR21): docs/*.svg with their docs/*.puml (PINNED
+# plantuml) and docs/gen_*.py, and each docs/diagrams/<id>.svg with its docs/diagrams/<id>.json (docs/gen_flow_svg.py). The
+# pre-commit hook (.githooks/pre-commit) already puts them into the commit; this is for a commit made without it. On a push to
+# main that changes a source (or a renderer), everything is drawn again and what changed is committed — a picture whose JSON is
+# gone is removed — then the Pages site is published again (a commit pushed with this workflow's token starts no workflow by
+# itself). On PRs: render, and fail when a diagram's picture is not the one its JSON draws.
 on:
   push:
     branches: [main]
@@ -10,16 +13,21 @@ on:
       - 'docs/*.puml'
       - 'docs/gen_*.py'
       - 'docs/render-diagrams.sh'
+      - 'docs/diagrams/*.json'
+      - 'docs/icons.svg'
       - '.github/workflows/diagrams.yml'
   pull_request:
     paths:
       - 'docs/*.puml'
       - 'docs/gen_*.py'
       - 'docs/render-diagrams.sh'
+      - 'docs/diagrams/*.json'
+      - 'docs/icons.svg'
       - '.github/workflows/diagrams.yml'
 
 permissions:
   contents: write
+  actions: write   # to start pages.yml after a commit of refreshed pictures
 
 concurrency:
   group: diagrams-${{ github.ref }}
@@ -31,25 +39,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@main
-      - name: Render diagrams (pinned plantuml)
+      - name: Render diagrams (pinned plantuml + the Python generators, gen_flow_svg.py among them)
         run: bash docs/render-diagrams.sh
       - name: Commit refreshed SVGs (push to main only)
         if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- docs; then
+          if [ -z "$(git status --porcelain -- docs)" ]; then
             echo "diagrams already up to date"
-          else
-            git config user.name  'diagram-bot'
-            git config user.email 'github-actions[bot]@users.noreply.github.com'
-            git add docs/*.svg
-            git commit -m 'docs: re-render diagrams [skip ci]'
-            git push
+            exit 0
           fi
-      - name: Verify SVGs compiled (PRs)
+          git status --short -- docs
+          git config user.name  'diagram-bot'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -A -- 'docs/*.svg'
+          git commit -m 'docs: re-render diagrams [skip ci]'
+          for try in 1 2 3; do
+            git push && break
+            [ "$try" = 3 ] && exit 1
+            git pull --rebase origin main
+          done
+          gh workflow run pages.yml --ref main
+      - name: Verify SVGs (PRs)
         if: github.event_name == 'pull_request'
         run: |
           shopt -s nullglob
-          for svg in docs/*.svg; do
+          for svg in docs/*.svg docs/diagrams/*.svg; do
             test -s "$svg" || { echo "::error::$svg did not render"; exit 1; }
           done
-          echo "all diagrams render"
+          if [ -n "$(git status --porcelain -- docs/diagrams)" ]; then
+            git status --short -- docs/diagrams
+            echo "::error::a diagram's .svg is not the one its .json draws — commit with the pre-commit hook (git config core.hooksPath .githooks) or run python3 docs/gen_flow_svg.py"
+            exit 1
+          fi
+          echo "all diagrams render, and every diagram's picture is its JSON's"

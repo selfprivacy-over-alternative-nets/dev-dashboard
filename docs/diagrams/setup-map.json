@@ -596,7 +596,7 @@
       "from": "you",
       "id": "e_ts_you",
       "kind": "plain",
-      "label": "make an account, copy a key",
+      "label": "account + one API key",
       "lw": 5,
       "mo": -168,
       "role": "action",
@@ -609,7 +609,7 @@
       "from": "tskey",
       "id": "e_ts_srv",
       "kind": "plain",
-      "label": "pasted at the end, sent to your server",
+      "label": "the CLI makes the server's one-time join key",
       "lw": 5,
       "mo": 113.7,
       "role": "info",
@@ -3111,7 +3111,7 @@
       "h": 88,
       "icon": "key",
       "id": "tskey",
-      "label": "Auth key: tskey-auth-…\none-time entry ticket, used\nup when the server joins",
+      "label": "API key\n(from your Tailscale account)",
       "nodeType": "info",
       "showWhen": {
         "reach": [

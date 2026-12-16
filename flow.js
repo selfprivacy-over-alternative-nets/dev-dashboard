@@ -1756,7 +1756,7 @@
     ["Read from it (you entered it in the CLI)", "in", [
       ["Tailscale API access token · Cloudflare API token · Wifi ‹name›", "dash reads them from here instead of asking"]]],
     ["Never in it, on purpose", "out", [
-      ["the Tailscale auth key", "works once, for 6 hours — dash withdraws it when the run ends"],
+      ["the server's Tailscale join key", "works once, for 6 hours — dash withdraws it when the run ends"],
       ["the Cloudflare tunnel token", "goes onto the stick and the server; dash fetches it again with the API token"],
       ["the server's own Backblaze key", "only the server needs it — it never comes back here"]]]];
   function kpPop(on) {

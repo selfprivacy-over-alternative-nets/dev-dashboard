@@ -9,63 +9,118 @@ components that are relevant for the user at that point in time.
 
 Tailscale Funnel gives your server a free `https://selfprivacy.<tailnet>.ts.net` address that works on any home
 network, without opening anything on your router. Diagram:
-[setup-map, reach = Tailscale](../../flow.html#setup-map;method=cable;net=0a;reach=tailscale).
+[setup-map, reach = Tailscale](../../flow.html#setup-map;method=usb;net=0d;reach=tailscale) (the story, step by step;
+the whole view: [`;step=all`](../../flow.html#setup-map;method=usb;net=0d;reach=tailscale;step=all)).
 
 ### Setting it up
-1. **On your computer:** make a Tailscale account and generate an **auth key** (`tskey-auth-…`) on Tailscale's
-   Keys page. Leave every option at its default. A key works only once (tick *Reusable* to set up several servers).
-2. **The installer installs SelfPrivacy (NixOS) first.** The key is *not* part of the install package. At the end,
-   the installer asks you to paste it on your computer and sends it over the cable to the new server, which runs
-   `tailscale up --authkey=… --hostname=selfprivacy`.
-3. **The server joins your Tailscale account.** It first creates its own secret identity and keeps it on its disk
-   (`/var/lib/tailscale/tailscaled.state`). It shows the auth key once, as an entry ticket: Tailscale registers it as
-   a new machine and the key is used up. From then on the server proves who it is with its identity file.
-4. **The name is not random:** `selfprivacy` (the name the installer gives the server) plus your account's fixed
-   tailnet name, so `selfprivacy.tailXXXX.ts.net`.
-5. **Switch Funnel on, once,** in your browser. The installer prints the exact link.
-6. **Tailscale writes the name in its own fast DNS phonebook.** The entry points to **Tailscale's relay servers**,
+1. **By hand, once, at Tailscale's website:** make a Tailscale account (you sign up with Google, GitHub, …: Tailscale
+   keeps no password), then an **API key** on the Keys page ▸ *API access tokens* ▸ *Generate access token*
+   (`tskey-api-…`; Tailscale calls it an API access token). You choose how long it lasts: 1 to 90 days. That is the
+   last thing you do at Tailscale's website: no auth key to copy, no switch to flip.
+2. **One line does the rest:** `./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID>
+   --reach tailscale` (`selfprivacy.box` is a stand-in: Tailscale names the server). Before anything is written to the
+   stick it looks whether Tailscale can be reached from this network, then asks for the API key (hidden, or read from
+   your KeePass database with `--keepass`).
+3. **With the API key the CLI sets your Tailscale account (your *tailnet*) up, through Tailscale's API:** it checks the
+   key (accepted, an admin's, valid at least 2 more hours), switches MagicDNS and HTTPS certificates on, and adds to the
+   tailnet's policy file the line that lets your machines use Funnel (the line the admin console's *Add Funnel to
+   policy* adds; your own lines and comments stay). A machine named `selfprivacy` left from an earlier install is
+   deleted, but only once you say yes. If something is not right, it says where and what, and nothing is written.
+4. **The CLI makes the server's one-time join key** with the API key (Tailscale's name: an *auth key*,
+   `tskey-auth-…`): pre-approved, for one machine, valid 6 hours. The API key itself never leaves your computer.
+5. **The stick installs SelfPrivacy by itself** (nothing is typed on the server). The join key is not on the stick:
+   once the server is up, the CLI hands it over SSH into a file only root can read, removed once used. Tailscale runs
+   on the server as a service of its own system (`selfprivacy-tailscaled`), which starts whenever the server starts.
+6. **The server joins your tailnet.** It first creates its own secret identity and keeps it on its disk
+   (`/var/lib/tailscale/tailscaled.state`). It shows the join key once, as an entry ticket: Tailscale registers it as
+   a new machine and the key is used up. From then on the server proves who it is with its identity file. When the
+   run ends the CLI withdraws the key at Tailscale, so an unused one is no good to anyone either.
+7. **The name is not random:** `selfprivacy` (the name the server asks for) plus your tailnet's fixed name, so
+   `selfprivacy.tailXXXX.ts.net`.
+8. **Funnel goes on by itself:** the server starts Funnel for its web server, and the policy line of step 3 allows it,
+   so there is nothing to click in a browser. (A policy file that gives Funnel to some machines only is never
+   widened: the CLI stops at step 3 and says what to add.)
+9. **Tailscale writes the name in its own fast DNS phonebook.** The entry points to **Tailscale's relay servers**,
    not to your server: your home IP address never appears in public DNS. A brand-new name can take about 10 minutes
    to work everywhere. (Inside your own Tailscale account the same name points to the server's private `100.x`
    address, which only your own devices can use.)
+10. **The CLI keeps the server's keys in your KeePass database:** the server's API token (the app logs in with it),
+    its onion address, the install's SSH key, and the API key if you typed it. Never the join key: it is spent
+    ([docs/keepass.html](../keepass.html)).
 
 ### Steps and components.
 <nr>=step
 <nr.letter>=which components to show.
 <nr.roman letter>how to show it/what to animate in which order.
-<nr.nr> The text that is shown in bottom right that describes to the user what is going on in this step. 
+<nr.nr> The text in the side pane (*Explanation*; the step's command under it).
 
-0. Create tailscale account.
+As built (the first-install story, `scenario=first`; written by `checks/fr124_steps_apply.py`, its texts the reviewed
+captions of FR184). The first version of this list (2026-11-01, the ask behind FR124) is in git history (6b7bd58).
+
+0. Start the install line (`tscli`).
 0.a Your computer icon
-0.b tailscale company icon
-0.c the internet  (cloud icon)
-0.d tunnel betweeen internet and tailscale
-0.I a line (edge e4 is drawn) and a mario icon/animation walks/jumps from your computer (or use whatever it uses to move up and down, like sliding down flag pole for down, running along line for horizontal, and climbing up ladder to make it move across the line). it walks to tailscale, creates an account and gets an auth key.
-0.II Brings the auth key back to your computer.
-0.1 First you make a Tailscale account and get an auth-tk key from tailscale.
+0.b the warning card *Free Tailscale Funnel = at a company* (side pane)
+0.I The CLI plays on your computer's screen from here to the end. First it makes your KeePass vault: the vault slides
+    out of the screen and waits at the laptop's lower-left corner for every key of this install.
+0.1 Start CLI installation on your computer with the command below.
 
-1. That is thrown into "your private server" along with the installation light. 
-1.a Your new private server.
-1.b The cable/connection e_cable between your computer and your private server.
-1.c The router
-1.d tunnel e_ts_up
-1.I the mario runs with the installation light and the key to your new private server
-1.II The mario builds/hammers the Selfprivacy installation up, 
-1.III After installation, Mario takes the IP nr of the machine with him along with the key and runs from your new private server to the tailscale company (through the tunnel).
-1.IV At tailscale, mario uses the key to open a vault which contains another key, then he burns the key that he used to open the vault and runs back with the new key and opens another vault with that new key and gets the domain name and returns to the your private server with the new key and the domain name.
-1.1 You give the the 1-time auth key you got from tailscale to your Selfprivacy server and that machine registers itself at Tailscale, where it gets a domain.
+1. Make a Tailscale account (`ts0`).
+1.a the internet (cloud icon)
+1.b the Tailscale company icon
+1.c the tunnel between the internet and Tailscale (`e_ts_run`)
+1.d your line to Tailscale (`e4`)
+1.I The runner walks along your line to Tailscale: the account ✓, and comes back with the API key.
+1.1 You make a Tailscale account and get an API access token (a link to Tailscale's Keys page).
 
-2. Tailscale then takes the domain and ip adres and puts it in the fast dns phoneobook.
-2.a the DNS fast phonebook 
-2.b e3
-2.1 Tailscale maintains their own DNS phonebook and stores your Selfprivacy machine's IP with its domain name so others can find it.
+2. Install, then register at Tailscale (`ts1`).
+2.a Your new private server
+2.b the USB stick's line between your computer and the server (on a cable / wifi install, that line)
+2.c The router
+2.d the tunnel `e_ts_up`
+2.e the Tor card (the second way in) in the side pane
+2.I The API key sinks into the CLI, which makes the one-time join key with it. The install light rides the stick to
+    the server, which is hammered up out of it; the stick burns, and the join key comes out of the built server.
+2.II The runner takes the server's IP address and the join key through the tunnel to Tailscale and climbs the ladder
+    to its ledge (it walks along every line; the only ladder is the one up to a company's ledge): a copy of the
+    IP address goes on the shelf; the join key opens safe A and goes into the fire; the tunnel key from A opens safe B:
+    one copy of the name goes on the shelf, one comes home.
+2.1 The USB stick installs your SelfPrivacy server, which joins Tailscale with a one-time join key. Tailscale notes
+    your server's IP address and creates a sub-domain name for it. The stick is "reformatted" after the installation
+    to prevent your secrets from leaking if you forget about the usb.
 
-3. You give the domain to a friend so you can jitsi meet.
-3.a The a friends phone
-3.b e_friend
-3.c e_ts_friend.
-3.1 You gave your tailscale url<> to a friend which then goes to the url, and in the background the dns phonebook helps your friend get to your selfprivacy server (ip) based on the domain name your friend entered.
+3. Tailscale writes the name in its phonebook (`ts2`).
+3.a the DNS fast phonebook
+3.b `e3`
+3.I Tailscale's helper comes out of its cloud, takes the name and the IP address off the shelf, climbs to the DNS
+    phonebook and writes the entry.
+3.1 Tailscale updates the DNS phonebook so people can find you through their relay, which tunnels visitors to your
+    SelfPrivacy server.
 
+4. The CLI keeps the server's keys in KeePass (`tskeep`).
+4.a the card *Keeping the same address* (side pane)
+4.I The tunnel key goes back into the server, which keeps it. A keyring with the server's keys (the app's API token,
+    the onion address, the install's SSH key) rides home into the vault at your computer's corner. Hovering the vault
+    shows what it holds; a click opens the whole list.
+4.1 Tailscale stores the lock belonging to your tunnel key, along with your IP address and sub-domain name, so they
+    can always verify which SelfPrivacy server is yours, even after a restart. The CLI locks the keys to your new
+    server in your KeePass vault.
 
+5. Send your friend the link (`tsshare`).
+5.a A friend's phone
+5.b the dotted line `e_share`
+5.I The link travels along the dotted line to your friend's phone; your friend comes out of it and takes it.
+5.1 You send your friend the link.
+
+6. A friend opens the link (`ts3`).
+6.a `e_friend`
+6.b `e_ts_friend`
+6.I Your friend looks the name up in the DNS phonebook, goes over the internet to Tailscale's relay and down the
+    tunnel to your server, and comes back with the movie, which then plays on the phone.
+6.1 Your friend opens the link and gets access. (The connection goes via the DNS phonebook to Tailscale to your
+    SelfPrivacy server (and back).)
+
+The reinstall (`scenario=reinstall`: a token that is still valid, the old machine cleaned out, the name written again)
+and restore (`scenario=restore`) stories are told the same way (`checks/fr139_scenarios_apply.py`).
 
 ### When a friend opens the link
 Your friend's phone asks the phonebook and gets a Tailscale relay address. It connects to that relay, and the relay
@@ -74,26 +129,30 @@ The encryption ends on your server (it holds the certificate for the name), so t
 Nothing on your router is opened: the server only connects outward.
 
 ### Reboot, new home IP, reinstall, expiry
-- **Reboot or a new home IP:** the server proves it is the same machine with its identity file, not with the auth
-  key. Because the phonebook points to Tailscale's relay, a new home IP changes nothing in the phonebook: the server
-  simply reconnects outward.
-  - **Gap in this project today:** the installer writes the Tailscale service to `/run`, which is cleared on reboot
-    (`install_service` in `tools/add-cloudflare.sh`). After a reboot the site stays offline until you run the finish
-    step again. That run finds the identity file, so it needs no new key.
-- **Reinstall:** the old key is used up, so you always need a fresh one. Reinstalling wipes the disk and with it the
-  identity file, so the server becomes a *new* machine. The old machine is still listed in your account (offline)
-  and keeps the name `selfprivacy`, so the new one gets `selfprivacy-1`: a new address, and old links stop working.
-  - Today: delete the old machine on Tailscale's Machines page, then join again with a fresh key. The installer's
-    name check walks you through this.
-  - Planned (round0 R2): carry the identity file into the reinstall, so the server stays the same machine.
-- **Login expiry:** a machine joined with a normal (untagged) auth key gets Tailscale's default key expiry: its login
-  runs out after 180 days and the site goes offline. Switch off key expiry for the server on Tailscale's Machines
-  page (machines joined with a tagged key have it off by default). The installer doesn't do this yet.
-- The auth key itself expires after at most 90 days if it is never used. That doesn't affect a server that already
-  joined.
+- **Reboot or a new home IP:** the server proves it is the same machine with its identity file, not with the join
+  key. Tailscale is a service of the server's own system, so after a restart it simply reconnects outward, with the
+  same name and address. Because the phonebook points to Tailscale's relay, a new home IP changes nothing in the
+  phonebook. Moved to a house where it has no internet for 2 minutes, the server asks for a wifi on its own screen,
+  then reconnects the same way.
+- **Reinstall:** the first join key is used up, but you need no new one: the CLI makes it again with your API key, as
+  long as that is still valid (else you make a new one at Tailscale: a minute). Reinstalling wipes the disk and with it
+  the identity file, so the server becomes a *new* machine. The old machine is still listed in your account (offline)
+  and keeps the name `selfprivacy`: the CLI finds it and, once you say yes, deletes it through Tailscale's API before
+  the new server joins, so the new one gets `selfprivacy` back and old links keep working. Say no, and the new server
+  gets `selfprivacy-1`: a new address, and old links stop working.
+  - Planned (round0 R2): carry the identity file into the reinstall (in the backup), so the server stays the same
+    machine.
+- **Login expiry:** a machine joined with a normal (untagged) key gets Tailscale's default key expiry: its login runs
+  out after 180 days and the site goes offline. Switch off key expiry for the server on Tailscale's Machines page
+  (machines joined with a tagged key have it off by default). The CLI doesn't do this yet.
+- **The API key** runs out after the days you chose (at most 90). A server that has joined doesn't need it: you need a
+  valid one only for the next install. It can change your tailnet's settings and machines, so if it leaks, revoke it
+  on the Keys page and make a new one.
+- **The join key** lasts 6 hours, works once and is withdrawn when the run ends: there is nothing to keep or renew.
 
 Sources: Tailscale docs — [Key expiry](https://tailscale.com/docs/features/access-control/key-expiry),
 [Auth keys](https://tailscale.com/docs/features/access-control/auth-keys),
+[Key and secret management](https://tailscale.com/docs/reference/key-secret-management) (API access tokens),
 [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel); blog —
 [Introducing Tailscale Funnel](https://tailscale.com/blog/introducing-tailscale-funnel).
 

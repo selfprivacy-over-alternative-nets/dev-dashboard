@@ -7,8 +7,8 @@ d = json.load(open(p))
 N = {n["id"]: n for n in d["nodes"]}
 E = {e["id"]: e for e in d["edges"]}
 
-N["tskey"].update(y=-238, h=88, label="Auth key: tskey-auth-…\none-time entry ticket, used\nup when the server joins")
-E["e_ts_srv"]["label"] = "pasted at the end, sent to your server"
+N["tskey"].update(y=-238, h=88, label="API key\n(from your Tailscale account)")   # req 202 / verify item 42: was the auth key
+E["e_ts_srv"]["label"] = "the CLI makes the server's one-time join key"
 N["tswarn"].update(h=230, label="\n".join([
     "Free Tailscale Funnel = at a company",
     "• needs a Tailscale account (Google/GitHub/… login)",

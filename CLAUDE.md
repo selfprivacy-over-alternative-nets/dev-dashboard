@@ -297,6 +297,9 @@ server's backups, a second server joining them with the key (a wrong key refused
 ## Rules
 - After editing `docs/diagrams/*.json` directly, ask the user to reload the editor tab before they save — a stale tab
   overwrites the JSON.
+- Never stage a `docs/diagrams/*.svg` by hand: with `core.hooksPath` = `.githooks` the pre-commit hook draws each diagram from
+  the STAGED JSON and stages its picture (FR21; `bash tools/test_diagram_hook.sh`), and CI's `diagrams.yml` does the same for a
+  push made without it. A staged `docs/*.py` other than `gen_flow_svg.py` runs only that generator (no PlantUML re-render).
 - Keep `flow.js` and `docs/gen_flow_svg.py` in sync; run the checks and look at screenshots before saying it works.
 - No secrets and no real domains in diagrams. This repo is **public**: never commit IP addresses, onion addresses,
   tokens, passwords or your domain — check with

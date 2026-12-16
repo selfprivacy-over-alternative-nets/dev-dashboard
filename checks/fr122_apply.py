@@ -51,17 +51,17 @@ du["lights"] = dict(chain("e_duck"), update="e_duck_srv")
 du["entryWhen"] = {"reach": {"ipv6": "https://yourname.duckdns.org\n" + V6}}
 edge("e_duck", **LOOKUP, cost="central", **{"from": "duck"})
 
-# Tailscale: its own phonebook (Tailscale writes your name → its relay); you fetch an auth key, it goes into the install
+# Tailscale: its own phonebook (Tailscale writes your name → its relay); you make one API key, the CLI makes the server's join key
 drop("tsname")
 node("tsbook", **BOOK, color="orange", badge="bolt", label="Tailscale (free)",
      entry="https://selfprivacy.tail1234.ts.net\n" + RELAY.format("Tailscale"),
      lights=dict(chain("e_ts_friend"), update="e3"), showWhen={"reach": ["tailscale"]})
 node("tskey", nodeType="info", color="orange", icon="key", x=395, y=-230, w=220, h=80,
-     label="Auth key: tskey-auth-…\n(single use, from your account)", showWhen={"reach": ["tailscale"]})
+     label="API key\n(from your Tailscale account)", showWhen={"reach": ["tailscale"]})
 edge("e_ts_you", kind="plain", role="action", cost="central", dir="to", **{"from": "you"}, to="tskey", lw=5,
-     label="make an account, copy a key")
+     label="account + one API key")   # req 202 / verify item 42 (these three labels changed in the JSON too)
 edge("e_ts_srv", kind="plain", role="info", cost="central", dir="to", **{"from": "tskey"}, to="server", lw=5,
-     label="pasted into the install")
+     label="the CLI makes the server's one-time join key")
 edge("e3", kind="plain", role="info", cost="central", dir="to", **{"from": "relayTS"}, to="tsbook",
      label="Tailscale writes your name")
 edge("e_ts_friend", **LOOKUP, cost="central", **{"from": "tsbook"})

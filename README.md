@@ -210,7 +210,8 @@ docs/                    diagram SOURCES (edit the .puml/.py, NOT the .svg) + re
   gen_levels.py            test-levels × repos coverage → levels.svg
   gen_l3_coverage.py       L3 frontend-device × backend-machine coverage → l3-coverage.svg
   render-diagrams.sh       ONE renderer for all (pinned plantuml via nix + the py generators)
-.githooks/pre-commit     auto-re-renders diagrams on commit (enable: git config core.hooksPath .githooks)
+.githooks/pre-commit     puts each picture into the commit with its source — docs/diagrams/<id>.svg drawn from the staged
+                         <id>.json (enable: git config core.hooksPath .githooks; test: bash tools/test_diagram_hook.sh)
 .github/workflows/       pages.yml (publish) · l3-https.yml (self-hosted CI) · diagrams.yml (keep svg in sync)
 tools/
   e2e_install_native_ethernet.sh · e2e_install_usb.sh   one-command installs (netboot / USB)

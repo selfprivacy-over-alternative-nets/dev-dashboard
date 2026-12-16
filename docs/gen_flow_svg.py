@@ -2941,6 +2941,10 @@ def main():
         with open(os.path.join(DIAG, base + ".svg"), "w") as f:
             f.write(render(d))
         print(f"  flow: {base}.json -> {base}.svg")
+    for fn in sorted(glob.glob(os.path.join(DIAG, "*.svg"))):   # FR21: a picture whose JSON is gone goes with it
+        if not os.path.exists(fn[:-4] + ".json"):
+            os.remove(fn)
+            print(f"  flow: {os.path.basename(fn)[:-4]}.json is gone -> {os.path.basename(fn)} removed")
 
 
 if __name__ == "__main__":

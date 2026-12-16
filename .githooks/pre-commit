@@ -1,11 +1,60 @@
 #!/usr/bin/env bash
-# Auto-recompile diagrams on a local commit: if any docs/*.puml is staged, re-render the SVGs with the
-# pinned renderer and stage them, so the committed picture matches its source. Enable once (per clone):
-#   git config core.hooksPath .githooks
+# Keep every rendered picture in step with its source IN THE COMMIT ITSELF (flow_requirements.md FR18 / FR21).
+# Enable once per clone:   git config core.hooksPath .githooks
+#
+#  1. docs/*.puml or docs/render-diagrams.sh staged → the PlantUML pictures re-rendered (pinned plantuml) and staged.
+#  2. another docs/gen_*.py staged (gen_levels.py, gen_l3_coverage.py) → that generator alone run, the .svg it changed staged
+#     (never the PlantUML ones: this computer's PlantUML differs from CI's, so a re-render it did not need only adds churn).
+#  3. a docs/diagrams/<id>.json, docs/gen_flow_svg.py or docs/icons.svg staged (added, changed or deleted) → the diagrams drawn
+#     from what is STAGED — not from the working tree, which may hold another chat's or the editor's unsaved edits — and each
+#     docs/diagrams/<id>.svg staged with its JSON; the .svg of a JSON that is gone is removed. A JSON change thus never relies on
+#     someone running gen_flow_svg.py. Last, so that its pictures are the ones committed.
+# CI (.github/workflows/diagrams.yml) does the same on every push to main, for a commit made without this hook.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-if git diff --cached --name-only --diff-filter=ACM | grep -qE '^docs/.*\.(puml|py)$|^docs/render-diagrams\.sh$'; then
-  echo "[pre-commit] docs diagram source changed — re-rendering diagrams…"
+staged=$(git diff --cached --name-only --diff-filter=ACMRD)
+
+# 1. PlantUML
+if grep -qE '^docs/[^/]+\.puml$|^docs/render-diagrams\.sh$' <<<"$staged"; then
+  echo "[pre-commit] a PlantUML source changed — re-rendering docs/*.svg…"
   bash docs/render-diagrams.sh
   git add docs/*.svg
+fi
+
+# 2. the other Python generators (each writes its own docs/<name>.svg)
+for gen in $(grep -E '^docs/gen_[^/]+\.py$' <<<"$staged" | grep -v '^docs/gen_flow_svg\.py$' || true); do
+  [ -f "$gen" ] || continue
+  before=$(sha1sum docs/*.svg)
+  echo "[pre-commit] $gen changed — running it…"
+  python3 "$gen"
+  for svg in docs/*.svg; do
+    grep -qxF "$(sha1sum "$svg")" <<<"$before" || git add "$svg"
+  done
+done
+
+# 3. the diagrams (docs/diagrams/<id>.json → <id>.svg), drawn from the index
+if grep -qE '^docs/diagrams/[^/]+\.json$|^docs/gen_flow_svg\.py$|^docs/icons\.svg$' <<<"$staged"; then
+  echo "[pre-commit] a diagram's source changed — drawing docs/diagrams/*.svg from what is staged…"
+  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+  mapfile -t jsons < <(git ls-files -- 'docs/diagrams/*.json')
+  git checkout-index --prefix="$tmp/" -- docs/gen_flow_svg.py docs/icons.svg "${jsons[@]}"
+  python3 "$tmp/docs/gen_flow_svg.py" >/dev/null
+  for json in "${jsons[@]}"; do
+    id=$(basename "$json" .json); [ "$id" = index ] && continue
+    svg="docs/diagrams/$id.svg"; new="$tmp/$svg"
+    [ -f "$new" ] || { echo "[pre-commit] gen_flow_svg.py drew no $svg" >&2; exit 1; }
+    blob=$(git hash-object -w "$new")
+    [ "$blob" = "$(git rev-parse -q --verify ":$svg" || true)" ] && continue
+    git update-index --add --cacheinfo "100644,$blob,$svg"
+    # the working tree's picture too, when its sources are the staged ones (else it stays with the unstaged JSON)
+    if git diff --quiet -- "$json" docs/gen_flow_svg.py docs/icons.svg; then cp "$new" "$svg"; fi
+    echo "[pre-commit]   $json → $svg (staged)"
+  done
+  for svg in $(git ls-files -- 'docs/diagrams/*.svg'); do
+    json="${svg%.svg}.json"
+    git cat-file -e ":$json" 2>/dev/null && continue
+    git rm -q --cached -- "$svg"
+    [ -e "$json" ] || rm -f -- "$svg"
+    echo "[pre-commit]   $json is gone → $svg removed"
+  done
 fi

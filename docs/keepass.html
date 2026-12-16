@@ -46,7 +46,7 @@ it (<code>‹name›-runs/</code>), so an earlier run's values stay readable. An
 <table>
   <tr><th><span class="in">Read from it</span></th><td><b>Tailscale API access token</b> — dash sets your tailnet up with it
     (HTTPS, Funnel, the old machine's clean-up). Not in the database yet? You type it in the CLI (hidden) and dash saves it here at the run's end.</td></tr>
-  <tr><th><span class="out">Never in it</span></th><td><b>The server's auth key</b> — dash mints it with your API token: it works
+  <tr><th><span class="out">Never in it</span></th><td><b>The server's join key</b> (Tailscale's name: auth key) — dash mints it with your API token: it works
     <b>once</b>, for 6 hours, and dash withdraws it when the run ends. <span class="why">A saved copy would be a dead key;
     a new run mints a fresh one.</span></td></tr>
 </table>
