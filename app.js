@@ -24,6 +24,7 @@ const FOLD = new Set();    // folded reach groups
 const SEL = { method: null, net: null, reach: null, name: null, scenario: null, vpn: null };
 // The harness's own client filter (desktop / android flows): a set of the HIDDEN values.
 const HIDE = { client: new Set() };
+let RECS = [];   // req 222: the recordings ./dash record made here (media/recordings/index.json), or none
 
 async function fetchFirst(paths) {
   for (const p of paths) {
@@ -34,14 +35,17 @@ async function fetchFirst(paths) {
 
 async function boot() {
   try {
-    const [cat, jsonl, diag] = await Promise.all([
+    const [cat, jsonl, diag, recs] = await Promise.all([
       fetch("catalog.json", { cache: "no-store" }).then((r) => r.json()),
       // dash writes to the separate testresults repo when it is cloned here; data/ holds the older history (and is
       // all the Pages build has). Show both, one record per run_id.
       Promise.all(["testresults/results.jsonl", "data/results.jsonl"].map((p) => fetchFirst([p]))).then((t) => t.join("\n")),
       fetch(DIAGRAM_JSON, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      // the recordings ./dash record made on this computer (req 219; media/ is never in git): shown in the cells they are of (req 222)
+      IS_PAGES ? Promise.resolve([]) : fetch("media/recordings/index.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { recordings: [] })).then((x) => x.recordings || []).catch(() => []),
     ]);
     CATALOG = cat;
+    RECS = recs;
     const seen = new Set();
     RECORDS = jsonl.split("\n").filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)
       .filter((r) => { const k = r.run_id || JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -396,8 +400,61 @@ function runsFor(idx, id, row, setup, env) {
 }
 // One matrix cell: its <td> plus (when unfolded) the full-width detail row with the exact command + diagram view.
 function cell(cid, runs, entry, cmd, diag, total, cls = "", span = 1) {
-  return [`<td class="cell ${OPEN.has(cid) ? "open" : ""}${cls}" data-cell="${esc(cid)}"${span > 1 ? ` colspan="${span}"` : ""}>${cellHtml(runs, entry)}</td>`,
+  return [`<td class="cell ${OPEN.has(cid) ? "open" : ""}${cls}" data-cell="${esc(cid)}"${span > 1 ? ` colspan="${span}"` : ""}>${cellHtml(runs, entry)}${recMarks(cid)}</td>`,
           detailRow(cid, runs, entry, total, cmd, diag)];
+}
+
+// ── req 222: the recordings (./dash record, req 219) in the cells they are of ─────────────────────────────────────────────
+// An install recording is the real install line against a virtual server: it is OF the install cell of the setup its line is
+// filed under (--on, else --wifi → usb-0d, else usb-0a — dash's own rule) and, with --reach, of that route's make-reachable cell;
+// an app recording (the real app, driven by the project's own flows) is of the L3 desktop cells of its flows, under the reach its
+// scenario names (show.when), in its server's column. Local only — a recording is of this computer.
+function recLine(rec) {
+  const c = rec.command || "";
+  if (!/--to-usb/.test(c)) return null;
+  const on = (c.match(/--on\s+(\S+)/) || [])[1];
+  const setup = on ? (setupById(on) || {}).id || on : /--wifi\s/.test(c) ? "usb-0d" : "usb-0a";
+  const reach = (c.match(/--reach\s+(\S+)/) || [])[1], name = (c.match(/--name\s+(\S+)/) || [])[1];
+  return { setup, row: reach ? reach + (name ? "-" + name : "") : null };
+}
+function recsFor(cid) {
+  const [test, setup, row, env] = cid.split("|");
+  if (env !== "local" || !RECS.length) return [];
+  const out = [];
+  for (const rec of RECS) {
+    const panes = rec.panes || [];
+    if (!panes.length || !(rec.result || {}).ok) continue;
+    if (rec.kind === "install") {
+      const line = recLine(rec);
+      if (!line || line.setup !== setup) continue;
+      const host = panes.find((p) => p.key === "host") || panes[0];
+      if (test === "install" || test.startsWith("install.")) out.push({ rec, pane: host, what: "the install line on a virtual server" });
+      else if (line.row && test === "reach." + line.row && row === line.row) out.push({ rec, pane: host, what: "the route, at the end of the install line on a virtual server" });
+    } else if (rec.kind === "app") {
+      const m = test.match(/^L3\.([a-z]+)\.desktop$/);
+      if (!m) continue;
+      const flows = ((rec.command || "").match(/the flows: (.*)$/) || ["", ""])[1].split(/\s+/).filter(Boolean);
+      if (!flows.includes(m[1])) continue;
+      const w = ((rec.show || {}).when) || {}, want = (w.reach || [])[0] ? (w.reach || [])[0] + ((w.name || [])[0] ? "-" + (w.name || [])[0] : "") : null;
+      if (!want || want !== row) continue;
+      const srv = RECS.find((x) => x.kind === "install" && (rec.with || []).includes(x.id)), line = srv && recLine(srv);
+      if (!line || line.setup !== setup) continue;
+      out.push({ rec, pane: panes.find((p) => p.key === "app") || panes[0], what: "the app on the virtual server of " + (srv ? srv.id : "its recording") });
+    }
+  }
+  return out;
+}
+const recUrl = (rec, file) => "media/recordings/" + file;
+function recMarks(cid) {
+  return recsFor(cid).map(({ rec, pane, what }) =>
+    ` <span class="climark recmark" data-gif="${esc(recUrl(rec, pane.gif))}" data-cap="${esc(`${rec.title} · recorded ${fmtWhen(rec.recorded)} · ${what}` + (pane.speedup > 1 ? ` · this preview: ${Math.round(pane.speedup)}× faster` : ""))}" title="a recording of this cell's line, made by ./dash record (${esc(rec.id)}) — hover: the preview · click the cell: the player">🎞</span>`).join("");
+}
+function recDetails(cid) {
+  const list = recsFor(cid);
+  if (!list.length) return "";
+  return `<div class="recs"><div class="runlabel">recorded by <code>./dash record</code> — the real line against a virtual server with made-up values (req 219); not a run of this cell:</div>` +
+    list.map(({ rec, pane, what }) => `<div class="recline"><a class="cligif" href="recordings.html#rec=${esc(rec.id)}" target="_blank" title="open the player"><img loading="lazy" src="${esc(recUrl(rec, pane.gif))}" alt="${esc(rec.title)}"></a>` +
+      `<div class="clilinks">🎞 <a href="recordings.html#rec=${esc(rec.id)}" target="_blank">${esc(rec.title)}</a> · ${esc(what)} · recorded ${esc(fmtWhen(rec.recorded))} · ${esc(pane.label)}${pane.speedup > 1 ? ` (preview ${Math.round(pane.speedup)}× faster, ${fmtDur(pane.seconds)} in all)` : ""}</div></div>`).join("") + `</div>`;
 }
 
 function renderUnit(idx, states) {
@@ -652,7 +709,7 @@ function detailRow(cid, runs, entry, total, cmd, diag) {
     ? `<div class="runlabel">run this cell — copy &amp; fill the <code>&lt;PLACEHOLDERS&gt;</code>:</div><pre class="runcmd">${esc(cmd)}</pre>`
     : (entry && entry.run ? `<div class="runlabel">how to run this test — copy &amp; edit the <code>&lt;PLACEHOLDERS&gt;</code>:</div><pre class="runcmd">${esc(entry.run)}</pre>` : "");
   const dl = diag ? `<div class="meta">▦ <a href="${esc(diag)}" target="_blank">this cell's view in the setup diagram</a> <code>${esc(diag.replace(/^.*#/, "#"))}</code></div>` : "";
-  return `<tr class="details"><td colspan="${total || 3}"><div class="detail"><div class="head">${esc(cid.replace(/\|/g, "  ·  "))}</div>${dl}${runBlock}${inner}</div></td></tr>`;
+  return `<tr class="details"><td colspan="${total || 3}"><div class="detail"><div class="head">${esc(cid.replace(/\|/g, "  ·  "))}</div>${dl}${runBlock}${inner}${recDetails(cid)}</div></td></tr>`;
 }
 // Human, EXPLICIT network provenance — states the network by NAME and explains the port,
 // so nobody has to know "9050 = Tor / 9009 = chutney". Data comes from the recorded

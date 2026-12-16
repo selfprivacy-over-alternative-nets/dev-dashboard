@@ -122,6 +122,12 @@ th.env { text-align:center; font-size:9px; color: var(--dim2); font-weight:400; 
 .detail .cli .cligif img { display: block; width: 320px; max-width: 100%; border: 1px solid var(--border); border-radius: 3px; background: #000; }
 .detail .cli .cligif:hover img { border-color: var(--blue); }
 .detail .cli .clilinks { margin-top: 3px; }
+.recmark { color: var(--violet); }                                          /* req 222: a ./dash record recording of this cell's line */
+.detail .recs { margin-top: 8px; }
+.detail .recs .recline { margin-top: 4px; }
+.detail .recs .cligif img { display: block; width: 320px; max-width: 100%; border: 1px solid var(--border); border-radius: 3px; background: #000; }
+.detail .recs .cligif:hover img { border-color: var(--violet); }
+.detail .recs .clilinks { margin-top: 3px; }
 .more { color: var(--dim2); font-size: 10px; padding: 0 2px; cursor: pointer; }
 .todo { color: var(--dim2); } .norun { color: var(--dim2); }
 
