@@ -260,7 +260,7 @@ def friends_tunnel(role, nm):   # the server's tunnel: who gets in through it
              {"together": [[J(run=lk, back=True), J(lookup=bk)], [C4(wait=0.6), C4(run=lk, back=True, near=140), C4(lookup=bk, **{"as": "answer4"})]]}]
     if role == "server6":   # IPv6 in through the tunnel; the IPv4-only friend is still bounced at the router (no IPv4 way in)
         return start + [{"together": [[C4(run=lk, **{"from": "here"}), C4(bounce="e_v4", at=40, say=SAY4[nm]), C4(run="e_friend4", back=True),
-                                        C4(put="answer4", **{"in": "friend4"}), C4(pop="✕ no call", bad=True, dur=2)],
+                                        C4(put="answer4", **{"in": "friend4"}), C4(pop="✕ no file access", bad=True, dur=2)],
                                        [J(wait=0.5), J(run=lk)] + W("jazz", IN) + call("jazz") + W("jazz", OUT) + jazz_home()]},
                         {"wait": 1}]
     jazz_in = [J(run="e_v6", back=True)] if role == "pf" else W("jazz", IN)      # pf: the IPv6 friend still goes direct, through the open fire wall

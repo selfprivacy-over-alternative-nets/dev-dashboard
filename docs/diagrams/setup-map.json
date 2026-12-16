@@ -5833,7 +5833,7 @@
               {
                 "bad": true,
                 "dur": 2,
-                "pop": "✕ no call",
+                "pop": "✕ no file access",
                 "when": "friend4",
                 "who": "cousin"
               }
@@ -6089,7 +6089,7 @@
               {
                 "bad": true,
                 "dur": 2,
-                "pop": "✕ no call",
+                "pop": "✕ no file access",
                 "when": "friend4",
                 "who": "cousin"
               }
@@ -10634,7 +10634,7 @@
               {
                 "bad": true,
                 "dur": 2,
-                "pop": "✕ no call",
+                "pop": "✕ no file access",
                 "when": "friend4",
                 "who": "cousin"
               }
@@ -10890,7 +10890,7 @@
               {
                 "bad": true,
                 "dur": 2,
-                "pop": "✕ no call",
+                "pop": "✕ no file access",
                 "when": "friend4",
                 "who": "cousin"
               }

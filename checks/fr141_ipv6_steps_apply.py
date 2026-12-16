@@ -76,7 +76,7 @@ def friend(nm):   # FR136 / FR147 / FR148: Jazz (who got the address from Mario 
             {"who": "jazz", "run": "e_v6"}, {"who": "jazz", "run": "e_friend", "back": True}, {"who": "jazz", "show": "jitsi", "at": "friend"}, {"wait": 1}]
 # FR149: DuckDNS — Jazz (the IPv6 phone) and his cousin (the IPv4-only phone) set off together; up the lookup line the cousin follows a little
 # behind and waits its turn in the queue; it gets the IPv4 card. Going down it leads: at the internet it tries the yellow IPv4 pipe and is bounced
-# (it can use no other way) and goes home without a call (the address goes into its phone), while Jazz goes on over IPv6 to your server and back with the call.
+# (it can use no other way) and goes home with no file access (the address goes into its phone), while Jazz goes on over IPv6 to your server and back with the call.
 # FR150: the same for a bought domain — but the registrar's phonebook holds only the IPv6 records you wrote, so the cousin's card says so
 C4 = lambda **k: {"who": "cousin", "when": "friend4", **k}   # (only in the views that draw the second phone)
 ANSWER4 = {"duckdns": "ip 203.0.113.7", "buy": "no IPv4 address"}   # what the IPv4-only phone gets: at most your router's address / nothing
@@ -87,7 +87,7 @@ def friends2(nm):
             {"together": [[{"who": "jazz", "run": lk, "back": True}, {"who": "jazz", "lookup": bk}],
                           [C4(wait=0.6), C4(run=lk, back=True, near=140), C4(lookup=bk, **{"as": "answer4"})]]},
             {"together": [[C4(run=lk, **{"from": "here"}), C4(bounce="e_v4", at=40, say=SAY4[nm]), C4(run="e_friend4", back=True),
-                           C4(put="answer4", **{"in": "friend4"}), C4(pop="✕ no call", bad=True, dur=2)],
+                           C4(put="answer4", **{"in": "friend4"}), C4(pop="✕ no file access", bad=True, dur=2)],
                           [{"who": "jazz", "wait": 0.5}, {"who": "jazz", "run": lk}, {"who": "jazz", "run": "e_v6", "back": True},
                            {"who": "jazz", "put": "answer", "in": "server"}, {"who": "jazz", "show": "jitsi", "at": "server"}, {"who": "jazz", "get": "jitsi", "from": "server"},
                            {"who": "jazz", "run": "e_v6"}, {"who": "jazz", "run": "e_friend", "back": True}, {"who": "jazz", "show": "jitsi", "at": "friend"}]]},

@@ -2382,7 +2382,10 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   plays still say `show`/`get`/`give jitsi` — but its look is now `meta.images.movie` (a screen with a play triangle, one white path on
   the blue badge; `checks/fr181_movie_apply.py`, which also removes `meta.images.jitsi`) and its tag *the movie*. The steps' captions
   still say "call you on Jitsi Meet" — their rewording is the captions proposal's, still pending the user's edit. Mirrored in
-  `gen_flow_svg.py` (`ACT_ITEMS`).
+  `gen_flow_svg.py` (`ACT_ITEMS`). *Changed since* (the user, 2026-12-16: *At the crab/friend that is denied for the ipv4 at ipv6 setup,
+  it still says "no call" instead of "no file access".*): the IPv4-only friend's red sign after the bounce (FR149 / FR150, and the
+  server6 tunnel of a VPN level) reads **✕ no file access** — `C4(pop=…)` in `checks/fr141_ipv6_steps_apply.py` and
+  `checks/fr153_vpn_steps_apply.py`.
 - **FR182. An action line is solid; an information line stays dotted.** (User, 2026-12-15, next_steps4.md *## Additional*: *I would
   like a difference between the --action and --information lines. Give 5 suggestions, show it in small dummy drawing so I can easily
   decide.* Of the five proposals — solid vs dotted · thick vs thin · double line · wavy · half strength, dummy drawings in the private
