@@ -37,7 +37,7 @@
 #                                             Nextcloud's own (req 214) answer through the real Tor network from this computer
 #                             [--tag <name>]  names the VM and the work folder (default: the firmware), so two runs can go side by side
 #                             [--keep]        leave the VM and its disks (default: removed at the end)
-# Not through dash: no record is written. The domain is example.org, never yours. It takes 20 to 50 minutes and about 12 GB under
+# Not through dash: no record is written. The domain is example.org, never yours. It takes 20 to 50 minutes and about 18 GB under
 # ~/.cache/sp-usb-vm/<firmware>/ (images live on disk, not in /tmp).
 # The host-only network needs VirtualBox's DHCP server (VBoxManage list dhcpservers); the VM's first card is NAT (the internet).
 set -uo pipefail
@@ -107,6 +107,10 @@ fi
 echo "== the USB-stick install against a VirtualBox VM as the server: $FW$( [ -z "$TOKEN" ] || echo ", with a (fake) tunnel token")$( [ -z "$CREDS" ] || echo ", with (made-up) Tailscale, Backblaze and DuckDNS keys")$( [ -z "$TWO" ] || echo ", two internal disks")$( [ -z "$NVME" ] || echo ", an NVMe disk")$( [ -z "$USED" ] || echo ", an earlier install on the disk")$( [ -z "$NOTOR" ] || echo ", without Tor (--no-tor)") =="
 vb list dhcpservers | grep -q "HostInterfaceNetworking-$NET" || { echo "no DHCP server on $NET (VBoxManage dhcpserver add --interface=$NET …)"; exit 2; }
 vm_gone; rm -rf "$WORK"; mkdir -p "$WORK"
+# the run's files at their largest: the server's disk (about 11 GB) and the stick four times — its image, the VM's copy, the image
+# with the key, and the stick read back after the install (about 1.6 GB each). 2026-12-17 a full disk ended the read-back.
+free=$(df -B1G --output=avail "$WORK" | tail -1 | tr -d ' ')
+[ "$free" -ge 18 ] || { echo "this computer's disk has $free GB free under $WORK — the test needs about 18 GB (the server's disk about 11 GB, the stick about 1.6 GB four times): make room first"; exit 2; }
 ssh-keygen -q -t ed25519 -N "" -C "sp-usb-test $FW" -f "$WORK/key"
 ssh-keygen -q -t ed25519 -N "" -C "another key" -f "$WORK/other"
 # the server's disks exist before the stick is written: the first one's serial number is what a stick can be written for
@@ -300,7 +304,8 @@ fi
 echo "== the used stick =="
 vm_off
 vb storageattach "$VM" --storagectl SATA --port 0 --device 0 --medium none >/dev/null 2>&1 || true
-rm -f "$WORK/stick-after.raw"; vb clonemedium disk "$WORK/stick.vdi" "$WORK/stick-after.raw" --format RAW >/dev/null 2>&1 || fail "could not read the stick back"
+rm -f "$WORK/stick-after.raw"; out=$(vb clonemedium disk "$WORK/stick.vdi" "$WORK/stick-after.raw" --format RAW 2>&1) \
+  || fail "could not read the stick back: $(echo "$out" | grep -oE 'VERR_[A-Z_]+' | head -1)$(echo "$out" | grep -q VERR_DISK_FULL && echo " — this computer's disk is full ($(df -h --output=avail "$WORK" | tail -1 | tr -d ' ') free)")"
 if [ -f "$WORK/stick-after.raw" ]; then
   n=$(stat -c %s "$WORK/cache/installer-with-key.iso"); off=$(( (n + 1048575) / 1048576 ))
   cmp -s -n "$n" "$WORK/cache/installer-with-key.iso" "$WORK/stick-after.raw" && ok "stick: its image is intact after the install" || fail "stick: the image changed"
