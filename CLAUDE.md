@@ -69,7 +69,7 @@ A step's dash commands (`cmd` / `cmdWhen`, FR152) are literal strings the fr152 
 FR163, via `checks/cf_step_cmds.py`), the fr124 + fr139 scripts (Tailscale, FR164, via `checks/ts_step_cmds.py`) and the fr141 script
 (Direct IPv6, verify item 50, via `checks/v6_step_cmds.py`) build from `catalog.json` the way the matrix does — never edit them by hand: change the catalog,
 re-run the scripts (each one's `--check` says whether the file is current; so does `./dash setups --check`). `catalog.json` is edited by
-hand: `tools/gen_catalog.py` is stale and would throw most of it away. On a USB stick the install step is ONE line that also makes the
+hand. On a USB stick the install step is ONE line that also makes the
 server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the Cloudflare API token — dash makes the tunnel, its
 routes and names and fetches the tunnel token with it, `tools/cf_api.py`, req 206 —, the DuckDNS token, the wifi's password) is in the catalog
 entry's `asks`: dash asks it hidden, or reads it from the user's KeePass database (`--keepass <file.kdbx>`: its password is asked once; an
@@ -243,7 +243,8 @@ Run from this folder with `./dash serve 8099` running; they never press Save.
 measured in the screenshot's pixels, in Chromium AND Firefox — nixpkgs' firefox + geckodriver; your own view per dash start), `ui_cast_view.py` (FR193/FR195: the CLI's hover preview as text, the server's screen as its video — the terminal, every local recording, both popups), `ui_backup.py`, `ui_install_menu.py` (FR187), `ui_recordings.py` (FR170: the recordings on the diagram's screens and the player, with videos it makes itself; FR171: the halves; FR188: no how-to in the caption; FR177: the CLI from the first step, the parked vault, the tor stand-in; FR178: the vault's table and page) (each `python3 checks/<name>.py`), plus `./dash setups --check` and, without the
 server, `python3 checks/howto_check.py --manifest docs/howto/howto.json --diagram docs/diagrams/setup-map.json`, `python3 tools/test_record_howto.py` and
 `python3 checks/fr172_stick_burns.py` (FR172: in every USB story the stick burns once, when the server is built from it; restores never draw it). Pictures: `checks/frames_view.py`,
-`checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` scripts are the one-off diagram edits of each FR.
+`checks/shot.sh <out-dir> <name> '<state json>'`. The `fr*_apply.py` / `req*_apply.py` scripts write an FR's steps and texts into the JSON
+(re-run in order); the one-off ones whose edits were long in the JSON were deleted 2026-12-17.
 The recorder's own parts (req 219), without a VM, the app or the internet: `python3 tools/test_recordings.py` (the terminal recorder — a
 hidden answer is nowhere in the file —, the three renderers, the made-up stick, the index, which server stays on for the app's recording,
 the scenarios against the diagram) and `python3 tools/test_range_http.py` (`./dash serve` answers a video's Range requests: without them a
@@ -300,7 +301,7 @@ server's backups, a second server joining them with the key (a wrong key refused
   overwrites the JSON.
 - Never stage a `docs/diagrams/*.svg` by hand: with `core.hooksPath` = `.githooks` the pre-commit hook draws each diagram from
   the STAGED JSON and stages its picture (FR21; `bash tools/test_diagram_hook.sh`), and CI's `diagrams.yml` does the same for a
-  push made without it. A staged `docs/*.py` other than `gen_flow_svg.py` runs only that generator (no PlantUML re-render).
+  push made without it. A staged `docs/*.py` other than `gen_flow_svg.py` runs only that generator.
 - Keep `flow.js` and `docs/gen_flow_svg.py` in sync; run the checks and look at screenshots before saying it works.
 - No secrets and no real domains in diagrams. This repo is **public**: never commit IP addresses, onion addresses,
   tokens, passwords or your domain — check with
@@ -310,5 +311,5 @@ server's backups, a second server joining them with the key (a wrong key refused
   also turns on the pre-push guard, which refuses a push whose commits hold a value of the deny list.
 - Several Claude chats may work in this checkout at once; commit and push only when asked.
 
-`prototypes/` holds the early design pages of the nested tunnels and the router gates. The work's wider context —
+The work's wider context —
 handovers, decisions, Claude's memory — is in the private repo `selfprivacy-context`, cloned next to this one.

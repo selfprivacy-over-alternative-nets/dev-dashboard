@@ -67,7 +67,7 @@ git rm -q docs/diagrams/hooktest.json && git commit -q -m four
 check "hooktest.svg is gone from the commit" "! git cat-file -e HEAD:docs/diagrams/hooktest.svg 2>/dev/null"
 check "…and from the working tree" "[ ! -e docs/diagrams/hooktest.svg ]"
 
-echo "5. gen_levels.py changed → only its own picture, never the PlantUML one"
+echo "5. gen_levels.py changed → only its own picture"
 printf '\n# hook test\n' >> docs/gen_levels.py
 git add docs/gen_levels.py && git commit -q -m five
 check "the commit holds gen_levels.py and nothing but levels.svg besides" "[ -z \"\$(git show --name-only --format= HEAD | grep -vxE 'docs/gen_levels\.py|docs/levels\.svg' || true)\" ]"

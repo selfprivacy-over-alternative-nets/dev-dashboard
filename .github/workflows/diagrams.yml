@@ -1,7 +1,6 @@
 name: diagrams
 
-# Keep every picture in step with its source (flow_requirements.md FR18 / FR21): docs/*.svg with their docs/*.puml (PINNED
-# plantuml) and docs/gen_*.py, and each docs/diagrams/<id>.svg with its docs/diagrams/<id>.json (docs/gen_flow_svg.py). The
+# Keep every picture in step with its source (flow_requirements.md FR18 / FR21): docs/*.svg with their docs/gen_*.py, and each docs/diagrams/<id>.svg with its docs/diagrams/<id>.json (docs/gen_flow_svg.py). The
 # pre-commit hook (.githooks/pre-commit) already puts them into the commit; this is for a commit made without it. On a push to
 # main that changes a source (or a renderer), everything is drawn again and what changed is committed — a picture whose JSON is
 # gone is removed — then the Pages site is published again (a commit pushed with this workflow's token starts no workflow by
@@ -10,7 +9,6 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/*.puml'
       - 'docs/gen_*.py'
       - 'docs/render-diagrams.sh'
       - 'docs/diagrams/*.json'
@@ -18,7 +16,6 @@ on:
       - '.github/workflows/diagrams.yml'
   pull_request:
     paths:
-      - 'docs/*.puml'
       - 'docs/gen_*.py'
       - 'docs/render-diagrams.sh'
       - 'docs/diagrams/*.json'
@@ -38,8 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: DeterminateSystems/nix-installer-action@main
-      - name: Render diagrams (pinned plantuml + the Python generators, gen_flow_svg.py among them)
+      - name: Render diagrams (the Python generators, gen_flow_svg.py among them)
         run: bash docs/render-diagrams.sh
       - name: Commit refreshed SVGs (push to main only)
         if: github.event_name == 'push'

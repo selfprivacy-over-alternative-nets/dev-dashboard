@@ -223,31 +223,6 @@ def longest_mid(poly):   # FR93: a through-route's label sits on its longest LEV
     return s[1:] if s else (poly[0][0], poly[0][1], False)
 
 
-GATE_GAP = 20
-
-
-def gate_r(e):   # FR102: the gate badge's radius (resizable) — mirrors flow.js gateR
-    return e["gr"] if isinstance(e.get("gr"), (int, float)) else GATE_GAP
-
-
-def gate_point(e, R):   # FR100: the open gate = the box's centre + (gx, gy), kept inside the box — mirrors flow.js gatePoint
-    c = center(R)
-    def cl(v, L):
-        m = max(0, L / 2 - gate_r(e))
-        return max(-m, min(m, v if isinstance(v, (int, float)) else 0))
-    return (c[0] + cl(e.get("gx"), R[2]), c[1] + cl(e.get("gy"), R[3]))
-
-
-def gate_split(poly, e, gate_box):   # FR93: the pipe is interrupted at the gate — mirrors flow.js gateSplit
-    if not gate_box:
-        return None
-    c = gate_point(e, gate_box)
-    k = next((i for i, p in enumerate(poly) if abs(p[0] - c[0]) < 0.5 and abs(p[1] - c[1]) < 0.5), -1)
-    if k <= 0 or k >= len(poly) - 1:
-        return None
-    return c, trim_end(poly[:k + 1], "end", gate_r(e)), trim_end(poly[k:], "start", gate_r(e))
-
-
 def zroute(a, b, e=None):   # orthogonal route anchored at side-MIDPOINTS (H/V, 90° only), snap-straight — mirrors flow.js zRouteSegs
     e = e or {}
     o = lambda k: e[k] if isinstance(e.get(k), (int, float)) else 0   # FR79 dragged offsets so/eo/mo/ss/es

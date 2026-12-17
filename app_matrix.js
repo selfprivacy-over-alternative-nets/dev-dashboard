@@ -27,7 +27,6 @@
     if (d < 172800) return Math.round(d / 3600) + "h ago";
     return Math.round(d / 86400) + "d ago";
   };
-  const groupOf = (r) => r.group || r.level || r.category || "misc";
   const hostOf = (r) => (r.env === "ci" ? "ci" : "local");
 
   let MODEL = null, SEL = null, CELLS = [], CAT = {};
@@ -187,7 +186,6 @@
     SETUPS = (CAT.setups || []).map((s) => s.id);
     const seen = new Set();
     const recs = (trTxt + "\n" + dataTxt).split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean)
-      .filter((r) => !r.demo)   // DEMO records (./dash demo) are illustrative only — index.html shows them behind its "demo" toggle
       .filter((r) => { const k = r.run_id || JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true; });
     MODEL = build(recs);
     renderStates();

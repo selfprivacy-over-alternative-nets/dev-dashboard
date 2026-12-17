@@ -2,10 +2,9 @@
 # Keep every rendered picture in step with its source IN THE COMMIT ITSELF (flow_requirements.md FR18 / FR21).
 # Enable once per clone:   git config core.hooksPath .githooks
 #
-#  1. docs/*.puml or docs/render-diagrams.sh staged → the PlantUML pictures re-rendered (pinned plantuml) and staged.
-#  2. another docs/gen_*.py staged (gen_levels.py, gen_l3_coverage.py) → that generator alone run, the .svg it changed staged
-#     (never the PlantUML ones: this computer's PlantUML differs from CI's, so a re-render it did not need only adds churn).
-#  3. a docs/diagrams/<id>.json, docs/gen_flow_svg.py or docs/icons.svg staged (added, changed or deleted) → the diagrams drawn
+#  1. another docs/gen_*.py staged (gen_levels.py, gen_l3_coverage.py) → that generator alone run, the .svg it changed staged;
+#     docs/render-diagrams.sh staged → all of them.
+#  2. a docs/diagrams/<id>.json, docs/gen_flow_svg.py or docs/icons.svg staged (added, changed or deleted) → the diagrams drawn
 #     from what is STAGED — not from the working tree, which may hold another chat's or the editor's unsaved edits — and each
 #     docs/diagrams/<id>.svg staged with its JSON; the .svg of a JSON that is gone is removed. A JSON change thus never relies on
 #     someone running gen_flow_svg.py. Last, so that its pictures are the ones committed.
@@ -14,15 +13,10 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 
-# 1. PlantUML
-if grep -qE '^docs/[^/]+\.puml$|^docs/render-diagrams\.sh$' <<<"$staged"; then
-  echo "[pre-commit] a PlantUML source changed — re-rendering docs/*.svg…"
-  bash docs/render-diagrams.sh
-  git add docs/*.svg
-fi
-
-# 2. the other Python generators (each writes its own docs/<name>.svg)
-for gen in $(grep -E '^docs/gen_[^/]+\.py$' <<<"$staged" | grep -v '^docs/gen_flow_svg\.py$' || true); do
+# 1. the other Python generators (each writes its own docs/<name>.svg)
+gens=$(grep -E '^docs/gen_[^/]+\.py$' <<<"$staged" || true)
+grep -qx 'docs/render-diagrams.sh' <<<"$staged" && gens=$(ls docs/gen_*.py)
+for gen in $(grep -v '^docs/gen_flow_svg\.py$' <<<"$gens" || true); do
   [ -f "$gen" ] || continue
   before=$(sha1sum docs/*.svg)
   echo "[pre-commit] $gen changed — running it…"
@@ -32,7 +26,7 @@ for gen in $(grep -E '^docs/gen_[^/]+\.py$' <<<"$staged" | grep -v '^docs/gen_fl
   done
 done
 
-# 3. the diagrams (docs/diagrams/<id>.json → <id>.svg), drawn from the index
+# 2. the diagrams (docs/diagrams/<id>.json → <id>.svg), drawn from the index
 if grep -qE '^docs/diagrams/[^/]+\.json$|^docs/gen_flow_svg\.py$|^docs/icons\.svg$' <<<"$staged"; then
   echo "[pre-commit] a diagram's source changed — drawing docs/diagrams/*.svg from what is staged…"
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

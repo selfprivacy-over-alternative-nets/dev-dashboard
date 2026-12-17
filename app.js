@@ -59,9 +59,8 @@ async function boot() {
   // Bind defensively: a stale/cached index.html could be missing a newer control (e.g. #f-allruns).
   // One absent element must never abort boot() and leave the whole board blank.
   const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
-  ["f-commit", "f-config", "f-demo", "f-allruns"].forEach((id) => on(id, "change", render));
+  ["f-commit", "f-config", "f-allruns"].forEach((id) => on(id, "change", render));
   on("f-commit", "change", buildConfigOptions);
-  on("f-demo", "change", () => { buildCommitOptions(); buildConfigOptions(); });
   on("reload", "click", boot);
   window.addEventListener("hashchange", () => { readHash(); render(); });
   buildCommitOptions();
@@ -294,8 +293,7 @@ const vpnLabel = () => (((SM().vpns || []).find((x) => x.id === SEL.vpn) || {}).
 // ── commit / config filters ──────────────────────────────────────────────────
 const commitKey = (r) => `${r.repo} ${r.commit}`;
 const configKey = (r) => (r.dirty ? (r.diff_hash || "dirty") : "clean");
-const demoOn = () => $("f-demo").checked;
-const scan = () => RECORDS.filter((r) => demoOn() || !r.demo);
+const scan = () => RECORDS;
 
 function buildCommitOptions() {
   const sel = $("f-commit"), prev = sel.value, by = new Map();
@@ -318,7 +316,6 @@ function buildConfigOptions() {
 function filtered() {
   const ck = $("f-commit").value, cfg = $("f-config").value;
   return RECORDS.filter((r) => {
-    if (!demoOn() && r.demo) return false;
     if (ck !== "*" && commitKey(r) !== ck) return false;
     if (cfg !== "*" && configKey(r) !== cfg) return false;
     return true;
@@ -360,7 +357,6 @@ function cellCmd(e, setupId, row) {
 
 // ── render ───────────────────────────────────────────────────────────────────
 function render() {
-  $("demobanner").className = "demobanner" + (demoOn() ? " show" : "");
   buildToggles();
   renderAlign();
   const recs = filtered();
@@ -659,7 +655,7 @@ function runChip(r) {
   const cfg = r.config_label ? ` · cfg: ${r.config_label}` : "";
   const forced = r.forced ? ` · FORCED past: ${(r.forced_reasons || []).join(", ")}` : "";
   const title = `${st} · ${fmtDur(r.duration_s)} · ${when} · ${where}${cfg}${forced}${r.error ? ` · ${r.error}` : ""}`;
-  return `<span class="run st-${st} ${r.demo ? "demo" : ""} ${r.forced ? "forced" : ""}" title="${esc(title)}">` +
+  return `<span class="run st-${st} ${r.forced ? "forced" : ""}" title="${esc(title)}">` +
     `<span class="g">${GLYPH[st] || "⚪"}</span>${r.forced ? `<span class="fq" title="forced past a gate with --allow-dirty">!</span>` : ""}<span class="d">${st === "skip" ? "—" : fmtDur(r.duration_s)}</span>${vid}${cli}</span>`;
 }
 // req 221: what the preview of a run's screen says under itself
@@ -782,7 +778,7 @@ function runDetail(r) {
     (r.cmd_full ? `<div class="runlabel">ran as — every value written out:</div><pre class="runcmd">${esc(r.cmd_full)}</pre>` : "") +
     (r.found && Object.keys(r.found).length ? `<div class="meta">found on the LAN during the run: <code>${esc(Object.entries(r.found).map(([k, v]) => k + "=" + v).join(" "))}</code></div>` : "") +
     (r.error ? `<div class="err">${esc(r.error)}</div>` : "") + arts +
-    (r.demo ? `<div class="demoflag">— illustrative DEMO record —</div>` : "") + `</div>`;
+    `</div>`;
 }
 
 function renderSummary(states, recs) {

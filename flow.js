@@ -99,11 +99,6 @@
     status(`redone — ${S.redo.length} more step${S.redo.length === 1 ? "" : "s"} to redo`);
   }
   function node(id) { return S.data.nodes.find((n) => n.id === id); }
-  function nodeAtWorld(wp) {   // topmost visible node whose box contains the world point (for edge-draw targeting)
-    const hit = S.data.nodes.filter(drawn).filter((n) => { const b = rbox(n);
-      return wp.x >= b.x && wp.x <= b.x + b.w && wp.y >= b.y && wp.y <= b.y + b.h; });
-    return hit.length ? hit[hit.length - 1].id : null;
-  }
 
   /* ---------- toggle logic (FR34 + FR29 dependent options) ---------- */
   function toggles() { return (S.data.meta && S.data.meta.toggles) || []; }
@@ -535,13 +530,6 @@
     const nh = nestHost(e);        // tunnel stretch it wraps — fixed while end A / B / width change, so the box never jumps)
     return nh ? nh.pts : dedupe(pipePoly(ends.a, ends.b, e));
   }
-  function gateSplit(poly, e) {   // FR93: the pipe is interrupted at the gate box's centre (an opened port)
-    const gn = e.gate && node(e.gate);
-    if (!gn || !visible(gn) || !(e.via || []).includes(e.gate)) return null;
-    const c = gatePoint(e, anchorBox(gn, rbox(gn))), k = poly.findIndex((p) => Math.abs(p.x - c.x) < 0.5 && Math.abs(p.y - c.y) < 0.5);
-    if (k <= 0 || k >= poly.length - 1) return null;
-    return { c, a: trimEnd(poly.slice(0, k + 1), "end", gateR(e)), b: trimEnd(poly.slice(k), "start", gateR(e)) };
-  }
   const GATE_GAP = 20;
   const gateR = (e) => typeof e.gr === "number" ? e.gr : GATE_GAP;   // FR102: the gate badge's radius (resizable)
   // FR100: the open gate can be dragged anywhere inside its box: e.gx / e.gy = offset from the box's centre (the badge
@@ -632,7 +620,6 @@
   const richParts = (txt) => { const out = [], re = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g; let i = 0, m;   // FR184: [text](https://…) in a caption = a link
     while ((m = re.exec(txt))) { if (m.index > i) out.push([txt.slice(i, m.index), ""]); out.push([m[1], m[2]]); i = m.index + m[0].length; }
     if (i < txt.length) out.push([txt.slice(i), ""]); return out; };
-  const plainText = (txt) => richParts(String(txt || "")).map((p) => p[0]).join("");
   const labelOf = (n) => { const l = lookOf(n); if (l && l.label != null) return String(l.label);   // FR167: the look's label first
     const r = n.labelWhen ? pickWhen(n.labelWhen, "label") : null; return r != null ? r : String(n.label || ""); };   // FR149: a box's label per view (n.labelWhen, like entryWhen)
   function bookGeom(n, b) {   // the CLOSED book, centred above the label (lines attach to it)

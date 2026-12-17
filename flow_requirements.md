@@ -67,8 +67,8 @@ the UI so no one expects "Save" to persist on the public URL.
   flow.html is THE diagram site: it shows its own JSON diagrams only (`docs/diagrams/index.json`: setup-map, tunnels, registrar; the
   10-25 seed diagrams overview / install / reach are deleted, the user's **x**, 2026-12-17). The PlantUML diagrams README.md and
   networks.md showed (architecture, deployer, flow, tunneling, tailscale, cli-flow) are deleted — the user, 2026-12-17: *The diagram
-  website is sufficient.*; README.md and networks.md link to flow.html instead. Left: `setup-flow.puml` (setup-flow.md's own picture)
-  and the coverage pictures generated from code (`levels`, `l3-coverage`, FR19). *(As it is now, accepted 2026-12-17.)*
+  website is sufficient.*; README.md and networks.md link to flow.html instead. `setup-flow.puml` and `setup-flow.md` were deleted too (2026-12-17, the
+  user's deletion list). Left: the coverage pictures generated from code (`levels`, `l3-coverage`, FR19). *(As it is now, accepted 2026-12-17.)*
 - **FR2.** **One small icon, top-left** of the existing header bar (`index.html` `.bar`, near the title)
   links to it. Unobtrusive — a single icon, not a row of controls. The diagrams page links back to the
   matrix the same way.
@@ -297,14 +297,14 @@ KeePass safe). Chosen design defaults below (user may override any line):
 ## Phase 2 — Input & Output information forms (the user's "later")
 - **FR39. Input form.** A form-style diagram listing what the user must provide, each with a device/field
   icon: **domain**, **wifi SSID + password**, **confirm disk**, **ssh key**, **Tailscale auth key**,
-  **reach method**. (Surface grounded in `deployer_questions.md` B + `add-cloudflare.sh` flags.)
+  **reach method**. (Surface grounded in `deployer_questions.md` B *(deleted 2026-12-17)* + `add-cloudflare.sh` flags.)
   **As it is now (accepted 2026-12-17):** no input-form diagram. What you give is asked by the install line (reqs 192 / 216); what
   goes into KeePass is listed by the vault's hover table and `docs/keepass.html` (FR178).
 - **FR40. Output form with a KeePass safe.** List what the install produces and **visually sort it into a
   🔒 safe vs shareable**, using a lock/safe icon as a container (reuse FR36):
   - **Into the KeePass safe (secret):** API **token** (`make_keepass_db.sh` already stores it), **recovery
     password**, **wifi PSK**, and the whole `state/` bundle (encryptable one-password via `age -p` —
-    `deployer_questions.md` D).
+    `deployer_questions.md` D *(deleted 2026-12-17)*).
   - **Shareable (not secret):** the **.onion** address and the **public URL** (Funnel/tunnel/domain).
   **As it is now (accepted 2026-12-17):** no form diagram. The KeePass vault's hover table and `docs/keepass.html` (FR178) list
   what goes in (API token, onion address, SSH key, what you typed), what is only read, and what never goes in (the database
@@ -658,7 +658,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   while dragging a box with Shift held, so a move in one configuration can be checked against all others.
   Releasing Shift (or the window losing focus) hides it again. View-only; never saved.
 - **FR88. Real CLI recordings on the laptops' screens, with a player (as it is now, accepted 2026-12-17; first asked as a
-  recording that travels along the diagram and is scrubbed by dragging — see the end).** *The first ask:* for the install wizard (`setup-flow.md`) the user wants
+  recording that travels along the diagram and is scrubbed by dragging — see the end).** *The first ask:* for the install wizard (`setup-flow.md`, *deleted 2026-12-17*) the user wants
   to **see how each question is answered**: a **small rectangular box showing the CLI** (a "gif" of the
   terminal) that **moves along the pipes / diagram blocks and lines**; when it sits at a specific question's
   node it shows what happens for that question. **Dragging the box up/down the path rewinds / fast-forwards**
@@ -675,11 +675,11 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   recordings must be hard-enforced**, with **perfect timing** while the box slides / is dragged across the network /
   diagram / pipes (position ↔ recording time stays exactly in step); **no synthetic data** ever; and when the code is
   updated, running the **update scripts / CI pipeline regenerates the recordings ("gifs") automatically**. Design
-  spec: `docs/superpowers/specs/2026-10-25-cli-replay-design.md` (awaits the user's decisions; not built).
+  spec: `docs/superpowers/specs/2026-10-25-cli-replay-design.md` (awaits the user's decisions; not built) *(deleted 2026-12-17)*.
   **What holds now:** the real recordings (reqs 219 / 221) play on the laptops' screens (FR170); a click opens a player with a
   draggable bar and chapters (FR193 / FR195 previews). The recordings are made by `./dash record all`, and each `./dash run`
   records itself — not by CI. There is no CLI box travelling along the pipes, and no check of nodes against the CLI's questions;
-  the spec `docs/superpowers/specs/2026-10-25-cli-replay-design.md` stays unbuilt.
+  the spec (`docs/superpowers/specs/2026-10-25-cli-replay-design.md`) was never built and is deleted (2026-12-17).
 - **FR89. Devices are drawn as their icon; arrow icons are large.** A box with `nodeType: device` and an
   `icon` (laptop, phone, router, server, cloud/internet, relay, Tor relay, …) is drawn **as that icon** — a
   pictogram scaled to fill its box, the name underneath (with a dark halo so it stays readable over lines) —
@@ -758,7 +758,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the *.ts.net note) were moved into the gap between router and internet — they overlapped the router, so
   "through the router, then to the relay" couldn't read; `e_tor_run`'s stale route offsets were cleared. Also
   fixed: an edge attached to a spot ON a pipe used the pipe's box-route, not its drawn (pictogram, FR92) route.
-  Mirrored in `docs/gen_flow_svg.py` (`through_box`, `route_axis`/`_H`, `gate_split`, `longest_mid`).
+  Mirrored in `docs/gen_flow_svg.py` (`through_box`, `route_axis`/`_H`, `gate_split` *(deleted 2026-12-17, with flow.js `gateSplit`: unused)*, `longest_mid`).
   *Changed since:* FR118 — every tunnel crosses the router as a gatehouse (`gate: router`): port forwarding opens the fire wall +
   port 443, direct IPv6 the fire wall, Tailscale / Cloudflare / Tor run in the lane over the shut gates; the `port` badge is gone.
   The *Open port 443 by hand* box (`pfgate`) became the lower half of the red note `pfwarn` (2026-10-26); its line `e6` ends on the
@@ -841,7 +841,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   there. An arrow end can attach to the gate: **`toOn` / `fromOn` = `"<pipe>:gate"`** — the end lands on the
   badge's outline and follows the gate when it moves; dropping an arrow end on (or next to) a badge snaps to it.
   Data: `e6` (*Open port 443 by hand* → port) now uses `toOn: "e_pf_b:gate"` — before, it was pinned to a pipe
-  elbow (`c3`) that only happened to be beside the badge. Mirrored in `docs/gen_flow_svg.py` (`gate_point`,
+  elbow (`c3`) that only happened to be beside the badge. Mirrored in `docs/gen_flow_svg.py` (`gate_point` *(deleted 2026-12-17: unused)*,
   `through_box(…, c)`, `pipe_spot_box` key `gate`) — editor ↔ renderer verified point-for-point for `e_pf_b`
   and `e6` after moving the gate.
   *Changed since:* FR118 — no movable gate badge: the router has a fire-wall window and a port 443 window; `gx` / `gy` / `gr`
@@ -1333,7 +1333,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   under the icon's outline so the frame stays crisp; the picture is kept in the diagram like FR114's uploaded ones
   (`meta.images.selfprivacy` = the logo shrunk to 448 × 264, 64 colours, PNG, 23 KB). Both renderers; it shows wherever
   the server is a pictogram (every view, incl. the VM views inside *Your computer*), and in step mode it appears with
-  the server as the runner builds it. Set by `checks/fr127_screen_apply.py`. Verified: the picture's spot
+  the server as the runner builds it. Set by `checks/fr127_screen_apply.py` *(deleted 2026-12-17: its edit is in the JSON)*. Verified: the picture's spot
   is the same in the editor and the SVG in 11 views (`parity_lines.py`), close-up and the build in step 1 looked at.
   *Changed since:* FR170 / FR195 — where a recording of the view is on this computer (`media/recordings`, not in git) the server's
   screen plays it instead; the published page and the static SVG keep the logo.
@@ -1516,7 +1516,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   comes out into Jazz's hand (`answer` — its text is the book's own, *ip 98.76.54.32*). Then back over the internet,
   `e_ts_run` to Tailscale and down the tunnel `e_ts_up` to your server; the address goes in, the call shows up on the
   server (`{"show": "jitsi", "at": "server"}` — the Jitsi Meet icon from the user, drawn white on a blue badge, kept as
-  `meta.images.jitsi` by `checks/fr136_jitsi_apply.py`; it stays there); Jazz takes a copy (`{"get": "jitsi",
+  `meta.images.jitsi` by `checks/fr136_jitsi_apply.py` *(deleted 2026-12-17: its edit is in the JSON)*; it stays there); Jazz takes a copy (`{"get": "jitsi",
   "from": "server"}`, tag *Jitsi call*) back up the tunnel, through Tailscale and the internet to the phone, where it shows
   up too (`{"show": "jitsi", "at": "friend"}`). Jazz replaces the book's white / gray lights in that step, and in a story
   step the tunnel's gate light is left out too (Jazz takes your friend's way); the stranger still bounces off the shut
@@ -2679,7 +2679,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   stream movie icon.* — the background: on the real server Jitsi fails as soon as a second person joins, while Nextcloud streams full
   HD, so the thing the friend fetches off the server is shown as a movie.) The `jitsi` plan item (FR136) keeps its id — every story's
   plays still say `show`/`get`/`give jitsi` — but its look is now `meta.images.movie` (a screen with a play triangle, one white path on
-  the blue badge; `checks/fr181_movie_apply.py`, which also removes `meta.images.jitsi`) and its tag *the movie*. The Tailscale, Cloudflare,
+  the blue badge; `checks/fr181_movie_apply.py` *(deleted 2026-12-17: its edit is in the JSON)*, which also removes `meta.images.jitsi`) and its tag *the movie*. The Tailscale, Cloudflare,
   quick-tunnel and Tor-only captions are the user's reviewed ones (FR184), which never say Jitsi; the Direct IPv6 and Port-forward
   friend steps (about 20: `v6b5`, `v6d5`, `pfb5`, `pfd5` and their VPN variants) still say "call you on Jitsi Meet" — they were in no
   captions proposal. Mirrored in
@@ -2784,7 +2784,7 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   the top bar, but a link still opens it (the matrix, old links, the checks): then its button names it (*LAN cable ▾*, *cable→R ▾*).
   The defaults are `usb` and `0d`, so a link without them opens the USB stick on wifi-only — and, as the matrix's default selection is
   the catalog's first entry (req 187), `catalog.json` lists the methods `usb, cable, wifi, vm`, the networks `0d, 0a, 0b, 0c` and the
-  setups in that order (a reordering only; `checks/fr187_install_toggle_apply.py`). Check: `checks/ui_install_menu.py`.
+  setups in that order (a reordering only; `checks/fr187_install_toggle_apply.py` *(deleted 2026-12-17: its edit is in the JSON)*). Check: `checks/ui_install_menu.py`.
 - **FR188. The warnings stay open and run round the legend; a by-hand step shows only its caption.** (User, 2026-12-16: *Don't fold in
   the warning box after n seconds/steps keep it as is. (Make the top right edge of the warning box run around (bottom left corner) the
   legend, not behind it). So the warning box is not a perfect square anymore, it has a small square outtake in top right)* — and on

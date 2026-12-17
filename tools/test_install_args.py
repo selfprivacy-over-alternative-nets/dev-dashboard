@@ -673,13 +673,13 @@ check("a stamp with its pins is taken at its word (top level or under pins); not
       and d.stamp_pins({"pins": {"selfprivacy-api": "cccc", "nixpkgs": "dddd"}}, show=show)["nixpkgs"] == "dddd" and asked == [])
 check("no pins and no revision: unknown — the server then counts as installed from other code",
       d.stamp_pins({"pins": {}}, show=show) == {"selfprivacy-api": "", "nixpkgs": ""}
-      and len(d.box_pin_diffs({"pins": {}}, {"selfprivacy-api": "5d8117d0de30", "nixpkgs": "23d72dabcb3b"}, same=lambda a, b: False)) == 2)
+      and len(d._pin_diff(d.stamp_pins({"pins": {}}, show=show), {"selfprivacy-api": "5d8117d0de30", "nixpkgs": "23d72dabcb3b"}, lambda a, b: False)) == 2)
 want = {"selfprivacy-api": "bf2b18ae6c6d", "nixpkgs": "23d72dabcb3b"}
 st = {"selfprivacy-api": "5d8117d0de305de7686e", "nixpkgs": "23d72dabcb3b12469f57"}
 check("a server on another API commit is 'other code' — unless both commits hold the very same files; nixpkgs is compared strictly",
-      d.box_pin_diffs(st, want, same=lambda a, b: False) == ["selfprivacy-api: box=5d8117d0de30 vs code=bf2b18ae6c6d"]
-      and d.box_pin_diffs(st, want, same=lambda a, b: True) == []
-      and d.box_pin_diffs(st, dict(want, nixpkgs="ffffffffffff"), same=lambda a, b: True) == ["nixpkgs: box=23d72dabcb3b vs code=ffffffffffff"])
+      d._pin_diff(st, want, lambda a, b: False) == [("selfprivacy-api", "5d8117d0de305de7686e", "bf2b18ae6c6d")]
+      and d._pin_diff(st, want, lambda a, b: True) == []
+      and d._pin_diff(st, dict(want, nixpkgs="ffffffffffff"), lambda a, b: True) == [("nixpkgs", "23d72dabcb3b12469f57", "ffffffffffff")])
 # ==== req 212: a step against an installed server looks three ways — the server (is it what was installed on it?), GitHub (what would
 #      a new install put on it now?), this computer (its checkout against GitHub) — and only the first can stop it ====
 A1, A2, NX = "c9c3f4ea99cc" + "a" * 28, "4f750469f1cb", "02c2b5b48355"     # made up: two API commits, one nixpkgs

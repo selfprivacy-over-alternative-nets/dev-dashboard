@@ -233,17 +233,17 @@ time the tunnel restarts. Diagram:
 [setup-map, reach = Cloudflare, name = trycf](../../flow.html#setup-map;method=cable;net=0a;reach=cloudflare;name=trycf).
 
 ### Setting it up
-1. **Nothing to make beforehand:** no account, no domain, no key. In the installer choose Cloudflare ▸ free
-   `*.trycloudflare.com`.
-2. **The installer installs SelfPrivacy (NixOS) with a placeholder name** (like `selfprivacy.box`). The public name
+1. **Nothing to make beforehand:** no account, no domain, no key. One line:
+   `./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf`.
+2. **The stick installs SelfPrivacy by itself with a placeholder name** (`selfprivacy.box`). The public name
    doesn't exist yet: Cloudflare picks it at the end.
-3. **At the end, the installer installs `cloudflared` on the server** over the cable and starts a quick tunnel
-   (`cloudflared tunnel --url https://localhost:443`). Like the paid route, it dials out to Cloudflare, so the
-   router's gates stay shut.
+3. **At the end, the CLI installs `cloudflared` on the server** over SSH (it found the server on your network by
+   this install's key) and starts a quick tunnel (`cloudflared tunnel --url https://localhost:443`). Like the paid
+   route, it dials out to Cloudflare, so the router's gates stay shut.
 4. **Cloudflare writes a random name in its phonebook.** `trycloudflare.com` is Cloudflare's own domain, and the
-   entry points to Cloudflare's relay. The server writes the name in its log, and the installer reads it from there
+   entry points to Cloudflare's relay. The server writes the name in its log, and the CLI reads it from there
    and prints it.
-5. **One name only:** the installer aims the tunnel at the app's API (`api.selfprivacy.box` on the server), so the
+5. **One name only:** the CLI aims the tunnel at the app's API (`api.selfprivacy.box` on the server), so the
    app connects to the bare name (`--apex`). The cloud, git, matrix and meet services can't be reached this way.
 
 ### When a friend opens the link
@@ -259,8 +259,8 @@ uptime guarantee.
   pointed at the new name. A new home IP on its own usually changes nothing, because the running connector just
   dials out again.
   - **Gap in this project today:** the service is written to `/run` (`install_service` in
-    `tools/add-cloudflare.sh`). After a reboot there is no tunnel at all until you run the finish step again, and
-    that run gets a new name.
+    `tools/add-cloudflare.sh`), on a stick-installed server too. After a reboot there is no tunnel at all until you
+    run the make-reachable step again (`./dash run reach.cloudflare-trycf …`), and that run gets a new name.
 - **Reinstall:** a new name, as with any restart.
 - **Expiry:** without an account there is nothing to renew, but nothing is kept either: Cloudflare can end a quick
   tunnel at any time. For an address friends rely on, use a domain ([cloudflare-buy](#cloudflare-buy)).
@@ -278,11 +278,12 @@ in your router's IPv6 fire wall, and friends who have IPv6 too. It only suits a 
 1. **On your computer:** sign in at duckdns.org (with an existing GitHub, Google, … account), claim a free name
    `yourname.duckdns.org` and copy your account's **token**. The token is not used up, so keep it in your password
    manager.
-2. **The installer bakes the name in first.** Choose Direct IPv6 ▸ free ▸ DuckDNS (in `--expert-mode`) and type
-   the name. The server's web server is built for `api.`, `cloud.`, … of exactly that name. Then the installer
-   installs SelfPrivacy (NixOS).
-3. **At the end, the installer looks for the server's public IPv6 address** on the network the server ended up on.
-   If there is none, it stops and tells you to use Cloudflare. It asks for the DuckDNS token and starts a small loop
+2. **The install line bakes the name in first:** `./dash run install --to-usb <USB_STICK_PATH> --domain
+   yourname.duckdns.org --reach ipv6 --name duckdns`. The DuckDNS token is asked hidden (or read from your KeePass
+   database) before the stick is written. The server's web server is built for `api.`, `cloud.`, … of exactly that
+   name, and the stick installs SelfPrivacy by itself.
+3. **At the end, the CLI looks for the server's public IPv6 address** on the network the server ended up on.
+   If there is none, it stops and tells you to use Cloudflare. With the token it starts a small loop
    on the server (`/root/duckdns-aaaa.sh`) that **sends the server's current IPv6 address to DuckDNS every 5
    minutes**: your server updates its own phonebook entry. DuckDNS answers for every name under yours, so
    `api.yourname.duckdns.org` gets the same address.
@@ -356,7 +357,7 @@ up on the server yet: it is done by hand with the provider's WireGuard config.
 - **Reboot:** on the same network the server normally keeps its IPv6 address.
   - **Gap in this project today:** the updater's service is written to `/run` (`install_service` in
     `tools/add-cloudflare.sh`), which is cleared on reboot. The script stays in `/root`, but nothing starts it until
-    you run the finish step again. If the address changed in the meantime, the phonebook still points at the old
+    you run the make-reachable step again (`./dash run reach.ipv6-duckdns …`). If the address changed in the meantime, the phonebook still points at the old
     one.
 - **New home IPv6 address:** some providers change your IPv6 range now and then, for example after the router
   restarts. The updater sends the new address within 5 minutes, but many routers tie the fire wall opening to the
@@ -388,9 +389,9 @@ the phonebook by hand. Diagram:
 ### Setting it up
 1. **Buy a domain** at a registrar (€/yr). The registrar's phonebook (its DNS) holds your records, and you edit
    them by hand on its website.
-2. **The installer bakes the domain in first.** Choose Direct IPv6 ▸ paid (in `--expert-mode`) and type the
-   domain. Then the installer installs SelfPrivacy (NixOS).
-3. **At the end, the installer looks for the server's public IPv6 address** and prints it. If there is none, it
+2. **The install line bakes the domain in first:** `./dash run install --to-usb <USB_STICK_PATH> --domain
+   yourdomain.org --reach ipv6 --name buy`; the stick installs SelfPrivacy by itself.
+3. **At the end, the CLI looks for the server's public IPv6 address** and prints it. If there is none, it
    stops and tells you to use Cloudflare. For this route nothing runs on the server to update the phonebook.
 4. **Write the address in the registrar's phonebook, by hand:** an AAAA record (name → IPv6 address) for
    `api.yourdomain.org` pointing to the server's IPv6 address, and the same for `auth.`, `cloud.`, `git.`,

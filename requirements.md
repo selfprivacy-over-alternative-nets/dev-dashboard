@@ -1269,7 +1269,7 @@
      stamp's top level, where the check reads them. **A server stamped before this** still names the flake revision it was installed
      from: its pins are read from that revision's `flake.lock` in the local checkout that holds the commit (`stamp_pins`; nothing is
      fetched, the server is not touched — a stamp is never repaired by hand).
-   Code: `dash` (`checks_first`, `run_plan`, `entry_state`, `state_refusals`, `same_tree`, `stamp_pins`, `box_pin_diffs`),
+   Code: `dash` (`checks_first`, `run_plan`, `entry_state`, `state_refusals`, `same_tree`, `stamp_pins`, `box_pin_diffs` *(deleted 2026-12-17: unused, `_pin_diff` does it)*),
    `tools/e2e_install_usb.sh` (`stamp_json`). Tests: `tools/test_install_args.py` (the plan of an install line; a refused step after
    the install stops the run before any question; every reason at once; `--allow-dirty`; the gates' order and words; two commits with
    the same files — a real throwaway git repo; a stamp without pins, with pins, with neither; the API pin by its files, nixpkgs

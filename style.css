@@ -61,10 +61,6 @@ table.mtx th.net code { color: var(--dim); font-size: 10px; text-transform: none
 .run .fq { color: var(--amber); font-weight: 700; padding-left: 2px; }
 .cell.ni { color: var(--dim2); }
 
-.demobanner { display: none; width: 100%; padding: 6px 16px; background: #241a33;
-  color: var(--violet); border-bottom: 1px solid var(--violet); font-weight: 600; letter-spacing: .3px; }
-.demobanner.show { display: block; }
-
 .summary { width: 100%; padding: 8px 16px; border-bottom: 1px solid var(--border);
   display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--dim); background: var(--bg); }
 .summary b { color: var(--fg); }
@@ -108,7 +104,6 @@ th.env { text-align:center; font-size:9px; color: var(--dim2); font-weight:400; 
 .run .env { color: var(--dim2); font-size: 10px; }
 .st-pass .d { color: var(--green); } .st-slow .d { color: var(--amber); }
 .st-fail .d { color: var(--red); } .st-skip .d { color: var(--dim); }
-.run.demo .d { color: var(--violet); }
 .vidmark { color: var(--blue); }
 .climark { color: var(--blue); cursor: help; }                             /* req 221: this run's screen was recorded */
 #clipop { position: fixed; z-index: 45; width: min(520px, calc(100vw - 28px)); background: #14181f; border: 1px solid #2c3847; border-radius: 6px;
@@ -149,7 +144,6 @@ tr.details > td { background: #0c1119; border-top: none; }
 .detail .local { color: var(--dim2); margin-right: 14px; }
 .detail .video { display:inline-block; margin-top:4px; padding:2px 8px; border:1px dashed var(--blue);
   color: var(--blue); border-radius:3px; }
-.detail .demoflag { color: var(--violet); }
 .detail .shots { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
 .detail .shots .shot { display:flex; flex-direction:column; align-items:center; text-decoration:none;
   color: var(--dim); font-size:11px; margin:0; }

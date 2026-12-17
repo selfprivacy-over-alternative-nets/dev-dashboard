@@ -41,8 +41,8 @@ view. Old setup ids still work as aliases and are recorded under the new id.
 
 Order = the diagram's order. Setups whose server ends up on wifi need a wifi spec on their install, checked in
 range by a scan before anything is written: `cable-0b/0d/0c` and `wifi-0d` take `--env WIFI_SSID=<SSID> --env
-WIFI_PSK=<PASSWORD>` (the installer writes the wifi config); `usb-0d/0c` take only `--env WIFI_SSID=<SSID>` — the
-USB chain writes no wifi config, so set the server's wifi up by hand during the USB install. **Removed** to match the diagram: `usb-0b` (the USB-stick install has no cable+wifi→R view); the
+WIFI_PSK=<PASSWORD>` (the installer writes the wifi config); `usb-0d/0c` take `--wifi <SSID>` — its password is
+asked hidden (or read from KeePass) and rides on the stick, which gives the installed server that wifi (req 193). **Removed** to match the diagram: `usb-0b` (the USB-stick install has no cable+wifi→R view); the
 coarse `lan-setup-0` / `usb` / `native-ethernet` ids now need their Network variant. **Harness-only:** `test-vm`
 — the throwaway VM the L1/L2 nixosTests start by themselves (not a `--on` value, not a diagram view).
 
@@ -173,22 +173,22 @@ sources for the IPv6-direct / port-forward routes. See `tools/add-cloudflare.sh`
 
 The Tailscale route gives a FREE, CGNAT-proof `https://<name>.ts.net` with a valid cert. The name is not
 random: it is **your hostname** (`selfprivacy`) + **your tailnet** (`<tailnet>.ts.net`, fixed to your
-account). You create an account, generate a **single-use auth key** (`tskey-auth-…`) and paste it in — that
-is the only key needed (an **API key** is only for deleting nodes by script, which we don't do; delete by
-hand in the browser). Two one-time, account-level things can block a clean result and the install checks
-both before continuing: a **stale node** still owning the `selfprivacy` name (→ you get `selfprivacy-N`), and
-**Funnel/HTTPS not yet enabled**. A brand-new user's account is empty, so neither triggers for them — only a
-repeat-installing tester hits the stale-node case (delete all `selfprivacy*` at admin/machines).
+account). By hand you make an account and one **API access token** (`tskey-api-…`); the install line
+(`--reach tailscale`) does the rest through Tailscale's API (reqs 198, 202): it switches MagicDNS and HTTPS
+certificates on, adds the Funnel line to the tailnet's policy, deletes a `selfprivacy` machine left from an
+earlier install once you say yes (else the new one would be `selfprivacy-N`), and makes the server's one-time
+**join key** itself. Funnel then goes on by itself — nothing to click. The whole story:
+[`network_explanations.md` § tailscale](docs/diagrams/network_explanations.md#tailscale).
 
 Drawn: [the Tailscale route](flow.html#setup-map;method=usb;net=0a;reach=tailscale) of the setup diagram.
 
 
-# CLI flow — which questions each method asks, and what it creates
+# The install line — what each route asks, and what it creates
 
-The decision the installer walks you through: pick the device, choose how the box is reached from the
-internet (default **tailscale**, or `--expert-mode` for the full menu), answer that method's questions,
-then install → finish → launch the app. Each public-reachability method is a sub-flow (what you type and
-what gets created), composed into one view; same colour key as the Tailscale diagram above (purple = a CLI
-step, gray = a website step, orange = on the target box, green = what's created).
+One line installs the server and makes it reachable: `./dash run install --to-usb <USB_STICK_PATH> --domain
+<YOUR_DOMAIN> [--wifi <SSID>] [--reach <REACH> [--name <NAME>]]`. The route's secrets (the catalog entry's
+`asks`: the Cloudflare or Tailscale API token, the DuckDNS token, the wifi's password) are asked hidden, or read
+from KeePass with `--keepass <FILE.kdbx>`, before the stick is written; then the app's commands for this server
+end the run.
 
 Drawn: each route's story in the [setup diagram](flow.html#setup-map), its steps with their dash commands.

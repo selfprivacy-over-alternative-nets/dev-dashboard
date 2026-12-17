@@ -18,8 +18,6 @@ Usage:
                                     # log a result that ran elsewhere (USB install, remote box)
   ./dash serve [port]               # serve the dashboard locally (default 8099)
   ./dash publish [-m msg]           # commit data/logs and push (updates GitHub Pages)
-  ./dash demo                       # add labeled DEMO data so you can see the full view
-  ./dash clear-demo                 # remove DEMO data
 
 Env: results are tagged env=ci when CI or GITHUB_ACTIONS is set, else env=local.
 """
@@ -63,7 +61,6 @@ CATALOG = os.path.join(ROOT, "catalog.json")
 GREEN, AMBER, RED, GREY, BOLD, OFF = "\033[32m", "\033[33m", "\033[31m", "\033[90m", "\033[1m", "\033[0m"
 CYAN = "\033[36m"
 STEP = "\033[1;36m"   # a section's heading, as the chain draws its steps (tools/install_lib.sh C_STEP)
-GLYPH = {"pass": "🟢", "slow": "🟠", "fail": "🔴", "skip": "⚪", "running": "…"}
 
 
 # ── req 216: what an install line shows, and what it keeps ────────────────────────────────────────────────────────────────────
@@ -291,11 +288,6 @@ def canon_setup(s, cat=None):
     if gone:
         return None, gone
     return None, f"unknown setup '{s}' — use one of: {' | '.join(setup_ids(cat))}  (./dash setups)"
-
-
-def setup_label(sid, cat=None):
-    s = setup_entry(sid, cat)
-    return (s or {}).get("label") or sid
 
 
 def diagram_view(setup=None, row=None, cat=None, vpn=None):
@@ -3434,12 +3426,6 @@ def _pin_diff(have, want, same):
     return out
 
 
-def box_pin_diffs(stamp, want, same=None):
-    """List of 'k: box=X vs code=Y' where the box's deployed pin != the current code pin. The API's pin also corresponds when
-    both commits hold the very same files (same_tree in the api checkout; `same(a, b)` stands in for it in the test)."""
-    return [f"{k}: box={(h or '?')[:12]} vs code={w}" for k, h, w in _pin_diff(stamp_pins(stamp), want, same or _api_same())]
-
-
 SERVER_REPOS = ("manager", "api")   # req 212: the code an installed server carries itself — its stamp's pins say which
 
 
@@ -3620,40 +3606,6 @@ def append_record(rec):
     os.makedirs(os.path.dirname(DATA), exist_ok=True)
     with open(DATA, "a") as f:
         f.write(json.dumps(rec) + "\n")
-
-
-def cmd_backfill_provenance(args):
-    """One-time migration: add dial_domain (+ socks_port) to existing app-run records by
-    parsing the dart-defines out of each run's log header. Idempotent (skips records that
-    already carry it, or that have no parseable app command)."""
-    if not os.path.exists(DATA):
-        print("no results.jsonl")
-        return
-    out, changed = [], 0
-    for line in open(DATA):
-        if not line.strip():
-            out.append(line.rstrip("\n"))
-            continue
-        r = json.loads(line)
-        if "dial_domain" not in r:
-            lp = (r.get("artifacts") or {}).get("client_log") or r.get("log_path")
-            prov = extract_provenance(log_header_cmd(os.path.join(ROOT, lp))) if lp else {}
-            if prov:
-                r.update(prov)
-                changed += 1
-        out.append(json.dumps(r))
-    with open(DATA, "w") as f:
-        f.write("\n".join(out) + "\n")
-    print(f"backfilled provenance into {changed} record(s)")
-
-
-def drop_record(run_id):
-    """Remove a previously-appended record by run_id (used to discard a transient retry attempt so
-    the board isn't polluted with flaky-Tor failures we immediately retried past)."""
-    if not run_id or not os.path.exists(DATA):
-        return
-    kept = [l for l in open(DATA) if l.strip() and json.loads(l).get("run_id") != run_id]
-    open(DATA, "w").write("".join(kept))
 
 
 def mark_record(run_id, **fields):
@@ -3975,21 +3927,6 @@ def extract_provenance(cmd):
     sp = re.search(r"--dart-define=SOCKS_PORT=(\d+)", cmd or "")
     prov["socks_port"] = int(sp.group(1)) if sp else None
     return prov
-
-
-def log_header_cmd(path):
-    """Read the `# <cmd>` line dash wrote at the top of a run log (holds the dart-defines)."""
-    try:
-        with open(path, errors="replace") as f:
-            for _ in range(6):
-                line = f.readline()
-                if not line:
-                    break
-                if "--dart-define=" in line:
-                    return line.lstrip("# ").strip()
-    except OSError:
-        pass
-    return ""
 
 
 def missing_local_cmd(cmd, run_dir):
@@ -5660,24 +5597,9 @@ def cmd_publish(args):
         print(push.stdout or push.stderr)
 
 
-def cmd_demo(args):
-    from tools.gen_demo import generate
-    generate(append_record, now_iso)
-    print("Added DEMO data. Toggle it off in the dashboard, or ./dash clear-demo")
-
-
-def cmd_clear_demo(args):
-    if not os.path.exists(DATA):
-        return
-    kept = [l for l in open(DATA) if l.strip() and not json.loads(l).get("demo")]
-    open(DATA, "w").write("".join(kept))
-    print(f"cleared demo data; {len(kept)} real records remain")
-
-
 # ── `here`: run everything this (Ubuntu) host can, end-to-end ─────────────────
 VM_NAME = "SelfPrivacy-Tor-Test"
 DEV_TOKEN = "throwaway-vm-test-token-public"
-BACKEND_DIR = "../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend"
 FLUTTER_APP_DIR = "../Manager-Ubuntu-SelfPrivacy-Over-Tor/flutter-app/selfprivacy.org.app"
 
 
@@ -6020,7 +5942,7 @@ HTTPS_TUNNEL_PORT = 8443
 # (needed for the app's `api.<domain>` clearnet URL + TLS SNI) WITHOUT touching /etc/hosts (no sudo).
 HTTPS_TUNNEL_DOMAIN = f"127.0.0.1.nip.io:{HTTPS_TUNNEL_PORT}"
 
-# Trusted local HTTPS name for the `https` transport (see handover2.md / setup-theory7-https.sh):
+# Trusted local HTTPS name for the `https` transport (see selfprivacy-context/handovers/handover2.md / setup-theory7-https.sh):
 # Caddy on 127.0.0.1:443 serves a browser-trusted mkcert cert for THEORY7_DOMAIN and reverse-proxies
 # to the same 8443 SSH tunnel -> VM nginx. The app connects straight to https://<domain>/graphql
 # (HTTPS_APEX=1, no api. prefix) and VALIDATES the cert against the mkcert root (HTTPS_CA) — a REAL
@@ -7121,14 +7043,11 @@ def main():
     rr.add_argument("--no-publish", action="store_true", help="don't commit+push results at the end")
     rr.set_defaults(fn=cmd_rerecord)
 
-    sub.add_parser("backfill-provenance", help="add dial_domain/socks_port to old app-run records (from their logs)").set_defaults(fn=cmd_backfill_provenance)
     sub.add_parser("vm-reset", help="kill stale VBox sessions + remove all copies of the SelfPrivacy VM").set_defaults(fn=cmd_vm_reset)
     sub.add_parser("vm-up", help="start the installed VM with stable VirtualBox settings + wait for its .onion (after install.vm, before L3)").set_defaults(fn=cmd_vm_up)
     st = sub.add_parser("setups", help="show the setups (--on) + reach rows (--reach/--name) = the setup diagram's views, and check they still match it")
     st.add_argument("--check", action="store_true", help="exit 1 if the matrix axes no longer match docs/diagrams/setup-map.json")
     st.set_defaults(fn=cmd_setups)
-    sub.add_parser("demo").set_defaults(fn=cmd_demo)
-    sub.add_parser("clear-demo").set_defaults(fn=cmd_clear_demo)
 
     # wrap uses REMAINDER; strip the leading '--' if present
     argv = sys.argv[1:]
