@@ -1,11 +1,11 @@
 {
   "installer": {
-    "commit": "de49a11f30788a36631bbd0965ca8340eae3fd00",
+    "commit": "d267738ce4827a450dc0a3ec92588b1fe0830314",
     "repo": "selfprivacy-installer",
     "spec_changed_since_commit": false
   },
   "tests": {
-    "commit": "5e99b1f23e88388b9fc06b0a35e5e3b7e92bc5df",
+    "commit": "7d17940abf7c75c0db1f21e8ee2b3996e648994a",
     "repo": "selfprivacy-tests",
     "spec_changed_since_commit": false
   }

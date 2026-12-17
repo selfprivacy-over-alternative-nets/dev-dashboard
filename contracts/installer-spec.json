@@ -420,12 +420,17 @@
      {
       "check": "ts_apitoken",
       "env": "TAILSCALE_API_TOKEN",
+      "heading": "Configuring Tailscale for the server",
       "keepass": "Tailscale API access token",
+      "link": "tools/ts_api.py",
+      "link_say": "No token yet? Log in and make it at:",
+      "link_then": "▸ API access tokens ▸ Generate access token — 1 day is enough; it starts with tskey-api-",
       "once": "If the token in that entry has run out, Tailscale refuses it and the run stops before anything is written — put a new one in the entry.",
       "prompt": "Tailscale API access token (tskey-api-…, hidden): ",
+      "say": "Your Tailscale API access token: with it selfprivacy switches on what the server needs in your tailnet (MagicDNS, HTTPS certificates, Funnel), offers to delete a machine left from an earlier install, and makes the server's one-time auth key itself. It can do what your account can, so it stays on this computer, in this run's memory.",
       "stick": false,
       "what": "your Tailscale API access token",
-      "why": "Your Tailscale API access token: with it selfprivacy switches on what the server needs in your tailnet (MagicDNS, HTTPS certificates, Funnel), offers to delete a machine left from an earlier install, and makes the server's one-time auth key itself. It can do what your account can, so it stays on this computer, in this run's memory (console.tailscale.com/admin/settings/keys ▸ API access tokens ▸ Generate access token — 1 day is enough; it starts with tskey-api-)."
+      "why": "Your Tailscale API access token: with it selfprivacy switches on what the server needs in your tailnet (MagicDNS, HTTPS certificates, Funnel), offers to delete a machine left from an earlier install, and makes the server's one-time auth key itself. It can do what your account can, so it stays on this computer, in this run's memory (https://console.tailscale.com/admin/settings/keys ▸ API access tokens ▸ Generate access token — 1 day is enough; it starts with tskey-api-)."
      }
     ],
     "backend": "native",
