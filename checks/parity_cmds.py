@@ -14,7 +14,7 @@ d = json.load(open("docs/diagrams/setup-map.json")); cat = json.load(open("catal
 install_of = {m["id"]: m["install"] for m in cat["setup_map"]["methods"]}
 # the methods whose install is ONE line that also makes the server reachable (--reach): the stick's, and since verify item 58 the
 # cable's and the wifi's (the same installer, started over the network)
-LINE = {m["id"] for m in cat["setup_map"]["methods"] if next(e for e in cat["installs"] if e["id"] == m["install"])["cmd_template"].startswith("./dash run install --")}
+LINE = {m["id"] for m in cat["setup_map"]["methods"] if next(e for e in cat["installs"] if e["id"] == m["install"])["cmd_template"].startswith("./selfprivacy install --")}
 vm_ni = re.search(r'niCell\("(not wired for the VM[^"]*)"', open("app.js").read()).group(1)   # the matrix's own words for a reach on the VM
 bad = 0
 def check(cond, what):
@@ -115,7 +115,7 @@ with sync_playwright() as p:
             check(got.get(ins_lbl) == want, f"{view} {ins_lbl}: {got.get(ins_lbl)}")
             if s["method"] in LINE:
                 ln = got[ins_lbl][0]
-                check(re.match(r"\./dash run install --(to-usb|over-cable|over-wifi) <[A-Z_]+> ", ln) is not None and f" --domain {TS_NAME}" in ln and ln.endswith(" --reach tailscale") and "--name" not in ln
+                check(re.match(r"\./selfprivacy install --(to-usb|over-cable|over-wifi) <[A-Z_]+> ", ln) is not None and f" --domain {TS_NAME}" in ln and ln.endswith(" --reach tailscale") and "--name" not in ln
                       and ("--wifi <SSID>" in ln) == bool(s.get("target_wifi")), f"{view}: one line installs and makes it reachable")
             if friend_lbl:
                 l3 = {f: cell(f"L3.{f}.desktop", s["id"], "tailscale") for f in FLOWS + ["addremove"]}

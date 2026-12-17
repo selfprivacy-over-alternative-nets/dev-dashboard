@@ -10,8 +10,8 @@ diagram). Locally:
 ```
 
 Since 2026-12-17 this repo is the site only (req 230). Beside it, each in its own clone:
-- the **installer** — `../Manager-Ubuntu-SelfPrivacy-Over-Tor`: `./dash run install --to-usb … --domain …`, `./dash app`, `./dash apk`;
-- the **tests** — `../selfprivacy-tor-tests`: `./dash run L1…L3`, `./dash record`, `./dash publish`; the results and recordings
+- the **installer** — `../selfprivacy-installer`: `./selfprivacy install --to-usb … --domain …`, `./selfprivacy app`, `./selfprivacy apk`;
+- the **tests** — `../selfprivacy-tests`: `./dash run L1…L3`, `./dash record`, `./dash publish`; the results and recordings
   this site shows are in that clone (`testresults/`, `data/`, `media/`).
 
 They are held together by specs and CI: each repo writes what the others may rely on (`installer-spec.json`, `tests-spec.json`),

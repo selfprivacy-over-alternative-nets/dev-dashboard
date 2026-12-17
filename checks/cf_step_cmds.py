@@ -1,6 +1,6 @@
 """FR163 — the Cloudflare stories' dash commands (FR152: each story step shows the command that does it), built from catalog.json
 the way the matrix builds its cells (app.js cellCmd0), with the view's values filled in and never an address:
-  - the install step: on a USB stick ONE line that also makes the server reachable — `./dash run install --to-usb … --domain …
+  - the install step: on a USB stick ONE line that also makes the server reachable — `./selfprivacy install --to-usb … --domain …
     --reach cloudflare --name <name>`: for a bought domain dash asks for ONE Cloudflare API token (hidden, or reads it from your KeePass
     database) and, before the stick is written, makes the tunnel, its six routes and the six names through Cloudflare's API and
     fetches the tunnel's token (req 206); the stick carries that tunnel token to the server (req 193: nothing is typed there; usb-0c's
@@ -31,7 +31,7 @@ def install_lines(cat, s, nm, again=False):
     install += (ins.get("reinstall_args") or "") if again else ""   # req 228: the install again reads every key from its KeePass database
     if s["method"] == "vm":
         return [view_cmd(install, nm), VM_REACH]
-    if ins["cmd_template"].startswith("./dash run install --"):   # req 192: the install makes the server reachable at the end of the same run — an install line (a stick, or verify item 58: over a cable or through your router)
+    if ins["cmd_template"].startswith("./selfprivacy install --"):   # req 192: the install makes the server reachable at the end of the same run — an install line (a stick, or verify item 58: over a cable or through your router)
         return [view_cmd(install + f" --reach cloudflare --name {nm}", nm)]
     rch = next(e for e in cat["reaches"] if e["id"] == f"reach.cloudflare-{nm}")
     return [view_cmd(install, nm), view_cmd(rch["cmd_template"].replace("{setup}", s["id"]), nm)]
@@ -46,7 +46,7 @@ def l3_lines(cat, s, nm):
         if kind != "box":
             return [f"# not wired: L3 over {row['label']} on the VM has no automated test yet (the VM is not reachable over a public route)"]
         return [view_cmd(x, nm) for x in (f"# no automated L3 over {row['label']} yet — drive the app, then log the result:",
-                                          "./dash app --domain <HOST> --apex",
+                                          "./selfprivacy app --domain <HOST> --apex",
                                           f"./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on {sid} {reach} --ip <BOX_LAN_IP> --key <SSH_KEY>")]
     tail = f" --on {sid} {reach}" + (cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY>")
     return [view_cmd("./dash run " + " ".join(f"L3.{f}.desktop" for f in FLOWS) + tail, nm), view_cmd("./dash run L3.addremove.desktop" + tail, nm)]

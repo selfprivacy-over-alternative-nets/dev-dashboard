@@ -49,12 +49,12 @@ coarse `lan-setup-0` / `usb` / `native-ethernet` ids now need their Network vari
 ### The four Install methods (`install.<setup>` runs the method's installer for that Network variant)
 ```
 LAN cable  (install.cable-0a … -0c)  the stick's installer, started over a DIRECT cable from your computer
-  +----------+  LAN cable  +--------+      ./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>
+  +----------+  LAN cable  +--------+      ./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>
   | computer |------------>| server |      (your computer is its DHCP server for that run, a free private network;
   +----------+             +--------+       then: Network variant, below — the cable moves into R)
 
 Wifi       (install.wifi-0a / -0d)   the stick's installer, started THROUGH router R; your computer on R's wifi
-  +----------+  wifi  +----------+       +--------+      ./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>
+  +----------+  wifi  +----------+       +--------+      ./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>
   | computer |------->| router R |------>| server |      (R keeps giving the addresses; your computer only
   +----------+        +----------+       +--------+       answers the network boot — nothing set on R)
 
@@ -100,7 +100,7 @@ over SSH); the L3 flows then drive the app over it.
   and its tests run: it is the only https test that needs no box.
 - **One-hostname tunnels** (tailscale, cloudflare trycf) serve the API at the apex only, so there is no automated L3
   over them yet. Drive the app by hand and log the result in that row:
-  `./dash app --domain <HOST> --apex` (it asks the API token, hidden), then
+  `./selfprivacy app --domain <HOST> --apex` (it asks the API token, hidden), then
   `./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on <SETUP> --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>`
   (for trycf: `--reach cloudflare --name trycf`).
 - **VM × a public route** (tailscale / cloudflare / ipv6 / portfwd) is a real diagram view but not wired into the
@@ -185,7 +185,7 @@ Drawn: [the Tailscale route](flow.html#setup-map;method=usb;net=0a;reach=tailsca
 
 # The install line — what each route asks, and what it creates
 
-One line installs the server and makes it reachable: `./dash run install --to-usb <USB_STICK_PATH> --domain
+One line installs the server and makes it reachable: `./selfprivacy install --to-usb <USB_STICK_PATH> --domain
 <YOUR_DOMAIN> [--wifi <SSID>] [--reach <REACH> [--name <NAME>]]`. The route's secrets (the catalog entry's
 `asks`: the Cloudflare or Tailscale API token, the DuckDNS token, the wifi's password) are asked hidden, or read
 from KeePass with `--keepass <FILE.kdbx>`, before the stick is written; then the app's commands for this server

@@ -17,7 +17,7 @@ the whole view: [`;step=all`](../../flow.html#setup-map;method=usb;net=0d;reach=
    keeps no password), then an **API key** on the Keys page ▸ *API access tokens* ▸ *Generate access token*
    (`tskey-api-…`; Tailscale calls it an API access token). You choose how long it lasts: 1 to 90 days. That is the
    last thing you do at Tailscale's website: no auth key to copy, no switch to flip.
-2. **One line does the rest:** `./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID>
+2. **One line does the rest:** `./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID>
    --reach tailscale` (`selfprivacy.box` is a stand-in: Tailscale names the server). Before anything is written to the
    stick it looks whether Tailscale can be reached from this network, then asks for the API key (hidden, or read from
    your KeePass database with `--keepass`).
@@ -38,7 +38,7 @@ the whole view: [`;step=all`](../../flow.html#setup-map;method=usb;net=0d;reach=
    a new machine and the key is used up. From then on the server proves who it is with its identity file. When the
    run ends the CLI withdraws the key at Tailscale, so an unused one is no good to anyone either. (A stick started
    after the run ended carries a dead key: the server says so on its screen, with the line that joins it with a new
-   key: `./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>`.)
+   key: `./selfprivacy run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>`.)
 7. **The name is not random:** `selfprivacy` (the name the server asks for) plus your tailnet's fixed name, so
    `selfprivacy.tailXXXX.ts.net`.
 8. **Funnel goes on by itself:** the server starts Funnel for its web server, and the policy line of step 3 allows it,
@@ -178,7 +178,7 @@ The domain costs money every year; Cloudflare itself is free. Diagram:
    account, *DNS · Edit* and *Zone · Read* for domains. There you set the domains' scope to *Specified Domains ▸ your
    domain*, then *Review token ▸ Create token* (req 211). Cloudflare shows it once (`cfat_…`): keep it in your password
    manager. It is the last thing you do at Cloudflare's website.
-4. **One line does the rest** (`./dash run install --to-usb … --domain … --reach cloudflare --name buy`). It asks
+4. **One line does the rest** (`./selfprivacy install --to-usb … --domain … --reach cloudflare --name buy`). It asks
    the API token (hidden), and before the stick is written it makes, through Cloudflare's API, what you would
    otherwise click: a tunnel for the server, its six routes (`api`, `auth`, `cloud`, `git`, `matrix` and `meet`, each to
    `https://localhost:443` with certificate verification off — the server's certificate is its own) and the six
@@ -238,7 +238,7 @@ time the tunnel restarts. Diagram:
 
 ### Setting it up
 1. **Nothing to make beforehand:** no account, no domain, no key. One line:
-   `./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf`.
+   `./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf`.
 2. **The stick installs SelfPrivacy by itself with a placeholder name** (`selfprivacy.box`). The public name
    doesn't exist yet: Cloudflare picks it at the end.
 3. **At the end, the CLI installs `cloudflared` on the server** over SSH (it found the server on your network by
@@ -264,7 +264,7 @@ uptime guarantee.
   dials out again.
   - **Gap in this project today:** the service is written to `/run` (`install_service` in
     `tools/add-cloudflare.sh`), on a stick-installed server too. After a reboot there is no tunnel at all until you
-    run the make-reachable step again (`./dash run reach.cloudflare-trycf …`), and that run gets a new name.
+    run the make-reachable step again (`./selfprivacy run reach.cloudflare-trycf …`), and that run gets a new name.
 - **Reinstall:** a new name, as with any restart.
 - **Expiry:** without an account there is nothing to renew, but nothing is kept either: Cloudflare can end a quick
   tunnel at any time. For an address friends rely on, use a domain ([cloudflare-buy](#cloudflare-buy)).
@@ -282,7 +282,7 @@ in your router's IPv6 fire wall, and friends who have IPv6 too. It only suits a 
 1. **On your computer:** sign in at duckdns.org (with an existing GitHub, Google, … account), claim a free name
    `yourname.duckdns.org` and copy your account's **token**. The token is not used up, so keep it in your password
    manager.
-2. **The install line bakes the name in first:** `./dash run install --to-usb <USB_STICK_PATH> --domain
+2. **The install line bakes the name in first:** `./selfprivacy install --to-usb <USB_STICK_PATH> --domain
    yourname.duckdns.org --reach ipv6 --name duckdns`. The DuckDNS token is asked hidden (or read from your KeePass
    database) before the stick is written. The server's web server is built for `api.`, `cloud.`, … of exactly that
    name, and the stick installs SelfPrivacy by itself.
@@ -342,7 +342,7 @@ up on the server yet: it is done by hand with the provider's WireGuard config.
 - **The older backend's web server listens on IPv4 only.** A server installed from the USB stick (upstream's
   layout) listens on IPv4 and IPv6: nginx's default `0.0.0.0` and `[::0]` (checked 2026-12-17). The LAN-cable,
   wifi and VM installs set every site to `0.0.0.0:443` (`selfprivacy-altnet-deployer/clearnet-https.nix`,
-  `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/selfprivacy-https-core.nix`): there a friend's IPv6
+  `selfprivacy-installer/backend/nixos/selfprivacy-https-core.nix`): there a friend's IPv6
   connection is refused even with the firewall open. Fix there: also listen on `[::]:443`. No test result for an IPv6 route has been recorded yet.
 - **No automatic certificate.** The server uses a self-signed certificate, so browsers show a warning. The only
   exception is a Let's Encrypt certificate for exactly this name, made on your computer and put into the install
@@ -361,7 +361,7 @@ up on the server yet: it is done by hand with the provider's WireGuard config.
 - **Reboot:** on the same network the server normally keeps its IPv6 address.
   - **Gap in this project today:** the updater's service is written to `/run` (`install_service` in
     `tools/add-cloudflare.sh`), which is cleared on reboot. The script stays in `/root`, but nothing starts it until
-    you run the make-reachable step again (`./dash run reach.ipv6-duckdns …`). If the address changed in the meantime, the phonebook still points at the old
+    you run the make-reachable step again (`./selfprivacy run reach.ipv6-duckdns …`). If the address changed in the meantime, the phonebook still points at the old
     one.
 - **New home IPv6 address:** some providers change your IPv6 range now and then, for example after the router
   restarts. The updater sends the new address within 5 minutes, but many routers tie the fire wall opening to the
@@ -393,7 +393,7 @@ the phonebook by hand. Diagram:
 ### Setting it up
 1. **Buy a domain** at a registrar (€/yr). The registrar's phonebook (its DNS) holds your records, and you edit
    them by hand on its website.
-2. **The install line bakes the domain in first:** `./dash run install --to-usb <USB_STICK_PATH> --domain
+2. **The install line bakes the domain in first:** `./selfprivacy install --to-usb <USB_STICK_PATH> --domain
    yourdomain.org --reach ipv6 --name buy`; the stick installs SelfPrivacy by itself.
 3. **At the end, the CLI looks for the server's public IPv6 address** and prints it. If there is none, it
    stops and tells you to use Cloudflare. For this route nothing runs on the server to update the phonebook.

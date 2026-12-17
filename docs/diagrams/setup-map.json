@@ -1501,8 +1501,8 @@
             "label": "None",
             "says": [
               [
-                "./dash run install --to-usb",
-                "./dash run install --no-tor --to-usb"
+                "./selfprivacy install --to-usb",
+                "./selfprivacy install --no-tor --to-usb"
               ]
             ],
             "value": "off"
@@ -1643,7 +1643,7 @@
         },
         "options": [
           {
-            "help": "Backblaze B2: cloud storage at a company — where SelfPrivacy backs up to today. dash sets it up from your Backblaze master application key (./dash run install … --backup backblaze --keepass <FILE.kdbx>, or ./dash run backup.backblaze for a server that is installed; req 205; the key is kept in that KeePass database): the server's own bucket, a key for that bucket only, a backup every day. The copies are encrypted on your server before they leave, so Backblaze keeps them but cannot read them; you pay per stored terabyte each month.",
+            "help": "Backblaze B2: cloud storage at a company — where SelfPrivacy backs up to today. dash sets it up from your Backblaze master application key (./selfprivacy install … --backup backblaze --keepass <FILE.kdbx>, or ./selfprivacy run backup.backblaze for a server that is installed; req 205; the key is kept in that KeePass database): the server's own bucket, a key for that bucket only, a backup every day. The copies are encrypted on your server before they leave, so Backblaze keeps them but cannot read them; you pay per stored terabyte each month.",
             "label": "Backblaze",
             "looks": {
               "backupdev": {
@@ -3475,29 +3475,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reach tailscale"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reach tailscale"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reach tailscale"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach tailscale"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach tailscale"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
               ]
             }
           },
@@ -3508,10 +3508,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reach tailscale"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reach tailscale"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
               ]
             }
           }
@@ -3909,22 +3909,22 @@
             "net": {
               "0a": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0b": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0b --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0c --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -3933,17 +3933,17 @@
             "net": {
               "0a": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0c --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -3955,12 +3955,12 @@
             "net": {
               "0a": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0a --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Tailscale · https yet — drive the app, then log the result:",
-                "./dash app --domain selfprivacy.<TAILNET>.ts.net --apex",
+                "./selfprivacy app --domain selfprivacy.<TAILNET>.ts.net --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0d --reach tailscale --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -4102,29 +4102,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ]
             }
           },
@@ -4135,10 +4135,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ]
             }
           }
@@ -4636,29 +4636,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID> --reach ipv6 --name duckdns"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID> --reach ipv6 --name duckdns"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
               ]
             }
           },
@@ -4669,10 +4669,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
               ]
             }
           }
@@ -8180,29 +8180,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ]
             }
           },
@@ -8213,10 +8213,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ]
             }
           }
@@ -9696,29 +9696,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reach ipv6 --name buy"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach ipv6 --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
               ]
             }
           },
@@ -9729,10 +9729,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
               ]
             }
           }
@@ -13225,29 +13225,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ]
             }
           },
@@ -13258,10 +13258,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ]
             }
           }
@@ -14755,29 +14755,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach cloudflare --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
               ]
             }
           },
@@ -14788,10 +14788,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
               ]
             }
           }
@@ -15245,29 +15245,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ]
             }
           },
@@ -15278,10 +15278,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ]
             }
           }
@@ -15620,29 +15620,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reach cloudflare --name trycf"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach cloudflare --name trycf"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
               ]
             }
           },
@@ -15653,10 +15653,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reach cloudflare --name trycf"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
               ]
             }
           }
@@ -15925,22 +15925,22 @@
             "net": {
               "0a": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0b": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0b --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0c --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on cable-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -15949,17 +15949,17 @@
             "net": {
               "0a": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0c": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0c --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on usb-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -15971,12 +15971,12 @@
             "net": {
               "0a": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0a --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ],
               "0d": [
                 "# no automated L3 over Cloudflare + *.trycloudflare.com · https yet — drive the app, then log the result:",
-                "./dash app --domain <RANDOM_NAME>.trycloudflare.com --apex",
+                "./selfprivacy app --domain <RANDOM_NAME>.trycloudflare.com --apex",
                 "./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on wifi-0d --reach cloudflare --name trycf --net https --ip <BOX_LAN_IP> --key <SSH_KEY>"
               ]
             }
@@ -16082,29 +16082,29 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0b": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ]
             }
           },
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ]
             }
           },
@@ -16115,10 +16115,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
+                "./selfprivacy install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ]
             }
           }
@@ -16569,24 +16569,24 @@
         "method": {
           "cable": {
             "net": {
-              "0a": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org",
-              "0b": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID>",
-              "0c": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID>",
-              "0d": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID>"
+              "0a": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org",
+              "0b": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID>",
+              "0c": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID>",
+              "0d": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID>"
             }
           },
           "usb": {
             "net": {
-              "0a": "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org",
-              "0c": "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID>",
-              "0d": "./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID>"
+              "0a": "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org",
+              "0c": "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --on usb-0c --wifi <SSID>",
+              "0d": "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org --wifi <SSID>"
             }
           },
           "vm": "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
           "wifi": {
             "net": {
-              "0a": "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org",
-              "0d": "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID>"
+              "0a": "./selfprivacy install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org",
+              "0d": "./selfprivacy install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID>"
             }
           }
         }
@@ -17310,24 +17310,24 @@
         "method": {
           "cable": {
             "net": {
-              "0a": "./dash run reach.portfwd-duckdns --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
-              "0b": "./dash run reach.portfwd-duckdns --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
-              "0c": "./dash run reach.portfwd-duckdns --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
-              "0d": "./dash run reach.portfwd-duckdns --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              "0a": "./selfprivacy run reach.portfwd-duckdns --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+              "0b": "./selfprivacy run reach.portfwd-duckdns --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+              "0c": "./selfprivacy run reach.portfwd-duckdns --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+              "0d": "./selfprivacy run reach.portfwd-duckdns --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
             }
           },
           "usb": {
             "net": {
-              "0a": "./dash run reach.portfwd-duckdns --on usb-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
-              "0c": "./dash run reach.portfwd-duckdns --on usb-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
-              "0d": "./dash run reach.portfwd-duckdns --on usb-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              "0a": "./selfprivacy run reach.portfwd-duckdns --on usb-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+              "0c": "./selfprivacy run reach.portfwd-duckdns --on usb-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+              "0d": "./selfprivacy run reach.portfwd-duckdns --on usb-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
             }
           },
           "vm": "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH",
           "wifi": {
             "net": {
-              "0a": "./dash run reach.portfwd-duckdns --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
-              "0d": "./dash run reach.portfwd-duckdns --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+              "0a": "./selfprivacy run reach.portfwd-duckdns --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+              "0d": "./selfprivacy run reach.portfwd-duckdns --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
             }
           }
         }
@@ -17882,24 +17882,24 @@
         "method": {
           "cable": {
             "net": {
-              "0a": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>",
-              "0b": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID>",
-              "0c": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID>",
-              "0d": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>"
+              "0a": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>",
+              "0b": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID>",
+              "0c": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID>",
+              "0d": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>"
             }
           },
           "usb": {
             "net": {
-              "0a": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>",
-              "0c": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID>",
-              "0d": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID>"
+              "0a": "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>",
+              "0c": "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --on usb-0c --wifi <SSID>",
+              "0d": "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --wifi <SSID>"
             }
           },
           "vm": "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
           "wifi": {
             "net": {
-              "0a": "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>",
-              "0d": "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>"
+              "0a": "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>",
+              "0d": "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>"
             }
           }
         }
@@ -18615,24 +18615,24 @@
         "method": {
           "cable": {
             "net": {
-              "0a": "./dash run reach.portfwd-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
-              "0b": "./dash run reach.portfwd-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
-              "0c": "./dash run reach.portfwd-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
-              "0d": "./dash run reach.portfwd-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              "0a": "./selfprivacy run reach.portfwd-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+              "0b": "./selfprivacy run reach.portfwd-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+              "0c": "./selfprivacy run reach.portfwd-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+              "0d": "./selfprivacy run reach.portfwd-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
             }
           },
           "usb": {
             "net": {
-              "0a": "./dash run reach.portfwd-buy --on usb-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
-              "0c": "./dash run reach.portfwd-buy --on usb-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
-              "0d": "./dash run reach.portfwd-buy --on usb-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              "0a": "./selfprivacy run reach.portfwd-buy --on usb-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+              "0c": "./selfprivacy run reach.portfwd-buy --on usb-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+              "0d": "./selfprivacy run reach.portfwd-buy --on usb-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
             }
           },
           "vm": "# not wired for the VM: tools/add-cloudflare.sh drives an installed BOX over SSH",
           "wifi": {
             "net": {
-              "0a": "./dash run reach.portfwd-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
-              "0d": "./dash run reach.portfwd-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+              "0a": "./selfprivacy run reach.portfwd-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+              "0d": "./selfprivacy run reach.portfwd-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
             }
           }
         }
@@ -19124,13 +19124,13 @@
           "usb": {
             "net": {
               "0a": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach onion"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach onion"
               ],
               "0c": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach onion"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --on usb-0c --wifi <SSID> --reach onion"
               ],
               "0d": [
-                "./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach onion"
+                "./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --wifi <SSID> --reach onion"
               ]
             }
           }

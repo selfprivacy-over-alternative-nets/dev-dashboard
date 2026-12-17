@@ -28,7 +28,7 @@ jobs:
       # taken from their repo into the site, as before the split
       - uses: actions/checkout@v4
         with:
-          repository: selfprivacy-over-alternative-nets/selfprivacy-tor-tests
+          repository: selfprivacy-over-alternative-nets/selfprivacy-tests
           path: tests
       - name: The tests' results history into the site
         run: mkdir -p site/data && cp tests/data/results.jsonl site/data/results.jsonl

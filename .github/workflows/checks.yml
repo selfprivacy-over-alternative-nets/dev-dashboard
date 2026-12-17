@@ -29,13 +29,13 @@ jobs:
       - name: The installer beside it
         uses: actions/checkout@v4
         with:
-          repository: selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets
-          path: Manager-Ubuntu-SelfPrivacy-Over-Tor
+          repository: selfprivacy-over-alternative-nets/selfprivacy-installer
+          path: selfprivacy-installer
       - name: The tests beside it
         uses: actions/checkout@v4
         with:
-          repository: selfprivacy-over-alternative-nets/selfprivacy-tor-tests
-          path: selfprivacy-tor-tests
+          repository: selfprivacy-over-alternative-nets/selfprivacy-tests
+          path: selfprivacy-tests
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"

@@ -10,8 +10,8 @@ the installer and of the tests.
                              contracts/, and write catalog.json and docs/recordings/scenarios.json from them. --check: those two
                              files are what contracts/ give, and contracts/ are what the clones beside this one say (if there).
 
-The installer (./dash run install …, app, apk) is Manager-Ubuntu-SelfPrivacy-Over-Tor's; the tests (./dash run L3…, record,
-publish, here) are selfprivacy-tor-tests'. Each lives in its own clone, beside this one. Until 2026-12-17 all three were one dash
+The installer (./selfprivacy install …, app, apk) is selfprivacy-installer's; the tests (./dash run L3…, record,
+publish, here) are selfprivacy-tests'. Each lives in its own clone, beside this one. Until 2026-12-17 all three were one dash
 here; this file's `git log` has that history.
 """
 import argparse
@@ -30,8 +30,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 CATALOG = os.path.join(ROOT, "catalog.json")   # written by ./dash sync from contracts/ — never by hand
 CONTRACTS = os.path.join(ROOT, "contracts")
 SCENARIOS = os.path.join(ROOT, "docs", "recordings", "scenarios.json")   # the tests' recordings (from their spec)
-INSTALLER_NAME, TESTS_NAME = "Manager-Ubuntu-SelfPrivacy-Over-Tor", "selfprivacy-tor-tests"
-GITHUB_NAMES = {"installer": "Manager-Ubuntu-SelfPrivacy-over-alternative-nets", "tests": "selfprivacy-tor-tests"}
+INSTALLER_NAME, TESTS_NAME = "selfprivacy-installer", "selfprivacy-tests"
+GITHUB_NAMES = {"installer": "selfprivacy-installer", "tests": "selfprivacy-tests"}
 SPEC_FILES = {"installer": "installer-spec.json", "tests": "tests-spec.json"}
 
 GREEN, AMBER, RED, GREY, BOLD, OFF = "\033[32m", "\033[33m", "\033[31m", "\033[90m", "\033[1m", "\033[0m"
@@ -355,7 +355,7 @@ def cmd_serve(args):
     print(f"Dashboard:    http://localhost:{port}/   (bind {host}; Ctrl+C to stop)")
     print(f"Test matrix:  http://localhost:{port}/matrix.html")
     print(f"Flow editor:  http://localhost:{port}/flow.html   (save-to-disk: {'ON' if writable else 'OFF'})")
-    print(f"Recordings:   http://localhost:{port}/recordings.html   (made by the tests: cd ../selfprivacy-tor-tests && ./dash record all)")
+    print(f"Recordings:   http://localhost:{port}/recordings.html   (made by the tests: cd ../selfprivacy-tests && ./dash record all)")
     print("Results from: " + (TESTS_DIR or "— no tests' clone beside this one: no results, no recordings"))
     # one thread per request (req 219): a browser keeps a video's connection open while it plays — the page's other files must not wait
     srv = http.server.ThreadingHTTPServer((host, port), NoCacheHandler)
@@ -461,16 +461,23 @@ def cmd_sync(args):
 
 
 # ── the commands that left (the split of 2026-12-17) ─────────────────────────────────────────────────────────────────────────
-MOVED = {"run": "installer", "list": "installer", "app": "installer", "apk": "installer", "verify-box": "installer",
+MOVED = {"run": "installer", "install": "installer", "list": "installer", "app": "installer", "apk": "installer", "verify-box": "installer",
          "find-target": "installer", "spec": "installer",
          "record": "tests", "publish": "tests", "here": "tests", "rerecord": "tests", "wrap": "tests", "report": "tests",
          "l3-baseline": "tests", "vm-reset": "tests", "vm-up": "tests"}
 
 
 def moved(cmd):
-    name, whose = {"installer": (INSTALLER_NAME, "the installer's"), "tests": (TESTS_NAME, "the tests'")}[MOVED[cmd]]
-    sys.exit(f"{AMBER}./dash {cmd}{OFF} is {whose} — in its clone beside this one:\n  cd ../{name} && ./dash "
-             + " ".join(shlex.quote(a) for a in sys.argv[1:]))
+    a = sys.argv[1:]
+    where = MOVED[cmd]
+    if cmd == "run" and a[1:2] and a[1].startswith(("L1", "L2", "L3", "install.vm")):   # (the tests' runs: L1–L3, the VM's install)
+        where = "tests"
+    name, whose, prog = {"installer": (INSTALLER_NAME, "the installer's", "./selfprivacy"),
+                         "tests": (TESTS_NAME, "the tests'", "./dash")}[where]
+    if prog == "./selfprivacy" and a[:2] == ["run", "install"]:   # req 232: the install line is `./selfprivacy install …`
+        a = ["install"] + a[2:]
+    sys.exit(f"{AMBER}./dash {cmd}{OFF} is {whose} — in its clone beside this one:\n  cd ../{name} && {prog} "
+             + " ".join(shlex.quote(x) for x in a))
 
 
 def main():

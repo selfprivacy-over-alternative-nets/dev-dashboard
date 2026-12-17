@@ -13,8 +13,8 @@ it reads "— Tor is the way in" (`naLabel`, grayed, the reason on hover) instea
 Re-runnable: it replaces the toggle it wrote before and puts it right after Reach (the hash lists the toggles in their order)."""
 import json, os, sys
 
-INSTALL = "./dash run install --to-usb"
-SAYS = [[INSTALL, "./dash run install --no-tor --to-usb"]]
+INSTALL = "./selfprivacy install --to-usb"
+SAYS = [[INSTALL, "./selfprivacy install --no-tor --to-usb"]]
 ROUTES = ("tailscale", "cloudflare", "ipv6", "portfwd")
 TOGGLE = {
     "id": "tor", "label": "Fallback", "default": "on", "inKey": False,

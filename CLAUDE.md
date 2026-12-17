@@ -1,8 +1,8 @@
 # dev-dashboard — notes for Claude
 
 This repo is the SITE (since the repo split of 2026-12-17, req 230). Its neighbours are each in their own clone, beside this one:
-the installer (`./dash run install …`, `app`, `apk`) is `../Manager-Ubuntu-SelfPrivacy-Over-Tor`, and the tests (`./dash run
-L1…L3`, `record`, `publish`, `here`) are `../selfprivacy-tor-tests`. Where the sections below name the install chain's or the
+the installer (`./selfprivacy install …`, `app`, `apk`) is `../selfprivacy-installer`, and the tests (`./dash run
+L1…L3`, `record`, `publish`, `here`) are `../selfprivacy-tests`. Where the sections below name the install chain's or the
 runner's files (`dash`'s commands other than `serve` / `setups` / `sync`, `tools/e2e_install_usb.sh`, `tools/netboot_*`, `tools/record.py` …),
 those are in the installer's or the tests' clone now. Here:
 
@@ -123,11 +123,11 @@ it) through the checkout checks — behind / dirty / pin, worded in one place, `
 checkout with the very same files correspond (`same_tree`); a server's stamp always carries the pins of the image's flake
 (`stamp_json` in the chain), and one written without them is read through the flake revision it names (`stamp_pins`).
 **A step against an installed server looks three ways (req 212, `box_three_checks`):** the server (its running system against the one
-written at its install — changed since = the only refusal, `server-changed`), GitHub (what a new install would put on it now: Manager's
-`origin/main` lock — newer = a note) and this computer (Manager's / the API's checkout against GitHub — a note). For such a step those two
+written at its install — changed since = the only refusal, `server-changed`), GitHub (what a new install would put on it now: the installer's
+`origin/main` lock — newer = a note) and this computer (the installer's / the API's checkout against GitHub — a note). For such a step those two
 checkouts are never a gate (`server_side`); the app's checkout of an L3 run is.
 **A new house (req 213):** the installed server asks for a wifi on its own screen when it has had no internet for 2 minutes — the one
-thing ever typed on it (Manager's `backend/nixos/sp-wifi-prompt.nix`; VM test `tools/test_wifi_prompt_vm.sh --flake <backend dir>`).
+thing ever typed on it (the installer's `backend/nixos/sp-wifi-prompt.nix`; VM test `tools/test_wifi_prompt_vm.sh --flake <backend dir>`).
 **A route over Cloudflare with your own domain is looked at first (req 196):** `cloudflare_first` runs the catalog entry's `look_first`
 tool (`tools/cf_check.py --domain …`: it only reads what anyone can see — the registrar's nameservers, DNSSEC, each name's record at
 Cloudflare, public resolvers, Cloudflare's edge) before any question; exit 1 (something to put right) stops the run, 2 (resolvers not
@@ -184,7 +184,7 @@ both), Tor hands its 443 to nginx on `127.0.0.1:7443`, Nextcloud's own onion (it
 (`--no-tor`): `sp_onion_way` returns 4 and step 10 checks that NO Tor runs. The install line's last step (step 10, `tools/onion_lib.sh` `sp_onion_way`) looks at it on the server, then through
 Tor from this computer (`127.0.0.1:9050`, the app's port; a Tor is started for you when none runs); no Tor here = "NOT checked", not a
 failure; exit 5 = only the second way in failed (dash still runs the route). The address shows only shortened in a run; in full only in
-`[dash-app] onion=…`, which dash shows with the app's commands at the end (`./dash app|apk --domain <onion> --token …`: no `--apex`; the
+`[dash-app] onion=…`, which dash shows with the app's commands at the end (`./selfprivacy app|apk --domain <onion> --token …`: no `--apex`; the
 phone needs Orbot) and never records. `--reach onion` on an install line (`--domain selfprivacy.box`) = Tor as the only way in.
 The sixth toggle, **VPN** (FR153, FR156), is a dropdown: *No VPN*, then the four levels of what a VPN product gives the setup — *Yes · IPv6 ·
 Yes · port forwarding · Yes · IPv6 + port forwarding* — as headers that are never a choice, each with its providers (provider · plan · price a
@@ -222,7 +222,7 @@ the drive overview + confirm, the fresh key, the full command; req 192: the aske
 `python3 tools/test_cf_api.py ./dash` (req 206: the Cloudflare clicks against a stand-in Cloudflare API; req 211: the token form's link, filled in),
 `python3 tools/test_verify_lan.py` (the USB install's verify on your home network, against a stand-in HTTPS server; req 218: also the app's Resource usage — the server's monitoring) and `bash tools/test_install_lib.sh <installer.iso>` (the image
 re-mastered with the key, the read-back verify, discovery by key, the pins from git). The installer's key module lives in the
-backend repo: `Manager-Ubuntu-SelfPrivacy-Over-Tor/backend/nixos/sp-install-key.nix`.
+backend repo: `selfprivacy-installer/backend/nixos/sp-install-key.nix`.
 The self-installing stick (req 193): `bash tools/test_sp_install.sh [<installer.iso>]` (no stick, no server, no root: the block after the
 image written here and read by the backend's `sp-install.sh`, a used stick, which disks are offered — fake lsblk —, the answer, the status)
 and, for real, `bash tools/test_usb_vm.sh --firmware bios|efi --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir> [--token]
@@ -233,7 +233,7 @@ the file system that was on the EFI partition before — the installer names `/`
 never lets `nixos-generate-config` name a file system, and checks the installed system's own fstab against the disk before it restarts). A change in the backend
 reaches a real stick only once it is on the public repo's `main` (the image is built from `github:…?dir=backend`); the chain refuses an
 image without the self-installer before anything is erased.
-The same installer over the network (req 231: `./dash run install --over-cable <port>` / `--over-wifi <port>`, the chain's
+The same installer over the network (req 231: `./selfprivacy install --over-cable <port>` / `--over-wifi <port>`, the chain's
 `INSTALL_VIA=cable|router` + `NETBOOT_PORT`; `run install.cable-…` without the line is refused, naming it): the backend's
 `packages.netboot` (`nixos/sp-netboot.nix`: the key on the kernel command line, `sp.key=`), served for ONE install by
 `tools/netboot_serve.py` (root, started with sudo by `tools/netboot_lib.sh`: `--mode cable` = DHCP, DNS and NAT on a port that is not
@@ -258,11 +258,11 @@ The second way in, Tor (req 209, req 214): `bash tools/test_onion_reach.sh` (the
 network and Tor here — Tor off too; no internet). The module itself is tested where it lives, in the fork: `nix build
 .#checks.x86_64-linux.tor` (its onions, web servers, certificates and their renewal, a restart, a power cut, Tor not starting — the first
 way in still answers) and `.#checks.x86_64-linux.first-boot-tor` (a whole server: the API and Nextcloud at their onions); the real server
-both ways in Manager's `checks.server` / `checks.server-no-tor`. Through the real Tor network: `tools/test_usb_vm.sh` (its step 10, and
+both ways in the installer's `checks.server` / `checks.server-no-tor`. Through the real Tor network: `tools/test_usb_vm.sh` (its step 10, and
 after the power cycle; `--no-tor`: no Tor on the server). On a server it kept (`--keep`): the app's switch, server side, `bash tools/test_tor_switch_server.sh --ip <ip> --key <key>` (off and on again through the API and a rebuild, after the server's nightly clean-up, with nothing done to the server by hand — req 215: its flake.lock must pin every input, the monitoring module the API's first start would add too, and the rebuilds fetch the configuration from GitHub, so a commit the server's lock names must be pushed first), and the app itself, `bash tools/test_app_tor_route.sh --ip <ip> --key <key> --app <app checkout> --phase choose|tor-only --out <dir>` (headless; on a network that keeps Tor out, `--tor-standin <port>`: NOT the Tor network). The diagram's Tor toggle: `python3 checks/ui_tor.py` (port 8099).
-The app's Linux build dir, shared by `./dash app` (the system Flutter) and the L3 run (the app flake's `.#linux` shell), is started clean when the other one configured it (req 199, req 180): `python3 tools/test_linux_build_dir.py ./dash`.
-The app's two commands at the end of a run that made a server reachable (`./dash app`, then `./dash apk` — the phone's .apk; req 201), without a server, Flutter, Nix or a phone: `python3 tools/test_app_at_end.py ./dash` (the step's side: `bash tools/test_ts_reach.sh`, section 4).
-**An install line's screen from step 8 on (req 217):** each check short (`Verify …`, `✓ Pass`), its details in the run's log; the route is the line's step 11 on (`run_entry(step=…)`, `SP_STEP`; `add-cloudflare.sh`'s `say_quiet`/`detail` in brief mode); the end is *Commands for this server* — the token read ONCE into `TOKEN`, typed back for verification, the commands with `"$TOKEN"`, the integration test — and *Second way in: Tor*. `./dash app` builds (`flutter build linux --debug`), says where, then starts it; `./dash app`/`apk`/`run --token` check the token first. Tests: `python3 tools/test_short_end.py ./dash`, `test_app_at_end.py` §7, `test_verify_lan.py`, `bash tools/test_ts_reach.sh` §5, `test_cf_reach.sh`, `test_onion_reach.sh`.
+The app's Linux build dir, shared by `./selfprivacy app` (the system Flutter) and the L3 run (the app flake's `.#linux` shell), is started clean when the other one configured it (req 199, req 180): `python3 tools/test_linux_build_dir.py ./dash`.
+The app's two commands at the end of a run that made a server reachable (`./selfprivacy app`, then `./selfprivacy apk` — the phone's .apk; req 201), without a server, Flutter, Nix or a phone: `python3 tools/test_app_at_end.py ./dash` (the step's side: `bash tools/test_ts_reach.sh`, section 4).
+**An install line's screen from step 8 on (req 217):** each check short (`Verify …`, `✓ Pass`), its details in the run's log; the route is the line's step 11 on (`run_entry(step=…)`, `SP_STEP`; `add-cloudflare.sh`'s `say_quiet`/`detail` in brief mode); the end is *Commands for this server* — the token read ONCE into `TOKEN`, typed back for verification, the commands with `"$TOKEN"`, the integration test — and *Second way in: Tor*. `./selfprivacy app` builds (`flutter build linux --debug`), says where, then starts it; `./selfprivacy app`/`apk`/`run --token` check the token first. Tests: `python3 tools/test_short_end.py ./dash`, `test_app_at_end.py` §7, `test_verify_lan.py`, `bash tools/test_ts_reach.sh` §5, `test_cf_reach.sh`, `test_onion_reach.sh`.
 Without a box, a VPN account or IPv6 (req 191): `python3 tools/test_vpn_gate.py ./dash` (where `--vpn` is taken, the Mullvad app's
 answers, the IPv6 way out, the box's tunnel, every decision of the level check, no address in the record).
 The API itself (req 204), without a box or the network, in throwaway VMs (KVM; VirtualBox stopped): `./dash run L1.onion-routing`

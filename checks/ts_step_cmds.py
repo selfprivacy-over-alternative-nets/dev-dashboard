@@ -1,7 +1,7 @@
 """FR164 — the Tailscale story's dash commands (FR152: each story step shows the command that does it), built from catalog.json the
 way the matrix builds its cells (app.js cellCmd0), with the view's values filled in and never an address or a key:
   - the install step (the first install and the install again): on a USB stick ONE line that also makes the server reachable —
-    `./dash run install --to-usb … --domain selfprivacy.box --reach tailscale`: dash looks at Tailscale first, asks for your
+    `./selfprivacy install --to-usb … --domain selfprivacy.box --reach tailscale`: dash looks at Tailscale first, asks for your
     API access token (req 202; hidden, or read from your KeePass database) before the stick is written, sets the tailnet up
     with it and makes the server's one-time auth key, which it hands to the server it found once that is installed (req 198; usb-0c's line names its setup); a cable / wifi install ends before the server is on its own network,
     so there the matrix's install cell is followed by its make-reachable cell; the VM: its install cell and the matrix's "not wired
@@ -30,7 +30,7 @@ def install_lines(cat, s, again=False):
     install += (ins.get("reinstall_args") or "") if again else ""   # req 228: the install again reads every key from its KeePass database
     if s["method"] == "vm":
         return [view_cmd(install), VM_REACH]
-    if ins["cmd_template"].startswith("./dash run install --"):   # req 198: the install makes the server reachable at the end of the same run — an install line (a stick, or verify item 58: over a cable or through your router)
+    if ins["cmd_template"].startswith("./selfprivacy install --"):   # req 198: the install makes the server reachable at the end of the same run — an install line (a stick, or verify item 58: over a cable or through your router)
         return [view_cmd(install + " --reach tailscale")]
     rch = next(e for e in cat["reaches"] if e["id"] == "reach.tailscale")
     return [view_cmd(install), view_cmd(rch["cmd_template"].replace("{setup}", s["id"]))]
@@ -45,7 +45,7 @@ def l3_lines(cat, s):
         if kind != "box":
             return [f"# not wired: L3 over {row['label']} on the VM has no automated test yet (the VM is not reachable over a public route)"]
         return [view_cmd(x) for x in (f"# no automated L3 over {row['label']} yet — drive the app, then log the result:",
-                                      "./dash app --domain <HOST> --apex",
+                                      "./selfprivacy app --domain <HOST> --apex",
                                       f"./dash report L3.connect.desktop --status <pass|fail> --duration <seconds> --on {sid} {reach} --ip <BOX_LAN_IP> --key <SSH_KEY>")]
     tail = f" --on {sid} {reach}" + (cat["setup_map"].get("box_args") or " --ip <BOX_LAN_IP> --key <SSH_KEY>")
     return [view_cmd("./dash run " + " ".join(f"L3.{f}.desktop" for f in FLOWS) + tail), view_cmd("./dash run L3.addremove.desktop" + tail)]

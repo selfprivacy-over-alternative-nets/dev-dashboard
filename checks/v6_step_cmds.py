@@ -2,7 +2,7 @@
 bought domain, built from catalog.json the way the matrix builds its cells (app.js cellCmd0), with the view's values filled in and never an
 address or a token:
   - the install step (the first install and the install again): on a USB stick ONE line that also makes the server reachable —
-    `./dash run install --to-usb … --domain <name> --reach ipv6 --name duckdns|buy` (req 192): for DuckDNS dash asks the DuckDNS token
+    `./selfprivacy install --to-usb … --domain <name> --reach ipv6 --name duckdns|buy` (req 192): for DuckDNS dash asks the DuckDNS token
     (verify item 60: hidden, or read from your KeePass database) before the stick is written, and once the server is installed it checks
     the server's public IPv6 and puts the updater on it with that token; for a bought domain it prints the AAAA records to write. A cable /
     wifi install ends before the server is on its own network, so there the matrix's install cell is followed by its make-reachable cell;
@@ -26,7 +26,7 @@ def install_lines(cat, s, nm, again=False):
     install += (ins.get("reinstall_args") or "") if again else ""   # req 228: the install again reads every key from its KeePass database
     if s["method"] == "vm":
         return [view_cmd(install, nm), VM_REACH]
-    if ins["cmd_template"].startswith("./dash run install --"):   # req 192: the install makes the server reachable at the end of the same run — an install line (a stick, or verify item 58: over a cable or through your router)
+    if ins["cmd_template"].startswith("./selfprivacy install --"):   # req 192: the install makes the server reachable at the end of the same run — an install line (a stick, or verify item 58: over a cable or through your router)
         return [view_cmd(install + f" --reach ipv6 --name {nm}", nm)]
     rch = next(e for e in cat["reaches"] if e["id"] == f"reach.ipv6-{nm}")
     return [view_cmd(install, nm), view_cmd(rch["cmd_template"].replace("{setup}", s["id"]), nm)]

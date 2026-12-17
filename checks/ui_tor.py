@@ -69,7 +69,7 @@ with sync_playwright() as p:
             cmds = [x.strip() for x in pg.locator(".sc-cmd").all_text_contents()]
             line = [x for x in cmds if "--to-usb" in x]
             if tor == "off":
-                check(line and all(x.startswith("./dash run install --no-tor --to-usb") for x in line), f"{base} Off: the install line says --no-tor ({line[:1]})")
+                check(line and all(x.startswith("./selfprivacy install --no-tor --to-usb") for x in line), f"{base} Off: the install line says --no-tor ({line[:1]})")
             else:
                 check(line and not any("--no-tor" in x for x in line), f"{base} On: the install line as written ({line[:1]})")
     # the static renderer draws the same

@@ -1,12 +1,12 @@
 {
   "installer": {
-    "commit": "1a779eda54ece95f7546ba4ce7b67d9fd68e1506",
-    "repo": "Manager-Ubuntu-SelfPrivacy-over-alternative-nets",
+    "commit": "de49a11f30788a36631bbd0965ca8340eae3fd00",
+    "repo": "selfprivacy-installer",
     "spec_changed_since_commit": false
   },
   "tests": {
-    "commit": "79b261534393523a74e97585c1b0c1819dd41cee",
-    "repo": "selfprivacy-tor-tests",
+    "commit": "5e99b1f23e88388b9fc06b0a35e5e3b7e92bc5df",
+    "repo": "selfprivacy-tests",
     "spec_changed_since_commit": false
   }
 }

@@ -36,7 +36,7 @@ for name, secs, col in (("host", 8, "navy"), ("server", 5, "darkgreen"), ("app",
 pane = lambda k, label, secs, off=0, **kw: dict({"key": k, "label": label, "mp4": "fx/%s.mp4" % k, "gif": "fx/%s.gif" % k, "seconds": secs, "offset": off, "speedup": 2}, **kw)
 both = [pane("host", "Your computer: the install line", 8), pane("server", "The server's own screen", 5, 3, before="the server is still switched off")]
 rec = lambda rid, title, when, panes=both, **kw: dict({"id": rid, "title": title, "group": "Install", "recorded": "2026-01-01T00:00:00Z", "commits": {"dev-dashboard": "abcdef1234"},
-                                                       "command": "./dash run install …", "result": {"ok": True, "text": "the line ended with exit 0"}, "speed": 1, "panes": panes,
+                                                       "command": "./selfprivacy install …", "result": {"ok": True, "text": "the line ended with exit 0"}, "speed": 1, "panes": panes,
                                                        "chapters": [{"t": 0.5, "text": "$ the line", "kind": "cmd"}, {"t": 4, "text": "1/2 a heading"}],
                                                        "show": {"diagram": "setup-map", "when": when, "screens": {"you": "host", "server": "server"}}, "notes": ["a note"]}, **kw)
 INDEX = {"recordings": [

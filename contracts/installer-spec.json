@@ -12,7 +12,7 @@
       "prompt": "Backblaze keyID of the master application key (hidden): ",
       "stick": false,
       "what": "your Backblaze master application key's keyID",
-      "why": "Your Backblaze master application key: with it dash makes the server's bucket and a key for that bucket only, and deletes an old server's key; it can do what your account can, so it stays on this computer, in this run's memory (secure.backblaze.com ▸ Application Keys ▸ Generate New Master Application Key — shown once). Paste both here once: dash saves them in your KeePass database as soon as Backblaze accepts them, and reads them from there next time."
+      "why": "Your Backblaze master application key: with it selfprivacy makes the server's bucket and a key for that bucket only, and deletes an old server's key; it can do what your account can, so it stays on this computer, in this run's memory (secure.backblaze.com ▸ Application Keys ▸ Generate New Master Application Key — shown once). Paste both here once: selfprivacy saves them in your KeePass database as soon as Backblaze accepts them, and reads them from there next time."
      },
      {
       "check": "b2_app_key",
@@ -29,9 +29,9 @@
     "category": "backup",
     "client": "-",
     "cmd": "python3 tools/add_backup.py --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\"",
-    "cmd_template": "./dash run backup.backblaze --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>",
+    "cmd_template": "./selfprivacy run backup.backblaze --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>",
     "cwd": ".",
-    "desc": "The server's backups to Backblaze B2 (req 205), the way SelfPrivacy's app sets them up — but from this computer: with your Backblaze MASTER application key (asked hidden, or read from your KeePass database; it never leaves this computer) dash finds the server's bucket by its domain or makes it (private; a deleted file is kept 30 days) and makes the server a key for that bucket only (list, read, write — not delete). Over SSH the server's API then makes the repository — encrypted on the server, its key made there and put into your KeePass database as \"SelfPrivacy backups <bucket>\" — backs up every day and makes a first backup of its own settings; on a USB-stick install (req 193: every credential on the stick) dash makes that encryption key itself and keeps it in your KeePass database BEFORE the stick is written, the stick carries it with the server's key, and the server switches its backups on by itself at its first start (the backend's nixos/sp-backup.nix) — the step at the end only looks (stick_cmd: tools/check_backup.py, no secret over SSH); the pass test is read at Backblaze from this computer: the bucket holds the snapshot. A bucket that holds an earlier server's backups (a reinstall, a lost server) is joined with their encryption key instead, so the app can restore them. Backblaze's API is looked at before anything is asked (tools/b2_api.py look). Runs tools/add_backup.py against an installed box over SSH.",
+    "desc": "The server's backups to Backblaze B2 (req 205), the way SelfPrivacy's app sets them up — but from this computer: with your Backblaze MASTER application key (asked hidden, or read from your KeePass database; it never leaves this computer) selfprivacy finds the server's bucket by its domain or makes it (private; a deleted file is kept 30 days) and makes the server a key for that bucket only (list, read, write — not delete). Over SSH the server's API then makes the repository — encrypted on the server, its key made there and put into your KeePass database as \"SelfPrivacy backups <bucket>\" — backs up every day and makes a first backup of its own settings; on a USB-stick install (req 193: every credential on the stick) selfprivacy makes that encryption key itself and keeps it in your KeePass database BEFORE the stick is written, the stick carries it with the server's key, and the server switches its backups on by itself at its first start (the backend's nixos/sp-backup.nix) — the step at the end only looks (stick_cmd: tools/check_backup.py, no secret over SSH); the pass test is read at Backblaze from this computer: the bucket holds the snapshot. A bucket that holds an earlier server's backups (a reinstall, a lost server) is joined with their encryption key instead, so the app can restore them. Backblaze's API is looked at before anything is asked (tools/b2_api.py look). Runs tools/add_backup.py against an installed box over SSH.",
     "id": "backup.backblaze",
     "image_needs": [
      "nixos/sp-backup.nix",
@@ -47,7 +47,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), switch its backups to Backblaze on — dash asks your Backblaze master application key\n# (keyID + applicationKey, hidden; never on a command line), finds or makes the server's bucket and the server's own key (req 205):\n./dash run backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>\n# A USB-stick install does it in the same run: the key is asked, the bucket and the server's key made and the backups' encryption\n# key made and kept in KeePass before the stick is written; the stick carries them, the server switches its backups on at its first\n# start, and the run's last step looks at it (req 193):\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy --backup backblaze --keepass <FILE.kdbx>\n# --keepass is required: dash saves the master key there once Backblaze accepts it (entries \"Backblaze keyID\" and \"Backblaze\n# applicationKey\"; read from there next time, nothing pasted) and the backups' encryption key (\"SelfPrivacy backups <bucket>\"),\n# where a new server's install finds it. A database that is not there yet is made (its password asked twice, hidden).",
+    "run": "# After installing the box (any box setup), switch its backups to Backblaze on — selfprivacy asks your Backblaze master application key\n# (keyID + applicationKey, hidden; never on a command line), finds or makes the server's bucket and the server's own key (req 205):\n./selfprivacy run backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>\n# A USB-stick install does it in the same run: the key is asked, the bucket and the server's key made and the backups' encryption\n# key made and kept in KeePass before the stick is written; the stick carries them, the server switches its backups on at its first\n# start, and the run's last step looks at it (req 193):\n./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy --backup backblaze --keepass <FILE.kdbx>\n# --keepass is required: selfprivacy saves the master key there once Backblaze accepts it (entries \"Backblaze keyID\" and \"Backblaze\n# applicationKey\"; read from there next time, nothing pasted) and the backups' encryption key (\"SelfPrivacy backups <bucket>\"),\n# where a new server's install finds it. A database that is not there yet is made (its password asked twice, hidden).",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -82,7 +82,7 @@
       "verify": "wifi_here",
       "what": "the wifi's password",
       "when": "WIFI_SSID",
-      "why": "The password of the wifi the server joins (--wifi). dash hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk."
+      "why": "The password of the wifi the server joins (--wifi). selfprivacy hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk."
      }
     ],
     "backend": "native",
@@ -90,9 +90,9 @@
     "category": "install",
     "client": "-",
     "cmd": "tools/e2e_install_usb.sh",
-    "cmd_template": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>{wifi}",
+    "cmd_template": "./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>{wifi}",
     "cwd": ".",
-    "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started over a cable): a network cable from this computer's port (--over-cable <NETWORK_PORT>; not its way to the internet) straight to the server — this computer starts the stick's installer on the server over it (one sudo password: it is the server's DHCP server and leads it to the internet through your wifi during the install, and puts the port back afterwards); the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server dash hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server's cable goes into your router (cable-0a; cable-0b / cable-0c with a wifi as well), or out (cable-0d: wifi only).",
+    "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started over a cable): a network cable from this computer's port (--over-cable <NETWORK_PORT>; not its way to the internet) straight to the server — this computer starts the stick's installer on the server over it (one sudo password: it is the server's DHCP server and leads it to the internet through your wifi during the install, and puts the port back afterwards); the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server selfprivacy hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server's cable goes into your router (cable-0a; cable-0b / cable-0c with a wifi as well), or out (cable-0d: wifi only).",
     "id": "install.cable",
     "level": "install",
     "method": "cable",
@@ -101,7 +101,7 @@
     "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
     "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
     "repo": "backend",
-    "run": "# ONE-CHAIN install over a LAN cable, no stick (verify item 58). You give the network port of this computer the cable to the server is in\n# (ip link shows them; not your way to the internet — that stays your wifi) and your domain; the rest is derived and printed in full\n# before anything runs (req 190). This computer then starts the stick's installer on the server over that cable (switch the server on\n# into network boot: its boot menu, often F12): it installs by itself, nothing is typed on the server (req 193). Afterwards its cable\n# goes into your router.\n./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (cable-0d): add --wifi <SSID>; cable + the same router's wifi (cable-0b) or another router's (cable-0c):\n# --on cable-0b --wifi <SSID> / --on cable-0c --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what dash prints and records):\n./dash run install.cable-0a --on cable-0a --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=cable --env NETBOOT_PORT=<NETWORK_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend",
+    "run": "# ONE-CHAIN install over a LAN cable, no stick (verify item 58). You give the network port of this computer the cable to the server is in\n# (ip link shows them; not your way to the internet — that stays your wifi) and your domain; the rest is derived and printed in full\n# before anything runs (req 190). This computer then starts the stick's installer on the server over that cable (switch the server on\n# into network boot: its boot menu, often F12): it installs by itself, nothing is typed on the server (req 193). Afterwards its cable\n# goes into your router.\n./selfprivacy install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (cable-0d): add --wifi <SSID>; cable + the same router's wifi (cable-0b) or another router's (cable-0c):\n# --on cable-0b --wifi <SSID> / --on cable-0c --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what selfprivacy prints and records):\n./selfprivacy run install.cable-0a --on cable-0a --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=cable --env NETBOOT_PORT=<NETWORK_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/selfprivacy-installer?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/selfprivacy-installer?dir=backend",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -125,7 +125,7 @@
       "verify": "wifi_here",
       "what": "the wifi's password",
       "when": "WIFI_SSID",
-      "why": "The password of the wifi the server joins (--wifi). dash hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk."
+      "why": "The password of the wifi the server joins (--wifi). selfprivacy hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk."
      }
     ],
     "backend": "native",
@@ -133,9 +133,9 @@
     "category": "install",
     "client": "-",
     "cmd": "tools/e2e_install_usb.sh",
-    "cmd_template": "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>{wifi}",
+    "cmd_template": "./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>{wifi}",
     "cwd": ".",
-    "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started through your router): this computer on your router's wifi (--over-wifi <WIFI_PORT>), the server's cable in your router — this computer answers the server's network start there (one sudo password; your router keeps giving out the addresses: nothing to set on it) and has you confirm the computer that started; the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server dash hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server stays on its cable (wifi-0a) or runs on wifi only (wifi-0d: its cable out).",
+    "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started through your router): this computer on your router's wifi (--over-wifi <WIFI_PORT>), the server's cable in your router — this computer answers the server's network start there (one sudo password; your router keeps giving out the addresses: nothing to set on it) and has you confirm the computer that started; the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server selfprivacy hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server stays on its cable (wifi-0a) or runs on wifi only (wifi-0d: its cable out).",
     "id": "install.wifi",
     "level": "install",
     "method": "wifi",
@@ -144,7 +144,7 @@
     "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
     "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
     "repo": "backend",
-    "run": "# ONE-CHAIN install through your router, no stick (verify item 58). You give this computer's port on your router's network (its wifi;\n# ip link shows them) and your domain; the rest is derived and printed in full before anything runs (req 190). The server's cable goes\n# into your router; switch it on into network boot (its boot menu, often F12): this computer answers it, shows you which computer\n# started (type yes), and it installs by itself — nothing is typed on the server (req 193). Nothing is set on your router.\n./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi only afterwards (wifi-0d): add --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what dash prints and records):\n./dash run install.wifi-0a --on wifi-0a --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=router --env NETBOOT_PORT=<WIFI_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend",
+    "run": "# ONE-CHAIN install through your router, no stick (verify item 58). You give this computer's port on your router's network (its wifi;\n# ip link shows them) and your domain; the rest is derived and printed in full before anything runs (req 190). The server's cable goes\n# into your router; switch it on into network boot (its boot menu, often F12): this computer answers it, shows you which computer\n# started (type yes), and it installs by itself — nothing is typed on the server (req 193). Nothing is set on your router.\n./selfprivacy install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi only afterwards (wifi-0d): add --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what selfprivacy prints and records):\n./selfprivacy run install.wifi-0a --on wifi-0a --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=router --env NETBOOT_PORT=<WIFI_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/selfprivacy-installer?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/selfprivacy-installer?dir=backend",
     "setups": [
      "wifi-0a",
      "wifi-0d"
@@ -170,9 +170,9 @@
     "category": "install",
     "client": "-",
     "cmd": "tools/e2e_install_usb.sh",
-    "cmd_template": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>{wifi}",
+    "cmd_template": "./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>{wifi}",
     "cwd": ".",
-    "desc": "ONE chain per network variant (usb-0a: the cable into your router; usb-0d: wifi; usb-0c: cable + another wifi): the installer image from the public repo, with a FRESH key for this install, your domain and — in a block the installer wipes afterwards — every credential the server needs (req 193: the app's API token — made by dash —, the wifi's password, the Cloudflare tunnel token, the server's one-time Tailscale key, the backups' Backblaze key and encryption key), written to the stick you point at (shown with the other removable drives, confirmed by name) -> you start the server from the stick: it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server (req 193) -> the server is found by that key, stamped + verified. Every derived value is printed and recorded with the run (req 190). Every installed server is also reachable over Tor — the second way in (req 209): its last step looks at the server's onion address (made on the server) there and through Tor from this computer, and dash names that address only with the app's commands at the end of the run.",
+    "desc": "ONE chain per network variant (usb-0a: the cable into your router; usb-0d: wifi; usb-0c: cable + another wifi): the installer image from the public repo, with a FRESH key for this install, your domain and — in a block the installer wipes afterwards — every credential the server needs (req 193: the app's API token — made by selfprivacy —, the wifi's password, the Cloudflare tunnel token, the server's one-time Tailscale key, the backups' Backblaze key and encryption key), written to the stick you point at (shown with the other removable drives, confirmed by name) -> you start the server from the stick: it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server (req 193) -> the server is found by that key, stamped + verified. Every derived value is printed and recorded with the run (req 190). Every installed server is also reachable over Tor — the second way in (req 209): its last step looks at the server's onion address (made on the server) there and through Tor from this computer, and selfprivacy names that address only with the app's commands at the end of the run.",
     "id": "install.usb",
     "level": "install",
     "method": "usb",
@@ -181,7 +181,7 @@
     "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
     "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
     "repo": "backend",
-    "run": "# ONE-CHAIN usb install+verify. You give the stick (the path it is opened at on this computer) and your domain; the rest is\n# derived, offered or discovered and printed in full before anything runs (req 190). The stick then installs by itself:\n# nothing is typed on the server (req 193).\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (usb-0d): add --wifi <SSID> (checked in range; its password is asked hidden and goes onto the stick);\n# cable + another wifi (usb-0c): --on usb-0c --wifi <SSID>.\n# Which of the SERVER's disks the stick erases: --disk only (the default: its one internal disk, shown on its screen for 30 s first)\n# | ask (you type which, here) | <the disk's serial number> (that disk, the same way; a name like sda is refused: it can be\n# another disk at the next start). Never a disk of this computer, never a USB drive or a memory card.\n# Your secrets from your KeePass database instead of one question each: --keepass <FILE.kdbx> (its password is asked once; the\n# entries \"Cloudflare tunnel token\" and \"Wifi <SSID>\", the value as the entry's password).\n# The same, every value written out (what dash prints and records; pass any of these to skip its question):\n./dash run install.usb-0a --on usb-0a --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env USB_DEV=<USB_DEVICE> --env USB_CONFIRMED=<USB_DEVICE> --env ISO_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.default \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend\n# And make it reachable at the end of the same run: add --reach <reach> [--name <name>] (req 192; e.g. --reach cloudflare --name buy:\n# dash asks for the tunnel token before the stick is written; the stick carries it, the tunnel starts with the server, and dash\n# then proves that the server answers from the internet).\n# Every server is also an onion service, next to that route — the second way in (req 209): the install's last step proves\n# its onion address answers through Tor (a Tor on this computer, started for you when none runs), and the run ends with the\n# app's commands for both addresses. Tor as the server's ONLY way in: --domain selfprivacy.box --reach onion.\n# And switch its backups on at the very end: add --backup backblaze --keepass <FILE.kdbx> (req 205: dash asks your Backblaze master\n# application key — keyID and applicationKey — or reads it from that KeePass database, before the stick is written; it never goes on\n# the stick. dash makes the server's bucket and a key limited to it, the server backs up every day, and the master key and the\n# backups' encryption key are saved in the database — which dash makes, if it is not there yet).",
+    "run": "# ONE-CHAIN usb install+verify. You give the stick (the path it is opened at on this computer) and your domain; the rest is\n# derived, offered or discovered and printed in full before anything runs (req 190). The stick then installs by itself:\n# nothing is typed on the server (req 193).\n./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (usb-0d): add --wifi <SSID> (checked in range; its password is asked hidden and goes onto the stick);\n# cable + another wifi (usb-0c): --on usb-0c --wifi <SSID>.\n# Which of the SERVER's disks the stick erases: --disk only (the default: its one internal disk, shown on its screen for 30 s first)\n# | ask (you type which, here) | <the disk's serial number> (that disk, the same way; a name like sda is refused: it can be\n# another disk at the next start). Never a disk of this computer, never a USB drive or a memory card.\n# Your secrets from your KeePass database instead of one question each: --keepass <FILE.kdbx> (its password is asked once; the\n# entries \"Cloudflare tunnel token\" and \"Wifi <SSID>\", the value as the entry's password).\n# The same, every value written out (what selfprivacy prints and records; pass any of these to skip its question):\n./selfprivacy run install.usb-0a --on usb-0a --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env USB_DEV=<USB_DEVICE> --env USB_CONFIRMED=<USB_DEVICE> --env ISO_FLAKE=github:selfprivacy-over-alternative-nets/selfprivacy-installer?dir=backend#packages.x86_64-linux.default \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/selfprivacy-installer?dir=backend\n# And make it reachable at the end of the same run: add --reach <reach> [--name <name>] (req 192; e.g. --reach cloudflare --name buy:\n# selfprivacy asks for the tunnel token before the stick is written; the stick carries it, the tunnel starts with the server, and selfprivacy\n# then proves that the server answers from the internet).\n# Every server is also an onion service, next to that route — the second way in (req 209): the install's last step proves\n# its onion address answers through Tor (a Tor on this computer, started for you when none runs), and the run ends with the\n# app's commands for both addresses. Tor as the server's ONLY way in: --domain selfprivacy.box --reach onion.\n# And switch its backups on at the very end: add --backup backblaze --keepass <FILE.kdbx> (req 205: selfprivacy asks your Backblaze master\n# application key — keyID and applicationKey — or reads it from that KeePass database, before the stick is written; it never goes on\n# the stick. selfprivacy makes the server's bucket and a key limited to it, the server backs up every day, and the master key and the\n# backups' encryption key are saved in the database — which selfprivacy makes, if it is not there yet).",
     "setups": [
      "usb-0a",
      "usb-0d",
@@ -206,7 +206,7 @@
     "name": "VM (VirtualBox on this computer)",
     "networks": [],
     "repo": "backend",
-    "run": "# Fresh VM from source on THIS computer (destroys the old VM), then start it with the stable VirtualBox\n# settings and wait for its .onion. VirtualBox must not share VT-x with a running L1/L2.\n./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up\n# raw: cd Manager-Ubuntu-SelfPrivacy-Over-Tor/backend && SP_BUILD_MODE=build SP_VM_ACTION=reinstall SP_VM_MEMORY=4096 ./build-and-run.sh",
+    "run": "# Fresh VM from source on THIS computer (destroys the old VM), then start it with the stable VirtualBox\n# settings and wait for its .onion. VirtualBox must not share VT-x with a running L1/L2.\n./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up\n# raw: cd selfprivacy-installer/backend && SP_BUILD_MODE=build SP_VM_ACTION=reinstall SP_VM_MEMORY=4096 ./build-and-run.sh",
     "setups": [
      "vm"
     ]
@@ -273,7 +273,7 @@
     ]
    },
    {
-    "desc": "Tailscale Funnel (one hostname, app at the apex). L3 over it is not wired into dash yet: drive the app with ./dash app --domain <name>.<tailnet>.ts.net --apex and log the result with ./dash report.",
+    "desc": "Tailscale Funnel (one hostname, app at the apex). L3 over it is not wired into selfprivacy yet: drive the app with ./selfprivacy app --domain <name>.<tailnet>.ts.net --apex and log the result with ./dash report.",
     "diagram": "flow.html#setup-map;reach=tailscale",
     "id": "tailscale",
     "l3_wired": [],
@@ -295,7 +295,7 @@
     "reach": "cloudflare"
    },
    {
-    "desc": "Cloudflare quick tunnel with a random *.trycloudflare.com name (one hostname, app at the apex). L3 over it is not wired into dash yet: use ./dash app --domain <random>.trycloudflare.com --apex + ./dash report.",
+    "desc": "Cloudflare quick tunnel with a random *.trycloudflare.com name (one hostname, app at the apex). L3 over it is not wired into selfprivacy yet: use ./selfprivacy app --domain <random>.trycloudflare.com --apex + ./dash report.",
     "diagram": "flow.html#setup-map;reach=cloudflare;name=trycf",
     "id": "cloudflare-trycf",
     "l3_wired": [],
@@ -375,8 +375,8 @@
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method none --domain-kind none",
-    "cmd_template": "./dash run reach.onion --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method none --domain-kind none",
+    "cmd_template": "./selfprivacy run reach.onion --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
     "cwd": ".",
     "desc": "The server's onion address — every server installed from a stick is also an onion service unless installed with --no-tor, the second way in, its key made on the server (req 209; since req 214 the Tor option of our fork of upstream's server configuration, tor/tor.nix — the app's Server ▸ Settings switches it): looked at on the server (Tor runs, the onion's web server answers for its address), then through Tor from this computer (a Tor client at 127.0.0.1:9050 — the one the app uses —, started for you when none runs; /api/version, the token taken and a request without it refused); the address is named only with the app's commands at the end of the run. Without a public route this is the server's way in from anywhere. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=onion",
@@ -393,7 +393,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), look at its second way in — its onion address, through Tor from here:\n./dash run reach.onion --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install with Tor as the server's ONLY way in (no domain of yours: the onion address is its name) — req 209:\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach onion",
+    "run": "# After installing the box (any box setup), look at its second way in — its onion address, through Tor from here:\n./selfprivacy run reach.onion --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install with Tor as the server's ONLY way in (no domain of yours: the onion address is its name) — req 209:\n./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach onion",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -425,17 +425,17 @@
       "prompt": "Tailscale API access token (tskey-api-…, hidden): ",
       "stick": false,
       "what": "your Tailscale API access token",
-      "why": "Your Tailscale API access token: with it dash switches on what the server needs in your tailnet (MagicDNS, HTTPS certificates, Funnel), offers to delete a machine left from an earlier install, and makes the server's one-time auth key itself. It can do what your account can, so it stays on this computer, in this run's memory (console.tailscale.com/admin/settings/keys ▸ API access tokens ▸ Generate access token — 1 day is enough; it starts with tskey-api-)."
+      "why": "Your Tailscale API access token: with it selfprivacy switches on what the server needs in your tailnet (MagicDNS, HTTPS certificates, Funnel), offers to delete a machine left from an earlier install, and makes the server's one-time auth key itself. It can do what your account can, so it stays on this computer, in this run's memory (console.tailscale.com/admin/settings/keys ▸ API access tokens ▸ Generate access token — 1 day is enough; it starts with tskey-api-)."
      }
     ],
     "backend": "native",
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method tailscale",
-    "cmd_template": "./dash run reach.tailscale --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method tailscale",
+    "cmd_template": "./selfprivacy run reach.tailscale --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
     "cwd": ".",
-    "desc": "Joins the server to your tailnet and turns on Tailscale Funnel (https://selfprivacy.<tailnet>.ts.net); waits until it is live from the internet. dash asks your Tailscale API access token hidden, or reads it from your KeePass database — never on a command line —, sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time join key itself (req 202); Tailscale and your tailnet's settings are looked at before anything is asked (req 198: tools/ts_check.py). On a USB-stick install the token is asked before the stick is written, and the join key rides on the stick (req 193: every credential on the stick): at its first start the server joins your tailnet with it, switches Funnel on and deletes the key (the backend's nixos/sp-tailscale.nix) — this step then only looks: the server in your tailnet under its own name, and its Funnel answering from the internet. On a server installed otherwise dash hands the join key over SSH. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "desc": "Joins the server to your tailnet and turns on Tailscale Funnel (https://selfprivacy.<tailnet>.ts.net); waits until it is live from the internet. selfprivacy asks your Tailscale API access token hidden, or reads it from your KeePass database — never on a command line —, sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time join key itself (req 202); Tailscale and your tailnet's settings are looked at before anything is asked (req 198: tools/ts_check.py). On a USB-stick install the token is asked before the stick is written, and the join key rides on the stick (req 193: every credential on the stick): at its first start the server joins your tailnet with it, switches Funnel on and deletes the key (the backend's nixos/sp-tailscale.nix) — this step then only looks: the server in your tailnet under its own name, and its Funnel answering from the internet. On a server installed otherwise selfprivacy hands the join key over SSH. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=tailscale",
     "id": "reach.tailscale",
     "image_needs": [
@@ -455,7 +455,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), make it reachable this way — dash asks for your Tailscale API access token (hidden;\n# never on a command line), sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time\n# auth key itself (req 202):\n./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it in the same run (req 198): the token is asked, and your tailnet set up, before the stick is written;\n# a machine left from an earlier install is deleted once you say yes; the stick carries the server's one-time key, and the server\n# joins by itself at its first start (selfprivacy.box: the placeholder the server is built with — its public name comes from Tailscale):\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale\n# The token from your KeePass database (entry \"Tailscale API access token\") instead of pasting it: add --keepass <FILE.kdbx>",
+    "run": "# After installing the box (any box setup), make it reachable this way — selfprivacy asks for your Tailscale API access token (hidden;\n# never on a command line), sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time\n# auth key itself (req 202):\n./selfprivacy run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it in the same run (req 198): the token is asked, and your tailnet set up, before the stick is written;\n# a machine left from an earlier install is deleted once you say yes; the stick carries the server's one-time key, and the server\n# joins by itself at its first start (selfprivacy.box: the placeholder the server is built with — its public name comes from Tailscale):\n./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale\n# The token from your KeePass database (entry \"Tailscale API access token\") instead of pasting it: add --keepass <FILE.kdbx>",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -491,17 +491,17 @@
       "say": "Paste your Cloudflare API token below (cfat_…).",
       "stick": false,
       "what": "your Cloudflare API token",
-      "why": "Your Cloudflare API token: with it dash makes the tunnel, its six routes and the six DNS records itself, and fetches the tunnel's token for the server. It can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory. Three permissions: Cloudflare Tunnel · Edit (the account), DNS · Edit and Zone · Read (your one domain)."
+      "why": "Your Cloudflare API token: with it selfprivacy makes the tunnel, its six routes and the six DNS records itself, and fetches the tunnel's token for the server. It can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory. Three permissions: Cloudflare Tunnel · Edit (the account), DNS · Edit and Zone · Read (your one domain)."
      }
     ],
     "backend": "native",
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method cloudflare --cf-named --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
-    "cmd_template": "./dash run reach.cloudflare-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method cloudflare --cf-named --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
+    "cmd_template": "./selfprivacy run reach.cloudflare-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
     "cwd": ".",
-    "desc": "Makes your domain reachable through a Cloudflare named tunnel (your domain on Cloudflare, req 196/197 look at it first). dash asks ONE thing, your Cloudflare API token (hidden, or from KeePass; never on a command line, never on the stick — req 206), and makes the clicks with it through Cloudflare's API (tools/cf_api.py): the server's tunnel (on an install a new one), its six routes (api auth cloud git matrix meet → https://localhost:443, certificate verification off) and the six DNS records (CNAME → the tunnel, Proxied); a tunnel a server is connected to right now, or a record or tunnel dash did not make, is replaced only after your yes. Then it fetches the tunnel's token: on a USB-stick install the stick carries it to the server and the tunnel starts with the server (req 193); this step then checks it and proves the server answers from the internet. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "desc": "Makes your domain reachable through a Cloudflare named tunnel (your domain on Cloudflare, req 196/197 look at it first). selfprivacy asks ONE thing, your Cloudflare API token (hidden, or from KeePass; never on a command line, never on the stick — req 206), and makes the clicks with it through Cloudflare's API (tools/cf_api.py): the server's tunnel (on an install a new one), its six routes (api auth cloud git matrix meet → https://localhost:443, certificate verification off) and the six DNS records (CNAME → the tunnel, Proxied); a tunnel a server is connected to right now, or a record or tunnel selfprivacy did not make, is replaced only after your yes. Then it fetches the tunnel's token: on a USB-stick install the stick carries it to the server and the tunnel starts with the server (req 193); this step then checks it and proves the server answers from the internet. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=cloudflare;name=buy",
     "id": "reach.cloudflare-buy",
     "level": "reach",
@@ -517,7 +517,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), make it reachable this way — dash asks for your Cloudflare API token (hidden; never on a\n# command line), makes the tunnel, its six routes and the six DNS records with it, and hands the server the tunnel's token (req 206):\n./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>\n# A USB-stick install does it in the same run (req 192): the token is asked, and the tunnel and names made, before the stick is written;\n# a new tunnel per install (an earlier install's token stops working); the stick carries the tunnel's token to the server (req 193):\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy\n# The token from your KeePass database (entry \"Cloudflare API token\") instead of pasting it: add --keepass <FILE.kdbx>",
+    "run": "# After installing the box (any box setup), make it reachable this way — selfprivacy asks for your Cloudflare API token (hidden; never on a\n# command line), makes the tunnel, its six routes and the six DNS records with it, and hands the server the tunnel's token (req 206):\n./selfprivacy run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>\n# A USB-stick install does it in the same run (req 192): the token is asked, and the tunnel and names made, before the stick is written;\n# a new tunnel per install (an earlier install's token stops working); the stick carries the tunnel's token to the server (req 193):\n./selfprivacy install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy\n# The token from your KeePass database (entry \"Cloudflare API token\") instead of pasting it: add --keepass <FILE.kdbx>",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -536,8 +536,8 @@
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method cloudflare --cf-quick",
-    "cmd_template": "./dash run reach.cloudflare-trycf --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method cloudflare --cf-quick",
+    "cmd_template": "./selfprivacy run reach.cloudflare-trycf --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
     "cwd": ".",
     "desc": "Runs a Cloudflare quick tunnel: a free random https://<random>.trycloudflare.com for the API (testing only; the name changes on restart). Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=cloudflare;name=trycf",
@@ -554,7 +554,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.cloudflare-trycf --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it at the end of the same run (req 192):\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf",
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./selfprivacy run reach.cloudflare-trycf --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it at the end of the same run (req 192):\n./selfprivacy install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -573,8 +573,8 @@
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method ipv6 --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
-    "cmd_template": "./dash run reach.ipv6-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method ipv6 --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
+    "cmd_template": "./selfprivacy run reach.ipv6-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
     "cwd": ".",
     "desc": "Checks the box has a public IPv6 on its final network and prints the AAAA record to set at your registrar. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=ipv6;name=buy",
@@ -591,7 +591,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.ipv6-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./selfprivacy run reach.ipv6-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -621,8 +621,8 @@
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": ": \"${DUCKDNS_TOKEN:?dash asks the DuckDNS token (hidden, or from your KeePass database)}\"; bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method ipv6 --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
-    "cmd_template": "./dash run reach.ipv6-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "cmd": ": \"${DUCKDNS_TOKEN:?selfprivacy asks the DuckDNS token (hidden, or from your KeePass database)}\"; bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method ipv6 --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
+    "cmd_template": "./selfprivacy run reach.ipv6-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
     "cwd": ".",
     "desc": "Checks the box has a public IPv6 and that <name>.duckdns.org's AAAA record points at it, kept so every 5 minutes by the server's own updater (selfprivacy-duckdns: on a USB install the stick carried the token, req 193; after another install the step puts it on the server over SSH). Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=ipv6;name=duckdns",
@@ -643,7 +643,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.ipv6-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./selfprivacy run reach.ipv6-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -662,8 +662,8 @@
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method router --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
-    "cmd_template": "./dash run reach.portfwd-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method router --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
+    "cmd_template": "./selfprivacy run reach.portfwd-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
     "cwd": ".",
     "desc": "Prints the router port-forward (TCP 443 → the box) and the 5 A records (→ your public IPv4) to set by hand. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=portfwd;name=buy",
@@ -680,7 +680,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.portfwd-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./selfprivacy run reach.portfwd-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -699,8 +699,8 @@
     "budget_s": 1200,
     "category": "reach",
     "client": "-",
-    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method router --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
-    "cmd_template": "./dash run reach.portfwd-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method router --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
+    "cmd_template": "./selfprivacy run reach.portfwd-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
     "cwd": ".",
     "desc": "Prints the router port-forward (TCP 443 → the box) and how to keep <name>.duckdns.org pointed at your public IPv4. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=portfwd;name=duckdns",
@@ -717,7 +717,7 @@
      "manager",
      "api"
     ],
-    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.portfwd-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./selfprivacy run reach.portfwd-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
     "setups": [
      "cable-0a",
      "cable-0b",
@@ -741,7 +741,7 @@
   "setup_map": {
    "box_args": " --ip <BOX_LAN_IP> --key <SSH_KEY>",
    "diagram": "setup-map",
-   "doc": "The matrix axes ARE the setup diagram's toggles (docs/diagrams/setup-map.json meta.toggles): setup (--on) = Install+Network, reach row (--reach/--name) = Reach+Name, scenarios = the Scenario toggle (reaches[].scenarios = the stories each Reach tells; the first entry of every list is the diagram's default = the matrix's default selection), vpns = the VPN toggle, four levels of what a VPN product gives the setup (reaches[].vpns and methods[].vpns = where the diagram offers it: Direct IPv6 all four, Port-forward without 'IPv6 only', the box views). scenario_arg = the dash flag that files a run under a scenario — null until dash takes one (req 187): a run that recorded no scenario is a first install (req 159). vpn_arg = the dash flag that says which level a run uses — the visitor's side is this computer (Mullvad), the server's side a WireGuard tunnel on the box: a run that recorded no vpn went without one (req 191). `./dash setups` checks they still match the diagram.",
+   "doc": "The matrix axes ARE the setup diagram's toggles (docs/diagrams/setup-map.json meta.toggles): setup (--on) = Install+Network, reach row (--reach/--name) = Reach+Name, scenarios = the Scenario toggle (reaches[].scenarios = the stories each Reach tells; the first entry of every list is the diagram's default = the matrix's default selection), vpns = the VPN toggle, four levels of what a VPN product gives the setup (reaches[].vpns and methods[].vpns = where the diagram offers it: Direct IPv6 all four, Port-forward without 'IPv6 only', the box views). scenario_arg = the selfprivacy flag that files a run under a scenario — null until selfprivacy takes one (req 187): a run that recorded no scenario is a first install (req 159). vpn_arg = the selfprivacy flag that says which level a run uses — the visitor's side is this computer (Mullvad), the server's side a WireGuard tunnel on the box: a run that recorded no vpn went without one (req 191). `./dash setups` checks they still match the diagram.",
    "methods": [
     {
      "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer).",
@@ -1204,6 +1204,7 @@
     "takes_value": true
    }
   ],
+  "install": [],
   "list": [],
   "run": [
    {

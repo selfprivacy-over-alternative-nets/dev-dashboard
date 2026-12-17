@@ -1,8 +1,8 @@
 # Requirements — the site
 
 Numbered across the three repos since the repo split of 2026-12-17 (req 230): a number is never used twice, and a new requirement takes the highest number in all three + 1. Here: 52–64, 67–69, 74–76, 93–97, 165–166, 168–188, 200, 222, 229–230. The others:
-- Manager-Ubuntu-SelfPrivacy-Over-Tor/requirements.md: 19–29, 70–73, 117–158, 160–164, 167, 190, 192–199, 201–203, 205–218, 220, 225, 228, 231
-- selfprivacy-tor-tests/requirements.md: 1–18, 30–51, 65–66, 77–92, 98–116, 159, 189, 191, 204, 219, 221, 223–224, 226–227
+- selfprivacy-installer/requirements.md: 19–29, 70–73, 117–158, 160–164, 167, 190, 192–199, 201–203, 205–218, 220, 225, 228, 231–232
+- selfprivacy-tests/requirements.md: 1–18, 30–51, 65–66, 77–92, 98–116, 159, 189, 191, 204, 219, 221, 223–224, 226–227
 - flow_requirements.md here: the setup diagram's (FR#)
 
 A requirement is in the repo whose purpose it serves; the code of the engine every run goes through (the gates, a run's record) is the installer's dash, which the tests load as their engine.
@@ -327,9 +327,9 @@ A requirement is in the repo whose purpose it serves; the code of the engine eve
     the functionality of the other it throws an error". Layout B of the plan; the open choices decided by Claude while the user
     was away: "go with the Manager / tor-tests / dev-dashboard split … use your bests guesses".)
     - **Where.** The installer — `dash` (the install line, `app`, `apk`, `verify-box`, `find-target`, and the engine every run goes
-      through), its catalog, its tools and their tests — is in Manager-Ubuntu-SelfPrivacy-Over-Tor, next to the stick's image and
+      through), its catalog, its tools and their tests — is in selfprivacy-installer, next to the stick's image and
       the app it builds. The tests — the L1–L3 runner, the recordings, publish, the VMs, the results history, the app's flows — are
-      in selfprivacy-tor-tests. The setup diagram, the matrix and the recordings player stay here. Each moved file kept its history.
+      in selfprivacy-tests. The setup diagram, the matrix and the recordings player stay here. Each moved file kept its history.
     - **One engine.** The tests' `dash` loads the installer's into its own namespace and adds its commands; it copies nothing.
     - **Specs.** `installer-spec.json` and `tests-spec.json` — the catalog and every command's flags (the tests' also the
       recordings' list) — are written by `./dash spec` and checked by `./dash spec --check`. This repo keeps a copy of each in
@@ -344,7 +344,7 @@ A requirement is in the repo whose purpose it serves; the code of the engine eve
       the tests' tests fail; (c) the tests rename an app flow's test → their `spec --check` fails, then this site's check fails (a
       story step's command is no longer the matrix's). Nothing changed → every check passes.
     - **The diagram is not a gate before a run any more** (req 183): the installer runs without it; its check runs in CI.
-    - **The commands stay.** `./dash run install …` is typed in the Manager clone, `./dash serve` here, `./dash record` /
-      `publish` / `run L3…` in the tests'. A command typed in the wrong clone says where it is now and the line to type.
+    - **The commands stay.** `./dash run install …` is typed in the installer's clone — since req 232 as `./selfprivacy install …`
+      (selfprivacy-installer) —, `./dash serve` here, `./dash record` / `publish` / `run L3…` in the tests'. A command typed in the wrong clone says where it is now and the line to type.
     - **Requirement numbers.** One numbering for the three repos: a number is never used twice; a new one is the highest in all
       three + 1. Each requirement is in the repo whose purpose it serves (the installer's, the tests', the site's).

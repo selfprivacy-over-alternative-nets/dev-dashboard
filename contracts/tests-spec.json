@@ -85,22 +85,22 @@
      "local"
     ],
     "repo": ".",
-    "run": "# L2 integration: boots a throwaway NixOS backend test-VM (harness setup test-vm) and checks API + nginx\n# routing over the transport. No app, no box. tor = the onion route; https = local https (self-signed, in the VM).\n./dash run L2.backend --net tor\n./dash run L2.backend --net https\n# raw: cd selfprivacy-tor-tests && nix build .#checks.x86_64-linux.tor-integration --no-link -L\n#      cd selfprivacy-tor-tests && nix build .#checks.x86_64-linux.https-integration --no-link -L",
+    "run": "# L2 integration: boots a throwaway NixOS backend test-VM (harness setup test-vm) and checks API + nginx\n# routing over the transport. No app, no box. tor = the onion route; https = local https (self-signed, in the VM).\n./dash run L2.backend --net tor\n./dash run L2.backend --net https\n# raw: cd selfprivacy-tests && nix build .#checks.x86_64-linux.tor-integration --no-link -L\n#      cd selfprivacy-tests && nix build .#checks.x86_64-linux.https-integration --no-link -L",
     "server_log_cmd": ""
    },
    {
     "budget_s": 1800,
     "client": "-",
     "cmd": "nix build --no-link -L .#checks.x86_64-linux.server .#checks.x86_64-linux.server-pins && bash tests/server_layout.sh",
-    "cwd": "../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend",
+    "cwd": "../selfprivacy-installer/backend",
     "desc": "What the USB stick installs (req 207): upstream SelfPrivacy's server configuration with the backend's nixos/sp-server.nix, for a made-up example.org, started in a throwaway VM (KVM). It checks: the API answers through nginx; the Tailscale route's one name reaches the API; Nextcloud 34 is installed and the API lists it as enabled and running; a user made through the API lands in Kanidm and in Nextcloud's group; Nextcloud's login button leads to Kanidm; the plug pulled with emptied certificate files — they are made again and the API and Nextcloud answer; no unit failed. Then server-pins (the installed server's flake.lock pins what the stick's image carries) and tests/server_layout.sh (the installer lays /etc/nixos out for a UEFI and a BIOS computer, and that evaluates: domain, boot loader, Nextcloud, SSH key only, no certificate order).",
     "id": "L2.server",
     "level": "L2",
     "method": "test-vm",
     "name": "the real server: upstream's configuration + Nextcloud",
     "networks": [],
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# The server the stick installs, in its own throwaway VM (KVM) — no setup, no reach, no box. About 5 minutes; VirtualBox must be stopped meanwhile.\n./dash run L2.server\n# raw: cd Manager-Ubuntu-SelfPrivacy-Over-Tor/backend && nix build --no-link -L .#checks.x86_64-linux.server .#checks.x86_64-linux.server-pins && bash tests/server_layout.sh"
+    "repo": "../selfprivacy-installer",
+    "run": "# The server the stick installs, in its own throwaway VM (KVM) — no setup, no reach, no box. About 5 minutes; VirtualBox must be stopped meanwhile.\n./dash run L2.server\n# raw: cd selfprivacy-installer/backend && nix build --no-link -L .#checks.x86_64-linux.server .#checks.x86_64-linux.server-pins && bash tests/server_layout.sh"
    },
    {
     "budget_s": 90,
@@ -117,8 +117,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.connect.desktop --on vm --reach onion --net tor\n./dash run L3.connect.desktop --on vm --reach onion --net chutney\n./dash run L3.connect.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.connect.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.connect.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.connect.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.connect.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.connect.desktop --on vm --reach onion --net tor\n./dash run L3.connect.desktop --on vm --reach onion --net chutney\n./dash run L3.connect.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.connect.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.connect.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.connect.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.connect.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -135,8 +135,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.login.desktop --on vm --reach onion --net tor\n./dash run L3.login.desktop --on vm --reach onion --net chutney\n./dash run L3.login.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.login.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.login.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.login.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.login.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.login.desktop --on vm --reach onion --net tor\n./dash run L3.login.desktop --on vm --reach onion --net chutney\n./dash run L3.login.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.login.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.login.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.login.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.login.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -153,8 +153,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.services.desktop --on vm --reach onion --net tor\n./dash run L3.services.desktop --on vm --reach onion --net chutney\n./dash run L3.services.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.services.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.services.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.services.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.services.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.services.desktop --on vm --reach onion --net tor\n./dash run L3.services.desktop --on vm --reach onion --net chutney\n./dash run L3.services.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.services.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.services.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.services.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.services.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -171,8 +171,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.providers.desktop --on vm --reach onion --net tor\n./dash run L3.providers.desktop --on vm --reach onion --net chutney\n./dash run L3.providers.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.providers.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.providers.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.providers.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.providers.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.providers.desktop --on vm --reach onion --net tor\n./dash run L3.providers.desktop --on vm --reach onion --net chutney\n./dash run L3.providers.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.providers.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.providers.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.providers.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.providers.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -189,8 +189,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.nextcloud.desktop --on vm --reach onion --net tor\n./dash run L3.nextcloud.desktop --on vm --reach onion --net chutney\n./dash run L3.nextcloud.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.nextcloud.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.nextcloud.desktop --on vm --reach onion --net tor\n./dash run L3.nextcloud.desktop --on vm --reach onion --net chutney\n./dash run L3.nextcloud.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.nextcloud.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -207,8 +207,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.users.desktop --on vm --reach onion --net tor\n./dash run L3.users.desktop --on vm --reach onion --net chutney\n./dash run L3.users.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.users.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.users.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.users.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.users.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.users.desktop --on vm --reach onion --net tor\n./dash run L3.users.desktop --on vm --reach onion --net chutney\n./dash run L3.users.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.users.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.users.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.users.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.users.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -225,8 +225,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.menus.desktop --on vm --reach onion --net tor\n./dash run L3.menus.desktop --on vm --reach onion --net chutney\n./dash run L3.menus.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.menus.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.menus.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.menus.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.menus.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.menus.desktop --on vm --reach onion --net tor\n./dash run L3.menus.desktop --on vm --reach onion --net chutney\n./dash run L3.menus.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.menus.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.menus.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.menus.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.menus.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -243,8 +243,8 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
-    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.addremove.desktop --on vm --reach onion --net tor\n./dash run L3.addremove.desktop --on vm --reach onion --net chutney\n./dash run L3.addremove.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.addremove.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.addremove.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.addremove.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.addremove.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+    "repo": "../selfprivacy-installer",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.addremove.desktop --on vm --reach onion --net tor\n./dash run L3.addremove.desktop --on vm --reach onion --net chutney\n./dash run L3.addremove.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.addremove.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.addremove.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.addremove.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.addremove.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./selfprivacy app --domain <host> --apex)"
    },
    {
     "budget_s": 90,
@@ -260,7 +260,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    },
    {
@@ -277,7 +277,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    },
    {
@@ -294,7 +294,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    },
    {
@@ -311,7 +311,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    },
    {
@@ -328,7 +328,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    },
    {
@@ -345,7 +345,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    },
    {
@@ -362,7 +362,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    },
    {
@@ -379,7 +379,7 @@
      "https"
     ],
     "records_video": true,
-    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "repo": "../selfprivacy-installer",
     "run": "# @todo — no automated test written for this flow yet."
    }
   ]
@@ -905,7 +905,7 @@
     "group": "Install from a USB stick",
     "id": "usb-https",
     "kind": "install",
-    "line": "./dash run install --to-usb {stick} --domain {domain} --no-tor",
+    "line": "./selfprivacy install --to-usb {stick} --domain {domain} --no-tor",
     "notes": [
      "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
      "The server is reachable on the home network only: no route from the internet was asked for (no --reach). At the end the line asks whether to set a real domain's DNS records now — answered n: example.org is not ours.",
@@ -962,7 +962,7 @@
     "id": "app-https",
     "kind": "app",
     "notes": [
-     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "The real app (a debug build for this one server, as ./selfprivacy app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
      "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
      "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
      "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
@@ -992,7 +992,7 @@
     "group": "Install from a USB stick",
     "id": "usb-tor",
     "kind": "install",
-    "line": "./dash run install --to-usb {stick} --domain {domain}",
+    "line": "./selfprivacy install --to-usb {stick} --domain {domain}",
     "needs": [
      "tor"
     ],
@@ -1052,7 +1052,7 @@
     "id": "app-tor",
     "kind": "app",
     "notes": [
-     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "The real app (a debug build for this one server, as ./selfprivacy app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
      "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
      "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
      "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
@@ -1083,7 +1083,7 @@
     "group": "Install from a USB stick",
     "id": "usb-trycf-https",
     "kind": "install",
-    "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf --no-tor",
+    "line": "./selfprivacy install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf --no-tor",
     "notes": [
      "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
      "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. That name is Cloudflare's, given to the virtual server, which no longer exists."
@@ -1145,10 +1145,10 @@
     "id": "app-trycf",
     "kind": "app",
     "notes": [
-     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "The real app (a debug build for this one server, as ./selfprivacy app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
      "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
      "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-     "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
+     "The app is built for the quick tunnel's name (as ./selfprivacy app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
      "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
     ],
     "server": "usb-trycf-https",
@@ -1181,7 +1181,7 @@
     "group": "Install from a USB stick",
     "id": "usb-trycf-tor",
     "kind": "install",
-    "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf",
+    "line": "./selfprivacy install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf",
     "needs": [
      "tor"
     ],
@@ -1246,10 +1246,10 @@
     "id": "app-trycf-tor",
     "kind": "app",
     "notes": [
-     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "The real app (a debug build for this one server, as ./selfprivacy app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
      "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
      "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-     "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
+     "The app is built for the quick tunnel's name (as ./selfprivacy app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
      "In the tor flow the app goes to the server's onion address — the one the server told it — through the Tor client on this computer (127.0.0.1:9050): this recording is made only where Tor gets into the Tor network.",
      "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
     ],
@@ -1283,7 +1283,7 @@
     "group": "Install from a USB stick",
     "id": "usb-onion",
     "kind": "install",
-    "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach onion",
+    "line": "./selfprivacy install --to-usb {stick} --domain selfprivacy.box --reach onion",
     "needs": [
      "tor"
     ],
@@ -1342,10 +1342,10 @@
     "id": "app-onion",
     "kind": "app",
     "notes": [
-     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "The real app (a debug build for this one server, as ./selfprivacy app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
      "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
      "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-     "The app is built for the server's onion address (as ./dash app names it at the end of the install) and speaks to it through the Tor client on this computer, 127.0.0.1:9050 — no forwarder: the onion address is reached only through Tor.",
+     "The app is built for the server's onion address (as ./selfprivacy app names it at the end of the install) and speaks to it through the Tor client on this computer, 127.0.0.1:9050 — no forwarder: the onion address is reached only through Tor.",
      "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
     ],
     "server": "usb-onion",

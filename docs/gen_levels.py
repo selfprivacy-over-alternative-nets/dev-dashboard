@@ -18,8 +18,8 @@ LEVELS = [  # top → bottom
 NEW, FORK = "#CDEBC5", "#F7E7A6"
 REPOS = [  # (display, provenance, color, levels-used)
     ("selfprivacy-api",       "FORK", FORK, {"L1", "L2", "L3"}),
-    ("Manager · Over-Tor",    "NEW",  NEW,  {"L2", "L3"}),
-    ("selfprivacy-tor-tests", "NEW",  NEW,  {"L2"}),
+    ("selfprivacy-installer",    "NEW",  NEW,  {"L2", "L3"}),
+    ("selfprivacy-tests", "NEW",  NEW,  {"L2"}),
     ("flutter-app  (app)",    "FORK", FORK, {"L3"}),
 ]
 

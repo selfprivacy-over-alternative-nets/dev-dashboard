@@ -56,7 +56,7 @@ TOGGLE = {
     "options": [
         {"value": "b2", "label": "Backblaze", "looks": LOOKS, "says": SAYS,
          "help": "Backblaze B2: cloud storage at a company — where SelfPrivacy backs up to today. dash sets it up from your Backblaze "
-                 "master application key (./dash run install … --backup backblaze --keepass <FILE.kdbx>, or ./dash run backup.backblaze "
+                 "master application key (./selfprivacy install … --backup backblaze --keepass <FILE.kdbx>, or ./selfprivacy run backup.backblaze "
                  "for a server that is installed; req 205; the key is kept in that KeePass database): the server's own bucket, a key for that bucket only, a backup every day. The copies are "
                  "encrypted on your server before they leave, so Backblaze keeps them but cannot read them; you pay per stored terabyte "
                  "each month."},

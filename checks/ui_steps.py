@@ -168,7 +168,7 @@ with sync_playwright() as p:
     pg.context.grant_permissions(["clipboard-read", "clipboard-write"], origin="http://localhost:8099")
     pg.goto("about:blank"); pg.goto("http://localhost:8099/flow.html#setup-map;method=usb;net=0a;reach=portfwd;name=duckdns;step=1;play=0", wait_until="networkidle"); pg.wait_for_timeout(300)
     cmds = pg.locator("#stepcap .sc-cmd pre").all_text_contents()
-    check(cmds == ["./dash run install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org"], f"usb-0a port-forward step 1: the new user's install line (req 190) ({cmds})")
+    check(cmds == ["./selfprivacy install --to-usb <USB_STICK_PATH> --domain <NAME>.duckdns.org"], f"usb-0a port-forward step 1: the new user's install line (req 190) ({cmds})")
     pg.locator("#stepcap .sc-cmd button").first.click(); pg.wait_for_timeout(200)
     check(pg.evaluate("() => navigator.clipboard.readText()") == cmds[0], "its copy button puts the whole command on the clipboard")
     pg.goto("about:blank"); pg.goto("http://localhost:8099/flow.html#setup-map;method=usb;net=0a;reach=portfwd;name=duckdns;play=0", wait_until="networkidle"); pg.wait_for_timeout(300)

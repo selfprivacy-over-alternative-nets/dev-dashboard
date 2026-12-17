@@ -1,6 +1,6 @@
 """FR186 — the Tor-only story's dash commands (FR152: each story step shows the command that does it), built from catalog.json the
 way the matrix builds its cells (app.js cellCmd0), with the view's values filled in and never an address or a key:
-  - the install step: on a USB stick ONE line, `./dash run install --to-usb … --domain selfprivacy.box --reach onion` — Tor as the only
+  - the install step: on a USB stick ONE line, `./selfprivacy install --to-usb … --domain selfprivacy.box --reach onion` — Tor as the only
     way in (CLAUDE.md, req 214): no account, no domain, nothing asked beforehand (the story is told for the USB stick only);
   - the friend step: the matrix's L3 cells for the `.onion · app over Tor` row.
 Used by checks/fr186_onion_steps_apply.py (it writes them) and checks/parity_cmds.py (the matrix twin).
