@@ -704,8 +704,10 @@
    *Changed since:* req 192 — a route's secrets are asked hidden before the run (the Cloudflare API token, req 206; the Tailscale
    API token, req 202), never on the line; the other inputs stay explicit. Since 2026-12-17 (verify item 60) the DuckDNS token too: `reach.ipv6-duckdns`
    asks it (`asks`, checked by `duckdns_token`: 8-4-4-4-12 hex, a pasted update link cut down to it; KeePass title *DuckDNS token*,
-   `"stick": false` — it goes to the server over SSH, into its updater), `tools/add-cloudflare.sh` takes it from the environment, and a
-   USB install line can make the server reachable in the same run, `… --reach ipv6 --name duckdns` (req 192).
+   after another install it goes to the server over SSH, into its updater), `tools/add-cloudflare.sh` takes it from the environment, and a
+   USB install line can make the server reachable in the same run, `… --reach ipv6 --name duckdns` (req 192) — there the STICK carries
+   the token (`"stick": true`) and the server's own updater uses it from its first start; the step only looks (req 193, *Every
+   credential on the stick*, 2026-12-17).
 173. **Old setup ids keep working as aliases** (`lan-setup-0a..0d` → `cable-0a..0d`, `lan-setup-1/2` →
    `wifi-0a/0d`, `vm-local` → `vm`; `install.<old>` → `install.<new>`) and old records land in the new columns;
    ids with no diagram view are refused with the reason (`usb-0b`; the coarse `lan-setup-0` / `usb` /
@@ -983,9 +985,10 @@
    *Changed since:* the configuration is upstream's server layout (req 207: `nixos-install …#default`, the boot loader in
    `userdata.json`; `selfprivacy-https`, `sp-box.nix`, `boot-device` gone); the wait for the internet is a 3-minute countdown, then the
    server's own wifi menu (req 216, req 213); a Tor-only server is `--reach onion` (req 209, 214); real installs with both disk fixes
-   below passed on the same computer on 2026-12-10 and 2026-12-11. **What rides on the stick** (as built; the user asked for *all
-   credentials* on it): the Cloudflare tunnel token and the wifi's name and password only. The Tailscale one-time key (req 202) and the
-   server's Backblaze key (req 205) are handed over SSH after the install; the API token is made on the server. For the wifi the stick
+   below passed on the same computer on 2026-12-10 and 2026-12-11. **What rides on the stick** (as built since 2026-12-17 — the user
+   asked for *all credentials* on it; before, only the tunnel token and the wifi did): the app's API token, the Cloudflare tunnel
+   token, the wifi's name and password, the server's one-time Tailscale key and the server's Backblaze keys with the backups'
+   encryption key — see **Every credential on the stick** below; the server uses each by itself at its first start. For the wifi the stick
    carries the name and password, not this computer's network settings: the server gets a WPA2-Personal connection (`key-mgmt=wpa-psk`,
    addresses by DHCP); a WPA3-only or a company's (802.1X) wifi is not joined from the stick — the wifi menu on the server's screen
    knows WPA3; else a cable.
@@ -1040,7 +1043,8 @@
    the domain comes from the file `domain` next to `flake.nix` — without it, or with something that is no domain name, it refuses to
    build (no example.com to fall back on); UEFI unless `boot-device` exists (systemd-boot, `graceful`: a firmware that refuses a boot
    entry still starts from the disk's default loader; the last ten system versions on the 512 MiB EFI partition); NetworkManager; SSH by the install's key only, no password on
-   the network or the screen; the API token is made on the server at its first start (never on the stick); a self-signed certificate for
+   the network or the screen; the API token is the one the stick carried (*changed 2026-12-17*: before, it was made on the server at
+   its first start and never on the stick; a server without one from the stick still makes its own); a self-signed certificate for
    the domain; `selfprivacy-cloudflared` — the tunnel as a service of the system (token from its root-only file, never a command line,
    back after a restart), started only when the file is there.
    **What the chain does meanwhile**: finds the LIVE installer by the key (`sp_discover_by_key … live`), shows the disks and the
@@ -1063,9 +1067,11 @@
    (the alternative `--disk ask` needs an answer over SSH or on the screen); `--disk` takes a serial number, never a name; USB and
    removable disks and memory cards are never a target; a stick is
    single-use; the credentials sit in a block after the image, not in a file of it (so they can be wiped); the API token is still made
-   on the server; no console password on the server (key only — a lost key means a reinstall); only the Cloudflare route's secret rides
+   on the server *(overruled by the user 2026-12-17: dash makes it, the stick carries it — **Every credential on the stick** below)*;
+   no console password on the server (key only — a lost key means a reinstall); only the Cloudflare route's secret rides
    on the stick — the other routes (Tailscale, DuckDNS …) are still set up by dash over SSH after the install (nothing typed on the
-   server there either); the server still downloads about 2 GB (no offline stick); the Cloudflare story's install step still draws the
+   server there either) *(overruled by the user 2026-12-17: the Tailscale key, the DuckDNS token and the backups' keys ride on the
+   stick too, and the server uses each by itself at its first start — same paragraph)*; the server still downloads about 2 GB (no offline stick); the Cloudflare story's install step still draws the
    token going to the server after it is up.
    **Reviewed** by a second, independent reading of the installer and the chain (asked: how could the wrong disk be erased, a secret
    leak, the install hang) before the final runs; what it found is in the text above — the memory card, the serial number instead of a
@@ -1201,6 +1207,93 @@
    and a test that depends on timing failed (strawberry-graphql: `test_channel_listen_timeout`; sanic: two of `test_tls.py`).
    Alone, the same install passed every time. A slow or busy server can meet that; the install then stops with the build's own
    lines, nothing is half-installed, and the stick is good for another try.
+   **Every credential on the stick** (built 2026-12-17; the user, on the verify file's line *"You asked: all credentials on the stick.
+   → Now: only the Cloudflare tunnel token and the wifi are on the stick. The Tailscale key and the Backblaze server key go over SSH
+   after the install; the API token is made on the server. Put those on the stick as well."*). The stick's block now also carries:
+   - `API_TOKEN` — the app's token, made by dash (64 hex) on every stick install (`tools/e2e_install_usb.sh` makes one when run on its
+     own). The installer writes it, root only, to `/etc/selfprivacy/secrets.json` (`{"api":{"token":…}}`); the API takes it at its
+     first start (upstream's `write_token_to_redis`), and `selfprivacy-make-api-token` (`sp-server.nix`) makes none when the file holds
+     one. The chain's step 8 compares what the server holds with what dash made (never shown), the verify proves the API takes it; at
+     the end dash reads it back over SSH into KeePass as before (req 216).
+   - `TAILSCALE_AUTHKEY` — the server's one-time, pre-approved key dash makes with your API token before the stick is written
+     (req 202). The installer writes it to `/etc/selfprivacy/tailscale-authkey` (root only) next to the marker
+     `/etc/selfprivacy/tailscale` (req 203); at the first start `selfprivacy-tailscale-join` (backend `nixos/sp-tailscale.nix` +
+     `sp-tailscale-join.sh`) runs `tailscale up --auth-key=file:… --hostname=selfprivacy --accept-dns=false`, deletes the key once
+     it joined — or once Tailscale refused it —, turns Funnel on (`https+insecure://localhost:443`) and writes what happened, never
+     the key, to `/var/lib/selfprivacy/tailscale-join` (`state=joined|needs-approval|rejected|failed`, `name=`, `funnel=`, `why=`).
+     The route's step (`tools/add-cloudflare.sh` with `SP_TS_ON_STICK=1`) only LOOKS: it waits for that file, fails while the key is
+     still on the disk, and proves the public way in as before — no key goes over SSH. dash still withdraws the key when its run
+     ends (a joined machine stays on the tailnet; a server that did not join is told to run `./dash run reach.tailscale …`).
+   - The backups (`--backup backblaze`): `B2_BUCKET_ID`, `B2_BUCKET_NAME`, `B2_SERVER_KEY_ID`, `B2_SERVER_KEY` (the server's key,
+     for that bucket only), `SP_BACKUP_MODE` (`new` | `attach`) and `SP_BACKUP_SECRET`, the backups' encryption key. New backups:
+     dash MAKES that key (`secrets.token_urlsafe(256)`, as the API makes it) and saves it in your KeePass database (*SelfPrivacy
+     backups ‹bucket›*) BEFORE the stick is written — a database that refuses it stops the run, nothing written; an entry for that
+     bucket that is there already is used; without `--keepass` it goes to `~/.config/selfprivacy/backup-keys/‹bucket›.key` (0600)
+     and dash says to move it. An earlier server's backups: the key from KeePass, as before. The installer writes them to
+     `/etc/selfprivacy/backup-setup.env` (root only); at the first start `selfprivacy-backup-setup` (`nixos/sp-backup.nix` +
+     `sp-backup-setup.py`, standard library) hands them to the API (`initializeRepository` with `localSecret`, then — new backups —
+     once more without it, so the API makes the repository with THAT key), checks the API holds that key, and: new — every day, the
+     quotas, a first backup of the server's settings; attach — the snapshots listed, automatic backups left off. A server that backs
+     up elsewhere is not moved; a server key Backblaze refuses fails at once, and so does a wrong encryption key (the API reads a
+     key that does not open the repository as "no snapshots" — restic's error, in JSON, taken for an empty list —, so the server
+     looks at Backblaze itself, with its key, whether the repository is there); no internet yet is tried again for 30 minutes. It deletes the file either way and writes `/var/lib/selfprivacy/backup-setup` (`state=ok|failed`, `mode`,
+     `snapshots`, `why` — never a secret). The install line's last step is `tools/check_backup.py` (the catalog's `stick_cmd`): it
+     only LOOKS — over SSH at that file and the unit's lines (the file with the keys must be gone), and from this computer with the
+     server's key at the bucket (the repository; the first snapshot). The server's key is the server's once the chain found the
+     installed server (`b2_taken`): it is not deleted at the run's end even when the look fails; a run that never reached its server
+     still deletes it. `./dash run backup.backblaze …` on its own still works over SSH (req 205), for a server set up before.
+   - `DUCKDNS_TOKEN` — Direct IPv6 + DuckDNS (`--reach ipv6 --name duckdns`; asked hidden or read from KeePass, *DuckDNS token*,
+     req 172 / verify item 60). The installer writes `DUCKDNS_TOKEN=…` to `/etc/selfprivacy/duckdns.env` (root only; it stays: the
+     token is not used up, and the updater needs it every 5 minutes). `selfprivacy-duckdns` (backend `nixos/sp-duckdns.nix` +
+     `sp-duckdns.sh`) points `<name>.duckdns.org`'s AAAA record at the server's public IPv6 address from its first start on, every
+     5 minutes — the token goes to DuckDNS on curl's standard input, never on a command line — and writes
+     `/var/lib/selfprivacy/duckdns` (`state=ok|refused|no-ipv6|unreachable|failed`, `ipv6`, `why`; never the token). A name that is
+     not `*.duckdns.org` or a file without a token: `failed`, said once, no retries. The route's step (`add-cloudflare.sh --method
+     ipv6` with `SP_DUCKDNS_ON_STICK=1`) only looks at that file (up to 6 min 40 s: one round of the updater after a start without
+     IPv6) — no token over SSH. After another install the step still puts an updater on the server over SSH, as before.
+   Each value's shape is checked by the installer before anything is erased (`secrets_check`: the API token 32–256 of
+   `[A-Za-z0-9_-]`, the Tailscale key `tskey-…`, the backups' settings all or none, the mode `new`/`attach`, the DuckDNS token
+   8-4-4-4-12 hex; a wrong one: *write the stick again*). An image whose installer does not take these names off the stick is
+   refused before the stick is written (*this installer image does not take … off the stick*); the catalog's `image_needs` adds
+   `nixos/sp-tailscale-join.sh` / `nixos/sp-backup-setup.py` / `nixos/sp-duckdns.sh` to the image check. Your own API tokens (Tailscale's, Cloudflare's) and Backblaze's master key never go
+   on the stick (`"stick": false`); the used stick is wiped (`SP-DONE-V1`) as before.
+   **Tests:** `tools/test_sp_install.sh` (the block read back with every new name; the files written, 0700 folder and 0600 files,
+   their exact content; the lines said without a value; wrong shapes and half the backups' settings refused), `tools/test_install_args.py`
+   (the install chain gets the Tailscale key, the DuckDNS token and the backups' values, never your tokens or the master key; the
+   route's step gets neither key nor token; the last step is `check_backup.py` without the encryption key; the server's key kept or
+   deleted as above),
+   `tools/test_backup.py` (§14b: the encryption key made, saved in KeePass before the stick, never shown, an existing entry used, a
+   refusing database stops the run; §14c: `check_backup.py` against a pretend server), `tools/test_ts_reach.sh` §6 (the route's
+   step only looks: joined → it passes and sends no key; refused → why, and the line that joins with a new key; the key still on
+   the disk → it does not pass), `tools/test_duckdns_look.sh` (the Direct IPv6 step after a stick that carried the DuckDNS token
+   only reads the updater's file: ok passes; refused, given up or silent fails; no IPv6 at the start waits a round), backend
+   `tests/server_layout.sh` (the two
+   first-start units wait for the stick's files; the DuckDNS updater runs when the stick left its token), backend
+   `tests/duckdns_updater.sh` (no VM: a stand-in DuckDNS — the token reaches it, never a command line; OK, KO, no answer, no IPv6,
+   not a DuckDNS name), `tools/test_backup_vm.sh` (KVM: steps 5–6 below) and `tools/test_usb_vm.sh
+   --creds` (VirtualBox: a whole stick install with made-up Tailscale and Backblaze keys).
+   **Verified 2026-12-17:** the unit tests — `tools/test_sp_install.sh` (113 ok, *all good*), `tools/test_install_args.py`,
+   `tools/test_ts_reach.sh`, `tools/test_cf_reach.sh`, `tools/test_duckdns_look.sh` (*all good*), `tools/test_backup.py` (*total
+   problems: 0*), backend `tests/server_layout.sh` (*server_layout: all ok*) and `tests/duckdns_updater.sh` (*all ok*); KVM
+   `tools/test_backup_vm.sh` against the stand-in Backblaze (`tools/b2_standin.py`), steps 5–6: a server key Backblaze refuses →
+   *state=failed … Backblaze refuses the server's key*, then *stick new on server3: the server switched its backups on by itself,
+   encrypted with the key from the stick* (the API holds exactly that key; every day; a first snapshot, seen at the bucket from this
+   computer), and *stick attach on server1: refused while it backs up elsewhere; a wrong key refused; with the right one it joined*
+   (automatic backups left off), the file with the keys gone each time — *all good*.
+   VirtualBox `tools/test_usb_vm.sh --firmware efi --creds` (a whole stick install; made-up keys for Tailscale, Backblaze and DuckDNS,
+   the API token made by dash). Run 1, with Tor, from the backend before its last rebase: every check of the stick's keys passed; this
+   computer's Tor did not get into the Tor network that night (two Tor checks from here failed) and the hour ran out before the last
+   section. Run 2, `--no-tor`, from the backend as pushed: 49 ok, 0 FAIL, *all good (efi)* — *the app's API token is the one from the
+   stick (made on this computer), root only*; *at its first start it tried to join the tailnet BY ITSELF with the stick's auth key —
+   Tailscale refused the made-up key: state=rejected* (Tailscale's own answer), the key's file gone; *… switch its backups on BY ITSELF
+   with the stick's keys — Backblaze refused the made-up key, said at once* (Backblaze's own answer), the file gone; the DuckDNS token
+   on its disk, root only, its updater ran (the name is no DuckDNS name: it sent nothing); *none of the stick's keys is in its journal
+   or on a command line*, none in the chain's output; API_TOKEN, TAILSCALE_AUTHKEY, B2_SERVER_KEY, SP_BACKUP_SECRET and DUCKDNS_TOKEN
+   each *was on it before the install, and is no longer*; the used stick in another computer erases nothing.
+   **Not verified:** a real computer installed from a stick that carries these names; a real join to a tailnet from the stick (only
+   a made-up key, which Tailscale refuses), real Backblaze (the account is blocked: the stand-in, and made-up keys Backblaze refuses),
+   a real DuckDNS name (the stand-in DuckDNS of `tests/duckdns_updater.sh`); the words on the server's screen after a refused
+   Tailscale key or failed backups (written to its console; not looked at in a run).
 
 194. **A run shows its steps in colour, and a long step as ONE progress bar — not a thousand lines.**
    *Asked 2026-12-04, after the first real install: "make step 4/6 just a progress bar instead of a copy of the whole [nixos-install
@@ -1463,6 +1556,9 @@
      new key — leave the question blank*; a tailnet that approves every new machine (new: the state `NeedsMachineAuth`) →
      *approve it on the Machines page; no new key*. No key and a server that never joined: stopped at once, with where a new key
      comes from.
+   - *Changed since:* req 193 (2026-12-17, every credential on the stick) — the server's one-time key now rides on the stick and the
+     server joins by itself at its first start (`selfprivacy-tailscale-join`); the route's step after the install only looks. The
+     paragraph below is how it was.
    - **The key does not ride on the stick** (the catalog ask's `"stick": false` — decided without the user: the server's system
      has no Tailscale service of its own to hand a key to, and req 193 left every route but Cloudflare's to be set up over SSH
      after the install; nothing is typed on the server either way). It stays in the run's memory — dash says so, and that the
@@ -1632,7 +1728,9 @@
      5. *the server's one-time auth key* — `ts_api.py mint`: not reusable, not ephemeral, pre-approved, valid 6 hours,
         description *selfprivacy server install*. It takes the token's place in the run's environment (`TAILSCALE_AUTHKEY`); the
         step after the install hands it to the server over SSH exactly as in req 198 (stdin → a root-only file → `tailscale up
-        --auth-key=file:` → removed). **The token never leaves this computer** and is never on the stick. When the run ends —
+        --auth-key=file:` → removed). *Changed since:* req 193 (2026-12-17) — on an install line the stick carries the key and the
+        server joins with it by itself at its first start; the step after the install only looks. The step on its own still hands
+        it over SSH. **The token never leaves this computer** and is never on the stick. When the run ends —
         however it ends — dash withdraws the key (`ts_drop_minted`, `ts_api.py drop <id>`): an unused key is no key at all.
      Exit 1 from the setup stops the run with "(set up first: <stick> not written, no disk erased)" and the same line to run
      again; exit 3 (the API not reached) stops it as well — the server would not get a key.
@@ -1663,6 +1761,8 @@
    *Since:* the user's own Tailscale USB install line of 2026-12-10 ran it against Tailscale's real API (the server's key made,
    *valid 6 hours, withdrawn when this run ends*); the test's API answers are still not recorded ones.
 203. **The Tailscale route survives a restart of the server: Tailscale is a service of the installed system, like the Cloudflare tunnel.**
+   *Changed since:* req 193 (2026-12-17) — on a stick install the marker `/etc/selfprivacy/tailscale` is written by the installer
+   (with the key from the stick), and the first join is the installed system's own `selfprivacy-tailscale-join`.
    - **Asked 2026-12-09**, after the user held the server's power button, started it again and the app no longer connected
      (`HandshakeException: Connection terminated during handshake`, every 10 s): "I think that is indeed true and causing
      problems. Fix it." — about `selfprivacy-private/feedback/answers1.md`'s *reboot* row ("Tailscale ❌ its service is in
@@ -1750,6 +1850,10 @@
      <FILE.kdbx>` — the backups switched on at the very end of the install run — and, for a server that is installed, `./dash run
      backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>` (the domain is
      a required value: the step checks it is the server's own). `--backup` without `--to-usb` is refused with that second line.
+   - *Changed since:* req 193 (2026-12-17) — on an install line the stick carries the bucket, the server's key and the backups'
+     encryption key (made by dash and saved in KeePass before the stick is written, or an earlier server's from there); the server
+     switches its backups on by itself at its first start (`selfprivacy-backup-setup`) and the step at the end only looks
+     (`tools/check_backup.py`). The step on its own (`./dash run backup.backblaze …`) still works over SSH, as below.
    - **Before anything is asked:** `tools/b2_api.py look` — does Backblaze's API answer from this network (a sign-in without a key; the
      server needs it every day too)? Then the keyID and applicationKey are asked hidden (shape checks `b2_key_id`, `b2_app_key`: the
      one pasted for the other is said so, and a refusal never repeats what was pasted) or read from KeePass; they never go on the stick.
@@ -2730,6 +2834,8 @@
      after "Does it also save the tailscale api key …?": *yes save the ssh key and typed tokens in keepass.*) Until now the one way
      into the server as root — `~/.ssh/selfprivacy-<domain>-<when>_ed25519`, made by the run, no passphrase — lived only in that
      folder (a lost laptop = a lost server), and a token typed because the database lacked it was typed again next run.
+   - *Changed since:* req 193 (2026-12-17) — the API token saved at the end is the one dash made and the stick carried (read back
+     off the server as before); with `--backup backblaze` the backups' encryption key is saved BEFORE the stick is written.
    - **The SSH key:** `keep_in_keepass` adds the entry *SelfPrivacy SSH key (install of …)* — its password the public key's one
      line, its notes where the files live and that `ssh -i` opens the server as root — and fastens the key pair to it
      (`KeePass.attach`: `keepassxc-cli attachment-import`, read back with `attachment-export` into a folder of this run only

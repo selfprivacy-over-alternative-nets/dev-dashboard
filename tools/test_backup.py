@@ -196,8 +196,11 @@ check("…asks the master keyID and applicationKey hidden (or from KeePass: 'Bac
       set(asks) == {"B2_KEY_ID", "B2_APP_KEY"} and asks["B2_KEY_ID"].get("keepass") == "Backblaze keyID"
       and asks["B2_APP_KEY"].get("keepass") == "Backblaze applicationKey" and all(a.get("stick") is False for a in asks.values())
       and asks["B2_KEY_ID"].get("check") == "b2_key_id" and asks["B2_APP_KEY"].get("check") == "b2_app_key", asks)
-check("…looks at Backblaze first and sets up with tools/b2_api.py; the image must hold nixos/sp-backup.nix",
-      e.get("look_first") == "tools/b2_api.py" and e.get("api_setup") == "tools/b2_api.py" and e.get("image_needs") == ["nixos/sp-backup.nix"])
+check("…looks at Backblaze first and sets up with tools/b2_api.py; the image must hold nixos/sp-backup.nix and its first-start switch-on",
+      e.get("look_first") == "tools/b2_api.py" and e.get("api_setup") == "tools/b2_api.py"
+      and e.get("image_needs") == ["nixos/sp-backup.nix", "nixos/sp-backup-setup.py"])
+check("…and on an install line its step only looks (req 193: tools/check_backup.py — no secret over SSH)",
+      e.get("stick_cmd", "").startswith("python3 tools/check_backup.py ") and "B2_" not in e.get("stick_cmd", "") and "SECRET" not in e.get("stick_cmd", ""))
 check("…in dash's list of every entry (so `./dash run backup.backblaze` finds it) and in the matrix page's",
       any(x["id"] == "backup.backblaze" for x in d.all_entries(cat)) and "CAT.backups" in open(os.path.join(os.path.dirname(dpath), "app_matrix.js")).read())
 
@@ -428,6 +431,102 @@ rc, out = step("new", ["x"], {"SP_BACKUP_KEY_FILE": ""})
 check("a setting missing: exit 2, which one", rc == 2 and "SP_BACKUP_KEY_FILE is not set" in out, out)
 rc, out = step("new", ["[sp-secret] <SECRET>"], {"SP_BACKUP_KEY_FILE": os.path.join(TMP, "k3.key")}, rc_server=1)
 check("the server's side ends badly: exit 1, the code named", rc == 1 and "exit code 1" in out, out)
+
+print("== 14b. on the install line (req 193): the stick carries the keys — new backups get their encryption key from dash, kept first")
+for x in list(b2.buckets):
+    if b2.buckets[x]["info"].get(A.DOMAIN_INFO) == "stick.example.org":
+        del b2.buckets[x]
+kpn = FakeKP()
+got, said = setup(["KEY=/k", "DOMAIN=stick.example.org"] + MASTER, kp=kpn, on_stick=True)
+g = dict(kv.split("=", 1) for kv in got or [])
+stitle = d.backup_title(b2.buckets[buckets_of("stick.example.org")[0]]["name"]) if buckets_of("stick.example.org") else None
+new_key = g.get("SP_BACKUP_SECRET", "")
+check("new backups on a stick: mode new, the encryption key in the env (342 characters, as the API makes it), no key file to read back",
+      got is not None and g.get("SP_BACKUP_MODE") == "new" and len(new_key) == 342 and "SP_BACKUP_KEY_FILE" not in g
+      and all(k in g for k in d.BACKUP_STICK) and "B2_KEY_ID" not in g and "B2_APP_KEY" not in g, sorted(g))
+check("…kept in KeePass BEFORE the stick is written: a new entry 'SelfPrivacy backups <bucket>' with that very key, the domain as user",
+      [(t, v, u) for t, v, u, *_ in kpn.added if t.startswith("SelfPrivacy backups")] == [(stitle, new_key, "stick.example.org")], [x[0] for x in kpn.added])
+check("…and never shown", new_key not in "\n".join(said) and "saved in your KeePass database" in "\n".join(said), said)
+d._B2_RUNS.clear(); d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=SAID.append)
+kpe = FakeKP({stitle: SECRET})
+got, said = setup(["KEY=/k", "DOMAIN=stick.example.org"] + MASTER, kp=kpe, on_stick=True)
+g = dict(kv.split("=", 1) for kv in got or [])
+check("KeePass holds a key for that bucket, which holds no backups yet (an install that stopped): that key, no new entry, not refused",
+      got is not None and g.get("SP_BACKUP_SECRET") == SECRET and g.get("SP_BACKUP_MODE") == "new"
+      and not any(t.startswith("SelfPrivacy backups") for t, *_ in kpe.added), said)
+d._B2_RUNS.clear(); d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=SAID.append)
+n_keys = len(server_keys())
+got, said = setup(["KEY=/k", "DOMAIN=stick.example.org"] + MASTER, kp=FakeKP(add_ok=False), on_stick=True,
+                  args=types.SimpleNamespace(to_usb="/dev/sdz"), argv=["run", "install", "--to-usb", "/dev/sdz"])
+check("KeePass refuses the new entry: the run stops — the stick not written, no server key made (no key the database lacks rides on it)",
+      got is None and len(server_keys()) == n_keys and any("/dev/sdz not written" in x for x in said)
+      and any("could not be saved in your KeePass database" in x for x in said), said)
+got, said = setup(["KEY=/k", "DOMAIN=stick.example.org"] + MASTER, on_stick=True)
+g = dict(kv.split("=", 1) for kv in got or [])
+skf = d.backup_keyfile(b2.buckets[g["B2_BUCKET_ID"]]["name"]) if got else ""
+check("no KeePass database: the key made all the same, kept in a file only you can read (0600), and said where",
+      got is not None and len(g.get("SP_BACKUP_SECRET", "")) == 342 and os.path.isfile(skf) and open(skf).read().strip() == g["SP_BACKUP_SECRET"]
+      and stat.S_IMODE(os.stat(skf).st_mode) == 0o600 and any(skf in x for x in said), said)
+os.remove(skf)
+d._B2_RUNS.clear(); d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=SAID.append)
+fill(buckets_of("stick.example.org")[0], 2)
+got, said = setup(["KEY=/k", "DOMAIN=stick.example.org"] + MASTER, kp=FakeKP({stitle: SECRET}), on_stick=True)
+g = dict(kv.split("=", 1) for kv in got or [])
+check("an earlier server's backups on a stick: mode attach, their key from KeePass in the env, as before",
+      g.get("SP_BACKUP_MODE") == "attach" and g.get("SP_BACKUP_SECRET") == SECRET, said)
+d._B2_RUNS.clear(); d.b2_drop_minted(run=lambda a, env: runner(a, env).returncode, out=SAID.append)
+
+print("== 14c. the install line's step only looks (tools/check_backup.py) — against a pretend server")
+LOOKF, LOOKGOT = os.path.join(TMP, "look_server.py"), os.path.join(TMP, "look_got.txt")
+with open(LOOKF, "w") as f:
+    f.write(r"""import os, sys
+open(os.environ["LOOK_GOT"], "a").write(repr(sys.argv[1:]) + "\n")
+cmd = sys.argv[-1]
+if "journalctl" in cmd:
+    print("the server's API answers (version 3.9.2)\nfirst backup of the server's settings (selfprivacy-api): snapshot abc123")
+else:
+    print(os.environ["LOOK_SAY"].replace("|", "\n"))
+""")
+cbid = buckets_of("stick.example.org")[0]
+cname = b2.buckets[cbid]["name"]
+csk = json.loads(tool("mint", "--bucket-id", cbid)[1])
+
+
+def look(mode, say, **extra):
+    open(LOOKGOT, "w").close()
+    env = dict(os.environ, DOMAIN="stick.example.org", SP_BACKUP_MODE=mode, B2_BUCKET_ID=cbid, B2_BUCKET_NAME=cname,
+               B2_SERVER_KEY_ID=csk["keyId"], B2_SERVER_KEY=csk["key"], SP_BACKUP_SSH=f"{sys.executable} {LOOKF}", LOOK_GOT=LOOKGOT,
+               LOOK_SAY="|".join(say), **extra)
+    r = subprocess.run([sys.executable, os.path.join(HERE, "check_backup.py"), "--key", "/k", "--ip", "192.0.2.10"], env=env,
+                       capture_output=True, text=True, timeout=60)
+    SAID.extend([r.stdout, r.stderr])
+    return r.returncode, r.stdout + r.stderr
+
+
+rc, out = look("new", ["state=ok", "mode=new", "snapshots=1", "unit=inactive", "keys=gone"])
+sent = open(LOOKGOT).read()
+check("the server switched its backups on and the bucket holds its snapshot: exit 0 — the server's lines shown, the count from THIS computer",
+      rc == 0 and "first backup of the server's settings" in out and "seen from this computer" in out and "the first one is there" in out, out)
+check("…nothing secret went to the server: no key, no encryption key on what was sent over SSH",
+      csk["key"] not in sent and SECRET not in sent and "B2_" not in sent, sent)
+rc, out = look("new", ["state=failed", "why=the server's API: wrong password or no key found", "unit=failed", "keys=gone"])
+check("the server could not: exit 1, its reason", rc == 1 and "wrong password or no key found" in out, out)
+rc, out = look("new", ["state=ok", "mode=new", "snapshots=1", "unit=inactive", "keys=on-disk"])
+check("the stick's file with the keys still on the server's disk: exit 1, said", rc == 1 and "still on the server's disk" in out, out)
+rc, out = look("new", ["unit=inactive", "keys=gone"])
+check("no sign of the stick's keys on the server: exit 1, with the step that sets them up over SSH", rc == 1 and "no sign" in out
+      and "./dash run backup.backblaze" in out, out)
+rc, out = look("attach", ["state=ok", "mode=new", "snapshots=1", "unit=inactive", "keys=gone"])
+check("the server set up other backups than meant: exit 1", rc == 1 and "where 'attach' was meant" in out, out)
+rc, out = look("new", ["state=working", "why=the server's API does not answer yet", "unit=active", "keys=on-disk"], SP_BACKUP_CHECK_WAIT="0")
+check("still at it when the wait is over: exit 1, what it waited for, where to look", rc == 1 and "did not finish" in out
+      and "journalctl -u selfprivacy-backup-setup" in out, out)
+b2.files[cbid] = []
+rc, out = look("new", ["state=ok", "mode=new", "snapshots=1", "unit=inactive", "keys=gone"])
+check("the server says yes, but the bucket at Backblaze holds nothing: exit 1 — the pass test is from THIS computer",
+      rc == 1 and "holds no repository" in out, out)
+rc, out = look("", [])
+check("a setting missing: exit 2, which one", rc == 2 and "SP_BACKUP_MODE is not set" in out, out)
 
 print("== 15. the install line: --backup")
 ns = types.SimpleNamespace(to_usb="/dev/sdz", domain="example.org", wifi=None, on=None, env=[], reach="cloudflare", name="buy",

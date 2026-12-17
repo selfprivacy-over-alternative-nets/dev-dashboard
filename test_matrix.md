@@ -190,7 +190,7 @@ records; pass any of them to skip its question):
 ./dash run reach.cloudflare-buy   --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>   # the Cloudflare API token is asked, hidden; dash keeps the tunnel the names point at (req 206)
 ./dash run reach.cloudflare-trycf --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519
 ./dash run reach.ipv6-buy         --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<YOUR_DOMAIN>
-./dash run reach.ipv6-duckdns     --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org   # the DuckDNS token is asked, hidden, or read from KeePass (verify item 60)
+./dash run reach.ipv6-duckdns     --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org   # the DuckDNS token is asked, hidden, or read from KeePass (verify item 60); a USB install line puts it on the stick (req 193)
 ./dash run reach.portfwd-buy      --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<YOUR_DOMAIN>
 ./dash run reach.portfwd-duckdns  --on cable-0a --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 --env DOMAIN=<NAME>.duckdns.org
 ```

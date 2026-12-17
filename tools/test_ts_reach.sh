@@ -164,6 +164,22 @@ SP_STEP= step "$KEY_GOOD"; OUT=$(sed 's/\x1b\[[0-9;]*m//g' <<< "$OUT")
 grep -qx "== Verify $H is reachable from the internet (max 1 s) ==" <<< "$OUT" && grep -q '0/4  checking the box' <<< "$OUT" && grep -q 'box ok' <<< "$OUT"
 check "… on its own: everything shown, the heading without a number" $? "$(head -20 <<< "$OUT")"
 
+echo "== 6. req 193: the stick carried the key — the server joined by itself at its first start; the step only looks"
+stick_step(){ OUT=$(SP_TS_ON_STICK=1 SP_TS_JOIN_WAIT=2 SP_NONINTERACTIVE=1 SP_TS_POLL=0 SP_REACH_TIMEOUT=1 SP_SETUP=usb-0d PATH="$T/local:$PATH" \
+        bash "$HERE/add-cloudflare.sh" --key "$T/no-such-key" --ip 192.0.2.10 --setup usb-0d --method tailscale 2>&1); RC=$?; }
+joined(){ mkdir -p "$SRV/fs/var/lib/selfprivacy"; printf '%s\n' "$@" > "$SRV/fs/var/lib/selfprivacy/tailscale-join"; }
+server state=Running funnel=on; joined state=joined name=selfprivacy.tail0000.ts.net funnel=on; stick_step
+[ "$RC" = 0 ] && grep -q 'joined your tailnet by itself with the stick' <<< "$OUT" && grep -q 'done (tailscale)' <<< "$OUT" && ! grep -q ' up ' "$SRV/ts-argv" 2>/dev/null
+check "the server joined by itself: said, the public way in proven, no key used by the step (it has none)" $? "rc=$RC $(tail -3 <<< "$OUT")"
+! grep -q 'tskey' "$SRV/ssh-argv"; check "… and nothing like a key went over SSH" $?
+server; joined state=rejected "why=Tailscale refused the key"; stick_step
+[ "$RC" = 1 ] && grep -q 'did not join your tailnet with the stick' <<< "$OUT" && grep -q 'Tailscale refused the key' <<< "$OUT" \
+  && grep -q -- './dash run reach.tailscale --on usb-0d --ip 192.0.2.10' <<< "$OUT" && ! grep -q ' up ' "$SRV/ts-argv" 2>/dev/null
+check "the server could not join (the key refused): said why, and the line that joins it with a new key over SSH; nothing tried" $? "rc=$RC $(tail -3 <<< "$OUT")"
+server; joined state=joining; echo "$KEY_GOOD" > "$SRV/fs/etc/selfprivacy/tailscale-authkey"; stick_step
+[ "$RC" != 0 ] && grep -q "key is still on the server's disk" <<< "$OUT" && nowhere "$KEY_GOOD"
+check "still joining when the wait is over, the key on its disk: said (never the key), the step does not pass" $? "rc=$RC $(tail -3 <<< "$OUT")"
+
 echo
 if [ "$FAILS" = 0 ]; then echo "all good"; else echo "PROBLEMS: $FAILS"; fi
 exit "$FAILS"

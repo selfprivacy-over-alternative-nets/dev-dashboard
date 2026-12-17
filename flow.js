@@ -1737,17 +1737,17 @@
   // per install method (docs/keepass.html). What the table says follows the code: keep_in_keepass + ask_secrets (req 216/220).
   const KP_ROWS = [
     ["In it, put there by dash", "in", [
-      ["the server's API token", "the app logs in with it — read over SSH at the end"],
+      ["the server's API token", "the app logs in with it — dash makes it, the stick carries it, read back over SSH at the end"],
       ["the server's onion address", "the second way in, over Tor"],
       ["the install's SSH key (the key pair)", "your way in as root — the files fastened to its entry"],
       ["what you typed during the run", "a company's API token, a wifi's password — read from here next time"],
-      ["with backups: your Backblaze master key, the backups' encryption key", "once Backblaze accepts it / once the first backup stands"]]],
+      ["with backups: your Backblaze master key, the backups' encryption key", "once Backblaze accepts it / before the stick is written"]]],
     ["Read from it (you entered it in the CLI)", "in", [
       ["Tailscale API access token · Cloudflare API token · DuckDNS token · Wifi ‹name›", "dash reads them from here instead of asking"]]],
     ["Never in it, on purpose", "out", [
-      ["the server's Tailscale join key", "works once, for 6 hours — dash withdraws it when the run ends"],
+      ["the server's Tailscale join key", "the stick carries it; the server joins with it and deletes it — works once, for 6 hours"],
       ["the Cloudflare tunnel token", "goes onto the stick and the server; dash fetches it again with the API token"],
-      ["the server's own Backblaze key", "only the server needs it — it never comes back here"]]]];
+      ["the server's own Backblaze key", "the stick carries it to the server — only the server needs it"]]]];
   function kpPop(on) {
     let p = $("kppop");
     if (!p) { p = document.createElement("div"); p.id = "kppop"; p.hidden = true; document.body.appendChild(p);

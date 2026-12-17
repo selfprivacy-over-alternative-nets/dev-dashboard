@@ -20,9 +20,14 @@
 #   question — a serial number stays the same, a name like sda can be another disk at the next start: a name is refused here);
 #   TOR = on (default: the server is also an onion service, the second way in — req 209) | off (dash: --no-tor, req 214: https
 #   only, no Tor on the server at all; the app's Server ▸ Settings switches it on later) — /sp/tor, the installer's "tor" in userdata.json;
-#   and the credentials — WIFI_SSID + WIFI_PSK (the server on wifi), CF_TUNNEL_TOKEN (the Cloudflare tunnel starts with the
-#   server). dash asks those hidden, or reads them from your KeePass database; here they come in the environment, never on a
-#   command line. They go into one block after the image, which the installer wipes off the stick once they are on the server.
+#   and the credentials — every one the server needs (req 193: nothing typed on the server): API_TOKEN (the app's token: dash
+#   makes it; run directly, this chain makes one), WIFI_SSID + WIFI_PSK (the server on wifi), CF_TUNNEL_TOKEN (the Cloudflare
+#   tunnel starts with the server), TAILSCALE_AUTHKEY (the server's one-time key: it joins your tailnet at its first start),
+#   B2_BUCKET_ID + B2_BUCKET_NAME + B2_SERVER_KEY_ID + B2_SERVER_KEY + SP_BACKUP_MODE + SP_BACKUP_SECRET (the backups to Backblaze:
+#   switched on by the server at its first start), DUCKDNS_TOKEN (Direct IPv6 + DuckDNS: the server keeps its name's AAAA record
+#   pointed at itself). dash asks the secrets hidden, reads them from your KeePass database or makes
+#   them; here they come in the environment, never on a command line. They go into one block after the image, which the
+#   installer wipes off the stick once they are on the server.
 # A required value that is missing fails fast telling you what to set. Runs directly too (same env, no dash).
 # For the test (tools/test_usb_vm.sh): SP_STICK_FILE=<file> is written instead of a USB drive, SP_STICK_READY=<program> then
 # gets that file (a VM starts from it).
@@ -47,7 +52,17 @@ ISO=${ISO:-}                                           # a prebuilt installer .i
 IP=${IP:-}; MAC=${MAC:-}                               # optional: IP is tried first; else the box is discovered by the key
 USB_CONFIRMED=${USB_CONFIRMED:-}                       # = USB_DEV when dash already showed the drive and had it confirmed
 TARGET_DISK=${TARGET_DISK:-only}                       # only | ask | <the disk's serial number>
-WIFI_SSID=${WIFI_SSID:-}; WIFI_PSK=${WIFI_PSK:-}; CF_TUNNEL_TOKEN=${CF_TUNNEL_TOKEN:-}
+WIFI_SSID=${WIFI_SSID:-}; WIFI_PSK=${WIFI_PSK:-}; CF_TUNNEL_TOKEN=${CF_TUNNEL_TOKEN:-}; TAILSCALE_AUTHKEY=${TAILSCALE_AUTHKEY:-}
+API_TOKEN=${API_TOKEN:-$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')}   # the app's token (64 hex, as the server made it before): dash makes it
+B2_BUCKET_ID=${B2_BUCKET_ID:-}; B2_BUCKET_NAME=${B2_BUCKET_NAME:-}; B2_SERVER_KEY_ID=${B2_SERVER_KEY_ID:-}; B2_SERVER_KEY=${B2_SERVER_KEY:-}
+SP_BACKUP_MODE=${SP_BACKUP_MODE:-}; SP_BACKUP_SECRET=${SP_BACKUP_SECRET:-}; DUCKDNS_TOKEN=${DUCKDNS_TOKEN:-}
+[ -z "$DUCKDNS_TOKEN" ] || [[ "$DUCKDNS_TOKEN" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "DUCKDNS_TOKEN: 8-4-4-4-12 hex digits (dash asks it)"; exit 1; }
+[[ "$API_TOKEN" =~ ^[A-Za-z0-9_-]{32,256}$ ]] || { echo "API_TOKEN: 32 to 256 letters, digits, - and _ (dash makes it)"; exit 1; }
+if [ -n "$B2_SERVER_KEY$SP_BACKUP_SECRET" ]; then   # the backups' settings: all of them, or none
+  for _v in B2_BUCKET_ID B2_BUCKET_NAME B2_SERVER_KEY_ID B2_SERVER_KEY SP_BACKUP_MODE SP_BACKUP_SECRET; do
+    [ -n "${!_v}" ] || { echo "$_v is not set: the backups go on the stick with all their settings (dash: --backup backblaze)"; exit 1; }
+  done
+fi
 TOR=${TOR:-on}                                         # on | off (req 214: dash's --no-tor)
 case "$TOR" in on|off) ;; *) echo "TOR=$TOR: on (the server is also an onion service) or off (https only; dash: --no-tor)"; exit 1 ;; esac
 SETUP=${SP_SETUP:-$( [ -n "$WIFI_SSID" ] && echo usb-0d || echo usb-0a )}
@@ -194,9 +209,21 @@ printf '%s\n' "$DOMAIN" > "$SPD/domain"
 printf '%s\n' "$TARGET_DISK" > "$SPD/disk"          # only | ask | a serial number: the stick decides by itself, nobody has to answer it
 printf '%s\n' "$TOR" > "$SPD/tor"                    # on | off (req 214): userdata.json's "tor"
 sp_never_erase "$USB_DEV" > "$SPD/never-erase"
-SECRET_NAMES=""
-[ -z "$CF_TUNNEL_TOKEN" ] || SECRET_NAMES="CF_TUNNEL_TOKEN"
-[ -z "$WIFI_SSID" ] || SECRET_NAMES="${SECRET_NAMES:+$SECRET_NAMES }WIFI_SSID WIFI_PSK"
+SECRET_NAMES="API_TOKEN"
+[ -z "$CF_TUNNEL_TOKEN" ] || SECRET_NAMES="$SECRET_NAMES CF_TUNNEL_TOKEN"
+[ -z "$WIFI_SSID" ] || SECRET_NAMES="$SECRET_NAMES WIFI_SSID WIFI_PSK"
+[ -z "$TAILSCALE_AUTHKEY" ] || SECRET_NAMES="$SECRET_NAMES TAILSCALE_AUTHKEY"
+[ -z "$B2_SERVER_KEY" ] || SECRET_NAMES="$SECRET_NAMES B2_BUCKET_ID B2_BUCKET_NAME B2_SERVER_KEY_ID B2_SERVER_KEY SP_BACKUP_MODE SP_BACKUP_SECRET"
+[ -z "$DUCKDNS_TOKEN" ] || SECRET_NAMES="$SECRET_NAMES DUCKDNS_TOKEN"
+# before anything is erased: the image's installer takes every one of them off the stick (an image older than this dev-dashboard
+# would stop at the server: "the stick does not hold …")
+_spi=$(sp_iso_cat "$ISO" /selfprivacy-config/installer/sp-install.sh)
+_lacks=""; for _n in $SECRET_NAMES; do grep -q "$_n" <<< "$_spi" || _lacks="$_lacks $_n"; done
+if [ -n "$_lacks" ]; then
+  echo "   this installer image does not take$_lacks off the stick (req 193: every credential on the stick) — it was built from a"
+  echo "   backend older than this dev-dashboard; $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
+  exit 1
+fi
 printf '%s\n' "$SECRET_NAMES" > "$SPD/secrets"
 ISO_KEYED="$CACHE/installer-with-key.iso"
 sp_remaster_iso "$ISO" "$PUBKEY" "$ISO_KEYED" "domain=$SPD/domain" "disk=$SPD/disk" "tor=$SPD/tor" "never-erase=$SPD/never-erase" "secrets=$SPD/secrets" || exit 1
@@ -243,8 +270,13 @@ sp_good "$(( _isz / 1048576 )) MiB written in $(sp_dur $(( $(date +%s) - _t2 )))
 sync
 sp_verify_written "$ISO_KEYED" "$STICK" || exit 1
 # the stick's block, with the credentials: straight from this run's memory onto the stick, after the image (never a file on this computer)
-{ [ -z "$CF_TUNNEL_TOKEN" ] || printf 'CF_TUNNEL_TOKEN=%s\n' "$CF_TUNNEL_TOKEN"
+{ printf 'API_TOKEN=%s\n' "$API_TOKEN"
+  [ -z "$CF_TUNNEL_TOKEN" ] || printf 'CF_TUNNEL_TOKEN=%s\n' "$CF_TUNNEL_TOKEN"
   [ -z "$WIFI_SSID" ] || printf 'WIFI_SSID=%s\nWIFI_PSK=%s\n' "$WIFI_SSID" "$WIFI_PSK"
+  [ -z "$TAILSCALE_AUTHKEY" ] || printf 'TAILSCALE_AUTHKEY=%s\n' "$TAILSCALE_AUTHKEY"
+  [ -z "$B2_SERVER_KEY" ] || printf 'B2_BUCKET_ID=%s\nB2_BUCKET_NAME=%s\nB2_SERVER_KEY_ID=%s\nB2_SERVER_KEY=%s\nSP_BACKUP_MODE=%s\nSP_BACKUP_SECRET=%s\n' \
+    "$B2_BUCKET_ID" "$B2_BUCKET_NAME" "$B2_SERVER_KEY_ID" "$B2_SERVER_KEY" "$SP_BACKUP_MODE" "$SP_BACKUP_SECRET"
+  [ -z "$DUCKDNS_TOKEN" ] || printf 'DUCKDNS_TOKEN=%s\n' "$DUCKDNS_TOKEN"
 } | sp_write_block "$STICK" "$(stat -c %s "$ISO_KEYED")" "$PUBKEY" || exit 1
 sync
 if [ -n "$SP_STICK_READY" ]; then "$SP_STICK_READY" "$STICK" || { echo "SP_STICK_READY failed"; exit 1; }
@@ -446,11 +478,18 @@ if [ "$TRANSPORT" = none ]; then
   echo "   TRANSPORT=none — install-only; skipping the live service verify."
   exit 0
 fi
-for _ in $(seq 1 80); do   # its first start: the API makes its token, the web server its certificate — and the API answers a little after its service says it runs
+for _ in $(seq 1 80); do   # its first start: the API takes the stick's token, the web server makes its certificate — and the API answers a little after its service says it runs
   [ "$(box "test -s /etc/selfprivacy/secrets.json && systemctl is-active --quiet selfprivacy-api nginx && curl -sk -o /dev/null -w '%{http_code}' --max-time 5 --resolve api.$DOMAIN:443:127.0.0.1 https://api.$DOMAIN/api/version" 2>/dev/null)" = 200 ] && break
   sleep 3
 done
-TOKEN=$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' 2>/dev/null)
+# req 193: the app's token came with the stick (dash made it) — the server holds that one (compared here, never shown), and the
+# verify below proves the API takes it
+if [ "$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' 2>/dev/null)" != "$API_TOKEN" ]; then
+  echo "   the server does not hold the API token the stick carried (ssh -i $KEY root@$IP ls -l /etc/selfprivacy/secrets.json)"
+  exit 1
+fi
+sp_detail "   the server holds the app's API token the stick carried (made on this computer)"
+TOKEN=$API_TOKEN
 # req 192: right after the install nothing public is proven yet — the route's make-reachable step proves the way in from the
 # internet. Here: the server at its LAN address answers for api.$DOMAIN with a certificate made for $DOMAIN (the domain went
 # into the install) and accepts its token.

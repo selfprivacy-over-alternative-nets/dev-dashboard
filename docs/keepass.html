@@ -34,7 +34,8 @@ database).</p>
 <h2>Every USB install, whatever the route</h2>
 <table>
   <tr><th><span class="in">Put in by dash</span> at the end of the run</th><td>
-    <b>SelfPrivacy API token (install of …)</b> — the app logs in to the server with it; dash reads it off the new server over SSH.<br>
+    <b>SelfPrivacy API token (install of …)</b> — the app logs in to the server with it. dash makes it and the stick carries it to
+    the server; at the end dash reads it back off the new server over SSH, so what is saved is what the server holds.<br>
     <b>SelfPrivacy onion address (install of …)</b> — the second way in, over Tor (every install unless <code>--no-tor</code>).<br>
     <b>SelfPrivacy SSH key (install of …)</b> — your way in as root. The key pair is fastened to the entry (as attachments); the files
     themselves stay in <code>~/.ssh/</code>. <span class="why">Lose this computer and this entry is the only copy.</span><br>
@@ -51,9 +52,10 @@ database).</p>
 <table>
   <tr><th><span class="in">Read from it</span></th><td><b>Tailscale API access token</b> — dash sets your tailnet up with it
     (HTTPS, Funnel, the old machine's clean-up). Not in the database yet? You type it in the CLI (hidden) and dash saves it here at the run's end.</td></tr>
-  <tr><th><span class="out">Never in it</span></th><td><b>The server's join key</b> (Tailscale's name: auth key) — dash mints it with your API token: it works
-    <b>once</b>, for 6 hours, and dash withdraws it when the run ends. <span class="why">A saved copy would be a dead key;
-    a new run mints a fresh one.</span></td></tr>
+  <tr><th><span class="out">Never in it</span></th><td><b>The server's join key</b> (Tailscale's name: auth key) — dash mints it with
+    your API token and the stick carries it to the server, which joins with it at its first start and deletes it. It works
+    <b>once</b>, for 6 hours, and dash withdraws it when the run ends. <span class="why">A saved copy would be a dead key; a new
+    run mints a fresh one.</span></td></tr>
 </table>
 
 <h2>Route: Cloudflare, your own domain</h2>
@@ -75,7 +77,7 @@ database).</p>
 <h2>Routes: Direct IPv6 (DuckDNS or a bought domain) · Port forwarding</h2>
 <table>
   <tr><th><span class="in">Read from it</span></th><td><b>DuckDNS token</b> (Direct IPv6 with DuckDNS) — the server's updater keeps your
-    name's address current with it. Not in the database yet? You type it in the CLI (hidden) and dash saves it here at the run's end.
+    name's address current with it; on a USB install the stick carries it to the server. Not in the database yet? You type it in the CLI (hidden) and dash saves it here at the run's end.
     <span class="why">Otherwise nothing extra: these routes go through your own router and phonebook entries you set by hand at the
     company's site.</span></td></tr>
   <tr><th><span class="out">Never in it</span></th><td class="dim">Nothing is generated for them, so nothing is withheld either.</td></tr>
@@ -92,17 +94,21 @@ database).</p>
   <tr><th><span class="in">Read from it, or saved once accepted</span></th><td>
     <b>Backblaze keyID</b> and <b>Backblaze applicationKey</b> — your account's <b>master</b> application key, made by hand once.
     Not in the database yet? You type it in the CLI (hidden) and dash saves it here as soon as Backblaze accepts it.</td></tr>
-  <tr><th><span class="in">Put in by dash</span></th><td><b>SelfPrivacy backups ‹bucket›</b> — the backups' encryption key, read back
-    off the server. <span class="why">Without it a bucket full of backups is unreadable; with it a NEW server can adopt the old
-    server's backups.</span></td></tr>
+  <tr><th><span class="in">Put in by dash</span></th><td><b>SelfPrivacy backups ‹bucket›</b> — the backups' encryption key. On an
+    install line dash makes it and saves it here <b>before</b> the stick is written (the stick carries it to the server; a new
+    server for the same bucket gets it from here); the backup step on its own reads it back off the server.
+    <span class="why">Without it a bucket full of backups is unreadable; with it a NEW server can adopt the old server's
+    backups.</span></td></tr>
   <tr><th><span class="out">Never in it</span></th><td><b>The server's own bucket key</b> — dash mints it with the master key, for
-    that one bucket, and hands it to the server. <span class="why">Only the server needs it; one it never took is deleted when the
-    run ends. The master key can mint another.</span></td></tr>
+    that one bucket; on an install line the stick carries it to the server, which switches its backups on by itself.
+    <span class="why">Only the server needs it; one no server took is deleted when the run ends. The master key can mint
+    another.</span></td></tr>
 </table>
 
 <footer>
   This page follows the code: <code>dash</code> — <code>ask_secrets</code> (what is read or asked), <code>keep_in_keepass</code>
-  (what is written at the end; req 216 + 220), <code>b2_keep_master</code> / <code>backblaze_after</code> (the backups' keys, req 205).
+  (what is written at the end; req 216 + 220), <code>b2_keep_master</code> / <code>backblaze_setup</code> / <code>backblaze_after</code>
+  (the backups' keys, req 205; on the stick since req 193).
   The setup diagram's KeePass vault links here (FR178). No real value appears on this page or in the diagram.
 </footer>
 </main>

@@ -2781,6 +2781,9 @@ def tailscale_setup(args, entry, env, fresh, run=None, mint=None, out=None, argv
 BACKUP_KEYS_DIR = os.path.expanduser("~/.config/selfprivacy/backup-keys")   # a backups' encryption key, until it is in KeePass
 _B2_MINTED = []   # (keyID, key, server key ID) of each server key this run made and the server did not take — deleted at exit
 _B2_RUNS = {}     # backup entry id → what backblaze_after needs: the master key, the bucket, the server's key, the mode, the file
+# req 193: what the stick carries to the server for its backups — it switches them on by itself at its first start (the backend's
+# nixos/sp-backup.nix + sp-backup-setup.py); the install line's backup step then only looks (tools/check_backup.py)
+BACKUP_STICK = ("B2_BUCKET_ID", "B2_BUCKET_NAME", "B2_SERVER_KEY_ID", "B2_SERVER_KEY", "SP_BACKUP_MODE", "SP_BACKUP_SECRET")
 
 
 def backup_title(bucket):
@@ -2803,6 +2806,16 @@ def b2_drop_minted(run=None, out=None):
         out(f"{GREY}  the server's Backblaze key that no server took: deleted ✓{OFF}" if rc == 0 else
             f"{AMBER}  a Backblaze key no server took could not be deleted — delete it at secure.backblaze.com/app_keys.htm "
             f"(its name starts with selfprivacy-server-){OFF}")
+
+
+def b2_taken(eid):
+    """req 193: the installed server holds this run's server key for `eid` (the installer put the stick's keys on its disk; the
+    server switches its backups on with them by itself) — it is the server's now: not deleted when the run ends, whatever the
+    look at the end finds. Deleting it would break backups the server switched on."""
+    global _B2_MINTED
+    st = _B2_RUNS.get(eid)
+    if st:
+        _B2_MINTED = [x for x in _B2_MINTED if x[2] != st["sid"]]
 
 
 def _ask_hidden(prompt, check, ask_secret=None, isatty=None, out=None):
@@ -2848,7 +2861,7 @@ def b2_keep_master(entry, values, kp, out):
             f"{AMBER}     {a.get('what', a['env'])} could NOT be saved in your KeePass database ({why}){OFF}")
 
 
-def backblaze_setup(args, entry, env, kp=None, run=None, ask_secret=None, isatty=None, out=None, argv=None):
+def backblaze_setup(args, entry, env, kp=None, run=None, ask_secret=None, isatty=None, out=None, argv=None, on_stick=False):
     """req 205: the backups to Backblaze with your master application key (B2_KEY_ID + B2_APP_KEY, asked hidden or from KeePass).
     Before anything is written — the stick, the server — the entry's `api_setup` tool (tools/b2_api.py, see its head): the key
     able to make buckets and keys · the bucket of DOMAIN found (its bucket info), or made — private · whether it already holds
@@ -2856,7 +2869,10 @@ def backblaze_setup(args, entry, env, kp=None, run=None, ask_secret=None, isatty
     <bucket>"), else the file dash kept (BACKUP_KEYS_DIR), else asked hidden — without it no server can read them. Then the
     SERVER's key, limited to that bucket (the app's rights: list, read, write — not delete), takes the master key's place in the
     env: the step hands it to the server over SSH; the master key never leaves this computer. Returns that env, or None after a
-    printed reason (nothing written). `run(argv, env)` stands in for the tool in the test."""
+    printed reason (nothing written). `run(argv, env)` stands in for the tool in the test.
+    `on_stick` (req 193, an install line: the stick carries the server's keys): new backups get their encryption key HERE, before
+    the stick is written — kept in your KeePass database first (an entry for this bucket that is there already: its key, as the
+    bucket holds no backups yet), then SP_BACKUP_SECRET in the env, as for an earlier server's backups. Nothing is read back."""
     out = out or print
     kid, key, domain = _env_get(env, "B2_KEY_ID"), _env_get(env, "B2_APP_KEY"), _env_get(env, "DOMAIN")
     if not (kid and key):
@@ -2915,6 +2931,39 @@ def backblaze_setup(args, entry, env, kp=None, run=None, ask_secret=None, isatty
                             f"delete the bucket {bucket} ({'https://secure.backblaze.com/b2_buckets.htm'}) — this line then makes new backups.")
         add = ["SP_BACKUP_MODE=attach", f"SP_BACKUP_SECRET={enc_key}"]
         mode, kf = "attach", None
+    elif on_stick:   # req 193: new backups, their key made here and kept before the stick is written
+        title, enc_key = backup_title(bucket), None
+        if kp:
+            if not kp.open():
+                return None
+            got, _ = kp.get(title)
+            enc_key, _why = backup_secret(got) if got else (None, None)
+            if enc_key:
+                out(f"     the backups' encryption key: the one your KeePass database holds for {bucket} (entry \"{title}\"), which holds "
+                    "no backups yet ✓")
+        if not enc_key:
+            import secrets as _secrets
+            enc_key = _secrets.token_urlsafe(256)   # (as SelfPrivacy's API makes it: restic's password, 342 characters)
+            notes = (f"The encryption key of the SelfPrivacy backups of {domain} in the Backblaze B2 bucket {bucket}. Without it no "
+                     f"server can read them: a new server gets it from here (dash, req 205). Made {datetime.date.today().isoformat()}, "
+                     "before the USB stick carried it to the server (req 193).")
+            if kp:
+                ok, why = kp.add(title, enc_key, username=domain, notes=notes)
+                if not ok:
+                    return stop(f"{RED}backblaze{OFF}  the backups' encryption key could not be saved in your KeePass database ({why}) — "
+                                "without it in there no new server could read the backups, so it does not go on the stick")
+                out(f"     the backups' encryption key: made just now, saved in your KeePass database as \"{title}\" ✓ — the stick carries it to the server")
+            else:
+                kf = backup_keyfile(bucket)
+                if os.path.exists(kf):
+                    os.replace(kf, f"{kf}.unused-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}")
+                os.makedirs(BACKUP_KEYS_DIR, mode=0o700, exist_ok=True)
+                with os.fdopen(os.open(kf, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+                    f.write(enc_key + "\n")
+                out(f"{AMBER}     the backups' encryption key is in {kf} (only you can read it). Put it in your password manager — in KeePass as "
+                    f"\"{title}\", where dash finds it by itself (--keepass) — then delete the file.{OFF}")
+        add = ["SP_BACKUP_MODE=new", f"SP_BACKUP_SECRET={enc_key}"]
+        mode, kf = "new", None
     else:
         kf = backup_keyfile(bucket)
         if kp:
@@ -4968,6 +5017,8 @@ def _cmd_run(args):
             sys.exit(1)
         args.ids, args.on, args.env, args.key = _prep["ids"], _prep["on"], list(_prep["env"]), None   # (KEY is in the env now)
         detail(f"{BOLD}ran as{OFF} — every value written out; recorded with the run:\n  {_prep['cmd_full']}\n")
+        if _usb and not _env_get(args.env, "API_TOKEN"):   # req 193: the app's API token, made here — the stick carries it to the server
+            args.env.append(f"API_TOKEN={os.urandom(32).hex()}")
     _then = None
     if _prep and getattr(args, "reach", None):   # req 192: … and make the server reachable at the end of the same run
         _then = install_reach_prep(args, _prep, load_catalog(), kp=_kp)
@@ -4978,19 +5029,24 @@ def _cmd_run(args):
             sys.exit(1)
         # req 193: nothing is typed on the server, so the STICK carries the route's secrets to it (the chain writes them into the
         # stick's block; the installer puts them on the server's disk and wipes them off the stick): the install's chain gets them.
-        # req 198: … all but a secret its catalog item marks `"stick": false` (the Tailscale auth key: the server joins once, after
-        # the install, over SSH, where the step sees the name it got and Funnel come up) — that one stays in this run's memory.
+        # … all but a secret its catalog item marks `"stick": false` — your own API tokens (Tailscale's, Cloudflare's): they can do
+        # what your account can, and stay in this run's memory. What dash made with them rides on the stick (`api_makes`: the
+        # Cloudflare tunnel's token, req 206; the server's one-time Tailscale key, which the server joins with at its first start).
         _asked = {a["env"] for a in _then["entry"].get("asks") or []}
         _stick = {a["env"] for a in _then["entry"].get("asks") or [] if a.get("stick", True)}
-        _stick |= {m["env"] for m in _then["entry"].get("api_makes") or [] if m.get("stick")}   # req 206: the tunnel's token dash fetched
+        _stick |= {m["env"] for m in _then["entry"].get("api_makes") or [] if m.get("stick")}
         args.env = [kv for kv in args.env if kv.split("=", 1)[0] not in _asked] + [kv for kv in _then["env"] if kv.split("=", 1)[0] in _stick]
+        if "TAILSCALE_AUTHKEY" in _stick:   # the route's step then only looks: the server joined by itself (it gets no key over SSH)
+            _then["env"] = [kv for kv in _then["env"] if not kv.startswith("TAILSCALE_AUTHKEY=")] + ["SP_TS_ON_STICK=1"]
+        if "DUCKDNS_TOKEN" in _stick:   # … and the DuckDNS updater is the server's own, with the stick's token (none over SSH)
+            _then["env"] = [kv for kv in _then["env"] if not kv.startswith("DUCKDNS_TOKEN=")] + ["SP_DUCKDNS_ON_STICK=1"]
         # req 203: what the route needs from the installed system (the Tailscale route: its service, which starts with the server)
         # — the chain looks for it in the image before it writes the stick, instead of the route failing after the install
         if _then["entry"].get("image_needs"):
             args.env += [f"SP_IMAGE_NEEDS={','.join(_then['entry']['image_needs'])}", f"SP_IMAGE_NEEDS_FOR={_then['entry']['id']}"]
         if _stick:
             detail(f"     the stick carries {', '.join(sorted(_stick))} to the server (the installer wipes it off the stick once the server has it)")
-        _kept = sorted(k for k in ((_asked | set(SECRET_ENV)) - _stick) if _env_get(_then["env"], k))   # (req 202: and a key dash made)
+        _kept = sorted(k for k in ((_asked | set(SECRET_ENV)) - _stick) if _env_get(_then["env"], k))   # (a key dash made and did not put there)
         if _kept:
             print(f"     {', '.join(_kept)} is not put on the stick: it stays in this run's memory, and once the server is installed dash hands it over SSH "
                   f"to the server (keep this window open till the run ends — a run that ends before that asks it again)")
@@ -5001,17 +5057,23 @@ def _cmd_run(args):
         _backup = install_backup_prep(args, _prep, load_catalog(), kp=_kp)
         if not _backup:
             sys.exit(1)
-        _backup["env"] = backblaze_setup(args, _backup["entry"], _backup["env"], kp=_kp)   # the bucket, the server's key: before the stick
+        # the bucket, the server's key, the backups' encryption key (made now and kept in your KeePass database, or an earlier
+        # server's from there): before the stick is written — req 193: the stick carries them, and the server switches its backups
+        # on by itself at its first start; the step at the end only looks (tools/check_backup.py: no secret goes over SSH)
+        _backup["env"] = backblaze_setup(args, _backup["entry"], _backup["env"], kp=_kp, on_stick=True)
         if _backup["env"] is None:
             sys.exit(1)
+        args.env += [kv for kv in _backup["env"] if kv.split("=", 1)[0] in BACKUP_STICK]
+        _backup["env"] = [kv for kv in _backup["env"] if not kv.startswith("SP_BACKUP_SECRET=")]   # (the look needs no encryption key)
+        _backup["entry"] = dict(_backup["entry"], cmd=_backup["entry"]["stick_cmd"])
         if _backup["entry"].get("image_needs"):   # (with the route's own, when it has any: the chain looks for all of them in the image)
             _needs = next((kv.split("=", 1)[1].split(",") for kv in args.env if kv.startswith("SP_IMAGE_NEEDS=")), [])
             _for = next((kv.split("=", 1)[1] for kv in args.env if kv.startswith("SP_IMAGE_NEEDS_FOR=")), "")
             args.env = [kv for kv in args.env if not kv.startswith(("SP_IMAGE_NEEDS=", "SP_IMAGE_NEEDS_FOR="))] + [
                 f"SP_IMAGE_NEEDS={','.join(_needs + _backup['entry']['image_needs'])}",
                 f"SP_IMAGE_NEEDS_FOR={(_for + ' and ') if _for else ''}{_backup['entry']['id']}"]
-        print(f"     the Backblaze keys are not put on the stick: they stay in this run's memory, and once the server is installed dash hands "
-              f"the server's own key to it over SSH (keep this window open till the run ends)")
+        detail(f"     the stick carries the server's Backblaze key (for {_env_get(_backup['env'], 'B2_BUCKET_NAME')} only) and the backups' "
+               "encryption key to the server, which switches its backups on at its first start; your master key stays on this computer")
         detail(f"{BOLD}then{OFF} — at the very end: {_backup['entry']['id']} on the server, with this install's key (recorded as its own run)\n")
     entries = select(args)
     # req 192: what an entry needs asked (a tunnel token, the wifi's password …) is asked before anything runs — hidden, never on
@@ -5074,9 +5136,17 @@ def _cmd_run(args):
         _bid, _ip = _backup["entry"]["id"], ((_r0 or {}).get("found") or {}).get("IP")
         # (req 209: also after exit 5 — the server is installed and verified, only its second way in, Tor, or (req 218) its resource
         # usage did not answer)
+        if _ip:   # req 193: the chain found the installed server — the stick's keys are on its disk: its Backblaze key is the server's now
+            b2_taken(_bid)
         if not (_r0 and (_r0["status"] in ("pass", "slow") or _r0.get("exit_code") == 5) and _ip):
-            print(f"\n{AMBER}the install did not pass — {_bid} was not run.{OFF} Once the server is installed, switch its backups on with "
-                  f"(the Backblaze key is in your KeePass database now):\n  {backup_cmd_full(_bid, args.on, '<BOX_LAN_IP>', _backup['env'], args.keepass)}")
+            if _ip:
+                print(f"\n{AMBER}the install did not pass — {_bid} was not run.{OFF} The server at {_ip} has the stick's Backblaze keys on its "
+                      f"disk and switches its backups on by itself (on it: journalctl -u selfprivacy-backup-setup). Should they not work, "
+                      f"set them up over SSH (the encryption key from your KeePass database):\n  "
+                      f"{backup_cmd_full(_bid, args.on, _ip, _backup['env'], args.keepass)}")
+            else:
+                print(f"\n{AMBER}the install did not pass — {_bid} was not run.{OFF} Once the server is installed, switch its backups on with "
+                      f"(the Backblaze key is in your KeePass database now):\n  {backup_cmd_full(_bid, args.on, '<BOX_LAN_IP>', _backup['env'], args.keepass)}")
             if _r0 and (_r0["status"] in ("pass", "slow") or _r0.get("exit_code") == 5):
                 results.append(None)
             backblaze_after(_bid, None, kp=_kp)

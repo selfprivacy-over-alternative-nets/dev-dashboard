@@ -1244,7 +1244,9 @@ LIVE, editable view** at e.g. `http://localhost:8099/flow.html#setup-map;method=
   HTTPS certificates, Funnel's policy line), deletes the old machine once you say yes, makes the server's one-time join key and
   hands it over SSH, withdraws it at the run's end; Tailscale a service of the server's system (a restart keeps the tunnel); its
   *Steps and components* list is the story as built (`tscli` … `ts3`). Before, it described the auth key pasted at the end, Funnel
-  switched on in the browser, the old machine deleted by hand and the tunnel lost on a restart.
+  switched on in the browser, the old machine deleted by hand and the tunnel lost on a restart. *Changed since:* req 193
+  (2026-12-17, every credential on the stick) — the join key rides on the stick and the server joins by itself at its first
+  start; the CLI no longer hands it over SSH (§ tailscale points 5–6 say so).
 - **FR124. Step mode: a view is told in steps, each showing only what matters then, acted out by a runner.** (User,
   `docs/diagrams/network_explanations.md` § Change requirements + § Steps and components: *the overview was a bit
   overwhelming — build the diagrams up in steps, based on what the user will do, and only show the components that are

@@ -301,8 +301,9 @@ for bad_in, why in ((DDT[:30], "not one whole DuckDNS token"), (f"{DDT} {DDT[:-1
     v, msg = d.duckdns_token(bad_in)
     check(f"refused ({why}): {bad_in[:12]}…", v is None and why in (msg or "") and (not bad_in or bad_in[:20] not in msg), str(msg))
 DDE = d.entry_by_id(cat, "reach.ipv6-duckdns")
-check("the catalog's reach.ipv6-duckdns asks for DUCKDNS_TOKEN, checked as one, kept in KeePass as \"DuckDNS token\", never put on the stick",
-      [(a["env"], a["check"], a.get("stick"), a.get("keepass")) for a in DDE.get("asks") or []] == [("DUCKDNS_TOKEN", "duckdns_token", False, "DuckDNS token")], str(DDE.get("asks")))
+check("the catalog's reach.ipv6-duckdns asks for DUCKDNS_TOKEN, checked as one, kept in KeePass as \"DuckDNS token\" — req 193: the stick carries it",
+      [(a["env"], a["check"], a.get("stick"), a.get("keepass")) for a in DDE.get("asks") or []] == [("DUCKDNS_TOKEN", "duckdns_token", True, "DuckDNS token")], str(DDE.get("asks")))
+check("…and the image must have the server's own updater (selfprivacy-duckdns)", DDE.get("image_needs") == ["nixos/sp-duckdns.nix", "nixos/sp-duckdns.sh"], str(DDE.get("image_needs")))
 check("…and none of its command lines carries the token", all("DUCKDNS_TOKEN=" not in DDE[k] and "--duckdns-token" not in DDE[k] for k in ("cmd", "run", "cmd_template")), DDE["cmd_template"])
 with contextlib.redirect_stdout(io.StringIO()):
     t = d.install_reach_prep(reach_args("ipv6", "duckdns"), {**prep, "env": [kv.replace("example.org", "yourname.duckdns.org") for kv in prep["env"]]}, cat,
@@ -760,7 +761,8 @@ with tempfile.TemporaryDirectory() as g:      # github_side on a real checkout w
           and g2["pins"]["selfprivacy-api"] == A1[:12] and g2["local_pins"]["selfprivacy-api"] == A2[:12] and g2["ahead"] == 1
           and g3["dirty"] is True and d.github_side(os.path.join(g, "none.lock"))["why"], (g1, g2, g3))
 # ==== req 198 + req 202: the Tailscale route on a USB install — looked at first; your API ACCESS TOKEN asked before the stick is
-#      written; with it your tailnet is set up and the server's one-time auth key made (tools/ts_api.py); neither rides on the stick ====
+#      written; with it your tailnet is set up and the server's one-time auth key made (tools/ts_api.py); req 193: that key rides on
+#      the stick (the server joins with it at its first start), the token never ====
 def tsk(kind):      # a made-up key of Tailscale's shape, put together here: no line of this file holds the shape of a real one
     return "tskey-" + (kind + "-" if kind else "") + "kTESTtest1" + "CNTRL-" + "a1B2c3D4e5F6g7H8" * 2
 TSK = tsk("auth")          # the server's one-time auth key — the one dash makes now
@@ -931,7 +933,7 @@ TS_LOOKS, TS_READY, CF_RAN, TS_SETUPS, TS_SET_OK = [], True, [], [], True
 getpass_calls = [0]
 def counted_ts_getpass(p=""):
     getpass_calls[0] += 1
-    return "wifi-pass-123" if "wifi" in p.lower() else TOK
+    return "wifi-pass-123" if "wifi" in p.lower() else DDT if "duckdns" in p.lower() else TOK
 def fake_tailscale_first(args, cat):
     TS_LOOKS.append((args.reach, list(calls_run), getpass_calls[0]))
     return TS_READY
@@ -951,6 +953,7 @@ def run_ts(**over):
     a = R(); a.__dict__.update(dict(ids=["install"], on=None, env=[], key=None, token=None, to_usb="/dev/sdb", domain="selfprivacy.box", wifi=None,
                                     reach="tailscale", name=None, config=None, net=None, record=False, server_log=None, ip=None,
                                     allow_dirty=False, vpn=None, all=False, level=None, category=None, tag=None))
+    a.__dict__.update(over.get("args", {}))
     o = io.StringIO()
     with contextlib.redirect_stdout(o):
         try:
@@ -967,17 +970,22 @@ try:
     check("…the token was asked once, before the install", getpass_calls[0] == 1, str(getpass_calls))
     check("…then, still before the install, the tailnet set up with it — as a fresh install (req 202)",
           TS_SETUPS == [("reach.tailscale", True, True, [], 1)], str(TS_SETUPS))
-    check("…the install's chain gets neither the token nor the key: neither is put on the stick", not any("TAILSCALE" in kv or TSK in kv or TOK in kv for kv in i_k.get("extra_env") or []),
+    check("…req 193: the install's chain gets the server's one-time key (the stick carries it), never the token",
+          f"TAILSCALE_AUTHKEY={TSK}" in (i_k.get("extra_env") or []) and not any("TAILSCALE_API_TOKEN" in kv or TOK in kv for kv in i_k.get("extra_env") or []),
           str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
-    check("…the chain is told what the image must carry for this route — the Tailscale service that starts with the server — and looks before it writes the stick (req 203)",
-          "SP_IMAGE_NEEDS=nixos/sp-tailscale.nix" in (i_k.get("extra_env") or []) and "SP_IMAGE_NEEDS_FOR=reach.tailscale" in (i_k.get("extra_env") or []),
+    check("…and the app's API token, made by dash (64 hex): the stick carries that too",
+          any(__import__("re").fullmatch(r"API_TOKEN=[0-9a-f]{64}", kv) for kv in i_k.get("extra_env") or []), str([kv.split("=")[0] for kv in i_k.get("extra_env") or []]))
+    check("…the chain is told what the image must carry for this route — the Tailscale service and its first-start join — and looks before it writes the stick (req 203)",
+          "SP_IMAGE_NEEDS=nixos/sp-tailscale.nix,nixos/sp-tailscale-join.sh" in (i_k.get("extra_env") or []) and "SP_IMAGE_NEEDS_FOR=reach.tailscale" in (i_k.get("extra_env") or []),
           str([kv for kv in i_k.get("extra_env") or [] if kv.startswith("SP_IMAGE")]))
-    check("…and dash says so: the key stays in this run's memory, the window is to be kept open — and never that the stick carries it",
-          "TAILSCALE_AUTHKEY is not put on the stick" in o and "keep this window open" in o and "the stick carries" not in o, o[:900])
+    _logs = sorted(glob.glob(os.path.join(d.RUN_LOGS, "*.log")), key=os.path.getmtime)
+    _log = open(_logs[-1]).read() if _logs else ""
+    check("…and dash says so in the run's log (the stick carries the key), and no longer that a key waits in this run's memory",
+          "the stick carries TAILSCALE_AUTHKEY to the server" in _log + o and "is not put on the stick" not in _log + o and TSK not in _log, (_log + o)[:900])
     check("…the install without --reach (it is the next run's) and without the guided finish", i_k.get("reach") is None and i_k.get("finish") is False, str(i_k.get("reach")))
-    check("…the route runs on the server the chain found, with the install's key and the server's auth key — not the token",
-          r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and f"TAILSCALE_AUTHKEY={TSK}" in r_k.get("extra_env", [])
-          and not any(kv.startswith("TAILSCALE_API_TOKEN=") for kv in r_k.get("extra_env", [])), str([kv.split("=")[0] for kv in r_k.get("extra_env") or []]))
+    check("…the route runs on the server the chain found, with the install's key — only to look (SP_TS_ON_STICK): neither the key nor the token goes over SSH",
+          r_k.get("ip") == "198.51.100.7" and r_k.get("method") == "usb-0a" and f"KEY={kp}" in r_k.get("extra_env", []) and "SP_TS_ON_STICK=1" in r_k.get("extra_env", [])
+          and not any(kv.startswith(("TAILSCALE_API_TOKEN=", "TAILSCALE_AUTHKEY=")) for kv in r_k.get("extra_env", [])), str([kv.split("=")[0] for kv in r_k.get("extra_env") or []]))
     check("…recorded with its written-out command, without the key or the token", r_k.get("cmd_full", "").startswith("./dash run reach.tailscale --on usb-0a --ip 198.51.100.7")
           and "tskey" not in r_k.get("cmd_full", "") and "TAILSCALE" not in r_k.get("cmd_full", ""), r_k.get("cmd_full"))
     check("…and neither the key nor the token is in what dash printed", TSK not in o and TOK not in o and "a1B2c3D4" not in o)
@@ -1001,14 +1009,124 @@ try:
     o = run_ts()
     (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
     ie = i_k.get("extra_env") or []
-    check("a wifi install: the wifi's password is asked too and rides on the stick — the key and the token still do not",
-          i_id == "install.usb-0d" and "WIFI_PSK=wifi-pass-123" in ie and not any("TAILSCALE" in kv for kv in ie) and f"TAILSCALE_AUTHKEY={TSK}" in r_k.get("extra_env", [])
-          and not any(kv.startswith("WIFI_PSK=") for kv in r_k.get("extra_env", [])), str(([kv.split("=")[0] for kv in ie], [kv.split("=")[0] for kv in r_k.get("extra_env") or []])))
+    check("a wifi install: the wifi's password is asked too and rides on the stick with the server's key — the token still does not",
+          i_id == "install.usb-0d" and "WIFI_PSK=wifi-pass-123" in ie and f"TAILSCALE_AUTHKEY={TSK}" in ie and not any("TAILSCALE_API_TOKEN" in kv for kv in ie)
+          and not any(kv.startswith(("WIFI_PSK=", "TAILSCALE_AUTHKEY=")) for kv in r_k.get("extra_env", [])), str(([kv.split("=")[0] for kv in ie], [kv.split("=")[0] for kv in r_k.get("extra_env") or []])))
     check("…and no secret is in what dash printed", "wifi-pass-123" not in o and TSK not in o and TOK not in o, o[-300:])
+    # req 193 + verify item 60: Direct IPv6 + DuckDNS — the DuckDNS token rides on the stick too; the server's own updater
+    # (backend sp-duckdns.nix) uses it from its first start, and the route's step only looks (SP_DUCKDNS_ON_STICK)
+    prep_ts = dict(prep_ts_plain, env=[kv if not kv.startswith("DOMAIN=") else "DOMAIN=yourname.duckdns.org" for kv in prep_ts_plain["env"]])
+    n = getpass_calls[0]; TS_LOOKS.clear(); TS_SETUPS.clear()
+    o = run_ts(args=dict(reach="ipv6", name="duckdns", domain="yourname.duckdns.org"))
+    (i_id, i_k), (r_id, r_k) = calls_run if len(calls_run) == 2 else ((None, {}), (None, {}))
+    ie, re_ = i_k.get("extra_env") or [], r_k.get("extra_env") or []
+    check("an install line with --reach ipv6 --name duckdns: the install, then reach.ipv6-duckdns; the DuckDNS token asked once (hidden), before the install",
+          (i_id, r_id) == ("install.usb-0a", "reach.ipv6-duckdns") and getpass_calls[0] == n + 1 and TS_SETUPS == [], str(([c[0] for c in calls_run], getpass_calls[0] - n)))
+    check("…req 193: the install's chain gets the DuckDNS token (the stick carries it) and is told the image must have the server's updater",
+          f"DUCKDNS_TOKEN={DDT}" in ie and "SP_IMAGE_NEEDS=nixos/sp-duckdns.nix,nixos/sp-duckdns.sh" in ie and "SP_IMAGE_NEEDS_FOR=reach.ipv6-duckdns" in ie,
+          str([kv.split("=")[0] for kv in ie]))
+    check("…the route's step only looks (SP_DUCKDNS_ON_STICK=1): the token does not go over SSH, and is not in its written-out command",
+          "SP_DUCKDNS_ON_STICK=1" in re_ and not any(kv.startswith("DUCKDNS_TOKEN=") for kv in re_) and DDT not in r_k.get("cmd_full", "x" + DDT),
+          str(([kv.split("=")[0] for kv in re_], r_k.get("cmd_full"))))
+    _logs = sorted(glob.glob(os.path.join(d.RUN_LOGS, "*.log")), key=os.path.getmtime)
+    _log = open(_logs[-1]).read() if _logs else ""
+    check("…dash says the stick carries it; the token is in neither what dash printed nor the run's log",
+          "DUCKDNS_TOKEN" in (_log + o) and "the stick carries" in (_log + o) and DDT not in o and DDT not in _log, (_log + o)[-600:])
     prep_ts = prep_ts_plain
 finally:
     d.run_entry, d.install_run_prep, d.alignment_gate, getpass.getpass, sys.stdin, d.cloudflare_first, d.tailscale_first, d.tailscale_setup = saved
     d._TS_MINTED.clear()   # (nothing this test made may be "withdrawn" at Tailscale when it ends)
+# ==== req 193 (verify item 2, 2026-12-16): --backup on a stick install — the stick carries the backups' keys and the encryption key; the
+#      step at the end only looks (tools/check_backup.py), with the bucket and the server's key — never the encryption key ====
+saved2 = (d.run_entry, d.install_run_prep, d.alignment_gate, d.tailscale_first, d.tailscale_setup, d.install_backup_prep, d.backblaze_setup,
+          d.backblaze_first, d.backblaze_after, d.KeePass, d.app_end, getpass.getpass, sys.stdin)
+ENC = "enc" + "-made-up-backups-key-" * 4
+BK_CALLS = []
+class _FKP:
+    def __init__(self, path, server=None, **k):
+        self.path, self.server, self.stamp = path, server, "2026-12-16_10-00-00"
+    def create(self): return True
+    def problem(self): return None
+    def open(self): return True
+    def get(self, title): return None, f'no entry titled "{title}"'
+    def add(self, title, v, **k): return True, None
+INSTALL_R = {"status": "pass", "found": {"IP": "198.51.100.7"}}   # what the install's chain gave (changed below)
+def fake_run_entry2(e, *a, **k):
+    calls_run.append((e["id"], dict(k, cmd=e.get("cmd"))))
+    return dict(INSTALL_R) if e["id"].startswith("install.") else {"status": "fail" if e["id"].startswith("backup.") and LOOK_FAILS else "pass"}
+LOOK_FAILS = False
+def fake_bprep(args, prep, cat, **k):
+    return {"entry": d.entry_by_id(cat, "backup.backblaze"), "env": [f"KEY={kp}", "DOMAIN=selfprivacy.box", "B2_KEY_ID=K12", "B2_APP_KEY=APPKEY"]}
+def fake_bsetup(args, entry, env, kp=None, on_stick=False, **k):
+    BK_CALLS.append(on_stick)
+    d._B2_RUNS[entry["id"]] = {"sid": "k1"}          # (as backblaze_setup keeps it: the server key this run made…)
+    d._B2_MINTED.append(("K12", "APPKEY", "k1"))      # (…deleted when the run ends, unless a server took it)
+    return [kv for kv in env if not kv.startswith(("B2_KEY_ID=", "B2_APP_KEY="))] + [
+        "B2_BUCKET_ID=b1", "B2_BUCKET_NAME=sp-selfprivacy-box-1", "B2_SERVER_KEY_ID=k1", "B2_SERVER_KEY=SERVERKEYmadeup", "SP_BACKUP_MODE=new", f"SP_BACKUP_SECRET={ENC}"]
+try:
+    d.run_entry, d.install_run_prep, d.alignment_gate = fake_run_entry2, lambda args, cat: dict(prep_ts, env=list(prep_ts["env"])), lambda: None
+    d.tailscale_first, d.tailscale_setup = (lambda args, cat: True), fake_tailscale_setup
+    d.install_backup_prep, d.backblaze_setup, d.backblaze_first, d.backblaze_after = fake_bprep, fake_bsetup, (lambda args, cat: True), (lambda *a, **k: None)
+    d.KeePass, d.app_end = _FKP, (lambda *a, **k: None)
+    getpass.getpass, sys.stdin = counted_ts_getpass, TTY()
+    calls_run.clear()
+    a = R(); a.__dict__.update(dict(ids=["install"], on=None, env=[], key=None, token=None, to_usb="/dev/sdb", domain="selfprivacy.box", wifi=None,
+                                    reach="tailscale", name=None, backup="backblaze", keepass=os.path.join(tempfile.gettempdir(), "never-made.kdbx"),
+                                    config=None, net=None, record=False, server_log=None, ip=None, allow_dirty=False, vpn=None, all=False, level=None,
+                                    category=None, tag=None))
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        try:
+            d.cmd_run(a)
+        except SystemExit:
+            pass
+    o = o.getvalue()
+    ids = [c[0] for c in calls_run]
+    ie = (calls_run[0][1].get("extra_env") or []) if calls_run else []
+    be = (calls_run[-1][1].get("extra_env") or []) if calls_run else []
+    check("--backup on a stick install: the install, the route, then the backups' step", ids == ["install.usb-0a", "reach.tailscale", "backup.backblaze"], str(ids))
+    check("…the backups set up as for a stick (on_stick: the encryption key made and kept before the stick is written)", BK_CALLS == [True], str(BK_CALLS))
+    check("…the install's chain gets the bucket, the server's key, the mode and the encryption key — for the stick — but never your master key",
+          all(any(kv.startswith(k + "=") for kv in ie) for k in d.BACKUP_STICK) and f"SP_BACKUP_SECRET={ENC}" in ie
+          and not any(kv.startswith(("B2_KEY_ID=", "B2_APP_KEY=")) for kv in ie), str([kv.split("=")[0] for kv in ie]))
+    check("…the chain looks for the server's first-start switch-on in the image too",
+          any(kv.startswith("SP_IMAGE_NEEDS=") and "nixos/sp-backup-setup.py" in kv and "nixos/sp-tailscale-join.sh" in kv for kv in ie), str([kv for kv in ie if kv.startswith("SP_IMAGE")]))
+    check("…the last step only looks (tools/check_backup.py) with the bucket and the server's key — the encryption key does not go along",
+          (calls_run[-1][1].get("cmd") or "").startswith("python3 tools/check_backup.py") and "B2_SERVER_KEY=SERVERKEYmadeup" in be
+          and not any(kv.startswith("SP_BACKUP_SECRET=") for kv in be), str((calls_run[-1][1].get("cmd"), [kv.split("=")[0] for kv in be])))
+    check("…and no secret in what dash printed", ENC not in o and "SERVERKEYmadeup" not in o and "APPKEY" not in o and TSK not in o, o[-400:])
+    check("…the server key is the server's once the chain found the installed server: not deleted when the run ends",
+          not any(x[2] == "k1" for x in d._B2_MINTED), str(d._B2_MINTED))
+
+    def line_again(install_r, look_fails=False):
+        global INSTALL_R, LOOK_FAILS
+        INSTALL_R, LOOK_FAILS = install_r, look_fails
+        d._B2_MINTED.clear(); d._B2_RUNS.clear(); calls_run.clear()
+        a.env = []
+        o = io.StringIO()
+        with contextlib.redirect_stdout(o):
+            try:
+                d.cmd_run(a)
+            except SystemExit:
+                pass
+        return o.getvalue()
+    o = line_again({"status": "pass", "found": {"IP": "198.51.100.7"}}, look_fails=True)
+    check("…the look at the end fails (the server could not switch them on): the server's key stays all the same — the server has it",
+          [c[0] for c in calls_run][-1] == "backup.backblaze" and not any(x[2] == "k1" for x in d._B2_MINTED), str(d._B2_MINTED))
+    o = line_again({"status": "fail", "exit_code": 1, "found": {"IP": "198.51.100.7"}})
+    check("…an install that found its server but failed later (e.g. the tunnel): the look is not run, the key stays (the server has it), "
+          "and dash says the server switches its backups on by itself",
+          [c[0] for c in calls_run] == ["install.usb-0a"] and not any(x[2] == "k1" for x in d._B2_MINTED)
+          and "has the stick's Backblaze keys on its disk" in o and "--ip 198.51.100.7" in o, d.strip_ansi(o)[-500:])
+    o = line_again({"status": "fail", "exit_code": 1})
+    check("…an install that never reached its server: the server key is deleted when the run ends (no server took it)",
+          [c[0] for c in calls_run] == ["install.usb-0a"] and any(x[2] == "k1" for x in d._B2_MINTED)
+          and "Once the server is installed, switch its backups on" in o, str(d._B2_MINTED))
+finally:
+    d._B2_MINTED.clear(); d._B2_RUNS.clear()
+    (d.run_entry, d.install_run_prep, d.alignment_gate, d.tailscale_first, d.tailscale_setup, d.install_backup_prep, d.backblaze_setup,
+     d.backblaze_first, d.backblaze_after, d.KeePass, d.app_end, getpass.getpass, sys.stdin) = saved2
+    d._TS_MINTED.clear()
 # ==== req 216: a USB install line numbers its blue headings "n/N"; the waits after "Restarting now" and in step 10 are counted down
 print("\n== req 216: the headings numbered n/N, the waits counted down")
 import re as _re, subprocess as _sp, types as _ty

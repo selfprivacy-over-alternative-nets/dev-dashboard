@@ -538,6 +538,28 @@ case "$METHOD" in
       msg "  Install it again from a stick made now — the same line: that image has the service, and it starts with the server."
       exit 1
     fi
+    # req 193: on a USB-stick install the stick carried the server's one-time key (SP_TS_ON_STICK=1, dash): the server joined your
+    # tailnet by itself at its first start and switched Funnel on (the backend's selfprivacy-tailscale-join) — this step only looks.
+    # It waits for that service to be done, and shows what it did (/var/lib/selfprivacy/tailscale-join: never a secret).
+    if [ "${SP_TS_ON_STICK:-}" = 1 ]; then
+      msg "the server joins your tailnet by itself, with the one-time key the stick carried — looking at it …"
+      _jr=""
+      for _ in $(seq 1 "${SP_TS_JOIN_WAIT:-180}"); do   # (5 s each: 15 minutes)
+        _jr=$(box "cat /var/lib/selfprivacy/tailscale-join 2>/dev/null; echo unit=\$(systemctl is-active selfprivacy-tailscale-join 2>/dev/null); test -e /etc/selfprivacy/tailscale-authkey && echo key=on-disk || echo key=gone" 2>/dev/null)
+        case "$_jr" in ""|*state=joining*|*unit=active*|*unit=activating*) sleep 5 ;; *) break ;; esac   # (nothing: SSH did not answer)
+      done
+      _jst=$(sed -n 's/^state=//p' <<< "$_jr" | head -1); _jwhy=$(sed -n 's/^why=//p' <<< "$_jr" | head -1)
+      grep -qx 'key=gone' <<< "$_jr" || { msg "${R}the stick's Tailscale key is still on the server's disk (/etc/selfprivacy/tailscale-authkey)${X}"; fail_later "the server did not use the stick's key"; }
+      case "$_jst" in
+        joined) msg "${G}✓ the server joined your tailnet by itself with the stick's key (the key is deleted on the server)${X}" ;;
+        needs-approval) msg "${Y}the server joined your tailnet, and waits for your approval${X}" ;;
+        *) msg "${R}the server did not join your tailnet with the stick's key${X}${_jst:+ ($_jst)}${_jwhy:+: $_jwhy}"
+           msg "  ${GR}(ssh -i $KEY root@$IP journalctl -u selfprivacy-tailscale-join)${X}"
+           msg "  Join it with a new key — dash makes it through your API token and hands it to the server over SSH:"
+           msg "    ./dash run reach.tailscale --on ${SETUP:-<SETUP>} --ip $IP --key $KEY"
+           exit 1 ;;
+      esac
+    fi
     box "mkdir -p /etc/selfprivacy && echo 'the Tailscale route: selfprivacy-tailscaled starts with the server (dev-dashboard req 203)' > /etc/selfprivacy/tailscale && systemctl start selfprivacy-tailscaled.service"
     if box "systemctl is-active --quiet selfprivacy-tailscaled.service"; then
       msg "${G}✓ Tailscale runs on the server: a service of its system, which starts whenever the server starts.${X}"
@@ -734,6 +756,21 @@ case "$METHOD" in
     msg "  On your router (admin page ▸ firewall / IPv6 / 'permit access'), allow incoming ${B}TCP 443${X} to ${B}$V6${X}"
     msg "  (+ ${B}TCP 80${X} if the certificate comes via Let's Encrypt HTTP-01; not needed for DNS-01)."
     msg "${GR}  Server at home only: on someone else's network (café, office) you can't open their router, and the address changes per network.${X}"
+    if [ "${SP_DUCKDNS_ON_STICK:-}" = 1 ]; then   # req 193: the stick carried the token — the server's own updater (selfprivacy-duckdns,
+      # backend sp-duckdns.nix) keeps the AAAA record, from its first start on; this step only looks (no token over SSH)
+      _dr=""; for _ in $(seq 1 "${SP_DUCKDNS_WAIT:-80}"); do   # (5 s each: 6 minutes 40 — more than one round of the updater's 5)
+        _dr=$(box "cat /var/lib/selfprivacy/duckdns 2>/dev/null" 2>/dev/null)
+        case "$(sed -n 's/^state=//p' <<< "$_dr" | head -1)" in ok|refused|failed) break ;; esac   # no-ipv6 / unreachable: it tries again
+        sleep 5
+      done
+      _dst=$(sed -n 's/^state=//p' <<< "$_dr" | head -1); _dwhy=$(sed -n 's/^why=//p' <<< "$_dr" | head -1)
+      case "$_dst" in
+        ok) msg "${G}✓ AAAA ${B}$DOMAIN${G} → $(sed -n 's/^ipv6=//p' <<< "$_dr" | head -1) — kept so by the server itself, every 5 minutes (with the stick's token).${X}" ;;
+        *)  msg "${R}the server's DuckDNS updater: ${_dst:-no word from it}${_dwhy:+ — $_dwhy}${X}"
+            msg "  ${GR}(ssh -i $KEY root@$IP journalctl -u selfprivacy-duckdns)${X}"
+            fail_later "the server does not keep $DOMAIN's AAAA record up to date" ;;
+      esac
+    else
     if printf '%s' "$DOMAIN" | grep -q '\.duckdns\.org$' && [ -z "$DUCKDNS_TOKEN" ] && [ "$INTERACTIVE" = 1 ]; then
       DUCKDNS_TOKEN=$(ask "DuckDNS token (auto-update the AAAA; blank = I'll set it manually): ")
     fi
@@ -753,6 +790,7 @@ EOF
       msg "${G}✓ AAAA ${B}$DOMAIN${G} → $V6 (auto-updated every 5 min via DuckDNS).${X}"
     else
       msg "Set an ${B}AAAA${X} record ${B}$DOMAIN → $V6${X} at your DNS host (DuckDNS: the token in the environment, DUCKDNS_TOKEN — dash asks it hidden — puts an updater on the server)."
+    fi
     fi
     msg "${GR}Cert: the box runs Let's Encrypt for $DOMAIN itself (HTTP-01 over :80 opened in the router as above, or DNS-01). Visitors need IPv6 too.${X}"
     prove_public "api.$DOMAIN" "is the router's IPv6 firewall open for $V6 on TCP 443?"

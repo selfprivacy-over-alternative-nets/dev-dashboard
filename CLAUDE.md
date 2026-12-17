@@ -86,7 +86,9 @@ after the image; the backend's `installer/sp-install.sh` (started by `nixos/sp-a
 internal disk, lays `/etc/nixos` out as on every upstream SelfPrivacy server (the backend's `server/` + `nixos/` as `altnet/` +
 `userdata.json`) and installs upstream's configuration with `nixos/sp-server.nix` — Nextcloud and Kanidm from the start (req 207;
 `./dash run L2.server` starts it in a VM) —, puts the
-credentials on the server's disk and overwrites the block with a "used" mark — a used stick holds no secret and never erases a disk again.
+credentials on the server's disk (all of them, req 193 *Every credential on the stick*: the route's secret, the app's API token dash
+made, the Tailscale join key, the backups' keys, the DuckDNS token — root-only files the server's first-start services use by
+themselves; dash's steps after the install only look, nothing secret goes over SSH) and overwrites the block with a "used" mark — a used stick holds no secret and never erases a disk again.
 The chain watches over SSH (`sp-install status|disks|answer|follow`), finds the installed server by the key, stamps and verifies it.
 **What a run shows (req 194):** the chain colours its steps (`sp_show_init` in `tools/install_lib.sh`: on a terminal, or when dash says
 `SP_COLOR=1`; never in a file — a log holds no colour codes) and reports a long step as `[sp-progress] <percent> <done> <total> <what>`

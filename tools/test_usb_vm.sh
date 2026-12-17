@@ -9,6 +9,13 @@
 #   bash tools/test_usb_vm.sh --firmware bios|efi --iso <installer.iso> --hostonly <vboxnetN> --flake <backend dir, for the stamp's pins>
 #                             [--token]       a (fake) Cloudflare tunnel token goes onto the stick: it must end up on the server's disk,
 #                                             root-only, and the chain must report that the tunnel did not connect (its only failure)
+#                             [--creds]       req 193 (every credential on the stick): a made-up Tailscale auth key, made-up
+#                                             Backblaze keys (bucket, server key, encryption key) and a made-up DuckDNS token go onto
+#                                             the stick as well — the server must try each BY ITSELF at its first start and delete
+#                                             the file it came in: Tailscale and Backblaze (the real ones) refuse made-up keys, and
+#                                             the server says so (state=rejected / state=failed) at once; the DuckDNS updater keeps
+#                                             its token (root only) and, the name being example.org, sends nothing (state=failed). The app's API token is always the test's own
+#                                             (made here as dash makes it): the server must take it from the stick
 #                             [--two-disks]   the VM has two internal disks: the stick is written for the serial number of the first
 #                                             (TARGET_DISK=<serial number>) and takes that one by itself, whatever its name is this start
 #                             [--screen-answer]  with --two-disks: the stick is told `only`, finds two disks and asks; nobody types at the
@@ -37,10 +44,10 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/install_lib.sh"
 . "$HERE/onion_lib.sh"   # sp_onion_short (req 209)
-FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; TWO=""; KEEP=""; SCREEN=""; TAG=""; NVME=""; USED=""; STALE=""; NOTOR=""
+FW=""; ISO=""; NET=""; FLAKE=""; TOKEN=""; CREDS=""; TWO=""; KEEP=""; SCREEN=""; TAG=""; NVME=""; USED=""; STALE=""; NOTOR=""
 while [ $# -gt 0 ]; do case "$1" in
   --firmware) FW=$2; shift 2 ;; --iso) ISO=$2; shift 2 ;; --hostonly) NET=$2; shift 2 ;; --flake) FLAKE=$2; shift 2 ;;
-  --token) TOKEN=1; shift ;; --two-disks) TWO=1; shift ;; --keep) KEEP=1; shift ;; --screen-answer) SCREEN=1; shift ;; --tag) TAG=$2; shift 2 ;;
+  --token) TOKEN=1; shift ;; --creds) CREDS=1; shift ;; --two-disks) TWO=1; shift ;; --keep) KEEP=1; shift ;; --screen-answer) SCREEN=1; shift ;; --tag) TAG=$2; shift 2 ;;
   --nvme) NVME=1; shift ;; --used-disk) USED=1; shift ;; --left-over-id) STALE=1; shift ;; --no-tor) NOTOR=1; shift ;;
   __boot) MODE=boot; STICK=$2; shift 2 ;;
   *) echo "unknown argument: $1"; exit 2 ;;
@@ -61,6 +68,10 @@ DN='sd[a-z]'; [ -z "$NVME" ] || DN='nvme[0-9]n[0-9]'   # the internal disk's nam
 VM="sp-usb-test-$TAG"; WORK="$HOME/.cache/sp-usb-vm/$TAG"
 SSHO="-o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=6"
 FAKE_TOKEN="eyJhIjoidGVzdC1vbmx5IiwidCI6Im5vdC1hLXJlYWwtdHVubmVsIiwicyI6InRlc3Qtb25seS1ub3QtYS1zZWNyZXQifQ"   # {"a":"test-only","t":"not-a-real-tunnel","s":"test-only-not-a-secret"}
+APITOK=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')   # the app's API token, made as dash makes it (req 193: on the stick, always)
+FAKE_TSKEY="tskey-auth"-"kTEST0only-NotARealKey0madeUpForTheTest0"   # --creds: made up (in halves: the push scan stays quiet)
+FAKE_DDKEY="0000aaaa-0000-4000-8000-$(od -An -tx1 -N6 /dev/urandom | tr -d ' \n')"   # --creds: a made-up DuckDNS token
+FAKE_B2KEY="K000NotARealKeyMadeUpForTheTest0000"; FAKE_ENC="made-up-encryption-key-for-the-test-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
 export SP_NEIGH_CMD="ip neigh | grep ' dev $NET '" SP_SWEEP_NETS="$PREFIX"   # the chain looks on the host-only network only
 bad=0; ok(){ echo "ok   $1"; }; fail(){ echo "FAIL $1"; bad=$((bad+1)); }
 vb(){ VBoxManage "$@"; }
@@ -93,7 +104,7 @@ if [ "${MODE:-}" = boot ]; then   # (called by the chain once the stick's image 
   exit 0
 fi
 
-echo "== the USB-stick install against a VirtualBox VM as the server: $FW$( [ -z "$TOKEN" ] || echo ", with a (fake) tunnel token")$( [ -z "$TWO" ] || echo ", two internal disks")$( [ -z "$NVME" ] || echo ", an NVMe disk")$( [ -z "$USED" ] || echo ", an earlier install on the disk")$( [ -z "$NOTOR" ] || echo ", without Tor (--no-tor)") =="
+echo "== the USB-stick install against a VirtualBox VM as the server: $FW$( [ -z "$TOKEN" ] || echo ", with a (fake) tunnel token")$( [ -z "$CREDS" ] || echo ", with (made-up) Tailscale, Backblaze and DuckDNS keys")$( [ -z "$TWO" ] || echo ", two internal disks")$( [ -z "$NVME" ] || echo ", an NVMe disk")$( [ -z "$USED" ] || echo ", an earlier install on the disk")$( [ -z "$NOTOR" ] || echo ", without Tor (--no-tor)") =="
 vb list dhcpservers | grep -q "HostInterfaceNetworking-$NET" || { echo "no DHCP server on $NET (VBoxManage dhcpserver add --interface=$NET …)"; exit 2; }
 vm_gone; rm -rf "$WORK"; mkdir -p "$WORK"
 ssh-keygen -q -t ed25519 -N "" -C "sp-usb-test $FW" -f "$WORK/key"
@@ -114,6 +125,9 @@ printf '#!/usr/bin/env bash\nexec bash %q --firmware %q --iso %q --hostonly %q -
 t0=$(date +%s)
 ( export DOMAIN=example.org TRANSPORT=https KEY="$WORK/key" ISO="$ISO" FLAKE="$FLAKE" SP_STICK_FILE="$WORK/stick.img" SP_STICK_READY="$READY" SP_CACHE="$WORK/cache"
   [ -z "$TOKEN" ] || export CF_TUNNEL_TOKEN="$FAKE_TOKEN"
+  export API_TOKEN="$APITOK"
+  [ -z "$CREDS" ] || export TAILSCALE_AUTHKEY="$FAKE_TSKEY" SP_BACKUP_MODE=new B2_BUCKET_ID=0000test0only0bucket000 B2_BUCKET_NAME=sp-example-org-test \
+    B2_SERVER_KEY_ID=000test0only0key0000000001 B2_SERVER_KEY="$FAKE_B2KEY" SP_BACKUP_SECRET="$FAKE_ENC" DUCKDNS_TOKEN="$FAKE_DDKEY"
   [ -z "$NOTOR" ] || export TOR=off                                   # (dash: --no-tor, req 214)
   [ -z "$TWO" ] || [ -n "$SCREEN" ] || export TARGET_DISK="$SER1"     # (given before the server ever started: its 40 GB disk, by serial number — its name differs from start to start)
   exec bash "$HERE/e2e_install_usb.sh" ) > "$WORK/chain.log" 2>&1 < /dev/null &
@@ -248,7 +262,27 @@ if [ -n "$IP" ]; then
   [ -z "$(box "ss -Hltn | awk '{ print \$4 }' | grep -E ':(9050|744[0-9])\$' | grep -vE '^127\.0\.0\.1:744[34]\$'")" ] \
     && ok "server: no Tor SOCKS port, and the onions' web servers on 127.0.0.1:7443 (the API) and :7444 (Nextcloud) only" || fail "server: ports $(box "ss -Hltn | awk '{ print \$4 }'" | tr '\n' ' ')"
   fi
-  [ "$(box 'stat -c %a /etc/selfprivacy/secrets.json')" = 600 ] && [ "$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' | wc -c)" = 65 ] && ok "server: its own API token, made on it (64 hex, root only)" || fail "server: secrets.json"
+  [ "$(box 'stat -c %a:%U /etc/selfprivacy/secrets.json')" = 600:root ] && [ "$(box 'jq -r .api.token /etc/selfprivacy/secrets.json')" = "$APITOK" ] && ok "server: the app's API token is the one from the stick (made on this computer), root only (req 193)" || fail "server: secrets.json (not the stick's token, or not root-only)"
+  grep -q "the server holds the app.s API token the stick carried" "$log" && ok "chain: it checked the server holds the stick's API token" || fail "chain: no word on the stick's API token"
+  if [ -n "$CREDS" ]; then   # req 193: the server does each by itself at its first start, from root-only files it deletes once used
+    j=""; for _ in $(seq 1 60); do j=$(box 'cat /var/lib/selfprivacy/tailscale-join 2>/dev/null'); case "$j" in *state=rejected*|*state=joined*|*state=needs-approval*|*state=failed*) break ;; esac; sleep 5; done
+    case "$j" in *state=rejected*) ok "server: at its first start it tried to join the tailnet BY ITSELF with the stick's auth key — Tailscale refused the made-up key: state=rejected" ;;
+      *) fail "server: the Tailscale join → $(echo "${j:-nothing}" | tr '\n' ' ') ($(box 'systemctl is-active selfprivacy-tailscale-join'))" ;; esac
+    box 'test ! -e /etc/selfprivacy/tailscale-authkey && test -e /etc/selfprivacy/tailscale' && ok "server: the auth key's file is gone (the marker that Tailscale is this server's way in stays)" || fail "server: the auth key is still on its disk (or no marker)"
+    b=""; for _ in $(seq 1 60); do b=$(box 'cat /var/lib/selfprivacy/backup-setup 2>/dev/null'); case "$b" in *state=ok*|*state=failed*) break ;; esac; sleep 5; done
+    case "$b" in *state=failed*"refuses the server's key"*) ok "server: at its first start it tried to switch its backups on BY ITSELF with the stick's keys — Backblaze refused the made-up key, said at once (not tried for 30 minutes)" ;;
+      *) fail "server: the backups' switch-on → $(echo "${b:-nothing}" | tr '\n' ' ') ($(box 'systemctl is-active selfprivacy-backup-setup'))" ;; esac
+    box 'test ! -e /etc/selfprivacy/backup-setup.env' && ok "server: the stick's file with the backups' keys is gone" || fail "server: backup-setup.env is still on its disk"
+    [ "$(box 'stat -c %a:%U /etc/selfprivacy/duckdns.env')" = 600:root ] && [ "$(box 'cat /etc/selfprivacy/duckdns.env')" = "DUCKDNS_TOKEN=$FAKE_DDKEY" ] \
+      && ok "server: the DuckDNS token from the stick is on its disk, root only (its updater keeps using it)" || fail "server: duckdns.env"
+    d=$(box 'cat /var/lib/selfprivacy/duckdns 2>/dev/null')
+    case "$d" in *state=failed*"not a DuckDNS name"*) ok "server: its DuckDNS updater ran at the first start — the name is example.org, so it sent nothing (state=failed)" ;;
+      *) fail "server: the DuckDNS updater → $(echo "${d:-nothing}" | tr '\n' ' ') ($(box 'systemctl is-active selfprivacy-duckdns'))" ;; esac
+    n=$(box "{ journalctl -o cat --no-pager; ps -eo args | grep -v 'grep -cF'; } | grep -cF -e $FAKE_TSKEY -e $FAKE_B2KEY -e $FAKE_ENC -e $FAKE_DDKEY")   # (not this look's own command line)
+    [ "$n" = 0 ] && ok "server: none of the stick's keys is in its journal or on a command line" || fail "server: a key from the stick is in its journal or on a command line ($n lines)"
+  fi
+  n=$(grep -cF -e "$APITOK" $( [ -z "$CREDS" ] || printf -- '-e %s ' "$FAKE_TSKEY" "$FAKE_B2KEY" "$FAKE_ENC" "$FAKE_DDKEY") "$log")
+  [ "$n" = 0 ] && ok "chain: no credential in its output" || fail "chain: $n line(s) of its output hold a credential"
   box 'test -s /etc/dev-test-build.json && jq -e .system /etc/dev-test-build.json >/dev/null' && ok "server: stamped with its build identity" || fail "server: no stamp"
   ssh -n -i "$WORK/other" $SSHO "root@$IP" true 2>/dev/null && fail "server: another key gets in" || ok "server: another key is refused"
   out=$(ssh -n -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=0 $SSHO "root@$IP" true 2>&1)
@@ -273,6 +307,9 @@ if [ -f "$WORK/stick-after.raw" ]; then
   [ "$(dd if="$WORK/stick-after.raw" bs=1M skip="$off" count=1 status=none | head -c 10)" = "SP-DONE-V1" ] && ok "stick: marked as used" || fail "stick: not marked as used ($(dd if="$WORK/stick-after.raw" bs=1M skip="$off" count=1 status=none | head -c 13 | tr -d '\000'))"
   if [ -n "$TOKEN" ]; then grep -qaF "$FAKE_TOKEN" "$WORK/stick-after.raw" && fail "stick: the token is still on it" || ok "stick: the token is no longer on it"
     grep -qaF "$FAKE_TOKEN" "$WORK/stick.img" && ok "stick: (and it was on it before the install)" || fail "stick: the token was never on the stick"; fi
+  for c in "API_TOKEN=$APITOK" $( [ -z "$CREDS" ] || printf '%s ' "TAILSCALE_AUTHKEY=$FAKE_TSKEY" "B2_SERVER_KEY=$FAKE_B2KEY" "SP_BACKUP_SECRET=$FAKE_ENC" "DUCKDNS_TOKEN=$FAKE_DDKEY"); do
+    grep -qaF "$c" "$WORK/stick.img" && ! grep -qaF "$c" "$WORK/stick-after.raw" && ok "stick: ${c%%=*} was on it before the install, and is no longer" || fail "stick: ${c%%=*} — on it before: $(grep -qaF "$c" "$WORK/stick.img" && echo yes || echo no), after: $(grep -qaF "$c" "$WORK/stick-after.raw" && echo yes || echo no)"
+  done
   vb closemedium disk "$WORK/stick-after.raw" --delete >/dev/null 2>&1 || true; rm -f "$WORK/stick-after.raw"
 fi
 

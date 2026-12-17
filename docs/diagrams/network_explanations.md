@@ -28,13 +28,17 @@ the whole view: [`;step=all`](../../flow.html#setup-map;method=usb;net=0d;reach=
    deleted, but only once you say yes. If something is not right, it says where and what, and nothing is written.
 4. **The CLI makes the server's one-time join key** with the API key (Tailscale's name: an *auth key*,
    `tskey-auth-…`): pre-approved, for one machine, valid 6 hours. The API key itself never leaves your computer.
-5. **The stick installs SelfPrivacy by itself** (nothing is typed on the server). The join key is not on the stick:
-   once the server is up, the CLI hands it over SSH into a file only root can read, removed once used. Tailscale runs
-   on the server as a service of its own system (`selfprivacy-tailscaled`), which starts whenever the server starts.
+5. **The stick installs SelfPrivacy by itself** (nothing is typed on the server). The join key rides on the stick
+   with everything else the server needs (req 193): the installer puts it into a file only root can read, and at its
+   first start the server joins with it by itself and deletes it. Afterwards the CLI only looks; no key goes over SSH.
+   Tailscale runs on the server as a service of its own system (`selfprivacy-tailscaled`), which starts whenever the
+   server starts.
 6. **The server joins your tailnet.** It first creates its own secret identity and keeps it on its disk
    (`/var/lib/tailscale/tailscaled.state`). It shows the join key once, as an entry ticket: Tailscale registers it as
    a new machine and the key is used up. From then on the server proves who it is with its identity file. When the
-   run ends the CLI withdraws the key at Tailscale, so an unused one is no good to anyone either.
+   run ends the CLI withdraws the key at Tailscale, so an unused one is no good to anyone either. (A stick started
+   after the run ended carries a dead key: the server says so on its screen, with the line that joins it with a new
+   key: `./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>`.)
 7. **The name is not random:** `selfprivacy` (the name the server asks for) plus your tailnet's fixed name, so
    `selfprivacy.tailXXXX.ts.net`.
 8. **Funnel goes on by itself:** the server starts Funnel for its web server, and the policy line of step 3 allows it,

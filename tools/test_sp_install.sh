@@ -16,6 +16,7 @@ bad=0; ok(){ echo "ok   $1"; }; fail(){ echo "FAIL $1"; bad=$((bad+1)); }
 T=$(mktemp -d "${TMPDIR:-/tmp}/sp-install-test.XXXX"); BIG=""; trap 'rm -rf "$T" $BIG' EXIT
 export SP_SUDO=""
 TOKEN="eyJ-not-a-real-token-0123456789abcdefghijklmnopqrstuvwxyz"; PSK='pa ss\word=with"odd$chars'
+APITOK=$(printf 'a%.0s' {1..32})$(printf 'b%.0s' {1..32}); TSKEY="tskey-auth"-"kMADEUP1CNTRL-$(printf 'x%.0s' {1..20})"; ENCKEY="made-up_backups-key-$(printf 'q%.0s' {1..40})"; DDTOK="0000aaaa-0000-4000-8000-$(printf '0%.0s' {1..12})"
 
 # the stick's installer, with its functions only (its last lines — the subcommands — cut off), on test folders
 sed '/^case "\${1:-}" in$/,$d' "$SPI" > "$T/spi-lib.sh"
@@ -80,6 +81,52 @@ Cafe.nmconnection,selfprivacy-wifi.nmconnection,600"
   [ "$out" = "Home Wifi.nmconnection" ] && ok "$l: the stick's wifi picked again on the screen (another password): only the picked one goes onto the disk" || fail "$l: secrets_apply, same wifi picked: $out"
   out=$(spi "$d/sp" "$d/run1d" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt3; mkdir -p "$MNT"; chroot(){ [ "$1" = "$MNT" ] && [ "${4##*/}" != nothing ]; }; secrets_apply | grep -c "✓"')
   [ "$out" = 4 ] && ok "$l: … the tunnel and the wifi said to start with the server only once the installed system wants them (looked at in it)" || fail "$l: secrets_apply with the services there: $out ✓ lines"
+  # req 193 (verify item 2): every credential on the stick — the app's API token, the server's one-time Tailscale key, the backups' keys
+  cp -r "$d/sp" "$d/sp-all"
+  printf 'API_TOKEN TAILSCALE_AUTHKEY B2_BUCKET_ID B2_BUCKET_NAME B2_SERVER_KEY_ID B2_SERVER_KEY SP_BACKUP_MODE SP_BACKUP_SECRET\n' > "$d/sp-all/secrets"
+  printf 'API_TOKEN=%s\nTAILSCALE_AUTHKEY=%s\nB2_BUCKET_ID=%s\nB2_BUCKET_NAME=%s\nB2_SERVER_KEY_ID=%s\nB2_SERVER_KEY=%s\nSP_BACKUP_MODE=new\nSP_BACKUP_SECRET=%s\n' \
+    "$APITOK" "$TSKEY" bid0123456789 sp-example-org-1 k0050000000000000001 'K005made/up+key=' "$ENCKEY" | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null
+  out=$(spi "$d/sp-all" "$d/run1e" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; printf "%s|%s|%s|%s|%s" "$SECRET_API_TOKEN" "$SECRET_TAILSCALE_AUTHKEY" "$SECRET_B2_SERVER_KEY" "$SECRET_SP_BACKUP_MODE" "$SECRET_SP_BACKUP_SECRET"')
+  [ "$out" = "$APITOK|$TSKEY|K005made/up+key=|new|$ENCKEY" ] && ok "$l: … and the API token, the Tailscale key and the backups' keys, character for character" || fail "$l: read back the new ones '$out'"
+  out=$(spi "$d/sp-all" "$d/run1f" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt4; secrets_apply >/dev/null; e=$MNT/etc/selfprivacy
+    cat "$e/secrets.json"; cat "$e/tailscale-authkey"; test -s "$e/tailscale" && echo marker; cat "$e/backup-setup.env"; stat -c %a "$e" "$e/secrets.json" "$e/tailscale-authkey" "$e/backup-setup.env"')
+  want="{\"api\":{\"token\":\"$APITOK\"}}
+$TSKEY
+marker
+SP_BACKUP_MODE=new
+B2_BUCKET_ID=bid0123456789
+B2_BUCKET_NAME=sp-example-org-1
+B2_SERVER_KEY_ID=k0050000000000000001
+B2_SERVER_KEY=K005made/up+key=
+SP_BACKUP_SECRET=$ENCKEY
+700
+600
+600
+600"
+  [ "$out" = "$want" ] && ok "$l: … onto the server's disk for root only: secrets.json with the stick's token, the route's file and the key, the backups' settings" || fail "$l: secrets_apply, the new ones: $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$out") | head -8)"
+  out=$(spi "$d/sp-all" "$d/run1g" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt5; secrets_apply')
+  case "$out" in *"API token, made on your computer, is on the server's disk"*"one-time Tailscale key is on the server's disk"*"Backblaze key and the backups' encryption key are on the server's disk"*) ok "$l: … each said on the screen, never its value" ;; *) fail "$l: secrets_apply's lines: $out" ;; esac
+  case "$out" in *"$APITOK"*|*"$TSKEY"*|*"$ENCKEY"*|*"K005made"*) fail "$l: secrets_apply shows a secret" ;; *) ok "$l: … none of them shown" ;; esac
+  # … and the DuckDNS token (Direct IPv6 + DuckDNS, verify item 60): the server's own updater (sp-duckdns.nix) reads it at its first start
+  printf 'API_TOKEN DUCKDNS_TOKEN\n' > "$d/sp-all/secrets"
+  printf 'API_TOKEN=%s\nDUCKDNS_TOKEN=%s\n' "$APITOK" "$DDTOK" | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null
+  out=$(spi "$d/sp-all" "$d/run1j" "$d/stick" 'BLOCK=$(block_find); secrets_load >/dev/null; MNT='"$d"'/mnt6; secrets_apply; e=$MNT/etc/selfprivacy
+    echo "file:$(cat "$e/duckdns.env") $(stat -c %a "$e/duckdns.env")"')
+  case "$out" in *"DuckDNS token is on the server's disk"*"file:DUCKDNS_TOKEN=$DDTOK 600") ok "$l: … the DuckDNS token too: onto the server's disk for root only (duckdns.env), said on the screen" ;;
+    *) fail "$l: secrets_apply, the DuckDNS token: $(printf '%s' "$out" | tail -3)" ;; esac
+  case "$(printf '%s' "$out" | grep -v '^file:')" in *"$DDTOK"*) fail "$l: secrets_apply shows the DuckDNS token" ;; *) ok "$l: … its value not shown" ;; esac
+  printf 'API_TOKEN TAILSCALE_AUTHKEY B2_BUCKET_ID B2_BUCKET_NAME B2_SERVER_KEY_ID B2_SERVER_KEY SP_BACKUP_MODE SP_BACKUP_SECRET\n' > "$d/sp-all/secrets"
+  for wrong in "API_TOKEN=has space" "API_TOKEN=short" "TAILSCALE_AUTHKEY=notakey" "SP_BACKUP_MODE=sometimes" "DUCKDNS_TOKEN=not-a-token"; do   # (before anything is erased)
+    k=${wrong%%=*}
+    { printf 'API_TOKEN=%s\nTAILSCALE_AUTHKEY=%s\nB2_BUCKET_ID=b\nB2_BUCKET_NAME=n\nB2_SERVER_KEY_ID=i\nB2_SERVER_KEY=k\nSP_BACKUP_MODE=new\nSP_BACKUP_SECRET=%s\n' "$APITOK" "$TSKEY" "$ENCKEY" | grep -v "^$k="; echo "$wrong"; } \
+      | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null
+    out=$(spi "$d/sp-all" "$d/run1h" "$d/stick" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
+    case "$out" in *"write the stick again"*"rc=1") ok "$l: a $k of the wrong shape is refused before anything is erased" ;; *) fail "$l: $wrong → '$out'" ;; esac
+  done
+  printf 'API_TOKEN=%s\nB2_SERVER_KEY=k\n' "$APITOK" | sp_write_block "$d/stick" "$size" "$d/key.pub" >/dev/null
+  printf 'API_TOKEN\n' > "$d/sp-all/secrets"
+  out=$(spi "$d/sp-all" "$d/run1i" "$d/stick" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
+  case "$out" in *"without B2_BUCKET_ID"*"rc=1") ok "$l: the backups' settings only in part: refused" ;; *) fail "$l: part of the backups' settings → '$out'" ;; esac
   # another install's key: refused
   cp -r "$d/sp" "$d/sp-other"; printf 'ssh-ed25519 AAAAOTHER other@example\n' > "$d/sp-other/authorized_keys"
   out=$(spi "$d/sp-other" "$d/run2" "$d/stick" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
