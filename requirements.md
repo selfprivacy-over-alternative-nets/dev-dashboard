@@ -2870,9 +2870,16 @@
      in between would get a CONNECT inside the TLS it already opened). Before, it waited for this computer's resolver: three good looks
      and then an NXDOMAIN in the middle of the flows (2026-12-16) — a public resolver that asked before the tunnel was made keeps its
      *no such name* for minutes. The bytes still go to Cloudflare's edge with Cloudflare's certificate, as anyone's do.
+     Where the zone's own nameservers cannot be asked from this network (`name_look`) — behind a VPN that lets DNS go to its own
+     resolver only (Mullvad, 2026-12-17: every nameserver of '.' refused) — the same three looks go to this computer's resolver
+     (`at_resolver_here`), and the recording says so; the app is still given the address found, so the name coming and going there
+     later does not reach it.
    - **Tor here** (item 28): this network drops every packet from most of Tor's relays at times (2026-12-17 00:55: 7 of 8 directory
      authorities unanswered — TCP and ping — while other sites answer; open 22:01–23:03 the evening before). `./dash record … --wait-tor
      HOURS` waits for it; nothing in the code can make the virtual server's own Tor (which publishes its onion address) get past it.
+     A VPN on this computer does (2026-12-17 10:11, the user's Mullvad: Tor in at once; the virtual server's traffic goes out through
+     this computer too) — with *Local network sharing* allowed (`mullvad lan set allow`), or this computer cannot reach the virtual
+     server on VirtualBox's host-only network.
    - Tests: `python3 tools/test_recordings.py` (the ways from each line, the app's address, the wait for the name, every app recording
      with the `tor` flow, every flow with the pointer route). The flows themselves only for real: `./dash record <server> <app>`.
 

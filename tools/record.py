@@ -32,7 +32,7 @@ One VM at a time: this refuses while another VirtualBox VM runs, and waits for a
 most (SP_REC_KVM_WAIT_MIN) — before it starts its own; it holds ~/.cache/sp-vm.lock (flock) from before the stick's image is built
 until its server is removed, so a VM test that takes that lock too never starts in between.
 """
-import argparse, datetime, json, os, re, secrets, shutil, subprocess, sys, time
+import argparse, datetime, json, os, re, secrets, shutil, socket, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -381,6 +381,28 @@ def at_its_nameservers(host):
     return []
 
 
+def at_resolver_here(host):
+    """A route's name as this computer's resolver answers it: its IPv4 addresses; [] while it says no such name."""
+    try:
+        return sorted({a[4][0] for a in socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)})
+    except OSError:
+        return []
+
+
+def name_look(host):
+    """Where a route's name is asked: (look, words). At its zone's own nameservers (at_its_nameservers) — or, when those cannot be
+    asked from this network, at this computer's resolver (at_resolver_here): behind a VPN that lets DNS go to its own resolver only
+    (Mullvad, 2026-12-17: Tor was blocked here, the VPN got past it, and every nameserver of '.' was refused). The app is still given
+    the address found (the pin), so a resolver that forgets the name later does not reach the app."""
+    sys.path.insert(0, HERE)
+    import dns_wire
+    try:
+        dns_wire.find_zone(dns_wire.Dns(), host)
+        return at_its_nameservers, "at its own nameservers"
+    except dns_wire.CannotCheck:
+        return at_resolver_here, "at this computer's resolver (its own nameservers cannot be asked from this network: a VPN?)"
+
+
 def wait_name(host, need=3, every=10, most=900, look=at_its_nameservers):
     """The addresses of a route's name (the quick tunnel's) once its zone's own nameservers named it `need` looks in a row; None when
     they did not within `most` seconds. Asked THERE, not at this computer's resolver: right after the tunnel is made a public resolver
@@ -528,10 +550,11 @@ def record_app(sc, r, a):
     pin, under = None, ("%s=%s" % (dom, ip)) if made_up else None
     if not onion and not made_up:
         host = talks_to.split("://", 1)[1]
-        say("   asking %s at its own nameservers until they name it three times in a row (a new tunnel's name comes and goes at the public resolvers) …" % host)
-        pin = wait_name(host)
+        look, where = name_look(host)
+        say("   asking %s %s until it is named three times in a row (a new tunnel's name comes and goes at the public resolvers) …" % (host, where))
+        pin = wait_name(host, look=look)
         if not pin:
-            raise SystemExit("%s was not named by its own nameservers three times in a row within 15 minutes — the tunnel is not there" % host)
+            raise SystemExit("%s was not named %s three times in a row within 15 minutes — the tunnel is not there" % (host, where))
         under = "%s=%s" % (host, pin[0])   # for the app only: that one name to the address its zone gives, whatever a resolver here says
     defs = os.path.join(rw, "app-defines.json")   # (the values the app is built with: a file only this user reads, as ./dash app does)
     with open(os.open(defs, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:

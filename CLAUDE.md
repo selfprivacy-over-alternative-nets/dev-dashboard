@@ -234,8 +234,8 @@ screen, against that same server (`tools/rec_forward.py` names the made-up domai
   line (`tor_ways`: `only` = `--reach onion`, `off` = `--no-tor`, else `both`); an app is built for the server's NAME — the name the line
   named at its end (`app_address`: the quick tunnel's, `--apex`) or the made-up example.org through the forwarder — and for the onion
   address only where Tor is the one way in (`app_target`: a line without a route ends with the app over Tor, but the phone must show the
-  name — verify item 30). The quick tunnel's name is asked at its own nameservers (`wait_name`, `tools/dns_wire.py`) and given to the
-  app through the forwarder (`no_proxy` keeps `.onion` out of it). Every app recording has the `tor` flow second
+  name — verify item 30). The quick tunnel's name is asked at its own nameservers (`wait_name`, `tools/dns_wire.py`; at this computer's resolver
+  where those cannot be asked — a VPN's DNS only: `name_look`) and given to the app through the forwarder (`no_proxy` keeps `.onion` out of it). Every app recording has the `tor` flow second
   (`flutter/tor_flow_test.dart`, `TOR_WAYS` from the recorder): the globe top right, Tor chosen and back, Server ▸ Settings ▸ Onion
   service — the one switch it touches is answered Cancel; with `both` it needs Tor here (`app_over_tor`). `needs: ["tor"]` recordings are left out while Tor does not get into the Tor network here (it stays at "Bootstrapped 5%"
   on this network at times — `tor_here()` looks before each `./dash record`).

@@ -290,6 +290,33 @@ def test_record(tmp):
     check(got == ["104.16.0.1"] and len(seen) == 5 and set(seen) == {"cold-pine-1234.trycloudflare.com"},
           "wait_name: the addresses once the name was named three times in a row (%s after %d looks)" % (got, len(seen)))
     check(record.wait_name("x.trycloudflare.com", every=0, most=0, look=lambda h: []) is None, "wait_name: never named = None")
+    # name_look: the zone's own nameservers where they can be asked; this computer's resolver where they cannot (a VPN's DNS only)
+    sys.path.insert(0, record.HERE)
+    import dns_wire
+    real_find = dns_wire.find_zone
+
+    def refused(dns, host):
+        raise dns_wire.CannotCheck("none of the nameservers of '.' answers from this network")
+    try:
+        dns_wire.find_zone = lambda dns, host: {"servers": []}
+        own = record.name_look("cold-pine-1234.trycloudflare.com")[0]
+        dns_wire.find_zone = refused
+        here = record.name_look("cold-pine-1234.trycloudflare.com")[0]
+    finally:
+        dns_wire.find_zone = real_find
+    check(own is record.at_its_nameservers and here is record.at_resolver_here,
+          "name_look: at the zone's own nameservers — at this computer's resolver only where those cannot be asked (%s, %s)" % (own.__name__, here.__name__))
+    real_gai = record.socket.getaddrinfo
+
+    def no_such_name(*a, **k):
+        raise record.socket.gaierror(-2, "Name or service not known")
+    try:
+        record.socket.getaddrinfo = no_such_name   # (no resolver asked: these tests go without the internet)
+        none = record.at_resolver_here("cold-pine-1234.trycloudflare.com")
+    finally:
+        record.socket.getaddrinfo = real_gai
+    check(record.at_resolver_here("localhost") == ["127.0.0.1"] and none == [],
+          "at_resolver_here: the IPv4 addresses the resolver here gives; [] for no such name")
     tor_flow = open(os.path.join(REPO, "flutter", "tor_flow_test.dart")).read()
     check(all(w in tor_flow for w in ("'routeChoice'", "'routeTor'", "'routeInternet'", "Platform.environment['TOR_WAYS']", "'Switch Tor off?'",
                                        "find.text('Cancel')")) and "find.text('Switch off')" not in tor_flow,
@@ -523,7 +550,7 @@ def test_forward(tmp):
         port = int(open(pf).read())
 
         def ask(first, then=None):
-            c = socket.create_connection(("127.0.0.1", port), timeout=10)
+            c = socket.create_connection(("127.0.0.1", port), timeout=30)   # (behind a VPN a name that is nowhere takes 10 s to be "not known")
             c.sendall(first.encode() + b"\r\n\r\n")
             got = b""
             while b"\r\n\r\n" not in got:
