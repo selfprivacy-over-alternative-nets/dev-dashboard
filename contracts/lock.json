@@ -1,6 +1,6 @@
 {
   "installer": {
-    "commit": "d267738ce4827a450dc0a3ec92588b1fe0830314",
+    "commit": "88f27a3bd0c1855a288e1340c85df9823f7fff91",
     "repo": "selfprivacy-installer",
     "spec_changed_since_commit": false
   },

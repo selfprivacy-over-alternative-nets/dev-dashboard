@@ -412,7 +412,7 @@
      {
       "env": "TAILSCALE_AUTHKEY",
       "stick": true,
-      "what": "the server's one-time auth key (made through the API; the stick carries it to the server, which joins with it at its first start)"
+      "what": "the server's auth key (made through the API, pre-approved, valid 6 hours; the stick carries it to the server: the installer joins your tailnet with it, the server its web addresses' machines at its first start)"
      }
     ],
     "api_setup": "tools/ts_api.py",
@@ -440,7 +440,7 @@
     "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method tailscale",
     "cmd_template": "./selfprivacy run reach.tailscale --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
     "cwd": ".",
-    "desc": "Joins the server to your tailnet and turns on Tailscale Funnel (https://selfprivacy.<tailnet>.ts.net); waits until it is live from the internet. selfprivacy asks your Tailscale API access token hidden, or reads it from your KeePass database — never on a command line —, sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time join key itself (req 202); Tailscale and your tailnet's settings are looked at before anything is asked (req 198: tools/ts_check.py). On a USB-stick install the token is asked before the stick is written, and the join key rides on the stick (req 193: every credential on the stick): at its first start the server joins your tailnet with it, switches Funnel on and deletes the key (the backend's nixos/sp-tailscale.nix) — this step then only looks: the server in your tailnet under its own name, and its Funnel answering from the internet. On a server installed otherwise selfprivacy hands the join key over SSH. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "desc": "Joins the server to your tailnet and turns on Tailscale Funnel (https://selfprivacy.<tailnet>.ts.net); waits until it is live from the internet. selfprivacy asks your Tailscale API access token hidden, or reads it from your KeePass database — never on a command line —, sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's join key itself (req 202); on a stick install the server gets your tailnet's domain and each of its web addresses (api., auth. the logins, cloud. Nextcloud, git., synapse. …) a machine of its own in your tailnet, with Funnel (req 234); Tailscale and your tailnet's settings are looked at before anything is asked (req 198: tools/ts_check.py). On a USB-stick install the token is asked before the stick is written, and the join key rides on the stick (req 193: every credential on the stick): at its first start the server joins your tailnet with it, switches Funnel on and deletes the key (the backend's nixos/sp-tailscale.nix) — this step then only looks: the server in your tailnet under its own name, and its Funnel answering from the internet. On a server installed otherwise selfprivacy hands the join key over SSH. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=tailscale",
     "id": "reach.tailscale",
     "image_needs": [
@@ -837,7 +837,7 @@
    ],
    "reaches": [
     {
-     "desc": "Tailscale Funnel: the box dials OUT to Tailscale (a company); free https://selfprivacy.<tailnet>.ts.net, one hostname, CGNAT-proof.",
+     "desc": "Tailscale Funnel: the box dials OUT to Tailscale (a company); free https://selfprivacy.<tailnet>.ts.net for the app, and a machine of its own in your tailnet for each web address (https://auth.<tailnet>.ts.net, https://cloud.<tailnet>.ts.net …), CGNAT-proof.",
      "id": "tailscale",
      "label": "Tailscale",
      "names": [],
