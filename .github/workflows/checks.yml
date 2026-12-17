@@ -1,0 +1,64 @@
+# req 229 (tough0.md "Next" 1–3, step 1 of the repo split): on every push to main and every pull request, the checks that hold
+# the three parts of this repo together — the installer (./dash run install …), the setup diagram and the test matrix:
+#   - ./dash setups --check: the matrix's axes = the diagram's toggles, and every story step's commands = what catalog.json gives
+#   - every tools/test_*.py: they load ./dash with stand-ins for the terminal, the stick, the network and the companies' APIs
+#     (and the real keepassxc-cli on throwaway databases)
+#   - checks/parity_cmds.py: each command a story step shows = the matrix's command for that cell, per scenario (in Chromium)
+# A change that breaks one part for another fails here. Nothing here needs a secret, a server or this repo's runner.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: dev-dashboard
+      - name: Manager next to it (test_install_args compares the install line's headings with the stick's installer)
+        uses: actions/checkout@v4
+        with:
+          repository: selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets
+          path: Manager-Ubuntu-SelfPrivacy-Over-Tor
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: keepassxc-cli, ffmpeg, Pillow, Playwright and its Chromium
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q keepassxc ffmpeg
+          python3 -m pip install -q playwright pillow
+          python3 -m playwright install --with-deps chromium
+      - name: The matrix and the story steps match the catalog (./dash setups --check)
+        working-directory: dev-dashboard
+        run: ./dash setups --check
+      - name: The tests (tools/test_*.py)
+        working-directory: dev-dashboard
+        run: |
+          failed=""
+          for t in tools/test_*.py; do
+            echo "::group::$t"
+            if timeout 600 python3 "$t" ./dash < /dev/null; then echo "--> passed"; else failed="$failed $t"; fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::failed:$failed"; exit 1; fi
+      - name: Each story step's commands = the matrix's (checks/parity_cmds.py)
+        working-directory: dev-dashboard
+        run: |
+          # (the pages ask for the published results and the recordings' index — neither is in git: empty stand-ins, or the
+          # browser never sees the page settle)
+          mkdir -p testresults media/recordings
+          : > testresults/results.jsonl
+          echo '{"generated": null, "recordings": []}' > media/recordings/index.json
+          ./dash serve 8099 > serve.log 2>&1 &
+          for i in $(seq 30); do curl -sf -o /dev/null http://localhost:8099/index.html && break; sleep 1; done
+          python3 checks/parity_cmds.py

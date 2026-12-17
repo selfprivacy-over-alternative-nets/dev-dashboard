@@ -278,7 +278,10 @@ import importlib.machinery, importlib.util, types
 dpath = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dash")
 loader = importlib.machinery.SourceFileLoader("dash_under_test", dpath)
 d = importlib.util.module_from_spec(importlib.util.spec_from_loader("dash_under_test", loader)); loader.exec_module(d)
-fresh_tailnet()
+# (the tool runs here as a subprocess, on the real clock — not on NOW: the stand-in's token must run out a day from today, not on a
+# fixed date, which made this part fail once that date had passed)
+_TOMORROW = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+fresh_tailnet(expires=_TOMORROW)
 os.environ.pop("TAILSCALE_API_TOKEN", None); os.environ["SP_TS_DELETE_OLD"] = "yes"; os.environ["SP_COLOR"] = "0"
 entry = d.entry_by_id(d.load_catalog(), "reach.tailscale")
 said = []
@@ -290,7 +293,7 @@ check("…the token went to the tool in its environment only — never on its co
       "TAILSCALE_API_TOKEN" not in os.environ and all(TOKEN not in x["p"] for x in LOG))
 d.ts_drop_minted(out=said.append)
 check("when the run ends, the key is withdrawn at Tailscale", "kTESTmint1CNTRL" not in S["keys"] and any("withdrawn" in x for x in said), str(said))
-fresh_tailnet()
+fresh_tailnet(expires=_TOMORROW)
 os.environ["SP_TS_DELETE_OLD"] = "no"
 said = []
 env = d.tailscale_setup(types.SimpleNamespace(to_usb="/dev/sdz"), entry, [f"TAILSCALE_API_TOKEN={TOKEN}"], fresh=True, out=said.append,

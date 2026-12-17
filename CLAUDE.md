@@ -62,6 +62,8 @@ page in step with `keep_in_keepass` / `ask_secrets`). A change at the
 site = a NEW version (v + 1, its date, its picture `docs/howto/<id>/<id>.v<N>.<date>.gif`), never an edit of an old one. Pictures:
 `tools/howto_schematic.py` (a schematic from the rows) or `tools/record_howto.py` (your own logged-in browser, secrets masked — look at
 every frame before committing). `checks/howto_check.py` and `tools/howto_docs_check.py` run weekly in `.github/workflows/howto-check.yml`.
+**CI on every push to main (req 229, `.github/workflows/checks.yml`):** `./dash setups --check`, every `tools/test_*.py` and
+`checks/parity_cmds.py` — a test that only passes on this computer (a real server, a fixed date) fails there; keep them hermetic.
 The Tailscale stories' first steps have theirs too (FR166: `ts0` → `ts-account-key`, `tsr0` → `ts-api-token`, set by the fr124 / fr139 scripts);
 what a version may say for its picture beyond Cloudflare's (`tabs`, `also`, a row's `menu` / `where`, the acts `choose` / `say`) is at the top of
 `tools/howto_schematic.py`.

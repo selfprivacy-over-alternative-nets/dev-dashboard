@@ -2910,3 +2910,17 @@
      anything is asked; no question on a reinstall; the written-out line; the real line stopping at once and leaving the file as it was;
      the real keepassxc-cli on a throwaway database), `tools/test_install_args.py` (a pasted database that is there is asked again),
      `./dash setups --check`, `checks/parity_cmds.py`. Not tried: a real reinstall from a stick.
+
+229. **Every push to main runs the checks that hold the installer, the setup diagram and the test matrix together — in GitHub CI.**
+     (Asked 2026-12-17, tough0.md "Next" 1–3: *"Probably each should have a strict api-spec and or CI enforcement so that if either
+     is updated and breaking the functionality of the other it throws an error."* — step 1 of the split's plan,
+     `~/selfprivacy-private/feedback/repo_split.md`: the net under the move, before anything moves.)
+   - `.github/workflows/checks.yml`, on every push to main, every pull request and by hand: `./dash setups --check` (the matrix's axes
+     = the diagram's toggles; every story step's commands = what `catalog.json` gives), every `tools/test_*.py` (each loads `./dash`
+     with stand-ins; the real keepassxc-cli on throwaway databases), and `checks/parity_cmds.py` in Chromium (a step's commands = the
+     matrix's for that cell, per scenario). Manager is checked out next to it (the install line's headings are compared with the
+     stick's installer). Until now no CI ran any of them. Nothing in it needs a secret, a server or the self-hosted runner.
+   - Found by it: `tools/test_ts_api.py` §9 ran the real tool on the real clock against a stand-in token that ran out on a fixed
+     date (2026-12-10) — failing since; its token now runs out a day after the test starts.
+   - The pages ask for `testresults/results.jsonl` and `media/recordings/index.json`, which are not in git: CI gives empty stand-ins
+     (without them Chromium never sees the page settle).
