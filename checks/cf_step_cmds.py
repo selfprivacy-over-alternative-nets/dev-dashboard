@@ -25,9 +25,10 @@ def _install_entry(cat, s):
     return next(e for e in cat["installs"] if e["id"] == next(m["install"] for m in cat["setup_map"]["methods"] if m["id"] == s["method"]))
 
 
-def install_lines(cat, s, nm):
+def install_lines(cat, s, nm, again=False):
     ins = _install_entry(cat, s)
     install = ins["cmd_template"].replace("{setup}", s["id"]).replace("{wifi}", (ins.get("wifi_args_by_setup") or {}).get(s["id"], ins.get("wifi_args") or "") if s.get("target_wifi") else "")
+    install += (ins.get("reinstall_args") or "") if again else ""   # req 228: the install again reads every key from its KeePass database
     if s["method"] == "vm":
         return [view_cmd(install, nm), VM_REACH]
     if s["method"] == "usb":   # req 192: the install makes the server reachable at the end of the same run
@@ -55,7 +56,7 @@ def step_cmds(cat):
     """{step id: cmdWhen} for the Cloudflare steps that run something: the installs (first and again) and the friend's visit."""
     out = {}
     for nm, first, again, friend in (("buy", "cf2", "cfr1", "cf5"), ("trycf", "tc0", "tcr0", "tc4")):
-        inst = when_by_setup(cat, lambda s: install_lines(cat, s, nm))
-        out[first] = out[again] = inst
+        out[first] = when_by_setup(cat, lambda s: install_lines(cat, s, nm))
+        out[again] = when_by_setup(cat, lambda s: install_lines(cat, s, nm, again=True))   # req 228: --reinstall --keepass on a stick
         out[friend] = when_by_setup(cat, lambda s: l3_lines(cat, s, nm))
     return out

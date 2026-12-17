@@ -2536,7 +2536,8 @@
      database)(min 63 chars): / V saved. That's it. And don't type the filename twice, just let the user the name/tag in that format in
      that one line. First ask the user the folder before it saves the filename or anything … Don't open the file browser, just let user
      paste path in cli (The gui annoyed me)."* — `choose_keepass`: that one line, then *Folder for it (paste its path):* (it must exist, be
-     writable, lie outside every git checkout; `~` understood; the path of a `.kdbx` that is there = that database, no tag asked), then the
+     writable, lie outside every git checkout; `~` understood; the path of a `.kdbx` that is there = that database, no tag asked — *changed
+     since 2026-12-17 (req 228)*: an install never opens one that is there: said, asked again; that one is for `--reinstall`), then the
      name's start `selfprivacy_<domain>_<date>_` as the prompt — the tag typed after it (`.kdbx` typed too is fine); blank or wrong: said,
      asked again (3 tries). The earlier line *Store this new database's password in your original KeePass database …* is gone (the
      question says it); blank or shorter: *please enter a valid password (min 63 chars) — that one has N*, asked again, 10 tries at most.
@@ -2874,3 +2875,38 @@
      HOURS` waits for it; nothing in the code can make the virtual server's own Tor (which publishes its onion address) get past it.
    - Tests: `python3 tools/test_recordings.py` (the ways from each line, the app's address, the wait for the name, every app recording
      with the `tor` flow, every flow with the pointer route). The flows themselves only for real: `./dash record <server> <app>`.
+
+228. **A first install makes a NEW KeePass database; `--reinstall` reads the old one and asks nothing.** (Asked 2026-12-17,
+     `~/selfprivacy-private/feedback/issues/tough0.md` "Next" 0.)
+   - **Asked:** *"For the reinstall: The keepass dataset should be available. Perhaps a simple command for: `--reinstall` could be used
+     that just takes in the args and keepass database without asking the questions about the secrets in that install CLI script
+     (because they are already in the keepass database …). So a diff should be made between store vs read the keepass db. … I think it
+     would be best to make the CLI block if a keepass database name is entered that already exists, to ensure old valuable databases are
+     not overwritten and to enforce the user to manually delete an unused/archived keepass database, and not just letting the CLI do that.
+     That also resolves the issue of the diff because if the install cli stops if the keepass database file already exists, the reinstall
+     could do the exact oposite, block if the file does not yet exist."*
+   - **A first install** (`./dash run install --to-usb … --domain …`): its database is new. `--keepass <file>` that is there stops the
+     line at once — before the run log, the checkouts' look and every question — with what to do: delete or move it yourself, or add
+     `--reinstall` (`keepass_line_refusal`). Without `--keepass` the line asks where it goes (`choose_keepass`, req 216): a pasted `.kdbx`
+     that is there is no longer opened — said (*… --reinstall --keepass <it>*), asked again; a tag whose name is there already: another
+     tag. dash never deletes a database. (Lines that work on an installed server — `backup.*`, `reach.*`, the L3 lines — read a database
+     that is there, as before.)
+   - **A reinstall** (the same line + `--reinstall --keepass <the first install's file>`): it goes with `--to-usb` only, needs
+     `--keepass`, and that file must be there. Once its password opened it, `reinstall_check` looks up every key the line needs —
+     `reinstall_needs`: the catalog `asks` of the install (the wifi's password, with `--wifi`), of `--reach` and of `--backup`, their
+     titles filled in (*Wifi <SSID>*) — each shown ✓ with its entry, or ✗ with why; one missing stops the line before anything is asked
+     or written, naming the title(s), where they go (KeePassXC: an entry with that title, the key as its password) and the way back to a
+     fresh install. **Nothing is asked** (`REINSTALL`): a key that is there but fails its check (`ask_secrets`), or the backups'
+     encryption key a bucket needs and the database lacks (`_ask_hidden`), stops the line too, never a question. Still asked, as on every
+     line: the database's own password, *ERASE* for the stick, and the yes / no of a company's side (Tailscale: delete the earlier
+     install's machine; Cloudflare: go ahead with the changes) — those decide what is deleted in your account, they are not keys.
+     The written-out line (`cmd_full`) keeps `--reinstall`. What the run adds (the new token, onion address, SSH key) are new entries
+     with the run's date, as ever (req 216 / 220), and the run's copy of the database is made (req 210).
+   - **The diagram and the matrix:** the setup diagram's Reinstall steps on a USB stick (`tsr1`, `cfr1`, `tcr0`, `v6dr1`, `v6br1`) show
+     `… --domain … --reinstall --keepass <FILE.kdbx> --reach …`; the first install's steps never do. Built from the catalog
+     (`install.usb` `reinstall_args`) by `checks/ts_step_cmds.py`, `cf_step_cmds.py`, `v6_step_cmds.py`; the matrix's install cell in a
+     Reinstall view (`app.js` `cellCmd0`) adds the same, and `checks/parity_cmds.py` compares the two per scenario.
+   - **Checks:** `tools/test_reinstall.py` (which database a line may name; `choose_keepass`; what a reinstall reads; the look before
+     anything is asked; no question on a reinstall; the written-out line; the real line stopping at once and leaving the file as it was;
+     the real keepassxc-cli on a throwaway database), `tools/test_install_args.py` (a pasted database that is there is asked again),
+     `./dash setups --check`, `checks/parity_cmds.py`. Not tried: a real reinstall from a stick.

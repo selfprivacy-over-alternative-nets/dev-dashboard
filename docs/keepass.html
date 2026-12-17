@@ -25,6 +25,11 @@
 <p>An install line with <code>--keepass</code> uses <b>one database per server</b>: one file, opened by the <b>one password</b> you
 type (asked once per run). dash makes the file when it is not there yet and, after every write a run makes, lays a dated copy next to
 it (<code>‹name›-runs/</code>), so an earlier run's values stay readable. An entry is <b>never changed</b> — dash only adds new ones.</p>
+<p><b>A first install makes a new database; a reinstall reads the old one</b> (req 228). An install line refuses a database that is
+there already — dash never writes into an earlier one and never deletes one: delete or move one you no longer use yourself. Install the
+same server again with <code>--reinstall --keepass ‹that file›</code>: every key the line needs is read from it and <b>nothing is
+asked</b> — one it lacks is named before anything is written (add it in KeePassXC under that title, or start from scratch with a new
+database).</p>
 
 <h2>Every USB install, whatever the route</h2>
 <table>

@@ -325,7 +325,8 @@ function filtered() {
 // ── exact commands (every arg explicit; <PLACEHOLDERS> = your own values) ────
 function cellCmd0(e, setupId, row) {
   const s = setupById(setupId);
-  if (e.cmd_template) return e.cmd_template.split("{setup}").join(setupId).replace("{wifi}", s && s.target_wifi ? ((e.wifi_args_by_setup || {})[setupId] ?? (e.wifi_args || "")) : "");   // (usb-0c names itself: --on usb-0c --wifi …)
+  if (e.cmd_template) return e.cmd_template.split("{setup}").join(setupId).replace("{wifi}", s && s.target_wifi ? ((e.wifi_args_by_setup || {})[setupId] ?? (e.wifi_args || "")) : "")   // (usb-0c names itself: --on usb-0c --wifi …)
+    + (e.reinstall_args && SEL.scenario === "reinstall" ? e.reinstall_args : "");   // req 228: a Reinstall view's install line reads every key from its KeePass database
   if (e.level === "L1") return `./dash run ${e.id}`;
   if (e.level === "L2") return row && row.net ? `./dash run ${e.id} --net ${row.net}` : `./dash run ${e.id}`;
   if (e.level === "L3") {

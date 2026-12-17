@@ -73,7 +73,11 @@ hand. On a USB stick the install step is ONE line that also makes the
 server reachable (`--reach cloudflare --name buy`, req 192); a secret a run needs (the Cloudflare API token — dash makes the tunnel, its
 routes and names and fetches the tunnel token with it, `tools/cf_api.py`, req 206 —, the DuckDNS token, the wifi's password) is in the catalog
 entry's `asks`: dash asks it hidden, or reads it from the user's KeePass database (`--keepass <file.kdbx>`: its password is asked once; an
-ask's `keepass` is the entry's title) — never put one on a command line or in a step's command.
+ask's `keepass` is the entry's title) — never put one on a command line or in a step's command. **New or earlier, never a guess (req 228):**
+a USB install line makes a NEW database — a `--keepass` that is there is refused, and so is one pasted into `choose_keepass` (dash never
+writes into an earlier database and never deletes one); `--reinstall` is the opposite: the database must be there, `reinstall_check`
+looks up every key the line needs before anything is asked, and nothing is asked (`REINSTALL`: `ask_secrets` / `_ask_hidden` stop
+instead). The setup diagram's Reinstall steps and the matrix's Reinstall view show that line (catalog `install.usb` `reinstall_args`).
 **The stick installs by itself (req 193): nothing is typed on the server.** `tools/e2e_install_usb.sh` puts the key, the domain, the disk
 rule (`--disk only|ask|<serial number>` — never a name like sda: names change between starts) and the serial numbers of this computer's disks into the image (`/sp/…`), and the credentials into one block
 after the image; the backend's `installer/sp-install.sh` (started by `nixos/sp-autoinstall.nix` in the live installer) erases the server's

@@ -24,9 +24,10 @@ def view_cmd(cmd):
     return re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<TARGET_IP_ON_CABLE>", cmd)   # (install.cable's --ip is the target's address on the direct cable)
 
 
-def install_lines(cat, s):
+def install_lines(cat, s, again=False):
     ins = next(e for e in cat["installs"] if e["id"] == next(m["install"] for m in cat["setup_map"]["methods"] if m["id"] == s["method"]))
     install = ins["cmd_template"].replace("{setup}", s["id"]).replace("{wifi}", (ins.get("wifi_args_by_setup") or {}).get(s["id"], ins.get("wifi_args") or "") if s.get("target_wifi") else "")
+    install += (ins.get("reinstall_args") or "") if again else ""   # req 228: the install again reads every key from its KeePass database
     if s["method"] == "vm":
         return [view_cmd(install), VM_REACH]
     if s["method"] == "usb":   # req 198: the install makes the server reachable at the end of the same run
@@ -53,8 +54,9 @@ def l3_lines(cat, s):
 def step_cmds(cat=None):
     """{step id: cmdWhen} for the Tailscale steps that run something."""
     cat = cat or json.load(open(os.path.join(os.path.dirname(HERE), "catalog.json")))
-    inst, friend = when_by_setup(cat, lambda s: install_lines(cat, s)), when_by_setup(cat, lambda s: l3_lines(cat, s))
-    return {**{i: inst for i in STEPS["install"]}, **{i: friend for i in STEPS["friend"]}}
+    first, again = (when_by_setup(cat, lambda s, a=a: install_lines(cat, s, a)) for a in (False, True))
+    friend = when_by_setup(cat, lambda s: l3_lines(cat, s))
+    return {STEPS["install"][0]: first, STEPS["install"][1]: again, **{i: friend for i in STEPS["friend"]}}
 
 
 if __name__ == "__main__":

@@ -21,7 +21,8 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"], **({"executable_path": c[0]} if c else {})); pg = b.new_page(viewport={"width": 1400, "height": 800}); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto("http://localhost:8099/index.html#method=usb;net=0a;reach=portfwd;name=duckdns", wait_until="networkidle"); pg.wait_for_function("() => !!CATALOG"); pg.wait_for_timeout(300)
-    cell = lambda eid, setup, row=None: pg.evaluate("([e, s, r]) => cellCmd([...CATALOG.installs, ...CATALOG.reaches, ...CATALOG.tests].find(x => x.id === e), s, r ? CATALOG.reach_rows.find(x => x.id === r) : undefined)", [eid, setup, row])
+    # (sc: the matrix's Scenario for that cell — req 228: a Reinstall view's install cell is the --reinstall line; None = as the page is)
+    cell = lambda eid, setup, row=None, sc=None: pg.evaluate("([e, s, r, sc]) => { const was = SEL.scenario; if (sc) SEL.scenario = sc; try { return cellCmd([...CATALOG.installs, ...CATALOG.reaches, ...CATALOG.tests].find(x => x.id === e), s, r ? CATALOG.reach_rows.find(x => x.id === r) : undefined) } finally { SEL.scenario = was } }", [eid, setup, row, sc])
     for s in cat["setups"]:
         for nm in ("duckdns", "buy"):
             st = G.full_state(d["meta"]["toggles"], {"method": s["method"], "net": s.get("net"), "reach": "portfwd", "name": nm})   # (FR153: completed like a link)
@@ -57,7 +58,7 @@ with sync_playwright() as p:
                 view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=cloudflare;name={nm};scenario={sc}"
                 by = {x["label"]: x for x in steps}
                 got = {k: G.cmds_of(v, st) for k, v in by.items()}
-                inst = cell(install_of[s["method"]], s["id"])
+                inst = cell(install_of[s["method"]], s["id"], sc=sc)
                 if s["method"] == "usb":
                     want = [cf_view(inst + f" --reach cloudflare --name {nm}", nm)]
                 elif s["method"] == "vm":
@@ -79,6 +80,17 @@ with sync_playwright() as p:
                 for lines in got.values():
                     for ln in lines or []:
                         check(not re.search(r"\d+\.\d+\.\d+\.\d+|eyJ", ln), f"{view}: no address or token in {ln[:60]}")
+    # req 228: the install again on a stick reads every key from the first install's KeePass database — the line says so, the first
+    # install's never does (the catalog's reinstall_args, the matrix's Reinstall view)
+    ra = next(e for e in cat["installs"] if e["id"] == "install.usb").get("reinstall_args") or ""
+    check(ra == " --reinstall --keepass <FILE.kdbx>", f"install.usb's reinstall_args: {ra!r}")
+    def lines_of(v):   # every command line in a step's cmd / cmdWhen, however deep its Install × Network nesting
+        return [v] if isinstance(v, str) else [ln for y in v for ln in lines_of(y)] if isinstance(v, list) else \
+            [ln for y in v.values() for ln in lines_of(y)] if isinstance(v, dict) else []
+    for x in d["steps"]:
+        for c in lines_of(x.get("cmdWhen")) + lines_of(x.get("cmd")):
+            if "--to-usb" in c and "--reinstall" in c:
+                check(x["id"] in ("tsr1", "cfr1", "tcr0", "v6dr1", "v6br1"), f"step {x['id']}: --reinstall only on an install again ({c[:80]})")
     # FR164: the Tailscale story — the install step (first and again) = on a USB stick the install cell + `--reach tailscale` (req 198: the
     # same run makes the server reachable; the auth key is asked, never on the line), elsewhere the install cell then the make-reachable
     # cell, the VM its install cell and the matrix's "not wired" words; the friend step = the L3 cells; every other step none (by hand)
@@ -90,7 +102,7 @@ with sync_playwright() as p:
             view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=tailscale;scenario={sc}"
             by = {x["label"]: x for x in steps}
             got = {k: G.cmds_of(v, st) for k, v in by.items()}
-            inst = cell(install_of[s["method"]], s["id"])
+            inst = cell(install_of[s["method"]], s["id"], sc=sc)
             if s["method"] == "usb":
                 want = [ts_view(inst + " --reach tailscale")]
             elif s["method"] == "vm":
@@ -126,7 +138,7 @@ with sync_playwright() as p:
                 view = f"method={s['method']}" + (f";net={s['net']}" if s.get("net") else "") + f";reach=ipv6;name={nm};scenario={sc}"
                 by = {x["label"]: x for x in steps}
                 got = {k: G.cmds_of(v, st) for k, v in by.items()}
-                inst = cell(install_of[s["method"]], s["id"])
+                inst = cell(install_of[s["method"]], s["id"], sc=sc)
                 if s["method"] == "usb":
                     want = [view_cmd(inst + f" --reach ipv6 --name {nm}", nm)]
                 elif s["method"] == "vm":

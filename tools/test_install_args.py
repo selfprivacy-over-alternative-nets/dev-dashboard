@@ -1133,9 +1133,9 @@ got, said = _choose([os.path.join(_kt, "repo", "keys"), _kt, "home"])
 check("…a folder inside a git checkout: refused (it could be pushed), asked again", got == _want and "inside the git checkout" in said, said)
 _old = os.path.join(_kt, "selfprivacy-example.org.kdbx")
 open(_old, "w").close()
-got, said = _choose([_old])
-check("…the path of a database that is there (any name), pasted as the folder: that one — opened, not made; no tag asked",
-      got == _old and len(_ASKED) == 1, (got, _ASKED))
+got, said = _choose([_old, _kt, "home"])
+check("…the path of a database that is there (any name), pasted as the folder: never opened by an install (req 228) — said, asked again",
+      got == _want and "is a database that is there already" in said and "--reinstall --keepass" in said, (got, said))
 _o = io.StringIO()
 import contextlib as _cl, io as _io
 with _cl.redirect_stdout(_o):

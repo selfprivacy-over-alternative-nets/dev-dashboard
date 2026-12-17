@@ -875,9 +875,11 @@ def choose_keepass(domain, ask=None, out=None, day=None, tries=3):
     browser, just let user paste path in cli (The gui annoyed me) … don't type the filename twice, just let the user the name/tag in
     that format in that one line"): one line on what goes in it; the folder, its path pasted (it must exist, be yours to write, and lie
     outside every git checkout — git_checkout_of: a file there could be committed and pushed); then the name, the user typing only
-    their tag right after its start: selfprivacy_<domain, its dots as _>_<today>_<tag>.kdbx. A path to a .kdbx that is there, pasted
-    as the folder, is that database (opened, not made). Blank or wrong: said, asked again (`tries` times). The path, or None (said why;
-    nothing written). `ask` (input) stands in for the terminal in the test."""
+    their tag right after its start: selfprivacy_<domain, its dots as _>_<today>_<tag>.kdbx. Blank or wrong: said, asked again (`tries`
+    times). The path, or None (said why; nothing written). `ask` (input) stands in for the terminal in the test.
+    req 228 (asked 2026-12-17): an install makes a NEW database — a .kdbx that is there (pasted as the folder, or the name the tag
+    makes) is said and asked again, never opened: dash never writes into an earlier database and never deletes one. That one is
+    for --reinstall --keepass <it>."""
     if ask is None and not sys.stdin.isatty():
         (out or print)(f"{RED}keepass{OFF}  no terminal to ask on where to keep this server's KeePass database — run the line in a "
                        f"terminal, or add --keepass <FILE.kdbx> (a new one is named {kdbx_name('<yourname>', domain=domain)}). Nothing written.")
@@ -905,8 +907,9 @@ def choose_keepass(domain, ask=None, out=None, day=None, tries=3):
             out(f"{AMBER}   please paste the path of a folder{OFF}")
         elif repo:
             out(f"{AMBER}   {p} is inside the git checkout {repo}: a database there could be pushed — another folder{OFF}")
-        elif os.path.isfile(p) and p.endswith(".kdbx"):
-            return p   # (a database that is there: yours — opened, not made)
+        elif os.path.isfile(p) and p.endswith(".kdbx"):   # req 228: a database that is there is never written to by an install
+            out(f"{AMBER}   {p} is a database that is there already: an install makes a new one. To install this server again with "
+                f"the keys in that one: the same line with --reinstall --keepass {p} — or paste a folder{OFF}")
         elif not os.path.isdir(p):
             out(f"{AMBER}   there is no folder {p} — once more{OFF}")
         elif not os.access(p, os.W_OK):
@@ -926,9 +929,111 @@ def choose_keepass(domain, ask=None, out=None, day=None, tries=3):
         if t.endswith(".kdbx"):
             t = t[:-len(".kdbx")]
         if KDBX_TAG.match(t):
-            return os.path.join(folder, kdbx_name(t, day, domain))
+            p = os.path.join(folder, kdbx_name(t, day, domain))
+            if not os.path.exists(p):
+                return p
+            out(f"{AMBER}   {p} is there already — dash never writes into an earlier database (delete or move it yourself if it "
+                f"is no longer used) — another tag{OFF}")
+            continue
         out(f"{AMBER}   a tag of letters, digits, - and _ (40 at most) — once more{OFF}")
     out(f"{RED}keepass{OFF}  no tag given — nothing written.")
+    return None
+
+
+# req 228 (asked 2026-12-17, "For the reinstall … --reinstall … without asking the questions about the secrets … block if the file does
+# not yet exist"): set by `./dash run … --reinstall` — every key the line needs comes from its KeePass database, none is asked
+# (ask_secrets, _ask_hidden refuse instead of asking)
+REINSTALL = False
+
+
+def keepass_line_refusal(args):
+    """req 228 (asked 2026-12-17: "make the CLI block if a keepass database name is entered that already exists, to ensure old valuable
+    databases are not overwritten and to enforce the user to manually delete an unused/archived keepass database … the reinstall could
+    do the exact oposite, block if the file does not yet exist"): a USB install line's KeePass database is NEW, or, with --reinstall,
+    the one an earlier install of the server made — never a guess. Without --reinstall a --keepass that is there is refused (dash
+    never writes into an earlier database and never deletes one: the user does that, by hand); with --reinstall one that is not
+    there is. None, or why the line stops — before anything is asked or written."""
+    again, usb, kp = bool(getattr(args, "reinstall", False)), getattr(args, "to_usb", None), getattr(args, "keepass", None)
+    dom = getattr(args, "domain", None) or "<YOUR_DOMAIN>"
+    if again and not usb:
+        return (f"{RED}reinstall{OFF}  --reinstall goes with a USB-stick install line (--to-usb … --domain … --keepass <FILE.kdbx>): it "
+                "installs the server again with the keys its first install kept in that KeePass database")
+    if again and not kp:
+        return (f"{RED}reinstall{OFF}  --reinstall reads every key from the KeePass database of the server's first install: add "
+                f"--keepass <that file> (it is named like {kdbx_name('<yourname>', day='<date>', domain=dom)})")
+    if not (usb and kp):
+        return None
+    path = os.path.abspath(os.path.expanduser(kp))
+    if again and not os.path.isfile(path):
+        return (f"{RED}reinstall{OFF}  --keepass {path}: no such file. A reinstall reads its keys from the database an earlier install of "
+                "this server made. For a first install leave --reinstall out: dash then makes a new database.")
+    if not again and os.path.exists(path):
+        return (f"{RED}keepass{OFF}  --keepass {path} is there already. An install makes a NEW database: dash never writes into an earlier "
+                "one, and never deletes one — if it is no longer used, delete or move it yourself. To install this server again with the "
+                "keys in it (none asked): add --reinstall.")
+    return None
+
+
+def reinstall_needs(args, cat):
+    """req 228: [(KeePass title or None, what)] — the keys a --reinstall line reads from its database: the catalog `asks` of its install
+    (the wifi's password, with --wifi), of its route (--reach) and of its backups (--backup), with the line's own values filled in
+    ("Wifi {WIFI_SSID}"); one given with --env is not read. None = an item no entry title names (it could only be asked)."""
+    on, err = derive_install_setup(getattr(args, "to_usb", None), getattr(args, "wifi", None), getattr(args, "on", None), cat)
+    if err:
+        return []   # (install_run_prep says why, in its turn)
+    env = list(getattr(args, "env", None) or [])
+    env += [f"WIFI_SSID={args.wifi}"] if getattr(args, "wifi", None) else []
+    env += [f"DOMAIN={args.domain}"] if getattr(args, "domain", None) else []
+    ids = [f"install.{on}"]
+    if getattr(args, "reach", None):
+        ids.append(f"reach.{args.reach}" + (f"-{args.name}" if getattr(args, "name", None) else ""))
+    if getattr(args, "backup", None):
+        ids.append(f"backup.{args.backup}")
+    out = []
+    for eid in ids:
+        for a in (entry_by_id(cat, eid) or {}).get("asks") or []:
+            if (a.get("when") and not _env_get(env, a["when"])) or _env_get(env, a["env"]):
+                continue
+            title = a.get("keepass")
+            for kv in env:
+                title = title.replace("{" + kv.split("=", 1)[0] + "}", kv.split("=", 1)[1]) if title else title
+            out.append((title, a.get("what", a["env"])))
+    return out
+
+
+def reinstall_check(args, cat, kp, out=None):
+    """req 228: before anything is asked or written, a --reinstall line looks up every key it needs in its KeePass database (open by
+    now) — each shown ✓, or ✗ with why. True when all are there (each is still checked where it is used: a key that turns out wrong
+    stops the run there, it is never asked); False after the list of what is missing and what to do."""
+    out = out or print
+    needs = reinstall_needs(args, cat)
+    if not needs:
+        return True
+    lacks = []
+    for title, what in needs:
+        got, said = kp.get(title) if title else (None, "no KeePass entry names it")   # (said: the entry's path, or why not)
+        out(f"   {GREEN}✓{OFF} {what}: in your KeePass database (entry \"{said}\")" if got is not None else
+            f"   {RED}✗{OFF} {what}: {said}")
+        if got is None:
+            lacks.append(title or what)
+    if not lacks:
+        return True
+    out(f"{RED}reinstall{OFF}  a reinstall reads every key from {kp.path} and asks none — it lacks "
+        + ", ".join(f'"{t}"' for t in lacks) + ". Nothing written. Put "
+        + ("it" if len(lacks) == 1 else "them") + " there (KeePassXC: an entry with that title, the key as its password) and run the "
+        "same line again. Or install from scratch: leave --reinstall out and name a new database (dash never deletes this one — "
+        "delete or move it yourself once it is no longer used).")
+    return False
+
+
+def reinstall_no_ask(what, why, kp=None, title=None, out=None):
+    """req 228: where a run would ask a key, a --reinstall stops instead — said what is missing, where it goes, and what else to do.
+    None (the callers' "stop")."""
+    (out or print)(f"{RED}reinstall{OFF}  {what}: {why}. A reinstall reads every key from "
+                   + (kp.path if kp else "its KeePass database") + " and asks none — nothing written. "
+                   + (f"Put it there (KeePassXC: an entry titled \"{title}\", the key as its password) and run the same line again. "
+                      if title else "")
+                   + "Or install from scratch: leave --reinstall out and name a new database.")
     return None
 
 
@@ -1228,7 +1333,8 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
     wifi's password: only with a wifi). A value already in the env (--env NAME=…) is checked the same way. req 198: an item
     with `blank` may be left unanswered — its text says when that is right (a Tailscale auth key: the server is in your tailnet
     already) — but never on a fresh install (`fresh`: nothing is on the server yet, so the run needs it); an item's `once` is
-    said when the value comes from KeePass (a key that works once: an entry kept from an earlier install is used up). The
+    said when the value comes from KeePass (a key that works once: an entry kept from an earlier install is used up). req 228: on
+    a --reinstall line (REINSTALL) nothing is asked — a key the database lacks, or holds wrong, stops the run (reinstall_no_ask). The
     parameters after `env` exist so the test can stand in for the terminal."""
     isatty = sys.stdin.isatty() if isatty is None else isatty
     if ask_secret is None and isatty:
@@ -1257,6 +1363,8 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
             if not kp.open():
                 return None
             got, where = kp.get(fill(a["keepass"]))
+            if got is None and REINSTALL:   # req 228: a reinstall asks no key
+                return reinstall_no_ask(what, where, kp, fill(a["keepass"]))
             if got is None:
                 print(f"     KeePass: {where} — it is asked instead" + (" (dash puts it there itself, once it is accepted)" if a.get("keep") else
                       " (dash saves what you type there itself, at the end of a run that succeeds)"))
@@ -1265,6 +1373,8 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
                 if not why and vfy:
                     right, said = vfy(out, v)
                     why = said if right is False else None
+                if why and REINSTALL:
+                    return reinstall_no_ask(what, f"the entry \"{where}\": {why}", kp, fill(a["keepass"]))
                 if why:
                     print(f"{AMBER}     KeePass entry \"{where}\": {why} — it is asked instead{OFF}")
                     v, said = None, None
@@ -1284,6 +1394,8 @@ def ask_secrets(entry, env, ask_secret=None, isatty=None, kp=None, fresh=False):
                 print(f"{RED}{k}{OFF}  --env {k}=…: {why}")
                 return None
         else:
+            if REINSTALL:   # req 228: (an item no KeePass entry names, or a line without a database)
+                return reinstall_no_ask(what, "no entry of your KeePass database holds it", kp, a.get("keepass") and fill(a["keepass"]))
             if not ask_secret:
                 if may_skip:   # (no terminal: the step goes without it, and says so itself if it turns out to need it)
                     continue
@@ -1762,6 +1874,8 @@ def full_install_cmd(ids, on, args, env):
     for flag, key in flags:
         if getattr(args, key, None):
             parts += [flag, str(getattr(args, key))]
+    if getattr(args, "reinstall", False):   # req 228
+        parts.append("--reinstall")
     if _env_get(env, "TOR") == "off":   # req 214
         parts.append("--no-tor")
     key = _env_get(env, "KEY")
@@ -2698,7 +2812,9 @@ def _ask_hidden(prompt, check, ask_secret=None, isatty=None, out=None):
     if ask_secret is None and isatty:
         import getpass
         ask_secret = getpass.getpass
-    if not ask_secret:
+    if not ask_secret or REINSTALL:   # (req 228: a reinstall asks no key — the caller then says what is missing)
+        if REINSTALL:
+            out(f"{RED}reinstall{OFF}  a reinstall reads every key from its KeePass database and asks none — this one is not there")
         return None
     while True:
         v = (ask_secret(prompt) or "").strip()
@@ -4781,11 +4897,15 @@ def box_api_token(env, entries, on, ip, key, kp=None, read=None, ask_secret=None
 
 
 def _cmd_run(args):
-    global HEADS
+    global HEADS, REINSTALL
     _gate = alignment_gate()   # once up front (req 183); run_entry checks again for its other callers
     if _gate:
         sys.exit(_gate)
     run_token_check(args)   # req 217
+    _kp_why = keepass_line_refusal(args)   # req 228: a NEW KeePass database — or, with --reinstall, the earlier install's
+    if _kp_why:
+        sys.exit(_kp_why)
+    REINSTALL = bool(getattr(args, "reinstall", False))
     if wants_run_log(args, load_catalog()):   # req 216: the run's log, named first — the screen shows the short version
         if getattr(args, "to_usb", None):   # (… and a USB install line numbers its headings: "== 1/21 Log output at: ==")
             HEADS = {"n": 0, "N": heading_plan(args, load_catalog())}
@@ -4838,6 +4958,8 @@ def _cmd_run(args):
         elif _kp.problem():
             sys.exit(_kp.problem())
         elif _usb and not _kp.open():
+            sys.exit(1)
+        if REINSTALL and not reinstall_check(args, load_catalog(), _kp):   # req 228: every key the line needs is there, or it stops
             sys.exit(1)
     if (getattr(args, "to_usb", None) or getattr(args, "domain", None) or getattr(args, "wifi", None)
             or getattr(args, "disk", None)):   # req 190: a new user's install line
@@ -7093,7 +7215,12 @@ def main():
                    help="your KeePass database: its password is asked once (hidden) and the run's secrets are read from it by entry title "
                         "(\"Cloudflare tunnel token\", \"Wifi <SSID>\"; the value is the entry's password) — a missing one is asked instead (req 193). "
                         "Required with the backups (--backup, backup.*): their keys are saved in it, and a database that is not there yet is "
-                        "made (req 205)")
+                        "made (req 205). On a USB install line it must NOT be there yet — dash makes it and never writes into an earlier "
+                        "one (req 228); with --reinstall it must be")
+    r.add_argument("--reinstall", action="store_true",
+                   help="a USB install line for a server installed before (req 228): every key it needs is read from --keepass <FILE.kdbx> "
+                        "(the database its first install made — it must be there), none is asked; one that is not there stops the line "
+                        "before anything is written")
     r.add_argument("--allow-dirty", action="store_true", help="run even if the target code repo has uncommitted changes (default: refuse)")
     r.set_defaults(fn=cmd_run)
 

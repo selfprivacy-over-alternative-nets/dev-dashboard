@@ -20,9 +20,10 @@ NAMES = ("duckdns", "buy")
 STEPS = {nm: {"install": (f"v6{nm[0]}1", f"v6{nm[0]}r1"), "friends": (f"v6{nm[0]}5", f"v6{nm[0]}5vm")} for nm in NAMES}   # v6d…: DuckDNS, v6b…: bought
 
 
-def install_lines(cat, s, nm):
+def install_lines(cat, s, nm, again=False):
     ins = next(e for e in cat["installs"] if e["id"] == next(m["install"] for m in cat["setup_map"]["methods"] if m["id"] == s["method"]))
     install = ins["cmd_template"].replace("{setup}", s["id"]).replace("{wifi}", (ins.get("wifi_args_by_setup") or {}).get(s["id"], ins.get("wifi_args") or "") if s.get("target_wifi") else "")
+    install += (ins.get("reinstall_args") or "") if again else ""   # req 228: the install again reads every key from its KeePass database
     if s["method"] == "vm":
         return [view_cmd(install, nm), VM_REACH]
     if s["method"] == "usb":   # req 192: the install makes the server reachable at the end of the same run
@@ -49,8 +50,9 @@ def step_cmds(cat=None):
     cat = cat or json.load(open(os.path.join(os.path.dirname(HERE), "catalog.json")))
     out = {}
     for nm in NAMES:
-        inst, friends = when_by_setup(cat, lambda s: install_lines(cat, s, nm)), when_by_setup(cat, lambda s: l3_lines(cat, s, nm))
-        out.update({i: inst for i in STEPS[nm]["install"]}, **{i: friends for i in STEPS[nm]["friends"]})
+        first, again = (when_by_setup(cat, lambda s, a=a: install_lines(cat, s, nm, a)) for a in (False, True))   # req 228: again = --reinstall
+        friends = when_by_setup(cat, lambda s: l3_lines(cat, s, nm))
+        out.update({STEPS[nm]["install"][0]: first, STEPS[nm]["install"][1]: again}, **{i: friends for i in STEPS[nm]["friends"]})
     return out
 
 
