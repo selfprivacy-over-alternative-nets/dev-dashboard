@@ -1159,8 +1159,8 @@ check("…shown only where asked (an install line's run log): elsewhere a clean 
 _e2e = open(os.path.join(d.ROOT, "tools/e2e_install_usb.sh")).read()
 _said = [m.group(1) for m in _re.finditer(r'(?:^\s*|[;{|]\s*|then |else (?:echo; )?)say "([^"]*)"', _e2e, _re.M)]
 _said = [x.replace("${C_OK}✓${C_STEP}", "✓") for x in _said]
-_heads = [h for h in d.CHAIN_HEADS + d.CHAIN_HEADS_TUNNEL if not h.startswith("## ")]
-check("every heading the chain shows (its `say` lines) is one of dash's CHAIN_HEADS, and each of those is said",
+_heads = [h for h in dict.fromkeys(d.CHAIN_HEADS + d.CHAIN_HEADS_NET + d.CHAIN_HEADS_TUNNEL) if not h.startswith("## ")]
+check("every heading the chain shows (its `say` lines) is one of dash's CHAIN_HEADS (a stick's, CHAIN_HEADS_NET over the network), and each of those is said",
       all(any(x.startswith(h) for h in _heads) for x in _said) and all(any(x.startswith(h) for x in _said) for h in _heads),
       [x for x in _said if not any(x.startswith(h) for h in _heads)] or [h for h in _heads if not any(x.startswith(h) for x in _said)])
 _inst = os.environ.get("SP_INSTALL_SH") or os.path.join(d.ROOT, "..", "Manager-Ubuntu-SelfPrivacy-Over-Tor", "backend", "installer", "sp-install.sh")
@@ -1277,6 +1277,92 @@ _r = _sp.run(["bash", _hook, "origin"], input=f"refs/heads/main {_head} refs/hea
 check("the pre-push hook refuses a KeePass database in a commit — by its first bytes, whatever its name, even with SP_PUSH_SCAN=0",
       _r.returncode == 1 and "notes.bin (a KeePass database by its first bytes)" in _r.stderr, _r.stderr)
 check("…and .gitignore keeps *.kdbx out of `git add`", "*.kdbx" in open(os.path.join(d.ROOT, ".gitignore")).read().split())
+
+# ---- verify item 58: the LAN-cable and wifi lines — the stick's installer, started over the network (no stick, no key, no MAC) ----
+print("\n== verify item 58: --over-cable <port> / --over-wifi <port>")
+PORTS = [{"name": "enp0s31f6", "kind": "cable", "link": False, "addrs": [], "internet": False},
+         {"name": "wlp0s20f3", "kind": "wifi", "link": True, "addrs": ["192.168.1.23/24"], "internet": True}]
+check("the setup: --over-cable → cable-0a, with --wifi cable-0d; --on cable-0b / cable-0c with --wifi agree; --over-wifi → wifi-0a, wifi-0d",
+      [d.derive_install_setup(None, w, on, cat, via=v) for v, w, on in (("cable", None, None), ("cable", "W", None), ("cable", "W", "cable-0b"),
+                                                                        ("cable", "W", "cable-0c"), ("wifi", None, None), ("wifi", "W", None))]
+      == [("cable-0a", None), ("cable-0d", None), ("cable-0b", None), ("cable-0c", None), ("wifi-0a", None), ("wifi-0d", None)])
+_bad = [d.derive_install_setup(None, None, "usb-0a", cat, via="cable"), d.derive_install_setup(None, None, "cable-0b", cat, via="cable"),
+        d.derive_install_setup(None, "W", "wifi-0a", cat, via="wifi")]
+check("…never contradicted: --on usb-0a on a cable line, cable-0b without its wifi, wifi-0a with one — each refused, saying why",
+      all(sid is None and why for sid, why in _bad) and "--over-cable" in _bad[0][1], _bad)
+check("a port check: the cable line takes a cable port that is not this computer's way to the internet", d.port_check("cable", "enp0s31f6", PORTS) == (True, ""))
+_ok, _why = d.port_check("cable", "wlp0s20f3", PORTS)
+check("…its wifi: refused, naming --over-wifi (the server through your router)", not _ok and "--over-wifi wlp0s20f3" in _why, _why)
+_ok, _why = d.port_check("cable", "enp0s31f6", [dict(PORTS[0], internet=True, addrs=["192.168.1.5/24"]), dict(PORTS[1], internet=False)])
+check("…the cable port that IS the way to the internet: refused (this computer would be the server's DHCP server on its router's network)",
+      not _ok and "way to the internet" in _why and "--over-wifi enp0s31f6" in _why, _why)
+_ok, _why = d.port_check("cable", "enp0s31f6", [PORTS[0], dict(PORTS[1], internet=False)])
+check("…no way to the internet at all: refused (the server downloads its system through this computer)", not _ok and "no way to the internet" in _why, _why)
+_ok, _why = d.port_check("cable", "eth9", PORTS)
+check("…a port this computer does not have: refused, naming its ports", not _ok and "enp0s31f6 (cable)" in _why and "wlp0s20f3 (wifi)" in _why, _why)
+check("the wifi line takes the port on your router's network (an address); one without an address is refused",
+      d.port_check("wifi", "wlp0s20f3", PORTS)[0] and not d.port_check("wifi", "enp0s31f6", PORTS)[0])
+_ov = d.strip_ansi(d.port_overview("cable", "enp0s31f6", PORTS))
+check("the overview names the chosen port ▶ and the others, not chosen (as the USB drive's)",
+      "▶ enp0s31f6" in _ov and "- wlp0s20f3" in _ov and "NOT chosen" in _ov and "your way to the internet" in _ov, _ov)
+c1 = A(); c1.__dict__.update(dict(ids=["install"], to_usb=None, over_cable="enp0s31f6", wifi=None, on=None, domain="yourname.duckdns.org",
+                                  key=None, ip=None, token=None, env=[]))
+calls.clear()
+r = d.install_run_prep(c1, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False, ports=PORTS)
+e1 = dict(kv.split("=", 1) for kv in (r or {}).get("env", []))
+check("--over-cable enp0s31f6 --domain …: install.cable-0a, nothing asked (no drive), a FRESH key, the chain told INSTALL_VIA=cable and "
+      "NETBOOT_PORT, the network installer from the public repo — no stick, no ISO, no MAC, no address",
+      r is not None and r["on"] == "cable-0a" and r["ids"] == ["install.cable-0a"] and e1.get("INSTALL_VIA") == "cable"
+      and e1.get("NETBOOT_PORT") == "enp0s31f6" and e1.get("NETBOOT_FLAKE", "").startswith("github:selfprivacy-over-alternative-nets/")
+      and e1.get("NETBOOT_FLAKE", "").endswith("#packages.x86_64-linux.netboot") and "ISO_FLAKE" not in e1 and "USB_DEV" not in e1
+      and "MAC" not in e1 and "IP" not in e1 and calls == [kp] and e1.get("TARGET_DISK") == "only" and e1.get("FLAKE", "").startswith("github:"), str(e1))
+check("…every value written out: --over-cable enp0s31f6, the setup, --disk only, the key, the flakes",
+      r is not None and all(x in r["cmd_full"] for x in ("./dash run install.cable-0a --on cable-0a", "--over-cable enp0s31f6", "--domain yourname.duckdns.org",
+                                                         "--disk only", f"--key {kp}", "--env INSTALL_VIA=cable", "--env NETBOOT_PORT=enp0s31f6",
+                                                         "--env NETBOOT_FLAKE=github:")) and "--to-usb" not in r["cmd_full"], r and r["cmd_full"])
+c2 = A(); c2.__dict__.update(dict(c1.__dict__, over_cable=None, over_wifi="wlp0s20f3", wifi="HomeWifi", env=[]))
+r = d.install_run_prep(c2, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False, ports=PORTS)
+e2 = dict(kv.split("=", 1) for kv in (r or {}).get("env", []))
+check("--over-wifi wlp0s20f3 --wifi HomeWifi: wifi-0d, the chain told INSTALL_VIA=router (your router gives the addresses) and the wifi",
+      r is not None and r["on"] == "wifi-0d" and e2.get("INSTALL_VIA") == "router" and e2.get("NETBOOT_PORT") == "wlp0s20f3"
+      and e2.get("WIFI_SSID") == "HomeWifi" and "--over-wifi wlp0s20f3" in r["cmd_full"] and "--wifi HomeWifi" in r["cmd_full"], str(r and r["cmd_full"]))
+c3 = A(); c3.__dict__.update(dict(c1.__dict__, to_usb=MNT, env=[]))
+check("--to-usb and --over-cable on one line: refused (one way to start the installer)",
+      d.install_run_prep(c3, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False, ports=PORTS) is None)
+c4 = A(); c4.__dict__.update(dict(c1.__dict__, over_cable="wlp0s20f3", env=[]))
+check("--over-cable <the wifi port>: refused before anything is asked or made", d.install_run_prep(c4, cat, tree=TREE, ask=None, keygen=keygen,
+      resolve=gai_ok, when=when, isatty=False, ports=PORTS) is None)
+c5 = A(); c5.__dict__.update(dict(c1.__dict__, reach="cloudflare", name="buy", disk="ask", no_tor=True, env=[]))
+r = d.install_run_prep(c5, cat, tree=TREE, ask=None, keygen=keygen, resolve=gai_ok, when=when, isatty=False, ports=PORTS)
+check("…--reach, --name, --disk and --no-tor go on the cable line as on the stick's", r is not None and all(x in r["cmd_full"] for x in
+      ("--reach cloudflare", "--name buy", "--disk ask", "--no-tor")), r and r["cmd_full"])
+check("the run plan of a cable line: install.cable-0a, then the route — as a stick's", [e["id"] for e, _env in d.run_plan(
+      _line(to_usb=None, over_cable="p", reach="cloudflare", name="buy"), _cat)] == ["install.cable", "reach.cloudflare-buy"]
+      if d.entry_by_id(_cat, "install.cable-0a") is d.entry_by_id(_cat, "install.cable") else
+      [e["id"] for e, _env in d.run_plan(_line(to_usb=None, over_cable="p", reach="cloudflare", name="buy"), _cat)][1:] == ["reach.cloudflare-buy"])
+check("…its headings: one fewer than the stick's (no \"you may REMOVE the USB\"); the network port's in the drive's place",
+      d.heading_plan(_line(to_usb=None, over_cable="p", reach="cloudflare", name="buy"), _cat) == d.heading_plan(_line(reach="cloudflare", name="buy"), _cat) - 1)
+check("nothing done yet, in the line's words: a stick 'not written', the network 'the server not started'",
+      d.nothing_done(_line()) == "/x not written, no disk erased" and d.nothing_done(_line(to_usb=None, over_wifi="w")) == "the server not started, no disk erased"
+      and d.nothing_done(_line(to_usb=None)) == "nothing sent to the server")
+for _eid, _flag in (("install.cable", "--over-cable <NETWORK_PORT>"), ("install.wifi", "--over-wifi <WIFI_PORT>")):
+    _e = next(x for x in cat["installs"] if x["id"] == _eid)
+    check(f"the catalog's {_eid}: the stick's chain, its line `./dash run install {_flag} --domain <YOUR_DOMAIN>` — no key, MAC, address or local flake",
+          _e["cmd"] == "tools/e2e_install_usb.sh" and _e["cmd_template"] == f"./dash run install {_flag} --domain <YOUR_DOMAIN>{{wifi}}"
+          and _e.get("wifi_args") == " --wifi <SSID>" and "--key" not in _e["cmd_template"]
+          and not any(x in _e["cmd_template"] + _e["run"] for x in ("MAC", "--ip <", "PATH_TO_DEPLOY_FLAKE"))
+          and [a["env"] for a in _e.get("asks") or []] == ["WIFI_PSK"], _e["cmd_template"])
+
+_old = lambda ids, **kw: d.old_install_form(_line(**dict(dict(to_usb=None, ids=ids), **kw)), _cat)
+_o = [_old(["install.cable-0a"], env=["MAC=00:11:22:33:44:55", "DOMAIN=x.org"]), _old(["install.cable-0b"]), _old(["install.wifi-0d"]),
+      _old(["install.cable"]), _old(["install.lan-setup-0d"])]
+check("the old form (`run install.cable-0a --ip … --key … --env MAC=…`) is refused before anything runs, with the line that does it now "
+      "(the wifi a setup needs filled in; a legacy id too)", _o[0] and "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>" in _o[0]
+      and "--wifi" not in _o[0].split("\n")[0] and "--on cable-0b --wifi <SSID>" in _o[1] and "--over-wifi <WIFI_PORT>" in _o[2] and "--wifi <SSID>" in _o[2]
+      and "--over-cable" in _o[3] and "--over-cable" in _o[4] and "--wifi <SSID>" in _o[4], _o)
+check("…but not a line, a stick's run, another run, or a test that hands the chain INSTALL_VIA itself",
+      not any((_old(["install.cable-0a"], over_cable="p"), _old(["install.usb-0a"]), _old(["install.vm"]), _old(["l3.app"]),
+               _old(["install.cable-0a"], env=["INSTALL_VIA=cable"]), d.old_install_form(_line(ids=["install.usb-0a"]), _cat))))
 
 print(f"\n{'all good' if not bad else str(bad) + ' problem(s)'}")
 sys.exit(1 if bad else 0)

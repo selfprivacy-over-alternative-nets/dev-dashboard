@@ -448,6 +448,36 @@ if [ -s "$T/old.iso" ]; then
   [ "$(again "")" = there ] && [ "$(again wipe)" = gone ] && ok "a stick written again: the unused credentials an earlier, bigger image left further up are wiped first" || fail "sp_wipe_old_block: without → $(again ""), with → $(again wipe)"
   rm -f "$T/reused" "$T/old.iso"
 else fail "could not make the bigger old image"; fi
+# ── 7. started over the network (verify item 58): no stick — dash sends /sp over SSH and the credentials as a FILE, /iso/sp/block ──
+if grep -q '^on_net()' "$SPI"; then
+  N="$T/net"; mkdir -p "$N/sp"; : > "$N/netboot"   # (/iso/netboot: nixos/sp-netboot.nix makes it at the start)
+  printf 'ssh-ed25519 AAAATESTnet test@example\n' > "$N/key.pub"; cp "$N/key.pub" "$N/sp/authorized_keys"
+  printf 'example.org\n' > "$N/sp/domain"; printf 'only\n' > "$N/sp/disk"; printf 'CF_TUNNEL_TOKEN WIFI_SSID WIFI_PSK\n' > "$N/sp/secrets"
+  out=$(spi "$N/sp" "$N/run0" "" 'BLOCK=$(block_find) || BLOCK=""; echo "block=[$BLOCK] $(it) / $(again)"')
+  [ "$out" = "block=[] the installer / start the install line on your own computer again" ] \
+    && ok "network: no credentials sent yet — none found, and the words name the installer and the install line, not a stick" || fail "network, no block: '$out'"
+  netblock(){ { printf 'SP-SECRETS-V1\nFOR=%s\n' "$(sha256sum < "$1" | cut -d' ' -f1)"; cat; } > "$N/sp/block"; }   # (as tools/netboot_lib.sh hands it over)
+  printf 'CF_TUNNEL_TOKEN=%s\nWIFI_SSID=%s\nWIFI_PSK=%s\n' "$TOKEN" "Home Wifi" "$PSK" | netblock "$N/key.pub"
+  out=$(spi "$N/sp" "$N/run1" "" 'BLOCK=$(block_find); secrets_load >/dev/null; printf "%s|%s|%s|%s" "$BLOCK" "$SECRET_CF_TUNNEL_TOKEN" "$SECRET_WIFI_SSID" "$SECRET_WIFI_PSK"')
+  [ "$out" = "$N/sp/block 0 fresh|$TOKEN|Home Wifi|$PSK" ] && ok "network: the credentials dash sent (a file in the installer's memory) are read as a stick's block is" \
+    || fail "network, the block: '$out'"
+  out=$(spi "$N/sp" "$N/run2" "" 'BLOCK=$(block_find); secrets_load >/dev/null; stick_done; b=$(block_find); echo "now=${b##* } told=$(cat "$RUN/stick")"')
+  case "$out" in *"✓ the credentials dash sent are erased"*"now=done told=used") ok "network: after the install they are erased (dash is told stick=used, as for a stick)" ;; *) fail "network, stick_done: '$out'" ;; esac
+  case "$out" in *stick*marked*|*"write it again"*) fail "network: the end of the install speaks of a stick: '$out'" ;; *) ok "… and nothing in it speaks of a stick" ;; esac
+  if grep -qaF "$TOKEN" "$N/sp/block" || grep -qaF "Home Wifi" "$N/sp/block"; then fail "network: a credential is still in the file"; else ok "network: none of the credentials is left in the file"; fi
+  out=$(spi "$N/sp" "$N/run3" "" 'BLOCK=$(block_find); case "${BLOCK##* }" in done) echo done ;; esac')
+  [ "$out" = done ] && ok "network: a second start of the same install finds it done (it erases nothing again)" || fail "network, done: '$out'"
+  printf 'CF_TUNNEL_TOKEN=%s\nWIFI_SSID=x\nWIFI_PSK=12345678\n' "$TOKEN" | netblock "$T/a/key.pub"   # (another install's key)
+  out=$(spi "$N/sp" "$N/run4" "" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
+  case "$out" in *"the credentials dash sent belong to another install"*"start the install line on your own computer again"*"rc=1") ok "network: credentials for another install's key are refused, in the network's words" ;;
+    *) fail "network, another key: '$out'" ;; esac
+  printf 'API_TOKEN=short\nCF_TUNNEL_TOKEN=%s\nWIFI_SSID=x\nWIFI_PSK=12345678\n' "$TOKEN" | netblock "$N/key.pub"
+  out=$(spi "$N/sp" "$N/run5" "" 'BLOCK=$(block_find); secrets_load'; echo "rc=$?")
+  case "$out" in *"the installer's API token is not one"*"start the install line"*"rc=1") ok "network: a credential of the wrong shape is refused before anything is erased — no stick named" ;; *) fail "network, wrong shape: '$out'" ;; esac
+  rm -f "$N/netboot"; rm -f "$N/sp/block"
+  out=$(spi "$N/sp" "$N/run6" "" 'echo "$(it)"')
+  [ "$out" = "the stick" ] && ok "a stick stays a stick: without /iso/netboot and without the file the words are the stick's" || fail "stick words: '$out'"
+else echo "skip  started over the network (this sp-install.sh has no on_net: a backend before verify item 58)"; fi
 # the server's own screen (req 194): the installer's steps in colour, a short dash for the long one its font lacks — and the log untouched
 if grep -q '^paint(){' "$SPI"; then
   pt(){ ( eval "$(sed -n '/^scr(){/,/^}/p' "$SPI")"; eval "$(sed -n '/^paint(){/,/^}/p' "$SPI")"; K_STEP=$1; K_OK=$2; K_WARN=$3; K_BAD=$4; K_B=$5; K_0=$6; K_DIM=${7:-}

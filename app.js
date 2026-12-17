@@ -403,14 +403,17 @@ function cell(cid, runs, entry, cmd, diag, total, cls = "", span = 1) {
 
 // ── req 222: the recordings (./dash record, req 219) in the cells they are of ─────────────────────────────────────────────
 // An install recording is the real install line against a virtual server: it is OF the install cell of the setup its line is
-// filed under (--on, else --wifi → usb-0d, else usb-0a — dash's own rule) and, with --reach, of that route's make-reachable cell;
+// filed under (--on, else --wifi → <method>-0d, else <method>-0a — dash's own rule; the method: --to-usb usb, --over-cable cable,
+// --over-wifi wifi) and, with --reach, of that route's make-reachable cell;
 // an app recording (the real app, driven by the project's own flows) is of the L3 desktop cells of its flows, under the reach its
 // scenario names (show.when), in its server's column. Local only — a recording is of this computer.
 function recLine(rec) {
   const c = rec.command || "";
-  if (!/--to-usb/.test(c)) return null;
+  const how = (c.match(/--(to-usb|over-cable|over-wifi)\s/) || [])[1];
+  if (!how) return null;
+  const m = { "to-usb": "usb", "over-cable": "cable", "over-wifi": "wifi" }[how];
   const on = (c.match(/--on\s+(\S+)/) || [])[1];
-  const setup = on ? (setupById(on) || {}).id || on : /--wifi\s/.test(c) ? "usb-0d" : "usb-0a";
+  const setup = on ? (setupById(on) || {}).id || on : /--wifi\s/.test(c) ? m + "-0d" : m + "-0a";
   const reach = (c.match(/--reach\s+(\S+)/) || [])[1], name = (c.match(/--name\s+(\S+)/) || [])[1];
   return { setup, row: reach ? reach + (name ? "-" + name : "") : null };
 }

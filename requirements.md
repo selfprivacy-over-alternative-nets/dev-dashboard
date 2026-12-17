@@ -876,10 +876,10 @@
    *Changed since:* the key module is on
    the public repo's main (c2d3219, req 192); complete USB-stick installs on hardware passed 2026-12-04…12-11 (req 193).
    *(2026-11-11, the user: I understand for different constructions different basic commands should be shown in the diagram — built
-   as FR152's `cmdWhen`, one line per Install × Network view.)* The no-key / no-MAC / public-flake rule holds for the USB-stick line
-   only: the LAN-cable and wifi install lines (catalog `install.cable` / `install.wifi`, grayed in the diagram since FR187, still
-   matrix columns) take `--ip`, `--key <SSH_KEY>`, `--env MAC=…`, `--env FLAKE=<PATH_TO_DEPLOY_FLAKE>` and `--env WIFI_PSK=…`; a
-   fresh key pair is made only with `--to-usb`.
+   as FR152's `cmdWhen`, one line per Install × Network view.)* *Changed by req 231 (verify item 58):* the no-key / no-MAC /
+   public-flake rule now holds for the LAN-cable and wifi lines too — `./dash run install --over-cable <NETWORK_PORT> --domain …` and
+   `./dash run install --over-wifi <WIFI_PORT> --domain …` start the stick's own installer over the network, with a fresh key pair and
+   the public repo's image; nothing on them is an address, a MAC, a key or a local path, and the wifi's password is asked hidden.
 
 191. **The setup diagram's VPN toggle is a matrix axis — four levels — and `dash` checks a run's level against what it can see.**
    (User: *I want to add an option for "use vpn" … show the options No / Yes (IPv6 & port forwarding) / Yes (IPv6 only) / Yes (port forwarding
@@ -3037,3 +3037,36 @@
      date (2026-12-10) — failing since; its token now runs out a day after the test starts.
    - The pages ask for `testresults/results.jsonl` and `media/recordings/index.json`, which are not in git: CI gives empty stand-ins
      (without them Chromium never sees the page settle).
+
+231. **The LAN-cable and wifi install lines are the stick's line without a stick: the same installer, started over the network.**
+     (Verify item 58, 2026-12-17: req 190 held for the USB-stick line only — the cable and wifi lines took `--ip`, `--key`, the MAC,
+     a local flake path and the wifi's password on the line. The user: *"the question is should you also have correct install
+     commands for lan and wifi installs (instead of only for usb installs) right? If yes, then yes."*)
+   - **The lines** (catalog `install.cable` / `install.wifi`, their `cmd_template`; the diagram's step commands from the step scripts):
+     `./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>` (a cable from this computer's port straight to the
+     server; `--wifi <SSID>` → cable-0d, `--on cable-0b|cable-0c --wifi <SSID>`) and `./dash run install --over-wifi <WIFI_PORT>
+     --domain <YOUR_DOMAIN>` (this computer on the router's wifi, the server's cable in the router; `--wifi <SSID>` → wifi-0d).
+     `--disk`, `--keepass`, `--reinstall`, `--reach`, `--name`, `--backup` and `--no-tor` work as on the stick's line, and the run is
+     the stick's chain (`tools/e2e_install_usb.sh`, `INSTALL_VIA=cable|router`, `NETBOOT_PORT`). dash shows the port with this
+     computer's other ports (as the USB drive with the other drives) and refuses a cable line on a wifi port, on the port that is the
+     way to the internet, or without any way to the internet; a wifi line on a port without an address. One sudo password.
+   - **The installer** (Manager backend): `packages.x86_64-linux.netboot` — the ISO's installer, ONE module list for both (the ISO's
+     system is unchanged by it), as a kernel + initrd (about 700 MB: without wifi and graphics firmware, without a channel) and iPXE
+     (`ipxe.efi`, `undionly.kpxe`) with a built-in script that asks this computer for the boot script (`installer/netboot-embed.ipxe`).
+     The install's public key rides on the kernel's command line (`sp.key=`, `nixos/sp-netboot.nix`): SSH takes that key only.
+     It erases nothing until dash has handed it `/sp` and the credentials over SSH — into its memory, the file `/iso/sp/block` (the
+     stick's block as a file); `installer/sp-install.sh` reads it there and words everything without a stick (`/iso/netboot`).
+   - **The boot server** (`tools/netboot_serve.py`, as root, one install): cable — DHCP, DNS and NAT through this computer's own way
+     out on that port (a free private network, the port taken from NetworkManager while it runs); router — proxy DHCP next to the
+     router's own DHCP (a PXE menu for the network card's firmware, the boot script's address for iPXE; nothing to set on the router).
+     One computer only: the first that loads the installer whole; any other is sent back to its own disk, and once dash has found
+     the installer every start does. Its firewall rules go in at the top and come out by the same text; the stop file, the chain
+     ending, a TERM or HUP: everything it set is put back. On the wifi line dash shows the computer that started (make, MAC, disks)
+     and asks `yes` before it hands anything over (another computer on that network may start from the network too).
+   - **Afterwards** the boot server stops, and the chain says where the server's cable goes (into the router; out for cable-0d); from
+     there it is the stick's chain: the server found by its key on your network, stamped, verified, the route, Tor.
+   - **Tests:** `tools/test_netboot_serve.py` (no root: scripts, dnsmasq configs, rules added and deleted alike, one computer only,
+     refusals), `tools/test_install_args.py` (the lines, the setups, the port check, the run plan, the headings, the catalog),
+     `tools/test_sp_install.sh` §7 (the installer started over the network), and `tools/test_netboot_vm.sh --flake <backend>` (NixOS
+     VMs: cable + UEFI with the firmware's own network boot, router + UEFI, router + BIOS; and the chain itself over a cable up to the
+     installer's disk question, everything put back after). Not tried: a real computer and a real router (that needs your sudo).

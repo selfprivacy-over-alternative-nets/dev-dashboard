@@ -278,6 +278,16 @@ the file system that was on the EFI partition before — the installer names `/`
 never lets `nixos-generate-config` name a file system, and checks the installed system's own fstab against the disk before it restarts). A change in the backend
 reaches a real stick only once it is on the public repo's `main` (the image is built from `github:…?dir=backend`); the chain refuses an
 image without the self-installer before anything is erased.
+The same installer over the network (req 231: `./dash run install --over-cable <port>` / `--over-wifi <port>`, the chain's
+`INSTALL_VIA=cable|router` + `NETBOOT_PORT`; `run install.cable-…` without the line is refused, naming it): the backend's
+`packages.netboot` (`nixos/sp-netboot.nix`: the key on the kernel command line, `sp.key=`), served for ONE install by
+`tools/netboot_serve.py` (root, started with sudo by `tools/netboot_lib.sh`: `--mode cable` = DHCP, DNS and NAT on a port that is not
+the way to the internet; `--mode router` = proxy DHCP next to your router; the first computer that loads the installer whole is the
+one, every later one is sent to its own disk; everything it set is put back when it stops). Without root: `python3
+tools/test_netboot_serve.py`; for real, in NixOS VMs (KVM; it takes `~/.cache/sp-vm.lock` and waits for VirtualBox to be idle): `bash
+tools/test_netboot_vm.sh --flake <backend dir>` — your computer, a router, the internet; a UEFI server with its firmware's own network
+boot on the cable, a BIOS one next to the router; the installer found by its key only, nothing left behind; and the chain
+itself over a cable up to the installer's disk question (its /sp and credentials handed over, the boot server stopped by TERM).
 The look at Cloudflare and the registrar (req 196), without the internet, a domain or a server: `python3 tools/test_cf_check.py ./dash`
 and `bash tools/test_cf_reach.sh`; for real it only reads: `python3 tools/cf_check.py --domain <YOUR_DOMAIN>`.
 The look at the registrar alone (req 197), without the internet, a domain or a registrar: `python3 tools/test_registrar_check.py`;

@@ -55,9 +55,8 @@ FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer      # the de
 KEY=/home/a/.ssh/pcname_ed25519                            # ssh deploy key
 MAC=<TARGET_NIC_MAC>                                       # target NIC MAC
 DOMAIN=<YOUR_DOMAIN>                                       # public domain (reach rows with --name buy)
-# IP: for install.cable-* the direct-cable installer's address (your netboot pin); for install.wifi-* / install.usb-* the
-# target's address on router R. After ANY install (reach.*, L3, report) the box is on router R:
-# use its LAN IP there.
+# IP: an install line finds the server by its key (no IP on it). After ANY install (reach.*, L3, report) the box is on
+# router R: use its LAN IP there.
 # API token: per box + secret, never written down here — read it from your KeePass (state/keepass/<host>.kdbx).
 ```
 
@@ -117,40 +116,22 @@ with its Python deps (`pip install tomli_w tomli paramiko rpyc`) for the chutney
 ## Matrix — boxes (needs the target hardware)
 Replace FLAKE/KEY/MAC/DOMAIN/IP with your values above; `<API_TOKEN>` is the box's token from your KeePass.
 
-### D0 — install a fresh box. LAN cable (direct-cable netboot), one command per Network variant:
+### D0 — install a fresh box. LAN cable and wifi: the stick's installer, started over the network (verify item 58, req 231)
+No stick: this computer starts the server's installer over the network (one sudo password; DHCP and the boot files for that one
+server, everything put back afterwards) and hands it what the stick would carry, over SSH into its memory. You start the server
+from the network (its boot menu: "network", "PXE" or "IPv4"); from then on it is the stick's chain. No key, MAC, address or flake
+path on the line — a fresh key, the installer from the public repo (`packages.netboot`):
 ```sh
-./dash run install.cable-0a --on cable-0a \
-  --ip <TARGET_IP_ON_CABLE> --key /home/a/.ssh/pcname_ed25519 \
-  --env NETBOOT=auto --env TRANSPORT=none \
-  --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN>
-# cable-0b / cable-0d / cable-0c leave the server on wifi — same command plus its wifi spec:
-./dash run install.cable-0d --on cable-0d \
-  --ip <TARGET_IP_ON_CABLE> --key /home/a/.ssh/pcname_ed25519 \
-  --env NETBOOT=auto --env TRANSPORT=none \
-  --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN> \
-  --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>
+# LAN cable: from one of this computer's network ports straight to the server (dash shows the ports; not its way to the internet)
+./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>                          # cable-0a: afterwards its cable into your router
+./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>            # cable-0d: the server on wifi afterwards
+./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID>   # (cable-0c the same)
+# Wifi: this computer on your router's wifi, the server's cable in the router (dash shows who started and asks `yes` first)
+./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>                              # wifi-0a
+./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>                # wifi-0d
 ```
-`TRANSPORT=none` = install-only (stays on the cable). For the full install **+ live verify** use
-`--env TRANSPORT=https` (public `https://api.DOMAIN`) or `--env TRANSPORT=onion` (the .onion); it prompts you to
-move the box onto its final network first.
-
-Wifi (netboot through router R) — **not runnable yet**: it needs R configured for network boot and dash has no
-check for that, so its preflight always refuses (printing the router setup). The commands, for when it is wired:
-```sh
-./dash run install.wifi-0a --on wifi-0a \
-  --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 \
-  --env NETBOOT=off --env TRANSPORT=https \
-  --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN>
-./dash run install.wifi-0d --on wifi-0d \
-  --ip <BOX_LAN_IP> --key /home/a/.ssh/pcname_ed25519 \
-  --env NETBOOT=off --env TRANSPORT=https \
-  --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=<TARGET_NIC_MAC> --env DOMAIN=<YOUR_DOMAIN> \
-  --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>
-```
+`--reach`, `--name`, `--keepass`, `--backup`, `--disk`, `--reinstall` and `--no-tor` go on these lines as on the stick's (below).
+Tried in NixOS VMs only (`bash tools/test_netboot_vm.sh --flake <Manager's backend>`): a real computer and router are not yet.
 
 USB stick (one chain, req 190: the installer image from the public repo, with a FRESH key for this install, written to the stick
 you point at — shown with the other removable drives and confirmed by name — → you start the server from the stick and it installs

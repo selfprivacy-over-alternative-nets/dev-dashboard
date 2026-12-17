@@ -43,29 +43,15 @@ For tests without a server — a local VirtualBox VM (fresh, built from source, 
 ```bash
 ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up
 ```
-The older install over a LAN cable (netboot; still a matrix column):
+**Without a stick** (verify item 58, req 231): the same installer, started over the network — a cable from one of this
+computer's network ports straight to the server, or the server's cable in your router while this computer is on its wifi. Start
+the server from the network (its boot menu: "network", "PXE" or "IPv4"); from then on it is the stick's install. No key, MAC,
+address or flake path on the line; one sudo password (the network boot), everything put back afterwards:
 ```sh
-# First reboot the target device into network mode, it will display its mac in ipv4 mode. 
-# Then on this device you need to start some service that hands out IP adresses to lan-connected devices:
-  sudo bash ~/netboot/start-netboot-server.sh # and keep it running.
-
-# Then in another terminal run:
-./dash find-target # That should let you see which device is the target, it will output the mac and ip you need to use like:
-
-# Install SelfPrivacy backend to target (setup cable-0a = LAN cable, then its cable into your router R —
-# the setups are the setup diagram's Install × Network views: ./dash setups, networks.md):
-./dash run install.cable-0a --on cable-0a \
-  --ip <TARGET_IP_ON_CABLE> \
-  --key ~/.ssh/pcname_ed25519 \
-  --env FLAKE=/home/a/git/personal/selfprivacy/selfprivacy-altnet-deployer \
-  --env MAC=<TARGET_NIC_MAC> \
-  --env DOMAIN=<YOUR_DOMAIN> \
-  --env NETBOOT=auto \
-  --env TRANSPORT=none
+./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>     # e.g. enp0s31f6; dash shows the ports
+./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>         # this computer on your router's wifi, e.g. wlp0s20f3
 ```
-
-Targeting a **different** device? Run `tools/retarget_device.sh` once (it rewrites the netboot MAC
-pin + `disko.nix` from the target's own hardware) — see `../selfprivacy-altnet-deployer/INSTALL.md §3`.
+Every option and route as on the stick's line: `test_matrix.md` § LAN cable / § Wifi.
 
 ### Run tests
 
@@ -215,8 +201,10 @@ docs/                    diagram SOURCES (edit the .py/.json, NOT the .svg) + re
                          <id>.json (enable: git config core.hooksPath .githooks; test: bash tools/test_diagram_hook.sh)
 .github/workflows/       pages.yml (publish) · l3-https.yml (self-hosted CI) · diagrams.yml (keep svg in sync)
 tools/
-  e2e_install_native_ethernet.sh · e2e_install_usb.sh   one-command installs (netboot / USB)
-  retarget_device.sh     point the netboot + deploy rig at a NEW target device (no hand-edit)
+  e2e_install_usb.sh     the install line's chain: a stick (--to-usb) or the same installer over the network
+                         (--over-cable / --over-wifi: netboot_lib.sh + netboot_serve.py, the boot server; VM test:
+                         bash tools/test_netboot_vm.sh --flake <Manager's backend>)
+  e2e_install_native_ethernet.sh · retarget_device.sh   the old cable install (the deployer's netboot rig): no line uses it
   verify_install_native_ethernet.py                     off-LAN "from anywhere" install verifier
   make_keepass_db.sh     per-deploy secrets DB (git-ignored under state/keepass)
   ci_l3_https.py         self-hosted-runner CI entry for the L3-over-https flow

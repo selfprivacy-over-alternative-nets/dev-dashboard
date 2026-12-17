@@ -69,7 +69,7 @@ r = d.keepass_line_refusal(line(reinstall=True))
 check("--reinstall without --keepass: refused (it reads every key from that database), the name's shape said",
       r and "add --keepass <that file>" in r and "selfprivacy_example_org_<date>_<yourname>.kdbx" in r, r)
 r = d.keepass_line_refusal(line(to_usb=None, keepass=OLD, reinstall=True))
-check("--reinstall without --to-usb: refused (a USB-stick install line)", r and "goes with a USB-stick install line" in r, r)
+check("--reinstall without an install line: refused (--to-usb, --over-cable or --over-wifi)", r and "goes with an install line (--to-usb, --over-cable or --over-wifi" in r, r)
 check("a step on an installed server (no --to-usb) reads a database that is there, as before",
       d.keepass_line_refusal(line(to_usb=None, keepass=OLD)) is None)
 _home = os.environ.get("HOME")

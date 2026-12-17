@@ -40,23 +40,23 @@ view. Old setup ids still work as aliases and are recorded under the new id.
 | `vm` | VM | — (the diagram's VM view has no Network toggle) | `vm-local` | [method=vm](flow.html#setup-map;method=vm) |
 
 Order = the diagram's order. Setups whose server ends up on wifi need a wifi spec on their install, checked in
-range by a scan before anything is written: `cable-0b/0d/0c` and `wifi-0d` take `--env WIFI_SSID=<SSID> --env
-WIFI_PSK=<PASSWORD>` (the installer writes the wifi config); `usb-0d/0c` take `--wifi <SSID>` — its password is
-asked hidden (or read from KeePass) and rides on the stick, which gives the installed server that wifi (req 193). **Removed** to match the diagram: `usb-0b` (the USB-stick install has no cable+wifi→R view); the
+range by a scan before anything is written: they take `--wifi <SSID>` on their install line — its password is
+asked hidden (or read from KeePass) and rides on the stick (or, over the network, is handed to the installer's memory),
+which gives the installed server that wifi (req 193, req 231). **Removed** to match the diagram: `usb-0b` (the USB-stick install has no cable+wifi→R view); the
 coarse `lan-setup-0` / `usb` / `native-ethernet` ids now need their Network variant. **Harness-only:** `test-vm`
 — the throwaway VM the L1/L2 nixosTests start by themselves (not a `--on` value, not a diagram view).
 
 ### The four Install methods (`install.<setup>` runs the method's installer for that Network variant)
 ```
-LAN cable  (install.cable-0a … -0c)  netboot over a DIRECT cable, router out of the path (192.168.100.x)
-  +----------+  LAN cable  +--------+
-  | computer |------------>| server |      then: Network variant (below)
-  +----------+             +--------+
+LAN cable  (install.cable-0a … -0c)  the stick's installer, started over a DIRECT cable from your computer
+  +----------+  LAN cable  +--------+      ./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>
+  | computer |------------>| server |      (your computer is its DHCP server for that run, a free private network;
+  +----------+             +--------+       then: Network variant, below — the cable moves into R)
 
-Wifi       (install.wifi-0a / -0d)   your computer on router R's wifi; the server netboots THROUGH R
-  +----------+  wifi  +----------+       +--------+      NOT runnable yet: needs R configured for network
-  | computer |------->| router R |------>| server |      boot; the preflight always refuses (with the setup)
-  +----------+        +----------+       +--------+
+Wifi       (install.wifi-0a / -0d)   the stick's installer, started THROUGH router R; your computer on R's wifi
+  +----------+  wifi  +----------+       +--------+      ./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>
+  | computer |------->| router R |------>| server |      (R keeps giving the addresses; your computer only
+  +----------+        +----------+       +--------+       answers the network boot — nothing set on R)
 
 USB stick  (install.usb-0a / -0d / -0c)  installer USB -> the server's internal disk, no link to your computer
   +-----------+       +--------+

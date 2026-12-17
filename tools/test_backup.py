@@ -552,8 +552,8 @@ check("…on a setup that is no USB-stick install: refused, with the line for an
       and "./dash run backup.backblaze --on cable-0a" in o.getvalue(), o.getvalue())
 r = subprocess.run([os.path.abspath(dpath), "run", "backup.backblaze", "--backup", "backblaze", "--on", "usb-0a", "--allow-dirty"], capture_output=True, text=True,
                    env=dict(os.environ, SP_B2_CHECK="0", SP_RUN_LOGS_DIR=d.RUN_LOGS))
-check("`--backup` without --to-usb: exit 1 before anything is asked, with the line for an installed server",
-      r.returncode == 1 and "--backup goes on a USB-stick install line" in r.stderr + r.stdout
+check("`--backup` without an install line (--to-usb, --over-cable, --over-wifi): exit 1 before anything is asked, with the line for an installed server",
+      r.returncode == 1 and "--backup goes on an install line (--to-usb, --over-cable or --over-wifi" in r.stderr + r.stdout
       and "./dash run backup.backblaze --on <SETUP>" in r.stderr + r.stdout, r.stdout + r.stderr)
 looked = []
 ok = d.backblaze_first(ns, cat, run=lambda a: looked.append(a) or 3, out=SAID.append)

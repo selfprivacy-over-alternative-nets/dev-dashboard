@@ -12,6 +12,9 @@ from playwright.sync_api import sync_playwright
 c = sorted(glob.glob("/nix/store/*playwright-chromium/chrome-linux64/chrome"))
 d = json.load(open("docs/diagrams/setup-map.json")); cat = json.load(open("catalog.json"))
 install_of = {m["id"]: m["install"] for m in cat["setup_map"]["methods"]}
+# the methods whose install is ONE line that also makes the server reachable (--reach): the stick's, and since verify item 58 the
+# cable's and the wifi's (the same installer, started over the network)
+LINE = {m["id"] for m in cat["setup_map"]["methods"] if next(e for e in cat["installs"] if e["id"] == m["install"])["cmd_template"].startswith("./dash run install --")}
 vm_ni = re.search(r'niCell\("(not wired for the VM[^"]*)"', open("app.js").read()).group(1)   # the matrix's own words for a reach on the VM
 bad = 0
 def check(cond, what):
@@ -59,14 +62,14 @@ with sync_playwright() as p:
                 by = {x["label"]: x for x in steps}
                 got = {k: G.cmds_of(v, st) for k, v in by.items()}
                 inst = cell(install_of[s["method"]], s["id"], sc=sc)
-                if s["method"] == "usb":
+                if s["method"] in LINE:
                     want = [cf_view(inst + f" --reach cloudflare --name {nm}", nm)]
                 elif s["method"] == "vm":
                     want = [cf_view(inst, nm), VM_REACH]
                 else:
                     want = [cf_view(inst, nm), cf_view(cell(f"reach.cloudflare-{nm}", s["id"]), nm)]
                 check(got.get(ins_lbl) == want, f"{view} {ins_lbl}: {got.get(ins_lbl)}")
-                if s["method"] == "usb":
+                if s["method"] in LINE:
                     ln = got[ins_lbl][0]
                     check(f" --domain {CF_NAME[nm]}" in ln and ln.endswith(f" --reach cloudflare --name {nm}") and "TOKEN" not in ln, f"{view}: one line installs and makes it reachable; no token on it")
                 if friend_lbl:
@@ -89,7 +92,7 @@ with sync_playwright() as p:
             [ln for y in v.values() for ln in lines_of(y)] if isinstance(v, dict) else []
     for x in d["steps"]:
         for c in lines_of(x.get("cmdWhen")) + lines_of(x.get("cmd")):
-            if "--to-usb" in c and "--reinstall" in c:
+            if re.search(r"--(to-usb|over-cable|over-wifi) ", c) and "--reinstall" in c:
                 check(x["id"] in ("tsr1", "cfr1", "tcr0", "v6dr1", "v6br1"), f"step {x['id']}: --reinstall only on an install again ({c[:80]})")
     # FR164: the Tailscale story — the install step (first and again) = on a USB stick the install cell + `--reach tailscale` (req 198: the
     # same run makes the server reachable; the auth key is asked, never on the line), elsewhere the install cell then the make-reachable
@@ -103,16 +106,16 @@ with sync_playwright() as p:
             by = {x["label"]: x for x in steps}
             got = {k: G.cmds_of(v, st) for k, v in by.items()}
             inst = cell(install_of[s["method"]], s["id"], sc=sc)
-            if s["method"] == "usb":
+            if s["method"] in LINE:
                 want = [ts_view(inst + " --reach tailscale")]
             elif s["method"] == "vm":
                 want = [ts_view(inst), VM_REACH]
             else:
                 want = [ts_view(inst), ts_view(cell("reach.tailscale", s["id"]))]
             check(got.get(ins_lbl) == want, f"{view} {ins_lbl}: {got.get(ins_lbl)}")
-            if s["method"] == "usb":
+            if s["method"] in LINE:
                 ln = got[ins_lbl][0]
-                check(ln.startswith("./dash run install --to-usb <USB_STICK_PATH> ") and f" --domain {TS_NAME}" in ln and ln.endswith(" --reach tailscale") and "--name" not in ln
+                check(re.match(r"\./dash run install --(to-usb|over-cable|over-wifi) <[A-Z_]+> ", ln) is not None and f" --domain {TS_NAME}" in ln and ln.endswith(" --reach tailscale") and "--name" not in ln
                       and ("--wifi <SSID>" in ln) == bool(s.get("target_wifi")), f"{view}: one line installs and makes it reachable")
             if friend_lbl:
                 l3 = {f: cell(f"L3.{f}.desktop", s["id"], "tailscale") for f in FLOWS + ["addremove"]}
@@ -139,14 +142,14 @@ with sync_playwright() as p:
                 by = {x["label"]: x for x in steps}
                 got = {k: G.cmds_of(v, st) for k, v in by.items()}
                 inst = cell(install_of[s["method"]], s["id"], sc=sc)
-                if s["method"] == "usb":
+                if s["method"] in LINE:
                     want = [view_cmd(inst + f" --reach ipv6 --name {nm}", nm)]
                 elif s["method"] == "vm":
                     want = [view_cmd(inst, nm), VM_REACH]
                 else:
                     want = [view_cmd(inst, nm), view_cmd(cell(f"reach.ipv6-{nm}", s["id"]), nm)]
                 check(got.get(ins_lbl) == want, f"{view} {ins_lbl}: {got.get(ins_lbl)}")
-                if s["method"] == "usb":
+                if s["method"] in LINE:
                     ln = got[ins_lbl][0]
                     check(f" --domain {V6_NAME[nm]}" in ln and ln.endswith(f" --reach ipv6 --name {nm}"), f"{view}: one line installs and makes it reachable")
                 if friend_lbl:

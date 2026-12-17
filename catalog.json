@@ -61,7 +61,7 @@
           "pf",
           "v6pf"
         ],
-        "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere."
+        "desc": "A LAN cable from your computer straight to the server (router out of the path): your computer starts the stick's installer on it over that cable — no stick."
       },
       {
         "id": "wifi",
@@ -74,7 +74,7 @@
           "pf",
           "v6pf"
         ],
-        "desc": "Your computer is on router R's wifi; the server netboots THROUGH R (needs R configured for network boot)."
+        "desc": "Your computer is on router R's wifi, the server's cable in R: your computer starts the stick's installer on it through R — no stick, nothing to set on R."
       },
       {
         "id": "vm",
@@ -292,8 +292,8 @@
         "lan-setup-0d"
       ],
       "diagram": "flow.html#setup-map;method=cable;net=0d",
-      "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere. After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
-      "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
+      "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
+      "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
     },
     {
       "id": "cable-0a",
@@ -306,8 +306,8 @@
         "lan-setup-0a"
       ],
       "diagram": "flow.html#setup-map;method=cable;net=0a",
-      "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere. After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
-      "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
+      "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
+      "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
     },
     {
       "id": "cable-0b",
@@ -320,8 +320,8 @@
         "lan-setup-0b"
       ],
       "diagram": "flow.html#setup-map;method=cable;net=0b",
-      "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere. After install: cable into R, plus a wifi config for the SAME router R.",
-      "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for the same R\n  +--------+  cable + wifi  +----------+\n  | server |=============>| router R |---> internet\n  +--------+               +----------+"
+      "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: cable into R, plus a wifi config for the SAME router R.",
+      "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for the same R\n  +--------+  cable + wifi  +----------+\n  | server |=============>| router R |---> internet\n  +--------+               +----------+"
     },
     {
       "id": "cable-0c",
@@ -334,8 +334,8 @@
         "lan-setup-0c"
       ],
       "diagram": "flow.html#setup-map;method=cable;net=0c",
-      "desc": "Netboot the server over a direct LAN cable from your computer (router out of the path), then install with nixos-anywhere. After install: cable into R, plus a wifi config for ANOTHER router Y.",
-      "topology": "install: direct LAN cable, router OUT of the path (netboot, 192.168.100.x)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for another router Y\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+  wifi   +----------+\n           \\------->| router Y |"
+      "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: cable into R, plus a wifi config for ANOTHER router Y.",
+      "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for another router Y\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+  wifi   +----------+\n           \\------->| router Y |"
     },
     {
       "id": "wifi-0d",
@@ -348,8 +348,8 @@
         "lan-setup-2"
       ],
       "diagram": "flow.html#setup-map;method=wifi;net=0d",
-      "desc": "Your computer is on router R's wifi; the server netboots THROUGH R (needs R configured for network boot). After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
-      "topology": "install: your computer on router R's wifi, the server netboots through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
+      "desc": "Your computer is on router R's wifi; the server starts over the network THROUGH R (your computer answers its network start; nothing to set on R). After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
+      "topology": "install: your computer on router R's wifi, the server starts over the network through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
     },
     {
       "id": "wifi-0a",
@@ -362,8 +362,8 @@
         "lan-setup-1"
       ],
       "diagram": "flow.html#setup-map;method=wifi;net=0a",
-      "desc": "Your computer is on router R's wifi; the server netboots THROUGH R (needs R configured for network boot). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
-      "topology": "install: your computer on router R's wifi, the server netboots through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
+      "desc": "Your computer is on router R's wifi; the server starts over the network THROUGH R (your computer answers its network start; nothing to set on R). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
+      "topology": "install: your computer on router R's wifi, the server starts over the network through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
     },
     {
       "id": "vm",
@@ -902,7 +902,7 @@
   "installs": [
     {
       "id": "install.cable",
-      "name": "LAN cable (netboot over a direct cable)",
+      "name": "LAN cable (the stick's installer, over a cable from your computer)",
       "level": "install",
       "category": "install",
       "client": "-",
@@ -916,17 +916,36 @@
       ],
       "backend": "native",
       "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend",
-      "budget_s": 900,
-      "desc": "ONE command per network variant (run install.cable-0a / -0b / -0d / -0c): auto-starts the direct-cable netboot server (one sudo prompt), waits for you to power the target into IPv4 PXE, wipes+installs via nixos-anywhere (no reboot — network-boot-first would loop back into the installer), then verifies the install ON DISK. A live service verify needs the box on its final network: move it to router R (and wifi for 0b/0c/0d), power-cycle, then run the verifier. Installer IP 192.168.100.250.",
+      "budget_s": 3600,
+      "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started over a cable): a network cable from this computer's port (--over-cable <NETWORK_PORT>; not its way to the internet) straight to the server — this computer starts the stick's installer on the server over it (one sudo password: it is the server's DHCP server and leads it to the internet through your wifi during the install, and puts the port back afterwards); the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server dash hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server's cable goes into your router (cable-0a; cable-0b / cable-0c with a wifi as well), or out (cable-0d: wifi only).",
       "cwd": ".",
-      "cmd": "tools/e2e_install_native_ethernet.sh",
-      "run": "# FULL end-to-end: wipe target disks -> install SelfPrivacy (NixOS) -> verify. Pick the network variant in the id.\n# dash runs a PREFLIGHT for the setup first and refuses with instructions if it isn't ready.\n./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> \\\n  --env NETBOOT=auto --env TRANSPORT=<none|https|onion> --env FLAKE=<PATH_TO_DEPLOY_FLAKE> \\\n  --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>\n# cable-0b / cable-0d / cable-0c leave the server on wifi: add --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>\n./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> \\\n  --env NETBOOT=auto --env TRANSPORT=<none|https|onion> --env FLAKE=<PATH_TO_DEPLOY_FLAKE> \\\n  --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-      "cmd_template": "./dash run install.{setup} --on {setup} --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=<none|https|onion> --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>{wifi}",
-      "wifi_args": " --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>"
+      "cmd": "tools/e2e_install_usb.sh",
+      "run": "# ONE-CHAIN install over a LAN cable, no stick (verify item 58). You give the network port of this computer the cable to the server is in\n# (ip link shows them; not your way to the internet — that stays your wifi) and your domain; the rest is derived and printed in full\n# before anything runs (req 190). This computer then starts the stick's installer on the server over that cable (switch the server on\n# into network boot: its boot menu, often F12): it installs by itself, nothing is typed on the server (req 193). Afterwards its cable\n# goes into your router.\n./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (cable-0d): add --wifi <SSID>; cable + the same router's wifi (cable-0b) or another router's (cable-0c):\n# --on cable-0b --wifi <SSID> / --on cable-0c --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what dash prints and records):\n./dash run install.cable-0a --on cable-0a --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=cable --env NETBOOT_PORT=<NETWORK_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend",
+      "cmd_template": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>{wifi}",
+      "wifi_args": " --wifi <SSID>",
+      "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
+      "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
+      "wifi_args_by_setup": {
+        "cable-0b": " --on cable-0b --wifi <SSID>",
+        "cable-0c": " --on cable-0c --wifi <SSID>"
+      },
+      "asks": [
+        {
+          "env": "WIFI_PSK",
+          "when": "WIFI_SSID",
+          "what": "the wifi's password",
+          "check": "wpa_psk",
+          "keepass": "Wifi {WIFI_SSID}",
+          "heading": "Wifi",
+          "why": "The password of the wifi the server joins (--wifi). dash hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk.",
+          "verify": "wifi_here",
+          "prompt": "Enter the wifi password for \"{WIFI_SSID}\" (hidden): "
+        }
+      ]
     },
     {
       "id": "install.wifi",
-      "name": "Wifi (netboot through router R)",
+      "name": "Wifi (the stick's installer, through your router)",
       "level": "install",
       "category": "install",
       "client": "-",
@@ -938,13 +957,28 @@
       ],
       "backend": "native",
       "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend",
-      "budget_s": 900,
-      "desc": "Your computer on R's wifi, the server netboots through router R (run install.wifi-0a = server cabled to R, install.wifi-0d = server on R's wifi). NOT runnable yet: it needs R configured for network boot and dash has no check for that, so the preflight always refuses (with the setup instructions).",
+      "budget_s": 3600,
+      "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started through your router): this computer on your router's wifi (--over-wifi <WIFI_PORT>), the server's cable in your router — this computer answers the server's network start there (one sudo password; your router keeps giving out the addresses: nothing to set on it) and has you confirm the computer that started; the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server dash hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server stays on its cable (wifi-0a) or runs on wifi only (wifi-0d: its cable out).",
       "cwd": ".",
-      "cmd": "tools/e2e_install_native_ethernet.sh",
-      "run": "# Needs router R configured for network boot (preflight refuses with instructions otherwise).\n./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> \\\n  --env NETBOOT=off --env TRANSPORT=<https|onion> --env FLAKE=<PATH_TO_DEPLOY_FLAKE> \\\n  --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>\n./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> \\\n  --env NETBOOT=off --env TRANSPORT=<https|onion> --env FLAKE=<PATH_TO_DEPLOY_FLAKE> \\\n  --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-      "cmd_template": "./dash run install.{setup} --on {setup} --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=<https|onion> --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>{wifi}",
-      "wifi_args": " --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>"
+      "cmd": "tools/e2e_install_usb.sh",
+      "run": "# ONE-CHAIN install through your router, no stick (verify item 58). You give this computer's port on your router's network (its wifi;\n# ip link shows them) and your domain; the rest is derived and printed in full before anything runs (req 190). The server's cable goes\n# into your router; switch it on into network boot (its boot menu, often F12): this computer answers it, shows you which computer\n# started (type yes), and it installs by itself — nothing is typed on the server (req 193). Nothing is set on your router.\n./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi only afterwards (wifi-0d): add --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what dash prints and records):\n./dash run install.wifi-0a --on wifi-0a --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=router --env NETBOOT_PORT=<WIFI_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend",
+      "cmd_template": "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>{wifi}",
+      "wifi_args": " --wifi <SSID>",
+      "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
+      "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
+      "asks": [
+        {
+          "env": "WIFI_PSK",
+          "when": "WIFI_SSID",
+          "what": "the wifi's password",
+          "check": "wpa_psk",
+          "keepass": "Wifi {WIFI_SSID}",
+          "heading": "Wifi",
+          "why": "The password of the wifi the server joins (--wifi). dash hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk.",
+          "verify": "wifi_here",
+          "prompt": "Enter the wifi password for \"{WIFI_SSID}\" (hidden): "
+        }
+      ]
     },
     {
       "id": "install.usb",

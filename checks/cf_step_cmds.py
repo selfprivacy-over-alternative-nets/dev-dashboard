@@ -31,7 +31,7 @@ def install_lines(cat, s, nm, again=False):
     install += (ins.get("reinstall_args") or "") if again else ""   # req 228: the install again reads every key from its KeePass database
     if s["method"] == "vm":
         return [view_cmd(install, nm), VM_REACH]
-    if s["method"] == "usb":   # req 192: the install makes the server reachable at the end of the same run
+    if ins["cmd_template"].startswith("./dash run install --"):   # req 192: the install makes the server reachable at the end of the same run — an install line (a stick, or verify item 58: over a cable or through your router)
         return [view_cmd(install + f" --reach cloudflare --name {nm}", nm)]
     rch = next(e for e in cat["reaches"] if e["id"] == f"reach.cloudflare-{nm}")
     return [view_cmd(install, nm), view_cmd(rch["cmd_template"].replace("{setup}", s["id"]), nm)]

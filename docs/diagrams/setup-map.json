@@ -3475,20 +3475,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.tailscale --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reach tailscale"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reach tailscale"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reach tailscale"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
               ]
             }
           },
@@ -3512,12 +3508,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.tailscale --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reach tailscale"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reach tailscale"
               ]
             }
           }
@@ -4108,20 +4102,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.tailscale --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ]
             }
           },
@@ -4145,12 +4135,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.tailscale --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.tailscale --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach tailscale"
               ]
             }
           }
@@ -4648,20 +4636,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
-                "./dash run reach.ipv6-duckdns --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID> --reach ipv6 --name duckdns"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
               ]
             }
           },
@@ -4685,12 +4669,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
-                "./dash run reach.ipv6-duckdns --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reach ipv6 --name duckdns"
               ]
             }
           }
@@ -8198,20 +8180,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
-                "./dash run reach.ipv6-duckdns --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ]
             }
           },
@@ -8235,12 +8213,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
-                "./dash run reach.ipv6-duckdns --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-duckdns --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name duckdns"
               ]
             }
           }
@@ -9720,20 +9696,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.ipv6-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reach ipv6 --name buy"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
               ]
             }
           },
@@ -9757,12 +9729,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.ipv6-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach ipv6 --name buy"
               ]
             }
           }
@@ -13255,20 +13225,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.ipv6-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ]
             }
           },
@@ -13292,12 +13258,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.ipv6-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.ipv6-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach ipv6 --name buy"
               ]
             }
           }
@@ -14791,20 +14755,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.cloudflare-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
               ]
             }
           },
@@ -14828,12 +14788,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.cloudflare-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reach cloudflare --name buy"
               ]
             }
           }
@@ -15287,20 +15245,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.cloudflare-buy --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ]
             }
           },
@@ -15324,12 +15278,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-                "./dash run reach.cloudflare-buy --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-buy --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name buy"
               ]
             }
           }
@@ -15668,20 +15620,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.cloudflare-trycf --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reach cloudflare --name trycf"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
               ]
             }
           },
@@ -15705,12 +15653,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.cloudflare-trycf --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reach cloudflare --name trycf"
               ]
             }
           }
@@ -16136,20 +16082,16 @@
           "cable": {
             "net": {
               "0a": [
-                "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.cloudflare-trycf --on cable-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0b": [
-                "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on cable-0b --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0b --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0c": [
-                "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on cable-0c --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --on cable-0c --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on cable-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-cable <NETWORK_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ]
             }
           },
@@ -16173,12 +16115,10 @@
           "wifi": {
             "net": {
               "0a": [
-                "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box",
-                "./dash run reach.cloudflare-trycf --on wifi-0a --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ],
               "0d": [
-                "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain selfprivacy.box --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-                "./dash run reach.cloudflare-trycf --on wifi-0d --ip <BOX_LAN_IP> --key <SSH_KEY>"
+                "./dash run install --over-wifi <WIFI_PORT> --domain selfprivacy.box --wifi <SSID> --reinstall --keepass <FILE.kdbx> --reach cloudflare --name trycf"
               ]
             }
           }
@@ -16629,10 +16569,10 @@
         "method": {
           "cable": {
             "net": {
-              "0a": "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
-              "0b": "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-              "0c": "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-              "0d": "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>"
+              "0a": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org",
+              "0b": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0b --wifi <SSID>",
+              "0c": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --on cable-0c --wifi <SSID>",
+              "0d": "./dash run install --over-cable <NETWORK_PORT> --domain <NAME>.duckdns.org --wifi <SSID>"
             }
           },
           "usb": {
@@ -16645,8 +16585,8 @@
           "vm": "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
           "wifi": {
             "net": {
-              "0a": "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org",
-              "0d": "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <NAME>.duckdns.org --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>"
+              "0a": "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org",
+              "0d": "./dash run install --over-wifi <WIFI_PORT> --domain <NAME>.duckdns.org --wifi <SSID>"
             }
           }
         }
@@ -17942,10 +17882,10 @@
         "method": {
           "cable": {
             "net": {
-              "0a": "./dash run install.cable-0a --on cable-0a --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-              "0b": "./dash run install.cable-0b --on cable-0b --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-              "0c": "./dash run install.cable-0c --on cable-0c --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>",
-              "0d": "./dash run install.cable-0d --on cable-0d --ip <TARGET_IP_ON_CABLE> --key <SSH_KEY> --env NETBOOT=auto --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>"
+              "0a": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>",
+              "0b": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0b --wifi <SSID>",
+              "0c": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --on cable-0c --wifi <SSID>",
+              "0d": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>"
             }
           },
           "usb": {
@@ -17958,8 +17898,8 @@
           "vm": "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
           "wifi": {
             "net": {
-              "0a": "./dash run install.wifi-0a --on wifi-0a --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN>",
-              "0d": "./dash run install.wifi-0d --on wifi-0d --ip <TARGET_IP_ON_R> --key <SSH_KEY> --env NETBOOT=off --env TRANSPORT=https --env FLAKE=<PATH_TO_DEPLOY_FLAKE> --env MAC=<TARGET_NIC_MAC> --domain <YOUR_DOMAIN> --env WIFI_SSID=<SSID> --env WIFI_PSK=<PASSWORD>"
+              "0a": "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>",
+              "0d": "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --wifi <SSID>"
             }
           }
         }

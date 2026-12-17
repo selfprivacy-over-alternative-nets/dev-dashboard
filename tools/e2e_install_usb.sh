@@ -31,6 +31,13 @@
 # A required value that is missing fails fast telling you what to set. Runs directly too (same env, no dash).
 # For the test (tools/test_usb_vm.sh): SP_STICK_FILE=<file> is written instead of a USB drive, SP_STICK_READY=<program> then
 # gets that file (a VM starts from it).
+# Without a stick (verify item 58: the LAN-cable and wifi install lines) — INSTALL_VIA=cable | router, NETBOOT_PORT=<this computer's
+# network port>: the same installer is started on the server over the network (tools/netboot_lib.sh; the backend's packages.netboot,
+# NETBOOT=<a prebuilt one> or built from NETBOOT_FLAKE), and this computer hands it what the stick would carry — /sp and the
+# credentials, over SSH, into its memory. cable: a cable from NETBOOT_PORT straight to the server (this computer is its DHCP server
+# and its way to the internet during the install; afterwards its cable goes into your router). router: this computer and the
+# server on your router's network (NETBOOT_PORT: this computer's port on it, its wifi) — your router hands out the addresses, this
+# computer answers only the network boot. From step 4 on it is the stick's chain.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/install_lib.sh"
@@ -41,12 +48,21 @@ DOMAIN=${DOMAIN:?required: the public domain of the server, e.g. DOMAIN=yourname
 TRANSPORT=${TRANSPORT:?required: https | none (install-only); dash derives https from --domain}
 KEY=${KEY:?required: the ssh key of THIS install, e.g. KEY=~/.ssh/selfprivacy-<domain>-<date>_ed25519 (dash makes a fresh one)}
 SP_STICK_FILE=${SP_STICK_FILE:-}; SP_STICK_READY=${SP_STICK_READY:-}
-[ -n "$SP_STICK_FILE" ] || USB_DEV=${USB_DEV:?required: the block device of the stick to WRITE (ERASED), e.g. USB_DEV=/dev/sdb (dash: --to-usb <path> shows + confirms it)}
+VIA=${INSTALL_VIA:-usb}                                # usb | cable | router (verify item 58: no stick — over the network)
+case "$VIA" in
+  usb) [ -n "$SP_STICK_FILE" ] || USB_DEV=${USB_DEV:?required: the block device of the stick to WRITE (ERASED), e.g. USB_DEV=/dev/sdb (dash: --to-usb <path> shows + confirms it)} ;;
+  cable|router) NETBOOT_PORT=${NETBOOT_PORT:?required: the network port of this computer the server starts through (dash: --over-cable <port> or --over-wifi <port>)}
+                . "$HERE/netboot_lib.sh" ;;
+  *) echo "INSTALL_VIA=$VIA: usb (a stick), cable (a cable from this computer to the server) or router (through your router)"; exit 1 ;;
+esac
+net(){ [ "$VIA" != usb ]; }
+THE=$(net && echo "the installer" || echo "the stick")   # (what installs, in the lines you read)
 USB_DEV=${USB_DEV:-}
 DOMAIN=${DOMAIN,,}
 KEY=${KEY/#\~/$HOME}
 PUBKEY=${PUBKEY:-$KEY.pub}
 ISO_FLAKE=${ISO_FLAKE:-github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.default}
+! net || ISO_FLAKE=$NETBOOT_FLAKE                     # (over the network: the same backend's packages.netboot)
 FLAKE=${FLAKE:-${ISO_FLAKE%%#*}}                       # the stamp's pins: the image's own flake, from git
 ISO=${ISO:-}                                           # a prebuilt installer .iso; else built/fetched from ISO_FLAKE
 IP=${IP:-}; MAC=${MAC:-}                               # optional: IP is tried first; else the box is discovered by the key
@@ -65,7 +81,7 @@ if [ -n "$B2_SERVER_KEY$SP_BACKUP_SECRET" ]; then   # the backups' settings: all
 fi
 TOR=${TOR:-on}                                         # on | off (req 214: dash's --no-tor)
 case "$TOR" in on|off) ;; *) echo "TOR=$TOR: on (the server is also an onion service) or off (https only; dash: --no-tor)"; exit 1 ;; esac
-SETUP=${SP_SETUP:-$( [ -n "$WIFI_SSID" ] && echo usb-0d || echo usb-0a )}
+SETUP=${SP_SETUP:-$(case "$VIA" in usb) echo usb ;; cable) echo cable ;; router) echo wifi ;; esac)-$( [ -n "$WIFI_SSID" ] && echo 0d || echo 0a )}
 CACHE=${SP_CACHE:-$HOME/.cache/selfprivacy-usb}        # images live on disk, not in /tmp (RAM)
 SSHO="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=6 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"   # IdentitiesOnly: the box trusts THIS key only; an agent offering other keys first gets cut off (MaxAuthTries)
 export NIX_CONFIG='experimental-features = nix-command flakes'
@@ -82,7 +98,7 @@ box(){ timeout 60 ssh -n $SSHO -o BatchMode=yes "root@$IP" "$@"; }
 st(){ box 'sp-install status' 2>/dev/null | sed -n "s/^$1=//p" || true; }   # one value of the installer's state (empty when it does not answer)
 
 sp_detail "ran as (every value written out):"
-sp_detail "  DOMAIN=$DOMAIN TRANSPORT=$TRANSPORT KEY=$KEY ${USB_DEV:+USB_DEV=$USB_DEV }${SP_STICK_FILE:+SP_STICK_FILE=$SP_STICK_FILE }TARGET_DISK=$TARGET_DISK ISO_FLAKE=$ISO_FLAKE FLAKE=$FLAKE${IP:+ IP=$IP}${MAC:+ MAC=$MAC}${WIFI_SSID:+ WIFI_SSID=${WIFI_SSID@Q} WIFI_PSK=<hidden>}${CF_TUNNEL_TOKEN:+ CF_TUNNEL_TOKEN=<hidden>} bash tools/e2e_install_usb.sh"
+sp_detail "  DOMAIN=$DOMAIN TRANSPORT=$TRANSPORT KEY=$KEY $(net && echo "INSTALL_VIA=$VIA NETBOOT_PORT=$NETBOOT_PORT ")${USB_DEV:+USB_DEV=$USB_DEV }${SP_STICK_FILE:+SP_STICK_FILE=$SP_STICK_FILE }TARGET_DISK=$TARGET_DISK $(net && echo "NETBOOT_FLAKE=$NETBOOT_FLAKE${NETBOOT:+ NETBOOT=$NETBOOT}" || echo "ISO_FLAKE=$ISO_FLAKE") FLAKE=$FLAKE${IP:+ IP=$IP}${MAC:+ MAC=$MAC}${WIFI_SSID:+ WIFI_SSID=${WIFI_SSID@Q} WIFI_PSK=<hidden>}${CF_TUNNEL_TOKEN:+ CF_TUNNEL_TOKEN=<hidden>} bash tools/e2e_install_usb.sh"
 [ -f "$KEY" ] && [ -f "$PUBKEY" ] || { echo "KEY=$KEY needs its public half at $PUBKEY (dash makes both: ./dash run install --to-usb … --domain …)"; exit 1; }
 is_domain "$DOMAIN" || { echo "DOMAIN='$DOMAIN' is not a domain name (like yourname.duckdns.org or example.org)"; exit 1; }
 case "$TRANSPORT" in
@@ -140,10 +156,15 @@ wifi_preflight(){
   fi
 }
 
-[ -z "${SP_RUN_LOG:-}" ] || say "Building the USB stick"   # (req 216: under dash steps 0 and 1 are quiet — their section, on the screen)
-quiet "0. preflight — setup availability (USB + wifi spec)"
+if [ -n "${SP_RUN_LOG:-}" ]; then   # (req 216: under dash steps 0 and 1 are quiet — their section, on the screen)
+  if net; then say "Building the network installer"; else say "Building the USB stick"; fi
+fi
+quiet "0. preflight — setup availability ($(net && echo "network port $NETBOOT_PORT" || echo USB) + wifi spec)"
 wifi_preflight || exit 1
-if [ -n "$SP_STICK_FILE" ]; then
+if net; then
+  [ -e "/sys/class/net/$NETBOOT_PORT" ] || { echo "NETBOOT_PORT $NETBOOT_PORT is not a network port of this computer (ip link shows them) — nothing started."; exit 1; }
+  sp_detail "   (no stick: the installer starts on the server over the network, through $NETBOOT_PORT — $( [ "$VIA" = cable ] && echo "a cable straight to the server" || echo "your router's network"))"
+elif [ -n "$SP_STICK_FILE" ]; then
   STICK=$SP_STICK_FILE; export SP_SUDO=""
   sp_detail "   (test: the stick is the file $STICK)"
 else
@@ -155,7 +176,13 @@ fi
 
 quiet "1. the installer image, from the public repo, with what this install needs"
 mkdir -p "$CACHE"
-if [ -z "$ISO" ]; then
+NB=${NETBOOT:-}                                        # (over the network: a prebuilt packages.netboot, or built here)
+if net; then
+  if [ -z "$NB" ]; then sp_detail "   building/fetching the network installer from $NETBOOT_FLAKE (nix build) ..."; sp_netboot_build || exit 1
+  else sp_detail "   the network installer: $NB (given)"; fi
+  [ -f "$NB/initrd" ] && [ -f "$NB/bzImage" ] || { echo "no network installer at '$NB' — NETBOOT=<the backend's packages.netboot> or NETBOOT_FLAKE=<flake#attr>"; exit 1; }
+  ISO_FLAKE=$NETBOOT_FLAKE
+elif [ -z "$ISO" ]; then
   sp_detail "   building/fetching the installer image from $ISO_FLAKE (nix build) ..."
   # one progress bar; the build's own log (mksquashfs, xorriso …) is kept in a file, and shown only when the build fails
   mkdir -p "$CACHE/image-logs"; IMG_LOG="$CACHE/image-logs/$(date +%Y%m%d-%H%M%S).log"; ( umask 077; : > "$IMG_LOG" )
@@ -174,11 +201,14 @@ if [ -z "$ISO" ]; then
   sp_detail "   (the image's whole build log: $IMG_LOG)"
   ISO=$(find -L "$CACHE/iso" -name '*.iso' 2>/dev/null | head -1)
 fi
-[ -n "$ISO" ] && [ -f "$ISO" ] || { echo "no ISO found ('$ISO') — set ISO=<path> or ISO_FLAKE=<flake#attr>"; exit 1; }
-sp_detail "   image: $ISO"
+net || { [ -n "$ISO" ] && [ -f "$ISO" ]; } || { echo "no ISO found ('$ISO') — set ISO=<path> or ISO_FLAKE=<flake#attr>"; exit 1; }
+net || sp_detail "   image: $ISO"
+img_has(){ if net; then sp_nb_has "$NB" "$1"; else sp_iso_has "$ISO" "$1"; fi; }    # <path in the image>
+img_cat(){ if net; then sp_nb_cat "$NB" "$1"; else sp_iso_cat "$ISO" "$1"; fi; }
+img_lacks(){ if net; then sp_nb_lacks "$NB" "$@"; else sp_image_lacks "$ISO" "$@"; fi; }
 # before anything is erased: can this image install by itself, for a real computer?
-if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_has "$ISO" /selfprivacy-config/nixos/sp-server.nix \
-   || ! sp_iso_has "$ISO" /selfprivacy-config/server/flake.nix; then
+if ! img_has /selfprivacy-config/installer/sp-install.sh || ! img_has /selfprivacy-config/nixos/sp-server.nix \
+   || ! img_has /selfprivacy-config/server/flake.nix; then
   echo "   this installer image cannot install by itself: it has no installer/sp-install.sh, nixos/sp-server.nix and server/flake.nix"
   echo "   (req 193; since req 207 the server is upstream SelfPrivacy's configuration with Nextcloud)."
   echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry them (the public repo's main)."
@@ -186,8 +216,8 @@ if ! sp_iso_has "$ISO" /selfprivacy-config/installer/sp-install.sh || ! sp_iso_h
 fi
 # … and the second way in, Tor, as a setting (req 209, req 214): the server's configuration is our fork of selfprivacy-nixos-config
 # (its tor/tor.nix reads "tor" in userdata.json — upstream's drops that key and has no Tor), and the installer writes /sp/tor into it
-if ! sp_iso_cat "$ISO" /selfprivacy-config/server/flake.nix | grep -q 'selfprivacy-over-alternative-nets/selfprivacy-nixos-config' \
-   || ! sp_iso_cat "$ISO" /selfprivacy-config/installer/sp-install.sh | grep -q 'tor_setting'; then
+if ! img_cat /selfprivacy-config/server/flake.nix | grep -q 'selfprivacy-over-alternative-nets/selfprivacy-nixos-config' \
+   || ! img_cat /selfprivacy-config/installer/sp-install.sh | grep -q 'tor_setting'; then
   echo "   this installer image has no Tor setting (req 214): its server configuration is not our fork of selfprivacy-nixos-config,"
   echo "   or its installer does not read /sp/tor — the server would get Tor neither on nor off as asked."
   echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
@@ -196,7 +226,7 @@ fi
 # … and what the route after the install needs from the installed system (req 203: dash hands the catalog entry's `image_needs`
 # over as SP_IMAGE_NEEDS — for the Tailscale route the service that starts with the server)
 if [ -n "${SP_IMAGE_NEEDS:-}" ]; then
-  LACKS=$(sp_image_lacks "$ISO" ${SP_IMAGE_NEEDS//,/ })
+  LACKS=$(img_lacks ${SP_IMAGE_NEEDS//,/ })
   if [ -n "$LACKS" ]; then
     echo "   this installer image lacks what ${SP_IMAGE_NEEDS_FOR:-the route after the install} needs on the installed server: $(echo $LACKS)"
     echo "   It was built from a backend older than this dev-dashboard — $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
@@ -204,11 +234,11 @@ if [ -n "${SP_IMAGE_NEEDS:-}" ]; then
   fi
   sp_detail "   the image carries what ${SP_IMAGE_NEEDS_FOR:-the route after the install} needs: ${SP_IMAGE_NEEDS//,/, }"
 fi
-SPD=$(mktemp -d "${TMPDIR:-/tmp}/sp-stick.XXXXXX"); trap 'sp_countdown_end; rm -rf "$SPD"' EXIT   # what goes into /sp on the stick — no secret among it
+SPD=$(mktemp -d "${TMPDIR:-/tmp}/sp-stick.XXXXXX"); trap 'sp_countdown_end; rm -rf "$SPD"; ! net || sp_netboot_stop' EXIT   # what goes into /sp on the stick — no secret among it
 printf '%s\n' "$DOMAIN" > "$SPD/domain"
 printf '%s\n' "$TARGET_DISK" > "$SPD/disk"          # only | ask | a serial number: the stick decides by itself, nobody has to answer it
 printf '%s\n' "$TOR" > "$SPD/tor"                    # on | off (req 214): userdata.json's "tor"
-sp_never_erase "$USB_DEV" > "$SPD/never-erase"
+sp_never_erase "${USB_DEV:-}" > "$SPD/never-erase"
 SECRET_NAMES="API_TOKEN"
 [ -z "$CF_TUNNEL_TOKEN" ] || SECRET_NAMES="$SECRET_NAMES CF_TUNNEL_TOKEN"
 [ -z "$WIFI_SSID" ] || SECRET_NAMES="$SECRET_NAMES WIFI_SSID WIFI_PSK"
@@ -217,23 +247,81 @@ SECRET_NAMES="API_TOKEN"
 [ -z "$DUCKDNS_TOKEN" ] || SECRET_NAMES="$SECRET_NAMES DUCKDNS_TOKEN"
 # before anything is erased: the image's installer takes every one of them off the stick (an image older than this dev-dashboard
 # would stop at the server: "the stick does not hold …")
-_spi=$(sp_iso_cat "$ISO" /selfprivacy-config/installer/sp-install.sh)
+_spi=$(img_cat /selfprivacy-config/installer/sp-install.sh)
 _lacks=""; for _n in $SECRET_NAMES; do grep -q "$_n" <<< "$_spi" || _lacks="$_lacks $_n"; done
 if [ -n "$_lacks" ]; then
   echo "   this installer image does not take$_lacks off the stick (req 193: every credential on the stick) — it was built from a"
   echo "   backend older than this dev-dashboard; $ISO_FLAKE must carry it (the public repo's main). Nothing was written."
   exit 1
 fi
+# … and over the network: it takes them from a file dash sends (/iso/sp/block), not from a stick
+if net && ! grep -q 'on_net' <<< "$_spi"; then
+  echo "   this network installer cannot take what the install needs over the network (/iso/sp/block) — it was built from a backend"
+  echo "   older than this dev-dashboard; $NETBOOT_FLAKE must carry it (the public repo's main). Nothing was started."
+  exit 1
+fi
 printf '%s\n' "$SECRET_NAMES" > "$SPD/secrets"
-ISO_KEYED="$CACHE/installer-with-key.iso"
-sp_remaster_iso "$ISO" "$PUBKEY" "$ISO_KEYED" "domain=$SPD/domain" "disk=$SPD/disk" "tor=$SPD/tor" "never-erase=$SPD/never-erase" "secrets=$SPD/secrets" || exit 1
-sp_detail "   the stick will install SelfPrivacy for $DOMAIN by itself; the disk it erases: $(
+if ! net; then
+  ISO_KEYED="$CACHE/installer-with-key.iso"
+  sp_remaster_iso "$ISO" "$PUBKEY" "$ISO_KEYED" "domain=$SPD/domain" "disk=$SPD/disk" "tor=$SPD/tor" "never-erase=$SPD/never-erase" "secrets=$SPD/secrets" || exit 1
+else
+  cp "$PUBKEY" "$SPD/authorized_keys"   # (the installer has it from the boot line already; this copy is the very file the credentials are for)
+fi
+sp_detail "   the $(net && echo installer || echo stick) will install SelfPrivacy for $DOMAIN by itself; the disk it erases: $(
   case "$TARGET_DISK" in only) echo "the server's ONE internal disk, without a question (with several it asks)" ;; ask) echo "it asks for its name — here, on this computer" ;; *) echo "the one with the serial number $TARGET_DISK, without a question (no such disk in the server: it asks)" ;; esac)"
-sp_detail "   never erased by this stick: the $(wc -l < "$SPD/never-erase") serial number(s) of this computer's own disks"
-sp_detail "   credentials it carries: ${SECRET_NAMES:-none}"
+net || sp_detail "   never erased by this stick: the $(wc -l < "$SPD/never-erase") serial number(s) of this computer's own disks"
+sp_detail "   credentials it $(net && echo "is handed" || echo carries): ${SECRET_NAMES:-none}"
 if [ "$TOR" = on ]; then sp_detail "   Tor: on — the server is also an onion service, the second way in (switched off with --no-tor, or later in the app)"
 else sp_detail "   Tor: off (--no-tor) — https only, no Tor on the server at all; the app's Server ▸ Settings ▸ Onion service (Tor) switches it on later"; fi
 
+creds(){   # the credentials, NAME=value a line: from this run's memory onto the stick, or through SSH into the installer's memory
+  printf 'API_TOKEN=%s\n' "$API_TOKEN"
+  [ -z "$CF_TUNNEL_TOKEN" ] || printf 'CF_TUNNEL_TOKEN=%s\n' "$CF_TUNNEL_TOKEN"
+  [ -z "$WIFI_SSID" ] || printf 'WIFI_SSID=%s\nWIFI_PSK=%s\n' "$WIFI_SSID" "$WIFI_PSK"
+  [ -z "$TAILSCALE_AUTHKEY" ] || printf 'TAILSCALE_AUTHKEY=%s\n' "$TAILSCALE_AUTHKEY"
+  [ -z "$B2_SERVER_KEY" ] || printf 'B2_BUCKET_ID=%s\nB2_BUCKET_NAME=%s\nB2_SERVER_KEY_ID=%s\nB2_SERVER_KEY=%s\nSP_BACKUP_MODE=%s\nSP_BACKUP_SECRET=%s\n' \
+    "$B2_BUCKET_ID" "$B2_BUCKET_NAME" "$B2_SERVER_KEY_ID" "$B2_SERVER_KEY" "$SP_BACKUP_MODE" "$SP_BACKUP_SECRET"
+  [ -z "$DUCKDNS_TOKEN" ] || printf 'DUCKDNS_TOKEN=%s\n' "$DUCKDNS_TOKEN"
+  return 0
+}
+
+if net; then
+say "2. this computer starts the server over the network: $NETBOOT_PORT"
+sp_netboot_start "$VIA" "$NETBOOT_PORT" "$PUBKEY" || exit 1
+say "3. start the SERVER from the network — it installs by itself"
+if [ "$VIA" = cable ]; then act ">>> Connect a network cable from this computer's port $NETBOOT_PORT to the SERVER's network port, and switch the server on so that it starts from the network"
+else act ">>> Put the SERVER's network cable into your router, and switch it on so that it starts from the network"; fi
+echo
+kw(){ printf '%s%s%s' "$C_WARN" "$*" "$C_0"; }
+echo ">>> (its $(kw boot menu): often $(kw F12), $(kw F11), $(kw F9) or $(kw Esc) right after switching on — pick $(kw Network), $(kw PXE), $(kw IPv4)"
+echo ">>> or the name of its network card; in its setup \"$(kw Network boot)\" or \"$(kw PXE)\" may have to be switched on first)."
+[ "$TARGET_DISK" != ask ] || act ">>> It asks for the disk to erase — the question comes here, on this computer."
+echo "Once it starts, wait and type nothing."
+sp_detail "    Nothing is typed on the server: this computer hands it your domain${SECRET_NAMES:+ and the credentials} and it installs by itself."
+echo
+echo "waiting for the server to start from the network (up to 30 min) ..."
+sp_netboot_wait 1800 || { echo "no computer started from the network within 30 minutes — is $( [ "$VIA" = cable ] && echo "the cable in, and the server's" || echo "the server's cable in your router, and its") network boot on? Nothing was erased. Run again."; exit 1; }
+IP=$NB_IP; MAC=$NB_MAC
+good ">>> the server loaded the installer: $IP (MAC $MAC) — it starts now (a minute or two)"
+ok=""; for _ in $(seq 1 120); do ssh_ok "$IP" && { ok=1; break; }; sleep 3; done
+[ -n "$ok" ] || { echo "the installer did not answer at root@$IP within 6 minutes (its SSH accepts only $KEY) — its screen says why. Nothing was erased."; exit 1; }
+if [ "$VIA" = router ]; then   # your router's network: another computer may start from the network too — the one that did is shown, and confirmed
+  what=$(box 'printf "%s %s" "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" "$(cat /sys/class/dmi/id/product_name 2>/dev/null)"' 2>/dev/null | tr -s ' ' || true)
+  echo "   the computer that started from the network: ${what:-(it does not say its make)} — MAC $MAC, at $IP; its disks:"
+  box 'lsblk -dno NAME,SIZE,MODEL,TRAN' 2>/dev/null | sed 's/^/     /' || true
+  if [ "${NET_CONFIRMED:-}" = "$MAC" ]; then sp_detail "   (confirmed on the command line: NET_CONFIRMED=$MAC)"
+  else
+    while :; do
+      echo "Is this your server, the one to put SelfPrivacy on? Type yes (blank = abort):"
+      read -r _c || _c=""
+      [ -n "$_c" ] || { echo "aborted — nothing erased."; exit 1; }
+      [ "$_c" = yes ] && break
+      echo "  type yes, or press Enter to abort."
+    done
+  fi
+fi
+creds | sp_netboot_hand_over "$IP" "$SPD" "$PUBKEY" || exit 1
+else
 say "2. write the stick (ERASED): $STICK"
 echo
 if [ -z "$SP_STICK_FILE" ]; then
@@ -270,21 +358,14 @@ sp_good "$(( _isz / 1048576 )) MiB written in $(sp_dur $(( $(date +%s) - _t2 )))
 sync
 sp_verify_written "$ISO_KEYED" "$STICK" || exit 1
 # the stick's block, with the credentials: straight from this run's memory onto the stick, after the image (never a file on this computer)
-{ printf 'API_TOKEN=%s\n' "$API_TOKEN"
-  [ -z "$CF_TUNNEL_TOKEN" ] || printf 'CF_TUNNEL_TOKEN=%s\n' "$CF_TUNNEL_TOKEN"
-  [ -z "$WIFI_SSID" ] || printf 'WIFI_SSID=%s\nWIFI_PSK=%s\n' "$WIFI_SSID" "$WIFI_PSK"
-  [ -z "$TAILSCALE_AUTHKEY" ] || printf 'TAILSCALE_AUTHKEY=%s\n' "$TAILSCALE_AUTHKEY"
-  [ -z "$B2_SERVER_KEY" ] || printf 'B2_BUCKET_ID=%s\nB2_BUCKET_NAME=%s\nB2_SERVER_KEY_ID=%s\nB2_SERVER_KEY=%s\nSP_BACKUP_MODE=%s\nSP_BACKUP_SECRET=%s\n' \
-    "$B2_BUCKET_ID" "$B2_BUCKET_NAME" "$B2_SERVER_KEY_ID" "$B2_SERVER_KEY" "$SP_BACKUP_MODE" "$SP_BACKUP_SECRET"
-  [ -z "$DUCKDNS_TOKEN" ] || printf 'DUCKDNS_TOKEN=%s\n' "$DUCKDNS_TOKEN"
-} | sp_write_block "$STICK" "$(stat -c %s "$ISO_KEYED")" "$PUBKEY" || exit 1
+creds | sp_write_block "$STICK" "$(stat -c %s "$ISO_KEYED")" "$PUBKEY" || exit 1
 sync
 if [ -n "$SP_STICK_READY" ]; then "$SP_STICK_READY" "$STICK" || { echo "SP_STICK_READY failed"; exit 1; }
 else echo; say "${C_OK}✓${C_STEP} done — you may REMOVE the USB from this device."; fi
 
 say "3. start the SERVER from the stick — it installs by itself"
 if [ -z "$SP_STICK_READY" ]; then   # (req 216: what you do, short; the rest in the run's log)
-  if [ "$SETUP" = usb-0d ]; then act ">>> Put the USB stick into the SERVER and switch it on so that it starts from the USB stick"
+  if [ "${SETUP#*-}" = 0d ]; then act ">>> Put the USB stick into the SERVER and switch it on so that it starts from the USB stick"
   else act ">>> Put the USB stick into the SERVER, its network cable into your router, and switch it on so that it starts from the USB stick"; fi
   echo
   kw(){ printf '%s%s%s' "$C_WARN" "$*" "$C_0"; }   # (req 216: the first line yellow; in these three only the keys and words to look for)
@@ -307,6 +388,7 @@ else
   echo "can only watch, stamp and verify a server on its own network: is its cable in the same router? (its SSH accepts only $KEY)"
   exit 1
 fi
+fi
 
 say "4. the server's disk (ERASED)"
 s=""
@@ -319,9 +401,9 @@ case "$s" in
   countdown) echo "   $(st detail)" ;;
   choose)
     case "$TARGET_DISK" in
-      only) echo "   the server has more than one internal disk: the stick cannot choose by itself." ;;
+      only) echo "   the server has more than one internal disk: $THE cannot choose by itself." ;;
       ask) ;;
-      *) echo "   the server shows no disk with the serial number $TARGET_DISK that SelfPrivacy can go on: the stick asks instead." ;;
+      *) echo "   the server shows no disk with the serial number $TARGET_DISK that SelfPrivacy can go on: $THE asks instead." ;;
     esac
     echo "Type the name or the serial number of the disk to ERASE and put SelfPrivacy on (blank = abort; the server's screen asks the same):"
     open=1; asked=$(date +%s)
@@ -347,7 +429,8 @@ case "$s" in
 esac
 FW=$(st firmware)
 
-say "5. the stick installs SelfPrivacy for $DOMAIN (10 to 40 minutes)"
+if net; then say "5. the installer installs SelfPrivacy for $DOMAIN (10 to 40 minutes)"
+else say "5. the stick installs SelfPrivacy for $DOMAIN (10 to 40 minutes)"; fi
 echo
 line=1; end=""; lost=0; wiped=""; t5=$(date +%s); out_now=""; greeted=""
 # every line the stick prints is kept: in dash's run log (req 216: SP_RUN_LOG — the screen shows the short version), or on its own in
@@ -355,7 +438,7 @@ line=1; end=""; lost=0; wiped=""; t5=$(date +%s); out_now=""; greeted=""
 if [ -z "${SP_RUN_LOG:-}" ]; then
   mkdir -p "$CACHE/install-logs"; SP_DETAIL="$CACHE/install-logs/$(date +%Y%m%d-%H%M%S).log"; ( umask 077; : > "$SP_DETAIL" )
   ls -1t "$CACHE/install-logs"/*.log 2>/dev/null | tail -n +11 | while IFS= read -r _old; do rm -f "$_old"; done   # (the newest ten stay)
-  echo "   (every line the stick prints: $SP_DETAIL)"
+  echo "   (every line $THE prints: $SP_DETAIL)"
 else SP_DETAIL=""; fi
 sp_stick_reset
 while [ -z "$end" ]; do
@@ -364,7 +447,7 @@ while [ -z "$end" ]; do
       "[sp-install] state="*) end=${l#*state=}; end=${end%% *}; case "$l" in *" stick=used"*) wiped=yes ;; *" stick=kept"*) wiped=no ;; esac ;;
       *) case "$l" in   # (req 216: the stick asks for itself to be taken out, then says it restarts — after that nothing more may come)
            "== remove-stick:"*) out_now=1 ;; ">>> Great"*) greeted=1 ;;
-           *"the stick is marked as used"*) wiped=yes ;; *"the stick could not be written"*) wiped=no ;;
+           *"the stick is marked as used"*|*"the credentials dash sent are erased"*) wiped=yes ;; *"the stick could not be written"*|*"the credentials dash sent could not be erased"*) wiped=no ;;
          esac
          sp_stick_line "$l"; line=$((line + 1))
          [ -z "$greeted" ] || break ;;   # (the stick is out and the computer restarts: nothing more comes — not waiting a minute for
@@ -383,12 +466,20 @@ done
 DISK=$(st choice 2>/dev/null || true)
 case "$end" in
   failed) printf '%sthe install did NOT finish (the lines above say why%s). To try again: this same command — a complete fresh run.%s\n' "$C_BAD" "${F_LAST:+; it was $F_LAST}" "$C_0"
-          if [ -n "$SP_DETAIL" ]; then echo "(every line the stick printed: $SP_DETAIL)"; else echo "(every line the stick printed is in this run's log, named at its top)"; fi; exit 1 ;;
+          if [ -n "$SP_DETAIL" ]; then echo "(every line $THE printed: $SP_DETAIL)"; else echo "(every line $THE printed is in this run's log, named at its top)"; fi; exit 1 ;;
   installed) sp_detail "   installed; the server restarts from its own disk." ;;
   pull-stick) echo "   this stick has already installed this server." ;;
   *) if [ -n "$out_now" ]; then [ -n "$greeted" ] || good "   >>> Great — the server restarts now."   # (the stick was pulled: the installer goes with it)
      else echo "   (the connection to the installer ended — the server is restarting, or it lost its network; looking for it)"; fi ;;
 esac
+
+if net; then   # the installer is done with this computer: the boot server ends (all it set here put back) — and the server's cable
+  sp_netboot_stop   # goes where it stays
+  case "$SETUP" in
+    cable-0d) act ">>> Pull the network cable out of the server (and out of this computer): from here on it runs on wifi only." ;;
+    cable-*) act ">>> Move the server's network cable from this computer into your router now: from here on the server is on your router's network." ;;
+  esac
+fi
 
 quiet "6. the installed server, on your network"
 t0=$(date +%s); told=""; late=""
@@ -420,10 +511,12 @@ sp_countdown_end
 sp_good "online after $(sp_dur $(( $(date +%s) - t0 )))"
 sp_detail "   your server is up at root@$IP (MAC ${MAC:-?})"
 case "$wiped" in
-  yes) sp_detail "   (the stick can come out of the server: it holds no credential any more and never installs again)" ;;
-  no) printf '%s   ⚠ THE STICK COULD NOT BE WIPED: it still holds this install'"'"'s credentials%s and would install again.%s\n' "$C_BAD" "${SECRET_NAMES:+ ($SECRET_NAMES)}" "$C_0"
-      echo "     Take it out of the server and write over it (or destroy it) before it lies around." ;;
-  *) sp_detail "   (the stick can come out of the server. Its last lines were not seen here: a wiped stick says \"has done its install\" when a computer is started from it)" ;;
+  yes) if net; then sp_detail "   (the credentials this computer handed the installer were in its memory only: erased, and gone with the restart)"
+       else sp_detail "   (the stick can come out of the server: it holds no credential any more and never installs again)"; fi ;;
+  no) if net; then sp_detail "   (the installer could not erase the credentials it was handed: they were in its memory only, and are gone with the restart)"
+      else printf '%s   ⚠ THE STICK COULD NOT BE WIPED: it still holds this install'"'"'s credentials%s and would install again.%s\n' "$C_BAD" "${SECRET_NAMES:+ ($SECRET_NAMES)}" "$C_0"
+      echo "     Take it out of the server and write over it (or destroy it) before it lies around."; fi ;;
+  *) net || sp_detail "   (the stick can come out of the server. Its last lines were not seen here: a wiped stick says \"has done its install\" when a computer is started from it)" ;;
 esac
 
 if [ -n "$WIFI_SSID" ]; then
@@ -442,7 +535,7 @@ if [ -n "$WIFI_SSID" ]; then
     "") echo "the server shows no wifi device (or has no driver for it) — it is reachable where it is now: root@$IP"; exit 1 ;;
     *) echo "the server did not join '$WIFI_SSID' (its wifi: ${w%%:*}) — a wrong password, or out of range. It is reachable where it is now: root@$IP"; exit 1 ;;
   esac
-  if [ "$SETUP" = usb-0d ] && [ -n "$wip" ] && [ "$wip" != "$IP" ]; then   # wifi only: it must work without its cable
+  if [ "${SETUP#*-}" = 0d ] && [ -n "$wip" ] && [ "$wip" != "$IP" ]; then   # wifi only: it must work without its cable
     act ">>> Pull the network CABLE out of the server now: from here on it runs on wifi only."
     ok=""
     for _ in $(seq 1 180); do
@@ -485,10 +578,10 @@ done
 # req 193: the app's token came with the stick (dash made it) — the server holds that one (compared here, never shown), and the
 # verify below proves the API takes it
 if [ "$(box 'jq -r .api.token /etc/selfprivacy/secrets.json' 2>/dev/null)" != "$API_TOKEN" ]; then
-  echo "   the server does not hold the API token the stick carried (ssh -i $KEY root@$IP ls -l /etc/selfprivacy/secrets.json)"
+  echo "   the server does not hold the API token $THE carried (ssh -i $KEY root@$IP ls -l /etc/selfprivacy/secrets.json)"
   exit 1
 fi
-sp_detail "   the server holds the app's API token the stick carried (made on this computer)"
+sp_detail "   the server holds the app's API token $THE carried (made on this computer)"
 TOKEN=$API_TOKEN
 # req 192: right after the install nothing public is proven yet — the route's make-reachable step proves the way in from the
 # internet. Here: the server at its LAN address answers for api.$DOMAIN with a certificate made for $DOMAIN (the domain went
