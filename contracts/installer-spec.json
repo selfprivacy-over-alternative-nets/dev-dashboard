@@ -1,0 +1,1559 @@
+{
+ "catalog": {
+  "backups": [
+   {
+    "api_setup": "tools/b2_api.py",
+    "asks": [
+     {
+      "check": "b2_key_id",
+      "env": "B2_KEY_ID",
+      "keep": true,
+      "keepass": "Backblaze keyID",
+      "prompt": "Backblaze keyID of the master application key (hidden): ",
+      "stick": false,
+      "what": "your Backblaze master application key's keyID",
+      "why": "Your Backblaze master application key: with it dash makes the server's bucket and a key for that bucket only, and deletes an old server's key; it can do what your account can, so it stays on this computer, in this run's memory (secure.backblaze.com ▸ Application Keys ▸ Generate New Master Application Key — shown once). Paste both here once: dash saves them in your KeePass database as soon as Backblaze accepts them, and reads them from there next time."
+     },
+     {
+      "check": "b2_app_key",
+      "env": "B2_APP_KEY",
+      "keep": true,
+      "keepass": "Backblaze applicationKey",
+      "prompt": "Backblaze applicationKey of that key (hidden): ",
+      "stick": false,
+      "what": "your Backblaze master application key"
+     }
+    ],
+    "backend": "native",
+    "budget_s": 900,
+    "category": "backup",
+    "client": "-",
+    "cmd": "python3 tools/add_backup.py --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\"",
+    "cmd_template": "./dash run backup.backblaze --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>",
+    "cwd": ".",
+    "desc": "The server's backups to Backblaze B2 (req 205), the way SelfPrivacy's app sets them up — but from this computer: with your Backblaze MASTER application key (asked hidden, or read from your KeePass database; it never leaves this computer) dash finds the server's bucket by its domain or makes it (private; a deleted file is kept 30 days) and makes the server a key for that bucket only (list, read, write — not delete). Over SSH the server's API then makes the repository — encrypted on the server, its key made there and put into your KeePass database as \"SelfPrivacy backups <bucket>\" — backs up every day and makes a first backup of its own settings; on a USB-stick install (req 193: every credential on the stick) dash makes that encryption key itself and keeps it in your KeePass database BEFORE the stick is written, the stick carries it with the server's key, and the server switches its backups on by itself at its first start (the backend's nixos/sp-backup.nix) — the step at the end only looks (stick_cmd: tools/check_backup.py, no secret over SSH); the pass test is read at Backblaze from this computer: the bucket holds the snapshot. A bucket that holds an earlier server's backups (a reinstall, a lost server) is joined with their encryption key instead, so the app can restore them. Backblaze's API is looked at before anything is asked (tools/b2_api.py look). Runs tools/add_backup.py against an installed box over SSH.",
+    "id": "backup.backblaze",
+    "image_needs": [
+     "nixos/sp-backup.nix",
+     "nixos/sp-backup-setup.py"
+    ],
+    "level": "backup",
+    "look_first": "tools/b2_api.py",
+    "name": "back up: Backblaze B2",
+    "needs_box": true,
+    "networks": [],
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), switch its backups to Backblaze on — dash asks your Backblaze master application key\n# (keyID + applicationKey, hidden; never on a command line), finds or makes the server's bucket and the server's own key (req 205):\n./dash run backup.backblaze --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN> --keepass <FILE.kdbx>\n# A USB-stick install does it in the same run: the key is asked, the bucket and the server's key made and the backups' encryption\n# key made and kept in KeePass before the stick is written; the stick carries them, the server switches its backups on at its first\n# start, and the run's last step looks at it (req 193):\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy --backup backblaze --keepass <FILE.kdbx>\n# --keepass is required: dash saves the master key there once Backblaze accepts it (entries \"Backblaze keyID\" and \"Backblaze\n# applicationKey\"; read from there next time, nothing pasted) and the backups' encryption key (\"SelfPrivacy backups <bucket>\"),\n# where a new server's install finds it. A database that is not there yet is made (its password asked twice, hidden).",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c"
+    ],
+    "stick_cmd": "python3 tools/check_backup.py --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\""
+   }
+  ],
+  "guard_paths": [
+   "users.nix",
+   ".env",
+   ".envrc",
+   "flake.local.nix",
+   "local.nix",
+   "secrets.nix"
+  ],
+  "installs": [
+   {
+    "asks": [
+     {
+      "check": "wpa_psk",
+      "env": "WIFI_PSK",
+      "heading": "Wifi",
+      "keepass": "Wifi {WIFI_SSID}",
+      "prompt": "Enter the wifi password for \"{WIFI_SSID}\" (hidden): ",
+      "verify": "wifi_here",
+      "what": "the wifi's password",
+      "when": "WIFI_SSID",
+      "why": "The password of the wifi the server joins (--wifi). dash hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk."
+     }
+    ],
+    "backend": "native",
+    "budget_s": 3600,
+    "category": "install",
+    "client": "-",
+    "cmd": "tools/e2e_install_usb.sh",
+    "cmd_template": "./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>{wifi}",
+    "cwd": ".",
+    "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started over a cable): a network cable from this computer's port (--over-cable <NETWORK_PORT>; not its way to the internet) straight to the server — this computer starts the stick's installer on the server over it (one sudo password: it is the server's DHCP server and leads it to the internet through your wifi during the install, and puts the port back afterwards); the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server dash hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server's cable goes into your router (cable-0a; cable-0b / cable-0c with a wifi as well), or out (cable-0d: wifi only).",
+    "id": "install.cable",
+    "level": "install",
+    "method": "cable",
+    "name": "LAN cable (the stick's installer, over a cable from your computer)",
+    "networks": [],
+    "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
+    "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
+    "repo": "backend",
+    "run": "# ONE-CHAIN install over a LAN cable, no stick (verify item 58). You give the network port of this computer the cable to the server is in\n# (ip link shows them; not your way to the internet — that stays your wifi) and your domain; the rest is derived and printed in full\n# before anything runs (req 190). This computer then starts the stick's installer on the server over that cable (switch the server on\n# into network boot: its boot menu, often F12): it installs by itself, nothing is typed on the server (req 193). Afterwards its cable\n# goes into your router.\n./dash run install --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (cable-0d): add --wifi <SSID>; cable + the same router's wifi (cable-0b) or another router's (cable-0c):\n# --on cable-0b --wifi <SSID> / --on cable-0c --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what dash prints and records):\n./dash run install.cable-0a --on cable-0a --over-cable <NETWORK_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=cable --env NETBOOT_PORT=<NETWORK_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c"
+    ],
+    "wifi_args": " --wifi <SSID>",
+    "wifi_args_by_setup": {
+     "cable-0b": " --on cable-0b --wifi <SSID>",
+     "cable-0c": " --on cable-0c --wifi <SSID>"
+    }
+   },
+   {
+    "asks": [
+     {
+      "check": "wpa_psk",
+      "env": "WIFI_PSK",
+      "heading": "Wifi",
+      "keepass": "Wifi {WIFI_SSID}",
+      "prompt": "Enter the wifi password for \"{WIFI_SSID}\" (hidden): ",
+      "verify": "wifi_here",
+      "what": "the wifi's password",
+      "when": "WIFI_SSID",
+      "why": "The password of the wifi the server joins (--wifi). dash hands it to the installer over SSH, into its memory only; the installer puts it on the server's disk."
+     }
+    ],
+    "backend": "native",
+    "budget_s": 3600,
+    "category": "install",
+    "client": "-",
+    "cmd": "tools/e2e_install_usb.sh",
+    "cmd_template": "./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>{wifi}",
+    "cwd": ".",
+    "desc": "ONE chain per network variant, no stick (verify item 58: the stick's line, started through your router): this computer on your router's wifi (--over-wifi <WIFI_PORT>), the server's cable in your router — this computer answers the server's network start there (one sudo password; your router keeps giving out the addresses: nothing to set on it) and has you confirm the computer that started; the installer image is the stick's own, from the public repo (the backend's packages.netboot), with a FRESH key for this install on its start line; once it runs on the server dash hands it your domain and every credential the server needs (req 193) over SSH, into its memory only -> it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server -> the server is found by that key, stamped + verified, as after a stick. Every derived value is printed and recorded with the run (req 190); --reach, --backup, --no-tor, --disk and --keepass work as on the stick's line. Afterwards the server stays on its cable (wifi-0a) or runs on wifi only (wifi-0d: its cable out).",
+    "id": "install.wifi",
+    "level": "install",
+    "method": "wifi",
+    "name": "Wifi (the stick's installer, through your router)",
+    "networks": [],
+    "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
+    "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
+    "repo": "backend",
+    "run": "# ONE-CHAIN install through your router, no stick (verify item 58). You give this computer's port on your router's network (its wifi;\n# ip link shows them) and your domain; the rest is derived and printed in full before anything runs (req 190). The server's cable goes\n# into your router; switch it on into network boot (its boot menu, often F12): this computer answers it, shows you which computer\n# started (type yes), and it installs by itself — nothing is typed on the server (req 193). Nothing is set on your router.\n./dash run install --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN>\n# the server on wifi only afterwards (wifi-0d): add --wifi <SSID>. --disk, --keepass, --reach, --backup and --no-tor as on the USB line.\n# The same, every value written out (what dash prints and records):\n./dash run install.wifi-0a --on wifi-0a --over-wifi <WIFI_PORT> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env INSTALL_VIA=router --env NETBOOT_PORT=<WIFI_PORT> --env NETBOOT_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.netboot \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend",
+    "setups": [
+     "wifi-0a",
+     "wifi-0d"
+    ],
+    "wifi_args": " --wifi <SSID>"
+   },
+   {
+    "asks": [
+     {
+      "check": "wpa_psk",
+      "env": "WIFI_PSK",
+      "heading": "Wifi",
+      "keepass": "Wifi {WIFI_SSID}",
+      "prompt": "Enter the wifi password for \"{WIFI_SSID}\" (hidden): ",
+      "verify": "wifi_here",
+      "what": "the wifi's password",
+      "when": "WIFI_SSID",
+      "why": "The password of the wifi the server joins (--wifi). The stick carries it to the server; the installer wipes it off the stick once the server has it."
+     }
+    ],
+    "backend": "native",
+    "budget_s": 3600,
+    "category": "install",
+    "client": "-",
+    "cmd": "tools/e2e_install_usb.sh",
+    "cmd_template": "./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>{wifi}",
+    "cwd": ".",
+    "desc": "ONE chain per network variant (usb-0a: the cable into your router; usb-0d: wifi; usb-0c: cable + another wifi): the installer image from the public repo, with a FRESH key for this install, your domain and — in a block the installer wipes afterwards — every credential the server needs (req 193: the app's API token — made by dash —, the wifi's password, the Cloudflare tunnel token, the server's one-time Tailscale key, the backups' Backblaze key and encryption key), written to the stick you point at (shown with the other removable drives, confirmed by name) -> you start the server from the stick: it installs SelfPrivacy for your domain BY ITSELF, nothing is typed on the server (req 193) -> the server is found by that key, stamped + verified. Every derived value is printed and recorded with the run (req 190). Every installed server is also reachable over Tor — the second way in (req 209): its last step looks at the server's onion address (made on the server) there and through Tor from this computer, and dash names that address only with the app's commands at the end of the run.",
+    "id": "install.usb",
+    "level": "install",
+    "method": "usb",
+    "name": "USB stick (installer USB → internal disk)",
+    "networks": [],
+    "reinstall_args": " --reinstall --keepass <FILE.kdbx>",
+    "reinstall_desc": "req 228: the same line for a server installed before (the setup diagram's Scenario › Reinstall): every key is read from the KeePass database its first install made (it must be there), none is asked; a first install names a NEW database (one that is there is refused)",
+    "repo": "backend",
+    "run": "# ONE-CHAIN usb install+verify. You give the stick (the path it is opened at on this computer) and your domain; the rest is\n# derived, offered or discovered and printed in full before anything runs (req 190). The stick then installs by itself:\n# nothing is typed on the server (req 193).\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN>\n# the server on wifi afterwards (usb-0d): add --wifi <SSID> (checked in range; its password is asked hidden and goes onto the stick);\n# cable + another wifi (usb-0c): --on usb-0c --wifi <SSID>.\n# Which of the SERVER's disks the stick erases: --disk only (the default: its one internal disk, shown on its screen for 30 s first)\n# | ask (you type which, here) | <the disk's serial number> (that disk, the same way; a name like sda is refused: it can be\n# another disk at the next start). Never a disk of this computer, never a USB drive or a memory card.\n# Your secrets from your KeePass database instead of one question each: --keepass <FILE.kdbx> (its password is asked once; the\n# entries \"Cloudflare tunnel token\" and \"Wifi <SSID>\", the value as the entry's password).\n# The same, every value written out (what dash prints and records; pass any of these to skip its question):\n./dash run install.usb-0a --on usb-0a --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --disk only --key <SSH_KEY> --env TRANSPORT=https \\\n  --env USB_DEV=<USB_DEVICE> --env USB_CONFIRMED=<USB_DEVICE> --env ISO_FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend#packages.x86_64-linux.default \\\n  --env FLAKE=github:selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets?dir=backend\n# And make it reachable at the end of the same run: add --reach <reach> [--name <name>] (req 192; e.g. --reach cloudflare --name buy:\n# dash asks for the tunnel token before the stick is written; the stick carries it, the tunnel starts with the server, and dash\n# then proves that the server answers from the internet).\n# Every server is also an onion service, next to that route — the second way in (req 209): the install's last step proves\n# its onion address answers through Tor (a Tor on this computer, started for you when none runs), and the run ends with the\n# app's commands for both addresses. Tor as the server's ONLY way in: --domain selfprivacy.box --reach onion.\n# And switch its backups on at the very end: add --backup backblaze --keepass <FILE.kdbx> (req 205: dash asks your Backblaze master\n# application key — keyID and applicationKey — or reads it from that KeePass database, before the stick is written; it never goes on\n# the stick. dash makes the server's bucket and a key limited to it, the server backs up every day, and the master key and the\n# backups' encryption key are saved in the database — which dash makes, if it is not there yet).",
+    "setups": [
+     "usb-0a",
+     "usb-0d",
+     "usb-0c"
+    ],
+    "wifi_args": " --wifi <SSID>",
+    "wifi_args_by_setup": {
+     "usb-0c": " --on usb-0c --wifi <SSID>"
+    }
+   },
+   {
+    "backend": "vm",
+    "budget_s": 900,
+    "category": "install",
+    "client": "-",
+    "cmd": "SP_BUILD_MODE=build SP_VM_ACTION=reinstall SP_VM_MEMORY=4096 ./build-and-run.sh",
+    "cmd_template": "./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up",
+    "desc": "NixOS backend in VirtualBox on THIS computer: destroys any old VM and builds the image FROM SOURCE (the committed backend flake), so the VM runs the code under test. 4096 MiB RAM: the in-VM nixos-install livelocked a 2048 MiB guest. Then ./dash vm-up restarts it with the stable VirtualBox settings.",
+    "id": "install.vm",
+    "level": "install",
+    "method": "vm",
+    "name": "VM (VirtualBox on this computer)",
+    "networks": [],
+    "repo": "backend",
+    "run": "# Fresh VM from source on THIS computer (destroys the old VM), then start it with the stable VirtualBox\n# settings and wait for its .onion. VirtualBox must not share VT-x with a running L1/L2.\n./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up\n# raw: cd Manager-Ubuntu-SelfPrivacy-Over-Tor/backend && SP_BUILD_MODE=build SP_VM_ACTION=reinstall SP_VM_MEMORY=4096 ./build-and-run.sh",
+    "setups": [
+     "vm"
+    ]
+   }
+  ],
+  "pins_lock": "backend/flake.lock",
+  "project_repos": {
+   "api": "../selfprivacy-api",
+   "app": "flutter-app/selfprivacy.org.app",
+   "manager": "."
+  },
+  "reach_rows": [
+   {
+    "desc": "The box's Tor onion service, reached by the app over the real Tor network (SOCKS 9050).",
+    "diagram": "flow.html#setup-map;reach=onion",
+    "id": "onion",
+    "l3_wired": [
+     "box",
+     "vm"
+    ],
+    "label": ".onion · app over Tor",
+    "name": null,
+    "net": "tor",
+    "reach": "onion"
+   },
+   {
+    "desc": "Harness-only: the same onion route, but on chutney — a private Tor test network on this computer (SOCKS 9009). VM only; not a separate diagram view.",
+    "diagram": "flow.html#setup-map;method=vm;reach=onion",
+    "harness": true,
+    "id": "onion-chutney",
+    "l3_wired": [
+     "vm"
+    ],
+    "label": ".onion · app over chutney (harness)",
+    "name": null,
+    "net": "chutney",
+    "reach": "onion",
+    "setups": [
+     "vm"
+    ]
+   },
+   {
+    "desc": "The box's onion service with https on top (TLS inside Tor), reached by the app over the real Tor network.",
+    "greyed": "a placeholder from the old matrix: no test drives it and the setup diagram has no view for it (the diagram's .onion is plain Tor)",
+    "id": "onion-https",
+    "l3_wired": [],
+    "label": ".onion · app over Tor + https (greyed out)",
+    "name": null,
+    "net": "tor+https",
+    "reach": "onion"
+   },
+   {
+    "desc": "Harness-only: the onion route with https on top, on chutney (the private Tor test network on this computer). VM only.",
+    "greyed": "a placeholder from the old matrix: no test drives it and the setup diagram has no view for it",
+    "harness": true,
+    "id": "onion-chutney-https",
+    "l3_wired": [],
+    "label": ".onion · app over chutney + https (harness, greyed out)",
+    "name": null,
+    "net": "chutney+https",
+    "reach": "onion",
+    "setups": [
+     "vm"
+    ]
+   },
+   {
+    "desc": "Tailscale Funnel (one hostname, app at the apex). L3 over it is not wired into dash yet: drive the app with ./dash app --domain <name>.<tailnet>.ts.net --apex and log the result with ./dash report.",
+    "diagram": "flow.html#setup-map;reach=tailscale",
+    "id": "tailscale",
+    "l3_wired": [],
+    "label": "Tailscale · https",
+    "name": null,
+    "net": "https",
+    "reach": "tailscale"
+   },
+   {
+    "desc": "Cloudflare named tunnel on a domain you bought; the app dials https://api.<domain> (read live from the box).",
+    "diagram": "flow.html#setup-map;reach=cloudflare;name=buy",
+    "id": "cloudflare-buy",
+    "l3_wired": [
+     "box"
+    ],
+    "label": "Cloudflare + bought domain · https",
+    "name": "buy",
+    "net": "https",
+    "reach": "cloudflare"
+   },
+   {
+    "desc": "Cloudflare quick tunnel with a random *.trycloudflare.com name (one hostname, app at the apex). L3 over it is not wired into dash yet: use ./dash app --domain <random>.trycloudflare.com --apex + ./dash report.",
+    "diagram": "flow.html#setup-map;reach=cloudflare;name=trycf",
+    "id": "cloudflare-trycf",
+    "l3_wired": [],
+    "label": "Cloudflare + *.trycloudflare.com · https",
+    "name": "trycf",
+    "net": "https",
+    "reach": "cloudflare"
+   },
+   {
+    "desc": "AAAA record of a bought domain → the box's public IPv6; the app dials https://api.<domain> (this computer needs IPv6 too: its own, or a VPN's — --vpn v6).",
+    "diagram": "flow.html#setup-map;reach=ipv6;name=buy",
+    "id": "ipv6-buy",
+    "l3_wired": [
+     "box"
+    ],
+    "label": "Direct IPv6 + bought domain · https",
+    "name": "buy",
+    "net": "https",
+    "reach": "ipv6"
+   },
+   {
+    "desc": "<name>.duckdns.org AAAA → the box's public IPv6; the app dials https://api.<name>.duckdns.org. This computer needs IPv6 too: its own, or a VPN's (--vpn v6).",
+    "diagram": "flow.html#setup-map;reach=ipv6;name=duckdns",
+    "id": "ipv6-duckdns",
+    "l3_wired": [
+     "box"
+    ],
+    "label": "Direct IPv6 + DuckDNS · https",
+    "name": "duckdns",
+    "net": "https",
+    "reach": "ipv6"
+   },
+   {
+    "desc": "Router forwards TCP 443 to the box; A records of a bought domain → your public IPv4; the app dials https://api.<domain>. --vpn pf|v6pf: the box has a tunnel to a VPN with a public IPv4 of its own instead of the router's port-forward.",
+    "diagram": "flow.html#setup-map;reach=portfwd;name=buy",
+    "id": "portfwd-buy",
+    "l3_wired": [
+     "box"
+    ],
+    "label": "Port-forward + bought domain · https",
+    "name": "buy",
+    "net": "https",
+    "reach": "portfwd"
+   },
+   {
+    "desc": "Router forwards TCP 443 to the box; <name>.duckdns.org → your public IPv4; the app dials https://api.<name>.duckdns.org. --vpn pf|v6pf: the box has a tunnel to a VPN with a public IPv4 of its own instead of the router's port-forward.",
+    "diagram": "flow.html#setup-map;reach=portfwd;name=duckdns",
+    "id": "portfwd-duckdns",
+    "l3_wired": [
+     "box"
+    ],
+    "label": "Port-forward + DuckDNS · https",
+    "name": "duckdns",
+    "net": "https",
+    "reach": "portfwd"
+   },
+   {
+    "desc": "Harness-only, no diagram view: https on THIS computer only (VM: theory7 name in /etc/hosts + Caddy + mkcert CA + SSH tunnel; L2: self-signed cert inside the test VM). A friend cannot use it.",
+    "harness": true,
+    "id": "local",
+    "l3_wired": [
+     "vm"
+    ],
+    "label": "local https (harness)",
+    "name": null,
+    "net": "https",
+    "reach": "local",
+    "setups": [
+     "vm",
+     "test-vm"
+    ]
+   }
+  ],
+  "reaches": [
+   {
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method none --domain-kind none",
+    "cmd_template": "./dash run reach.onion --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
+    "cwd": ".",
+    "desc": "The server's onion address — every server installed from a stick is also an onion service unless installed with --no-tor, the second way in, its key made on the server (req 209; since req 214 the Tor option of our fork of upstream's server configuration, tor/tor.nix — the app's Server ▸ Settings switches it): looked at on the server (Tor runs, the onion's web server answers for its address), then through Tor from this computer (a Tor client at 127.0.0.1:9050 — the one the app uses —, started for you when none runs; /api/version, the token taken and a request without it refused); the address is named only with the app's commands at the end of the run. Without a public route this is the server's way in from anywhere. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=onion",
+    "id": "reach.onion",
+    "level": "reach",
+    "name": "make reachable: .onion",
+    "needs_box": true,
+    "networks": [],
+    "reach": "onion",
+    "reach_name": null,
+    "reach_row": "onion",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), look at its second way in — its onion address, through Tor from here:\n./dash run reach.onion --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install with Tor as the server's ONLY way in (no domain of yours: the onion address is its name) — req 209:\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach onion",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   },
+   {
+    "api_makes": [
+     {
+      "env": "TAILSCALE_AUTHKEY",
+      "stick": true,
+      "what": "the server's one-time auth key (made through the API; the stick carries it to the server, which joins with it at its first start)"
+     }
+    ],
+    "api_setup": "tools/ts_api.py",
+    "asks": [
+     {
+      "check": "ts_apitoken",
+      "env": "TAILSCALE_API_TOKEN",
+      "keepass": "Tailscale API access token",
+      "once": "If the token in that entry has run out, Tailscale refuses it and the run stops before anything is written — put a new one in the entry.",
+      "prompt": "Tailscale API access token (tskey-api-…, hidden): ",
+      "stick": false,
+      "what": "your Tailscale API access token",
+      "why": "Your Tailscale API access token: with it dash switches on what the server needs in your tailnet (MagicDNS, HTTPS certificates, Funnel), offers to delete a machine left from an earlier install, and makes the server's one-time auth key itself. It can do what your account can, so it stays on this computer, in this run's memory (console.tailscale.com/admin/settings/keys ▸ API access tokens ▸ Generate access token — 1 day is enough; it starts with tskey-api-)."
+     }
+    ],
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method tailscale",
+    "cmd_template": "./dash run reach.tailscale --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
+    "cwd": ".",
+    "desc": "Joins the server to your tailnet and turns on Tailscale Funnel (https://selfprivacy.<tailnet>.ts.net); waits until it is live from the internet. dash asks your Tailscale API access token hidden, or reads it from your KeePass database — never on a command line —, sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time join key itself (req 202); Tailscale and your tailnet's settings are looked at before anything is asked (req 198: tools/ts_check.py). On a USB-stick install the token is asked before the stick is written, and the join key rides on the stick (req 193: every credential on the stick): at its first start the server joins your tailnet with it, switches Funnel on and deletes the key (the backend's nixos/sp-tailscale.nix) — this step then only looks: the server in your tailnet under its own name, and its Funnel answering from the internet. On a server installed otherwise dash hands the join key over SSH. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=tailscale",
+    "id": "reach.tailscale",
+    "image_needs": [
+     "nixos/sp-tailscale.nix",
+     "nixos/sp-tailscale-join.sh"
+    ],
+    "level": "reach",
+    "look_first": "tools/ts_check.py",
+    "name": "make reachable: Tailscale",
+    "needs_box": true,
+    "networks": [],
+    "reach": "tailscale",
+    "reach_name": null,
+    "reach_row": "tailscale",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), make it reachable this way — dash asks for your Tailscale API access token (hidden;\n# never on a command line), sets your tailnet up with it (MagicDNS, HTTPS certificates, Funnel) and makes the server's one-time\n# auth key itself (req 202):\n./dash run reach.tailscale --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it in the same run (req 198): the token is asked, and your tailnet set up, before the stick is written;\n# a machine left from an earlier install is deleted once you say yes; the stick carries the server's one-time key, and the server\n# joins by itself at its first start (selfprivacy.box: the placeholder the server is built with — its public name comes from Tailscale):\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach tailscale\n# The token from your KeePass database (entry \"Tailscale API access token\") instead of pasting it: add --keepass <FILE.kdbx>",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   },
+   {
+    "api_makes": [
+     {
+      "env": "CF_TUNNEL_TOKEN",
+      "stick": true,
+      "what": "the tunnel's token (fetched through the API; the stick carries it to the server)"
+     }
+    ],
+    "api_setup": "tools/cf_api.py",
+    "asks": [
+     {
+      "check": "cf_apitoken",
+      "env": "CF_API_TOKEN",
+      "heading": "Configuring Cloudflare for the {DOMAIN} tunnel",
+      "keepass": "Cloudflare API token",
+      "link": "tools/cf_api.py",
+      "link_say": "No token yet? Log in and make it at:",
+      "once": "If the token in that entry has run out, Cloudflare refuses it and the run stops before anything is written — put a new one in the entry.",
+      "prompt": "Cloudflare API token (cfat_…, hidden): ",
+      "say": "Paste your Cloudflare API token below (cfat_…).",
+      "stick": false,
+      "what": "your Cloudflare API token",
+      "why": "Your Cloudflare API token: with it dash makes the tunnel, its six routes and the six DNS records itself, and fetches the tunnel's token for the server. It can change your domain's DNS and tunnels, so it stays on this computer, in this run's memory. Three permissions: Cloudflare Tunnel · Edit (the account), DNS · Edit and Zone · Read (your one domain)."
+     }
+    ],
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method cloudflare --cf-named --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
+    "cmd_template": "./dash run reach.cloudflare-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "cwd": ".",
+    "desc": "Makes your domain reachable through a Cloudflare named tunnel (your domain on Cloudflare, req 196/197 look at it first). dash asks ONE thing, your Cloudflare API token (hidden, or from KeePass; never on a command line, never on the stick — req 206), and makes the clicks with it through Cloudflare's API (tools/cf_api.py): the server's tunnel (on an install a new one), its six routes (api auth cloud git matrix meet → https://localhost:443, certificate verification off) and the six DNS records (CNAME → the tunnel, Proxied); a tunnel a server is connected to right now, or a record or tunnel dash did not make, is replaced only after your yes. Then it fetches the tunnel's token: on a USB-stick install the stick carries it to the server and the tunnel starts with the server (req 193); this step then checks it and proves the server answers from the internet. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=cloudflare;name=buy",
+    "id": "reach.cloudflare-buy",
+    "level": "reach",
+    "look_first": "tools/cf_check.py",
+    "name": "make reachable: Cloudflare + Buy a domain",
+    "needs_box": true,
+    "networks": [],
+    "reach": "cloudflare",
+    "reach_name": "buy",
+    "reach_row": "cloudflare-buy",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), make it reachable this way — dash asks for your Cloudflare API token (hidden; never on a\n# command line), makes the tunnel, its six routes and the six DNS records with it, and hands the server the tunnel's token (req 206):\n./dash run reach.cloudflare-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>\n# A USB-stick install does it in the same run (req 192): the token is asked, and the tunnel and names made, before the stick is written;\n# a new tunnel per install (an earlier install's token stops working); the stick carries the tunnel's token to the server (req 193):\n./dash run install --to-usb <USB_STICK_PATH> --domain <YOUR_DOMAIN> --reach cloudflare --name buy\n# The token from your KeePass database (entry \"Cloudflare API token\") instead of pasting it: add --keepass <FILE.kdbx>",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   },
+   {
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method cloudflare --cf-quick",
+    "cmd_template": "./dash run reach.cloudflare-trycf --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY>",
+    "cwd": ".",
+    "desc": "Runs a Cloudflare quick tunnel: a free random https://<random>.trycloudflare.com for the API (testing only; the name changes on restart). Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=cloudflare;name=trycf",
+    "id": "reach.cloudflare-trycf",
+    "level": "reach",
+    "name": "make reachable: Cloudflare + Free *.trycloudflare.com",
+    "needs_box": true,
+    "networks": [],
+    "reach": "cloudflare",
+    "reach_name": "trycf",
+    "reach_row": "cloudflare-trycf",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.cloudflare-trycf --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY>\n# A USB-stick install does it at the end of the same run (req 192):\n./dash run install --to-usb <USB_STICK_PATH> --domain selfprivacy.box --reach cloudflare --name trycf",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   },
+   {
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method ipv6 --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
+    "cmd_template": "./dash run reach.ipv6-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "cwd": ".",
+    "desc": "Checks the box has a public IPv6 on its final network and prints the AAAA record to set at your registrar. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=ipv6;name=buy",
+    "id": "reach.ipv6-buy",
+    "level": "reach",
+    "name": "make reachable: Direct IPv6 + Buy a domain",
+    "needs_box": true,
+    "networks": [],
+    "reach": "ipv6",
+    "reach_name": "buy",
+    "reach_row": "ipv6-buy",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.ipv6-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   },
+   {
+    "asks": [
+     {
+      "check": "duckdns_token",
+      "env": "DUCKDNS_TOKEN",
+      "keepass": "DuckDNS token",
+      "prompt": "DuckDNS token (36 characters, hidden): ",
+      "stick": true,
+      "what": "your DuckDNS token",
+      "why": "Your DuckDNS token: with it the server keeps <name>.duckdns.org's AAAA record pointed at its IPv6 address, every 5 minutes, by itself (its selfprivacy-duckdns service). It is not used up, and it can change every name of your DuckDNS account: on a USB install the stick carries it to the server (req 193: every credential on the stick; the installer wipes it off the stick once the server has it, and only root reads it there); after another install it goes to the server over SSH — never on a command line (duckdns.org ▸ log in ▸ the token at the top of the page: 8-4-4-4-12 hex digits)."
+     }
+    ],
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": ": \"${DUCKDNS_TOKEN:?dash asks the DuckDNS token (hidden, or from your KeePass database)}\"; bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method ipv6 --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
+    "cmd_template": "./dash run reach.ipv6-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "cwd": ".",
+    "desc": "Checks the box has a public IPv6 and that <name>.duckdns.org's AAAA record points at it, kept so every 5 minutes by the server's own updater (selfprivacy-duckdns: on a USB install the stick carried the token, req 193; after another install the step puts it on the server over SSH). Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=ipv6;name=duckdns",
+    "id": "reach.ipv6-duckdns",
+    "image_needs": [
+     "nixos/sp-duckdns.nix",
+     "nixos/sp-duckdns.sh"
+    ],
+    "level": "reach",
+    "name": "make reachable: Direct IPv6 + DuckDNS (free)",
+    "needs_box": true,
+    "networks": [],
+    "reach": "ipv6",
+    "reach_name": "duckdns",
+    "reach_row": "ipv6-duckdns",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.ipv6-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   },
+   {
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method router --domain-kind paid --domain \"${DOMAIN:?--env DOMAIN=<YOUR_DOMAIN> is required}\"",
+    "cmd_template": "./dash run reach.portfwd-buy --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "cwd": ".",
+    "desc": "Prints the router port-forward (TCP 443 → the box) and the 5 A records (→ your public IPv4) to set by hand. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=portfwd;name=buy",
+    "id": "reach.portfwd-buy",
+    "level": "reach",
+    "name": "make reachable: Port-forward + Buy a domain",
+    "needs_box": true,
+    "networks": [],
+    "reach": "portfwd",
+    "reach_name": "buy",
+    "reach_row": "portfwd-buy",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.portfwd-buy --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<YOUR_DOMAIN>",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   },
+   {
+    "backend": "native",
+    "budget_s": 1200,
+    "category": "reach",
+    "client": "-",
+    "cmd": "bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?dash sets SP_SETUP from --on}\" --method router --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
+    "cmd_template": "./dash run reach.portfwd-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "cwd": ".",
+    "desc": "Prints the router port-forward (TCP 443 → the box) and how to keep <name>.duckdns.org pointed at your public IPv4. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "diagram": "flow.html#setup-map;reach=portfwd;name=duckdns",
+    "id": "reach.portfwd-duckdns",
+    "level": "reach",
+    "name": "make reachable: Port-forward + DuckDNS (free)",
+    "needs_box": true,
+    "networks": [],
+    "reach": "portfwd",
+    "reach_name": "duckdns",
+    "reach_row": "portfwd-duckdns",
+    "repo": "backend",
+    "repos": [
+     "manager",
+     "api"
+    ],
+    "run": "# After installing the box (any box setup), make it reachable this way:\n./dash run reach.portfwd-duckdns --on <SETUP> --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
+    "setups": [
+     "cable-0a",
+     "cable-0b",
+     "cable-0d",
+     "cable-0c",
+     "wifi-0a",
+     "wifi-0d",
+     "usb-0a",
+     "usb-0d",
+     "usb-0c",
+     "vm"
+    ]
+   }
+  ],
+  "removed_setups": {
+   "lan-setup-0": "the coarse lan-setup-0 needs its network now: use cable-0a, cable-0b, cable-0d or cable-0c (the diagram's Network toggle).",
+   "native-ethernet": "native-ethernet is the old name of the direct-cable install: use cable-0a, cable-0b, cable-0d or cable-0c.",
+   "usb": "the coarse usb setup needs its network now: use usb-0a, usb-0d or usb-0c.",
+   "usb-0b": "usb-0b was removed to match the setup diagram: the USB-stick install has no 'cable+wifi→R' (0b) view. Use usb-0a, usb-0d or usb-0c."
+  },
+  "setup_map": {
+   "box_args": " --ip <BOX_LAN_IP> --key <SSH_KEY>",
+   "diagram": "setup-map",
+   "doc": "The matrix axes ARE the setup diagram's toggles (docs/diagrams/setup-map.json meta.toggles): setup (--on) = Install+Network, reach row (--reach/--name) = Reach+Name, scenarios = the Scenario toggle (reaches[].scenarios = the stories each Reach tells; the first entry of every list is the diagram's default = the matrix's default selection), vpns = the VPN toggle, four levels of what a VPN product gives the setup (reaches[].vpns and methods[].vpns = where the diagram offers it: Direct IPv6 all four, Port-forward without 'IPv6 only', the box views). scenario_arg = the dash flag that files a run under a scenario — null until dash takes one (req 187): a run that recorded no scenario is a first install (req 159). vpn_arg = the dash flag that says which level a run uses — the visitor's side is this computer (Mullvad), the server's side a WireGuard tunnel on the box: a run that recorded no vpn went without one (req 191). `./dash setups` checks they still match the diagram.",
+   "methods": [
+    {
+     "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer).",
+     "family": "usb",
+     "id": "usb",
+     "install": "install.usb",
+     "label": "USB stick",
+     "vpns": [
+      "off",
+      "v6",
+      "pf",
+      "v6pf"
+     ]
+    },
+    {
+     "desc": "A LAN cable from your computer straight to the server (router out of the path): your computer starts the stick's installer on it over that cable — no stick.",
+     "family": "lan",
+     "id": "cable",
+     "install": "install.cable",
+     "label": "LAN cable",
+     "vpns": [
+      "off",
+      "v6",
+      "pf",
+      "v6pf"
+     ]
+    },
+    {
+     "desc": "Your computer is on router R's wifi, the server's cable in R: your computer starts the stick's installer on it through R — no stick, nothing to set on R.",
+     "family": "lan",
+     "id": "wifi",
+     "install": "install.wifi",
+     "label": "Wifi",
+     "vpns": [
+      "off",
+      "v6",
+      "pf",
+      "v6pf"
+     ]
+    },
+    {
+     "desc": "The server is a VirtualBox VM on your own computer (build-and-run.sh). No cable, no router.",
+     "family": "vm",
+     "id": "vm",
+     "install": "install.vm",
+     "label": "VM",
+     "vpns": []
+    }
+   ],
+   "names": [
+    {
+     "desc": "a domain you buy at a registrar (€/yr); full api./cloud./git./matrix./meet. stack",
+     "id": "buy",
+     "label": "Buy a domain"
+    },
+    {
+     "desc": "a free <name>.duckdns.org name (volunteer-run, token-updated A/AAAA)",
+     "id": "duckdns",
+     "label": "DuckDNS (free)"
+    },
+    {
+     "desc": "a free random *.trycloudflare.com name from a Cloudflare quick tunnel (testing only, changes on restart)",
+     "id": "trycf",
+     "label": "Free *.trycloudflare.com"
+    }
+   ],
+   "nets": [
+    {
+     "desc": "no cable: the server runs on wifi only (wifi that reaches the internet)",
+     "id": "0d",
+     "label": "wifi-only"
+    },
+    {
+     "desc": "the server's LAN cable goes into your router R (internet via the cable); no wifi",
+     "id": "0a",
+     "label": "cable→R"
+    },
+    {
+     "desc": "cable into R, plus a wifi config for the SAME router R",
+     "id": "0b",
+     "label": "cable+wifi→R"
+    },
+    {
+     "desc": "cable into R, plus a wifi config for ANOTHER router Y",
+     "id": "0c",
+     "label": "cable→R, wifi→Y"
+    }
+   ],
+   "reaches": [
+    {
+     "desc": "Tailscale Funnel: the box dials OUT to Tailscale (a company); free https://selfprivacy.<tailnet>.ts.net, one hostname, CGNAT-proof.",
+     "id": "tailscale",
+     "label": "Tailscale",
+     "names": [],
+     "net": "https",
+     "scenarios": [
+      "first",
+      "reinstall",
+      "restore"
+     ],
+     "vpns": []
+    },
+    {
+     "desc": "Cloudflare Tunnel: the box dials OUT to Cloudflare (a company); a bought domain (named tunnel, all 5 subdomains) or a free random *.trycloudflare.com (one hostname).",
+     "id": "cloudflare",
+     "label": "Cloudflare",
+     "names": [
+      "buy",
+      "trycf"
+     ],
+     "net": "https",
+     "scenarios": [
+      "first",
+      "reinstall",
+      "restore"
+     ],
+     "vpns": []
+    },
+    {
+     "desc": "Direct IPv6: friends connect straight to the box's public IPv6 (AAAA record) — no relay, no port-forward; an IPv4-only friend can't reach it, unless a VPN brings IPv6 where it is missing — the friend's phone, or the server (a tunnel: no fire wall to open) — or gives the server a public IPv4 (the VPN toggle).",
+     "id": "ipv6",
+     "label": "Direct IPv6",
+     "names": [
+      "buy",
+      "duckdns"
+     ],
+     "net": "https",
+     "scenarios": [
+      "first",
+      "reinstall",
+      "restore"
+     ],
+     "vpns": [
+      "off",
+      "v6",
+      "pf",
+      "v6pf"
+     ]
+    },
+    {
+     "desc": "Port-forward: open TCP 443 on your router to the box by hand + A records to your public IPv4 (needs router admin; dead behind CGNAT). The VPN toggle: a VPN with a public IPv4 of your own does the port-forward instead — no router settings, works behind CGNAT.",
+     "id": "portfwd",
+     "label": "Port-forward",
+     "names": [
+      "buy",
+      "duckdns"
+     ],
+     "net": "https",
+     "scenarios": [],
+     "vpns": [
+      "off",
+      "pf",
+      "v6pf"
+     ]
+    },
+    {
+     "desc": "Tor onion service: always on, no company, no domain; friends need a Tor-capable client.",
+     "id": "onion",
+     "label": "Tor only (.onion)",
+     "names": [],
+     "net": "tor",
+     "scenarios": [],
+     "vpns": []
+    }
+   ],
+   "scenario_arg": null,
+   "scenarios": [
+    {
+     "desc": "the first install on a fresh account — every recorded run so far (a valid run is always from scratch, req 159)",
+     "id": "first",
+     "label": "First install"
+    },
+    {
+     "desc": "install again while the previous machine is still registered: Tailscale deletes the old node first, DuckDNS keeps the name and gets the new address, Cloudflare reuses the tunnel token",
+     "id": "reinstall",
+     "label": "Reinstall"
+    },
+    {
+     "desc": "the server is lost (burnt, stolen, broken); install again from the backup device, with the backup and the KeePass vault",
+     "id": "restore",
+     "label": "Restore a backup"
+    }
+   ],
+   "url": "flow.html#setup-map",
+   "vpn_arg": "--vpn",
+   "vpns": [
+    {
+     "desc": "nothing between you and your friends but your router: on Direct IPv6 the visitor needs IPv6 of its own, on the port-forward route your router a public IPv4 and an open port",
+     "id": "off",
+     "label": "No VPN"
+    },
+    {
+     "desc": "IPv6 where it is missing: the friend's phone gets an IPv6 exit (Mullvad, IVPN, AirVPN, OVPN, Proton Plus) and/or the server an IPv6 that lets visitors in through a tunnel (ROUTE64 free, Hoppy) — then nothing to open on the router. Direct IPv6 only",
+     "id": "v6",
+     "label": "Yes · IPv6"
+    },
+    {
+     "desc": "a public IPv4 of the server's own through a tunnel, inbound TCP 443 itself (OVPN Public IPv4 add-on, NordVPN Dedicated Server, GetAStatic Pro): no router port-forward, works behind CGNAT; on Direct IPv6 it is the IPv4 way in for IPv4-only friends",
+     "id": "pf",
+     "label": "Yes · port forwarding"
+    },
+    {
+     "desc": "a public IPv4 AND IPv6 of the server's own through one tunnel (Hoppy, GetPublicIP): every friend gets in, nothing on the router",
+     "id": "v6pf",
+     "label": "Yes · IPv6 + port forwarding"
+    }
+   ]
+  },
+  "setups": [
+   {
+    "aliases": [],
+    "backend": "box",
+    "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
+    "diagram": "flow.html#setup-map;method=usb;net=0d",
+    "id": "usb-0d",
+    "label": "USB stick · wifi-only",
+    "method": "usb",
+    "net": "0d",
+    "target_wifi": true,
+    "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
+   },
+   {
+    "aliases": [],
+    "backend": "box",
+    "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
+    "diagram": "flow.html#setup-map;method=usb;net=0a",
+    "id": "usb-0a",
+    "label": "USB stick · cable→R",
+    "method": "usb",
+    "net": "0a",
+    "target_wifi": false,
+    "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
+   },
+   {
+    "aliases": [],
+    "backend": "box",
+    "desc": "Boot the server from an installer USB stick and install to its internal disk (no link to your computer). After install: cable into R, plus a wifi config for ANOTHER router Y.",
+    "diagram": "flow.html#setup-map;method=usb;net=0c",
+    "id": "usb-0c",
+    "label": "USB stick · cable→R, wifi→Y",
+    "method": "usb",
+    "net": "0c",
+    "target_wifi": true,
+    "topology": "install: installer USB stick -> the server's internal disk (no link to your computer)\n  +-----------+       +--------+\n  | USB stick |------>| server |\n  +-----------+       +--------+\nafter: cable into router R + wifi config for another router Y\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+  wifi   +----------+\n           \\------->| router Y |"
+   },
+   {
+    "aliases": [
+     "lan-setup-0d"
+    ],
+    "backend": "box",
+    "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
+    "diagram": "flow.html#setup-map;method=cable;net=0d",
+    "id": "cable-0d",
+    "label": "LAN cable · wifi-only",
+    "method": "cable",
+    "net": "0d",
+    "target_wifi": true,
+    "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
+   },
+   {
+    "aliases": [
+     "lan-setup-0a"
+    ],
+    "backend": "box",
+    "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
+    "diagram": "flow.html#setup-map;method=cable;net=0a",
+    "id": "cable-0a",
+    "label": "LAN cable · cable→R",
+    "method": "cable",
+    "net": "0a",
+    "target_wifi": false,
+    "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
+   },
+   {
+    "aliases": [
+     "lan-setup-0b"
+    ],
+    "backend": "box",
+    "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: cable into R, plus a wifi config for the SAME router R.",
+    "diagram": "flow.html#setup-map;method=cable;net=0b",
+    "id": "cable-0b",
+    "label": "LAN cable · cable+wifi→R",
+    "method": "cable",
+    "net": "0b",
+    "target_wifi": true,
+    "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for the same R\n  +--------+  cable + wifi  +----------+\n  | server |=============>| router R |---> internet\n  +--------+               +----------+"
+   },
+   {
+    "aliases": [
+     "lan-setup-0c"
+    ],
+    "backend": "box",
+    "desc": "Start the server over a direct LAN cable from your computer (router out of the path): the stick's installer, over the network. After install: cable into R, plus a wifi config for ANOTHER router Y.",
+    "diagram": "flow.html#setup-map;method=cable;net=0c",
+    "id": "cable-0c",
+    "label": "LAN cable · cable→R, wifi→Y",
+    "method": "cable",
+    "net": "0c",
+    "target_wifi": true,
+    "topology": "install: direct LAN cable, router OUT of the path (the installer over the network)\n  +----------+  LAN cable  +--------+\n  | computer |------------>| server |\n  +----------+             +--------+\nafter: cable into router R + wifi config for another router Y\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+  wifi   +----------+\n           \\------->| router Y |"
+   },
+   {
+    "aliases": [
+     "lan-setup-2"
+    ],
+    "backend": "box",
+    "desc": "Your computer is on router R's wifi; the server starts over the network THROUGH R (your computer answers its network start; nothing to set on R). After install: no cable: the server runs on wifi only (wifi that reaches the internet).",
+    "diagram": "flow.html#setup-map;method=wifi;net=0d",
+    "id": "wifi-0d",
+    "label": "Wifi · wifi-only",
+    "method": "wifi",
+    "net": "0d",
+    "target_wifi": true,
+    "topology": "install: your computer on router R's wifi, the server starts over the network through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: NO cable, the server is on wifi only\n  +--------+  wifi  +----------+\n  | server |------->| router R |---> internet\n  +--------+        +----------+"
+   },
+   {
+    "aliases": [
+     "lan-setup-1"
+    ],
+    "backend": "box",
+    "desc": "Your computer is on router R's wifi; the server starts over the network THROUGH R (your computer answers its network start; nothing to set on R). After install: the server's LAN cable goes into your router R (internet via the cable); no wifi.",
+    "diagram": "flow.html#setup-map;method=wifi;net=0a",
+    "id": "wifi-0a",
+    "label": "Wifi · cable→R",
+    "method": "wifi",
+    "net": "0a",
+    "target_wifi": false,
+    "topology": "install: your computer on router R's wifi, the server starts over the network through R\n  +----------+  wifi  +----------+  ...  +--------+\n  | computer |------->| router R |------>| server |\n  +----------+        +----------+       +--------+\nafter: the server's cable into router R\n  +--------+  cable  +----------+\n  | server |-------->| router R |---> internet\n  +--------+         +----------+"
+   },
+   {
+    "aliases": [
+     "vm-local"
+    ],
+    "backend": "vm",
+    "desc": "NixOS backend in VirtualBox on THIS computer (build-and-run.sh). The diagram's VM view has no Network toggle.",
+    "diagram": "flow.html#setup-map;method=vm",
+    "id": "vm",
+    "label": "VM",
+    "method": "vm",
+    "net": null,
+    "target_wifi": false,
+    "topology": "this computer\n  +---------------------------------+\n  |  computer -- VirtualBox VM       |   (build-and-run.sh)\n  +---------------------------------+"
+   }
+  ]
+ },
+ "commands": {
+  "apk": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "domain",
+    "flags": [
+     "--domain"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "token",
+    "flags": [
+     "--token"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "apex",
+    "flags": [
+     "--apex"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "apex",
+    "flags": [
+     "--no-apex"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   }
+  ],
+  "app": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "domain",
+    "flags": [
+     "--domain"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "token",
+    "flags": [
+     "--token"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "apex",
+    "flags": [
+     "--apex"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "apex",
+    "flags": [
+     "--no-apex"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   }
+  ],
+  "find-target": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "on",
+    "flags": [
+     "--on"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "subnet",
+    "flags": [
+     "--subnet"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   }
+  ],
+  "list": [],
+  "run": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "ids",
+    "flags": [
+     "ids"
+    ],
+    "nargs": "*",
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "all",
+    "flags": [
+     "--all"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "level",
+    "flags": [
+     "--level"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "category",
+    "flags": [
+     "--category"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "tag",
+    "flags": [
+     "--tag"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "config",
+    "flags": [
+     "--config"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "net",
+    "flags": [
+     "--net"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "on",
+    "flags": [
+     "--on"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "reach",
+    "flags": [
+     "--reach"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "name",
+    "flags": [
+     "--name"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "vpn",
+    "flags": [
+     "--vpn"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "record",
+    "flags": [
+     "--record"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "server_log",
+    "flags": [
+     "--server-log"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "ip",
+    "flags": [
+     "--ip"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "key",
+    "flags": [
+     "--key"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "token",
+    "flags": [
+     "--token"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "env",
+    "flags": [
+     "--env"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "domain",
+    "flags": [
+     "--domain"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "to_usb",
+    "flags": [
+     "--to-usb"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "over_cable",
+    "flags": [
+     "--over-cable"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "over_wifi",
+    "flags": [
+     "--over-wifi"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "wifi",
+    "flags": [
+     "--wifi"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "disk",
+    "flags": [
+     "--disk"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": [
+     "backblaze"
+    ],
+    "default": null,
+    "dest": "backup",
+    "flags": [
+     "--backup"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "no_tor",
+    "flags": [
+     "--no-tor"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "keepass",
+    "flags": [
+     "--keepass"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "reinstall",
+    "flags": [
+     "--reinstall"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "allow_dirty",
+    "flags": [
+     "--allow-dirty"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   }
+  ],
+  "spec": [
+   {
+    "choices": null,
+    "default": false,
+    "dest": "check",
+    "flags": [
+     "--check"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   }
+  ],
+  "verify-box": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "ip",
+    "flags": [
+     "--ip"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "key",
+    "flags": [
+     "--key"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   }
+  ]
+ },
+ "spec": "selfprivacy-installer/1"
+}

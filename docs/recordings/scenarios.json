@@ -1,482 +1,482 @@
 {
- "domain": "example.org",
- "stick": {
-  "path": "/media/demo/USB-STICK",
-  "dev": "/dev/sda",
-  "vendor": "Generic",
-  "model": "Flash Disk",
-  "bytes": 15376318464
- },
- "notes": [
-  "Made up, and only this: the domain (example.org, or the placeholder selfprivacy.box where a route names the server), the USB stick (a file: lsblk's overview shows a made-up \"Generic Flash Disk\") and the server (a VirtualBox VM on this computer, at a fixed address of VirtualBox's own network). Every line and every picture is the program's own."
- ],
- "recordings": [
-  {
-   "id": "usb-https",
-   "group": "Install from a USB stick",
-   "title": "Install from a USB stick — https only (--no-tor)",
-   "kind": "install",
-   "line": "./dash run install --to-usb {stick} --domain {domain} --no-tor",
-   "notes": [
-    "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
-    "The server is reachable on the home network only: no route from the internet was asked for (no --reach). At the end the line asks whether to set a real domain's DNS records now — answered n: example.org is not ours.",
-    "This is the install line of the Direct IPv6 and Port-forward routes (their names are set at the registrar or DuckDNS by hand; the line itself asks for no route). The Tailscale and Cloudflare-with-your-own-domain views play it too, as a stand-in: their own lines need an account at that company, and a recording never uses a real account."
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "tor": [
-      "off"
-     ]
+  "domain": "example.org",
+  "notes": [
+    "Made up, and only this: the domain (example.org, or the placeholder selfprivacy.box where a route names the server), the USB stick (a file: lsblk's overview shows a made-up \"Generic Flash Disk\") and the server (a VirtualBox VM on this computer, at a fixed address of VirtualBox's own network). Every line and every picture is the program's own."
+  ],
+  "recordings": [
+    {
+      "group": "Install from a USB stick",
+      "id": "usb-https",
+      "kind": "install",
+      "line": "./dash run install --to-usb {stick} --domain {domain} --no-tor",
+      "notes": [
+        "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+        "The server is reachable on the home network only: no route from the internet was asked for (no --reach). At the end the line asks whether to set a real domain's DNS records now — answered n: example.org is not ours.",
+        "This is the install line of the Direct IPv6 and Port-forward routes (their names are set at the registrar or DuckDNS by hand; the line itself asks for no route). The Tailscale and Cloudflare-with-your-own-domain views play it too, as a stand-in: their own lines need an account at that company, and a recording never uses a real account."
+      ],
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "server": "server",
+          "you": "host"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "tor": [
+            "off"
+          ]
+        }
+      },
+      "title": "Install from a USB stick — https only (--no-tor)",
+      "with": [
+        "app-https"
+      ]
     },
-    "screens": {
-     "you": "host",
-     "server": "server"
+    {
+      "flows": [
+        {
+          "flow": "connect",
+          "text": "The app starts and connects: Server — its storage, its usage, its information"
+        },
+        {
+          "flow": "tor",
+          "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
+        },
+        {
+          "flow": "login",
+          "text": "More ▸ Devices: the token is accepted"
+        },
+        {
+          "flow": "services",
+          "text": "Services: the list loads"
+        },
+        {
+          "flow": "nextcloud",
+          "text": "Services ▸ Nextcloud"
+        },
+        {
+          "flow": "menus",
+          "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+        }
+      ],
+      "group": "The app",
+      "id": "app-https",
+      "kind": "app",
+      "notes": [
+        "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+        "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+        "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+        "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
+        "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+      ],
+      "server": "usb-https",
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "myphone": "app"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "tor": [
+            "off"
+          ]
+        }
+      },
+      "title": "The app on your computer, on the server just installed (https)",
+      "with": [
+        "usb-https"
+      ]
+    },
+    {
+      "group": "Install from a USB stick",
+      "id": "usb-tor",
+      "kind": "install",
+      "line": "./dash run install --to-usb {stick} --domain {domain}",
+      "needs": [
+        "tor"
+      ],
+      "notes": [
+        "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+        "The server's second way in, its onion address, is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. The onion address shown is the virtual server's, which no longer exists.",
+        "This is the install line of the Direct IPv6 and Port-forward routes with Tor left on (the default)."
+      ],
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "server": "server",
+          "you": "host"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "tor": [
+            "on"
+          ]
+        }
+      },
+      "title": "Install from a USB stick — https and Tor (the default)",
+      "with": [
+        "app-tor"
+      ]
+    },
+    {
+      "flows": [
+        {
+          "flow": "connect",
+          "text": "The app starts and connects: Server — its storage, its usage, its information"
+        },
+        {
+          "flow": "tor",
+          "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
+        },
+        {
+          "flow": "login",
+          "text": "More ▸ Devices: the token is accepted"
+        },
+        {
+          "flow": "services",
+          "text": "Services: the list loads"
+        },
+        {
+          "flow": "nextcloud",
+          "text": "Services ▸ Nextcloud"
+        },
+        {
+          "flow": "menus",
+          "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+        }
+      ],
+      "group": "The app",
+      "id": "app-tor",
+      "kind": "app",
+      "notes": [
+        "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+        "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+        "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+        "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
+        "The app is built for the server's name (example.org), as anyone's is once the name is set up; Tor is its second way in, chosen in the app — the globe top right. In the tor flow it goes to the onion address the server told it through the Tor client on this computer (127.0.0.1:9050), and back to the internet at the end.",
+        "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+      ],
+      "server": "usb-tor",
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "myphone": "app"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "tor": [
+            "on"
+          ]
+        }
+      },
+      "title": "The app on your computer, on the server just installed (https; the server also has its onion address)",
+      "with": [
+        "usb-tor"
+      ]
+    },
+    {
+      "group": "Install from a USB stick",
+      "id": "usb-trycf-https",
+      "kind": "install",
+      "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf --no-tor",
+      "notes": [
+        "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+        "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. That name is Cloudflare's, given to the virtual server, which no longer exists."
+      ],
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "server": "server",
+          "you": "host"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "name": [
+            "trycf"
+          ],
+          "reach": [
+            "cloudflare"
+          ],
+          "tor": [
+            "off"
+          ]
+        }
+      },
+      "title": "Install from a USB stick — reachable from the internet through Cloudflare's free quick tunnel (--reach cloudflare --name trycf), https only (--no-tor)",
+      "with": [
+        "app-trycf"
+      ]
+    },
+    {
+      "flows": [
+        {
+          "flow": "connect",
+          "text": "The app starts and connects: Server — its storage, its usage, its information"
+        },
+        {
+          "flow": "tor",
+          "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
+        },
+        {
+          "flow": "login",
+          "text": "More ▸ Devices: the token is accepted"
+        },
+        {
+          "flow": "services",
+          "text": "Services: the list loads"
+        },
+        {
+          "flow": "nextcloud",
+          "text": "Services ▸ Nextcloud"
+        },
+        {
+          "flow": "menus",
+          "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+        }
+      ],
+      "group": "The app",
+      "id": "app-trycf",
+      "kind": "app",
+      "notes": [
+        "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+        "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+        "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+        "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
+        "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+      ],
+      "server": "usb-trycf-https",
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "myphone": "app"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "name": [
+            "trycf"
+          ],
+          "reach": [
+            "cloudflare"
+          ],
+          "tor": [
+            "off"
+          ]
+        }
+      },
+      "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, from the internet (https only)",
+      "with": [
+        "usb-trycf-https"
+      ]
+    },
+    {
+      "group": "Install from a USB stick",
+      "id": "usb-trycf-tor",
+      "kind": "install",
+      "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf",
+      "needs": [
+        "tor"
+      ],
+      "notes": [
+        "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+        "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. Its onion address is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. Both names were the virtual server's, which no longer exists."
+      ],
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "server": "server",
+          "you": "host"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "name": [
+            "trycf"
+          ],
+          "reach": [
+            "cloudflare"
+          ],
+          "tor": [
+            "on"
+          ]
+        }
+      },
+      "title": "Install from a USB stick — reachable from the internet through Cloudflare's free quick tunnel (--reach cloudflare --name trycf), and Tor (the default)",
+      "with": [
+        "app-trycf-tor"
+      ]
+    },
+    {
+      "flows": [
+        {
+          "flow": "connect",
+          "text": "The app starts and connects: Server — its storage, its usage, its information"
+        },
+        {
+          "flow": "tor",
+          "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
+        },
+        {
+          "flow": "login",
+          "text": "More ▸ Devices: the token is accepted"
+        },
+        {
+          "flow": "services",
+          "text": "Services: the list loads"
+        },
+        {
+          "flow": "nextcloud",
+          "text": "Services ▸ Nextcloud"
+        },
+        {
+          "flow": "menus",
+          "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+        }
+      ],
+      "group": "The app",
+      "id": "app-trycf-tor",
+      "kind": "app",
+      "notes": [
+        "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+        "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+        "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+        "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
+        "In the tor flow the app goes to the server's onion address — the one the server told it — through the Tor client on this computer (127.0.0.1:9050): this recording is made only where Tor gets into the Tor network.",
+        "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+      ],
+      "server": "usb-trycf-tor",
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "myphone": "app"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "name": [
+            "trycf"
+          ],
+          "reach": [
+            "cloudflare"
+          ],
+          "tor": [
+            "on"
+          ]
+        }
+      },
+      "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, and Tor as its second way in",
+      "with": [
+        "usb-trycf-tor"
+      ]
+    },
+    {
+      "group": "Install from a USB stick",
+      "id": "usb-onion",
+      "kind": "install",
+      "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach onion",
+      "needs": [
+        "tor"
+      ],
+      "notes": [
+        "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+        "No domain of yours: the server is built for the placeholder selfprivacy.box and its onion address is its name. The line's last step reaches it through Tor from this computer: this recording is made only where Tor gets into the Tor network. The onion address shown is the virtual server's, which no longer exists."
+      ],
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "server": "server",
+          "you": "host"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "reach": [
+            "onion"
+          ]
+        }
+      },
+      "title": "Install from a USB stick — Tor the only way in (--reach onion)",
+      "with": [
+        "app-onion"
+      ]
+    },
+    {
+      "flows": [
+        {
+          "flow": "connect",
+          "text": "The app starts and connects: Server — its storage, its usage, its information"
+        },
+        {
+          "flow": "tor",
+          "text": "Tor is this server's only way in: nothing top right (no second way), and Server ▸ Settings ▸ Onion service stays on"
+        },
+        {
+          "flow": "login",
+          "text": "More ▸ Devices: the token is accepted"
+        },
+        {
+          "flow": "services",
+          "text": "Services: the list loads"
+        },
+        {
+          "flow": "nextcloud",
+          "text": "Services ▸ Nextcloud"
+        },
+        {
+          "flow": "menus",
+          "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+        }
+      ],
+      "group": "The app",
+      "id": "app-onion",
+      "kind": "app",
+      "notes": [
+        "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+        "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+        "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+        "The app is built for the server's onion address (as ./dash app names it at the end of the install) and speaks to it through the Tor client on this computer, 127.0.0.1:9050 — no forwarder: the onion address is reached only through Tor.",
+        "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+      ],
+      "server": "usb-onion",
+      "show": {
+        "diagram": "setup-map",
+        "screens": {
+          "myphone": "app"
+        },
+        "when": {
+          "method": [
+            "usb"
+          ],
+          "reach": [
+            "onion"
+          ]
+        }
+      },
+      "title": "The app on your computer, on the Tor-only server just installed (through Tor, at its onion address)",
+      "with": [
+        "usb-onion"
+      ]
     }
-   },
-   "with": [
-    "app-https"
-   ]
-  },
-  {
-   "id": "app-https",
-   "group": "The app",
-   "title": "The app on your computer, on the server just installed (https)",
-   "kind": "app",
-   "server": "usb-https",
-   "flows": [
-    {
-     "flow": "connect",
-     "text": "The app starts and connects: Server — its storage, its usage, its information"
-    },
-    {
-     "flow": "tor",
-     "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
-    },
-    {
-     "flow": "login",
-     "text": "More ▸ Devices: the token is accepted"
-    },
-    {
-     "flow": "services",
-     "text": "Services: the list loads"
-    },
-    {
-     "flow": "nextcloud",
-     "text": "Services ▸ Nextcloud"
-    },
-    {
-     "flow": "menus",
-     "text": "Through the menus: Services, Users (nobody yet), More, Providers"
-    }
-   ],
-   "with": [
-    "usb-https"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "tor": [
-      "off"
-     ]
-    },
-    "screens": {
-     "myphone": "app"
-    }
-   },
-   "notes": [
-    "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
-    "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
-    "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-    "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
-    "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
-   ]
-  },
-  {
-   "id": "usb-tor",
-   "group": "Install from a USB stick",
-   "title": "Install from a USB stick — https and Tor (the default)",
-   "kind": "install",
-   "line": "./dash run install --to-usb {stick} --domain {domain}",
-   "needs": [
-    "tor"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "tor": [
-      "on"
-     ]
-    },
-    "screens": {
-     "you": "host",
-     "server": "server"
-    }
-   },
-   "notes": [
-    "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
-    "The server's second way in, its onion address, is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. The onion address shown is the virtual server's, which no longer exists.",
-    "This is the install line of the Direct IPv6 and Port-forward routes with Tor left on (the default)."
-   ],
-   "with": [
-    "app-tor"
-   ]
-  },
-  {
-   "id": "app-tor",
-   "group": "The app",
-   "title": "The app on your computer, on the server just installed (https; the server also has its onion address)",
-   "kind": "app",
-   "server": "usb-tor",
-   "flows": [
-    {
-     "flow": "connect",
-     "text": "The app starts and connects: Server — its storage, its usage, its information"
-    },
-    {
-     "flow": "tor",
-     "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
-    },
-    {
-     "flow": "login",
-     "text": "More ▸ Devices: the token is accepted"
-    },
-    {
-     "flow": "services",
-     "text": "Services: the list loads"
-    },
-    {
-     "flow": "nextcloud",
-     "text": "Services ▸ Nextcloud"
-    },
-    {
-     "flow": "menus",
-     "text": "Through the menus: Services, Users (nobody yet), More, Providers"
-    }
-   ],
-   "with": [
-    "usb-tor"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "tor": [
-      "on"
-     ]
-    },
-    "screens": {
-     "myphone": "app"
-    }
-   },
-   "notes": [
-    "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
-    "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
-    "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-    "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
-    "The app is built for the server's name (example.org), as anyone's is once the name is set up; Tor is its second way in, chosen in the app — the globe top right. In the tor flow it goes to the onion address the server told it through the Tor client on this computer (127.0.0.1:9050), and back to the internet at the end.",
-    "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
-   ]
-  },
-  {
-   "id": "usb-trycf-https",
-   "group": "Install from a USB stick",
-   "title": "Install from a USB stick — reachable from the internet through Cloudflare's free quick tunnel (--reach cloudflare --name trycf), https only (--no-tor)",
-   "kind": "install",
-   "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf --no-tor",
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "reach": [
-      "cloudflare"
-     ],
-     "name": [
-      "trycf"
-     ],
-     "tor": [
-      "off"
-     ]
-    },
-    "screens": {
-     "you": "host",
-     "server": "server"
-    }
-   },
-   "with": [
-    "app-trycf"
-   ],
-   "notes": [
-    "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
-    "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. That name is Cloudflare's, given to the virtual server, which no longer exists."
-   ]
-  },
-  {
-   "id": "app-trycf",
-   "group": "The app",
-   "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, from the internet (https only)",
-   "kind": "app",
-   "server": "usb-trycf-https",
-   "flows": [
-    {
-     "flow": "connect",
-     "text": "The app starts and connects: Server — its storage, its usage, its information"
-    },
-    {
-     "flow": "tor",
-     "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
-    },
-    {
-     "flow": "login",
-     "text": "More ▸ Devices: the token is accepted"
-    },
-    {
-     "flow": "services",
-     "text": "Services: the list loads"
-    },
-    {
-     "flow": "nextcloud",
-     "text": "Services ▸ Nextcloud"
-    },
-    {
-     "flow": "menus",
-     "text": "Through the menus: Services, Users (nobody yet), More, Providers"
-    }
-   ],
-   "with": [
-    "usb-trycf-https"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "reach": [
-      "cloudflare"
-     ],
-     "name": [
-      "trycf"
-     ],
-     "tor": [
-      "off"
-     ]
-    },
-    "screens": {
-     "myphone": "app"
-    }
-   },
-   "notes": [
-    "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
-    "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
-    "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-    "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
-    "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
-   ]
-  },
-  {
-   "id": "usb-trycf-tor",
-   "group": "Install from a USB stick",
-   "title": "Install from a USB stick — reachable from the internet through Cloudflare's free quick tunnel (--reach cloudflare --name trycf), and Tor (the default)",
-   "kind": "install",
-   "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf",
-   "needs": [
-    "tor"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "reach": [
-      "cloudflare"
-     ],
-     "name": [
-      "trycf"
-     ],
-     "tor": [
-      "on"
-     ]
-    },
-    "screens": {
-     "you": "host",
-     "server": "server"
-    }
-   },
-   "notes": [
-    "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
-    "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. Its onion address is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. Both names were the virtual server's, which no longer exists."
-   ],
-   "with": [
-    "app-trycf-tor"
-   ]
-  },
-  {
-   "id": "app-trycf-tor",
-   "group": "The app",
-   "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, and Tor as its second way in",
-   "kind": "app",
-   "server": "usb-trycf-tor",
-   "flows": [
-    {
-     "flow": "connect",
-     "text": "The app starts and connects: Server — its storage, its usage, its information"
-    },
-    {
-     "flow": "tor",
-     "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
-    },
-    {
-     "flow": "login",
-     "text": "More ▸ Devices: the token is accepted"
-    },
-    {
-     "flow": "services",
-     "text": "Services: the list loads"
-    },
-    {
-     "flow": "nextcloud",
-     "text": "Services ▸ Nextcloud"
-    },
-    {
-     "flow": "menus",
-     "text": "Through the menus: Services, Users (nobody yet), More, Providers"
-    }
-   ],
-   "with": [
-    "usb-trycf-tor"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "reach": [
-      "cloudflare"
-     ],
-     "name": [
-      "trycf"
-     ],
-     "tor": [
-      "on"
-     ]
-    },
-    "screens": {
-     "myphone": "app"
-    }
-   },
-   "notes": [
-    "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
-    "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
-    "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-    "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
-    "In the tor flow the app goes to the server's onion address — the one the server told it — through the Tor client on this computer (127.0.0.1:9050): this recording is made only where Tor gets into the Tor network.",
-    "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
-   ]
-  },
-  {
-   "id": "usb-onion",
-   "group": "Install from a USB stick",
-   "title": "Install from a USB stick — Tor the only way in (--reach onion)",
-   "kind": "install",
-   "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach onion",
-   "needs": [
-    "tor"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "reach": [
-      "onion"
-     ]
-    },
-    "screens": {
-     "you": "host",
-     "server": "server"
-    }
-   },
-   "with": [
-    "app-onion"
-   ],
-   "notes": [
-    "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
-    "No domain of yours: the server is built for the placeholder selfprivacy.box and its onion address is its name. The line's last step reaches it through Tor from this computer: this recording is made only where Tor gets into the Tor network. The onion address shown is the virtual server's, which no longer exists."
-   ]
-  },
-  {
-   "id": "app-onion",
-   "group": "The app",
-   "title": "The app on your computer, on the Tor-only server just installed (through Tor, at its onion address)",
-   "kind": "app",
-   "server": "usb-onion",
-   "flows": [
-    {
-     "flow": "connect",
-     "text": "The app starts and connects: Server — its storage, its usage, its information"
-    },
-    {
-     "flow": "tor",
-     "text": "Tor is this server's only way in: nothing top right (no second way), and Server ▸ Settings ▸ Onion service stays on"
-    },
-    {
-     "flow": "login",
-     "text": "More ▸ Devices: the token is accepted"
-    },
-    {
-     "flow": "services",
-     "text": "Services: the list loads"
-    },
-    {
-     "flow": "nextcloud",
-     "text": "Services ▸ Nextcloud"
-    },
-    {
-     "flow": "menus",
-     "text": "Through the menus: Services, Users (nobody yet), More, Providers"
-    }
-   ],
-   "with": [
-    "usb-onion"
-   ],
-   "show": {
-    "diagram": "setup-map",
-    "when": {
-     "method": [
-      "usb"
-     ],
-     "reach": [
-      "onion"
-     ]
-    },
-    "screens": {
-     "myphone": "app"
-    }
-   },
-   "notes": [
-    "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
-    "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
-    "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-    "The app is built for the server's onion address (as ./dash app names it at the end of the install) and speaks to it through the Tor client on this computer, 127.0.0.1:9050 — no forwarder: the onion address is reached only through Tor.",
-    "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
-   ]
+  ],
+  "stick": {
+    "bytes": 15376318464,
+    "dev": "/dev/sda",
+    "model": "Flash Disk",
+    "path": "/media/demo/USB-STICK",
+    "vendor": "Generic"
   }
- ]
 }

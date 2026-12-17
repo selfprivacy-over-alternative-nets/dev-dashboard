@@ -22,12 +22,22 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: site
+      # The results history the matrix shows (data/results.jsonl) is the tests' since the repo split of 2026-12-17 (req 230):
+      # taken from their repo into the site, as before the split
+      - uses: actions/checkout@v4
+        with:
+          repository: selfprivacy-over-alternative-nets/selfprivacy-tor-tests
+          path: tests
+      - name: The tests' results history into the site
+        run: mkdir -p site/data && cp tests/data/results.jsonl site/data/results.jsonl
       - name: Configure Pages (auto-enables the site on first run)
         uses: actions/configure-pages@v5
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - name: Deploy
         id: deploy
         uses: actions/deploy-pages@v4

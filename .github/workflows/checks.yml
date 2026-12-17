@@ -1,10 +1,10 @@
-# req 229 (tough0.md "Next" 1–3, step 1 of the repo split): on every push to main and every pull request, the checks that hold
-# the three parts of this repo together — the installer (./dash run install …), the setup diagram and the test matrix:
-#   - ./dash setups --check: the matrix's axes = the diagram's toggles, and every story step's commands = what catalog.json gives
-#   - every tools/test_*.py: they load ./dash with stand-ins for the terminal, the stick, the network and the companies' APIs
-#     (and the real keepassxc-cli on throwaway databases)
-#   - checks/parity_cmds.py: each command a story step shows = the matrix's command for that cell, per scenario (in Chromium)
-# A change that breaks one part for another fails here. Nothing here needs a secret, a server or this repo's runner.
+# The site's checks (req 229; since the repo split of 2026-12-17, req 230) — on every push to main, every pull request and weekly:
+#   1. catalog.json and docs/recordings/scenarios.json are what contracts/ give (./dash sync --check: written by ./dash sync from
+#      the installer's and the tests' specs, never by hand)
+#   2. as committed: the matrix's axes = the diagram's toggles, every story step's commands = the catalog's (./dash setups --check),
+#      and the site's own tool tests
+#   3. against the installer's and the tests' main (their specs, beside): the same, and each story step's command = the matrix's
+#      command for its cell, in Chromium (.github/site-check.sh) — red here means: ./dash sync, re-run the step scripts, commit
 name: checks
 
 on:
@@ -12,6 +12,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "5 6 * * 1"   # weekly: the installer and the tests move on
 
 permissions:
   contents: read
@@ -24,11 +26,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: dev-dashboard
-      - name: Manager next to it (test_install_args compares the install line's headings with the stick's installer)
+      - name: The installer beside it
         uses: actions/checkout@v4
         with:
           repository: selfprivacy-over-alternative-nets/Manager-Ubuntu-SelfPrivacy-over-alternative-nets
           path: Manager-Ubuntu-SelfPrivacy-Over-Tor
+      - name: The tests beside it
+        uses: actions/checkout@v4
+        with:
+          repository: selfprivacy-over-alternative-nets/selfprivacy-tor-tests
+          path: selfprivacy-tor-tests
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -38,27 +45,15 @@ jobs:
           sudo apt-get install -y -q keepassxc ffmpeg
           python3 -m pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium
-      - name: The matrix and the story steps match the catalog (./dash setups --check)
+      - name: catalog.json is what contracts/ give
+        working-directory: dev-dashboard
+        run: ./dash sync --check
+      - name: As committed — the matrix and the story steps match the catalog (./dash setups --check)
         working-directory: dev-dashboard
         run: ./dash setups --check
-      - name: The tests (tools/test_*.py)
+      - name: The site's tool tests
         working-directory: dev-dashboard
-        run: |
-          failed=""
-          for t in tools/test_*.py; do
-            echo "::group::$t"
-            if timeout 600 python3 "$t" ./dash < /dev/null; then echo "--> passed"; else failed="$failed $t"; fi
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then echo "::error::failed:$failed"; exit 1; fi
-      - name: Each story step's commands = the matrix's (checks/parity_cmds.py)
+        run: bash .github/run-tests.sh ./dash
+      - name: Against the installer's and the tests' main
         working-directory: dev-dashboard
-        run: |
-          # (the pages ask for the published results and the recordings' index — neither is in git: empty stand-ins, or the
-          # browser never sees the page settle)
-          mkdir -p testresults media/recordings
-          : > testresults/results.jsonl
-          echo '{"generated": null, "recordings": []}' > media/recordings/index.json
-          ./dash serve 8099 > serve.log 2>&1 &
-          for i in $(seq 30); do curl -sf -o /dev/null http://localhost:8099/index.html && break; sleep 1; done
-          python3 checks/parity_cmds.py
+        run: bash .github/site-check.sh

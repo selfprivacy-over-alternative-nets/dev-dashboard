@@ -1,0 +1,1381 @@
+{
+ "catalog": {
+  "flows": [
+   "connect",
+   "login",
+   "services",
+   "providers",
+   "nextcloud",
+   "users",
+   "menus",
+   "addremove"
+  ],
+  "future_networks": [
+   "yggdrasil",
+   "hyphanet"
+  ],
+  "harness_setups": [
+   {
+    "backend": "vm",
+    "desc": "The throwaway NixOS VM the L1/L2 nixosTests spin up by themselves. Harness-only: not a setup-diagram view, not a --on value you pass.",
+    "id": "test-vm",
+    "label": "auto test-VM"
+   }
+  ],
+  "levels": {
+   "L1": "Unit — the API alone: its Python logic (e.g. onion/URL routing) and upstream's whole test suite, in a throwaway VM of its own. No network, no box, no app. Seconds (one file) to minutes (the whole suite).",
+   "L2": "Integration — a real NixOS backend boots in a VM and its routing is checked over a transport. No app involved.",
+   "L3": "App usage — the SelfPrivacy app is driven like a user (open, navigate tabs, add a service, ...) against a running backend, and screen-recorded.",
+   "install": "Install — provision a backend onto a device/VM via one setup (diagram Install + Network), then verify it landed. Network-independent.",
+   "reach": "Reach — make an installed box reachable for friends via one route of the setup diagram (Reach + Name): the route's apply step, run on the box over SSH."
+  },
+  "networks": [
+   "tor",
+   "chutney",
+   "https",
+   "yggdrasil",
+   "hyphanet"
+  ],
+  "project_repos": {
+   "tests": "."
+  },
+  "tests": [
+   {
+    "budget_s": 180,
+    "client": "-",
+    "cmd": "nix run .#pytest-vm -- tests/test_onion_routing.py -q",
+    "desc": "Unit-tests the API logic that rewrites service URLs for .onion path-routing (T1.1–T1.17).",
+    "id": "L1.onion-routing",
+    "level": "L1",
+    "name": "onion URL routing",
+    "networks": [],
+    "repo": "../selfprivacy-api",
+    "run": "# Pure unit test — no setup, no reach, no network, no box.\n./dash run L1.onion-routing\n# raw: cd selfprivacy-api && nix run .#pytest-vm -- tests/test_onion_routing.py -q"
+   },
+   {
+    "budget_s": 1200,
+    "client": "-",
+    "cmd": "nix build --no-link -L .#checks.x86_64-linux.default .#checks.x86_64-linux.fmt-check .#checks.x86_64-linux.i18n-integrity .#checks.x86_64-linux.pam-email-selfprivacy-vm-integration && nix develop -L .#ci-bandit --command bandit -ll -r selfprivacy_api",
+    "desc": "Every check upstream SelfPrivacy's CI runs on the API (req 204): all its Python tests with coverage, in a throwaway NixOS VM (checks.default), black (fmt-check), the translation files (i18n-integrity), the PAM e-mail module in a VM, and Bandit. Our fork's own tests (tests/test_onion_routing.py) are part of it. Nix keeps a passed check: the same commit again is not run again.",
+    "id": "L1.api-suite",
+    "level": "L1",
+    "name": "the API's whole test suite (upstream's CI)",
+    "networks": [],
+    "repo": "../selfprivacy-api",
+    "run": "# The API alone, its own throwaway VM (KVM) — no setup, no reach, no network, no box. Minutes; VirtualBox must be stopped meanwhile.\n./dash run L1.api-suite\n# raw: cd selfprivacy-api && nix build --no-link -L .#checks.x86_64-linux.default .#checks.x86_64-linux.fmt-check .#checks.x86_64-linux.i18n-integrity .#checks.x86_64-linux.pam-email-selfprivacy-vm-integration && nix develop -L .#ci-bandit --command bandit -ll -r selfprivacy_api"
+   },
+   {
+    "budget_s": 1800,
+    "client": "-",
+    "cmd_by_net": {
+     "https": "nix build .#checks.x86_64-linux.https-integration --no-link -L",
+     "tor": "nix build .#checks.x86_64-linux.tor-integration --no-link -L"
+    },
+    "desc": "Boots a NixOS backend in a VM and checks the API + nginx path routing are reachable over the transport (T2/T3).",
+    "id": "L2.backend",
+    "level": "L2",
+    "method": "test-vm",
+    "name": "backend up + routing",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "reach_rows": [
+     "onion",
+     "local"
+    ],
+    "repo": ".",
+    "run": "# L2 integration: boots a throwaway NixOS backend test-VM (harness setup test-vm) and checks API + nginx\n# routing over the transport. No app, no box. tor = the onion route; https = local https (self-signed, in the VM).\n./dash run L2.backend --net tor\n./dash run L2.backend --net https\n# raw: cd selfprivacy-tor-tests && nix build .#checks.x86_64-linux.tor-integration --no-link -L\n#      cd selfprivacy-tor-tests && nix build .#checks.x86_64-linux.https-integration --no-link -L",
+    "server_log_cmd": ""
+   },
+   {
+    "budget_s": 1800,
+    "client": "-",
+    "cmd": "nix build --no-link -L .#checks.x86_64-linux.server .#checks.x86_64-linux.server-pins && bash tests/server_layout.sh",
+    "cwd": "../Manager-Ubuntu-SelfPrivacy-Over-Tor/backend",
+    "desc": "What the USB stick installs (req 207): upstream SelfPrivacy's server configuration with the backend's nixos/sp-server.nix, for a made-up example.org, started in a throwaway VM (KVM). It checks: the API answers through nginx; the Tailscale route's one name reaches the API; Nextcloud 34 is installed and the API lists it as enabled and running; a user made through the API lands in Kanidm and in Nextcloud's group; Nextcloud's login button leads to Kanidm; the plug pulled with emptied certificate files — they are made again and the API and Nextcloud answer; no unit failed. Then server-pins (the installed server's flake.lock pins what the stick's image carries) and tests/server_layout.sh (the installer lays /etc/nixos out for a UEFI and a BIOS computer, and that evaluates: domain, boot loader, Nextcloud, SSH key only, no certificate order).",
+    "id": "L2.server",
+    "level": "L2",
+    "method": "test-vm",
+    "name": "the real server: upstream's configuration + Nextcloud",
+    "networks": [],
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# The server the stick installs, in its own throwaway VM (KVM) — no setup, no reach, no box. About 5 minutes; VirtualBox must be stopped meanwhile.\n./dash run L2.server\n# raw: cd Manager-Ubuntu-SelfPrivacy-Over-Tor/backend && nix build --no-link -L .#checks.x86_64-linux.server .#checks.x86_64-linux.server-pins && bash tests/server_layout.sh"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] Open the Server details page and load real server information from the backend over the transport.",
+    "id": "L3.connect.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "connect to server",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.connect.desktop --on vm --reach onion --net tor\n./dash run L3.connect.desktop --on vm --reach onion --net chutney\n./dash run L3.connect.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.connect.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.connect.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.connect.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.connect.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] Open More→Devices and load the auth-gated API-token/device list — proving the token was accepted.",
+    "id": "L3.login.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "login / auth",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.login.desktop --on vm --reach onion --net tor\n./dash run L3.login.desktop --on vm --reach onion --net chutney\n./dash run L3.login.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.login.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.login.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.login.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.login.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] The Services tab loads the list of services from the backend.",
+    "id": "L3.services.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "services list loads",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.services.desktop --on vm --reach onion --net tor\n./dash run L3.services.desktop --on vm --reach onion --net chutney\n./dash run L3.services.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.services.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.services.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.services.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.services.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] Open the app, switch Providers→Services and back, then close — the recorded smoke flow.",
+    "id": "L3.providers.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "providers tab",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.providers.desktop --on vm --reach onion --net tor\n./dash run L3.providers.desktop --on vm --reach onion --net chutney\n./dash run L3.providers.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.providers.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.providers.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.providers.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.providers.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] Open the Nextcloud service detail from the app.",
+    "id": "L3.nextcloud.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "open Nextcloud",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.nextcloud.desktop --on vm --reach onion --net tor\n./dash run L3.nextcloud.desktop --on vm --reach onion --net chutney\n./dash run L3.nextcloud.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.nextcloud.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.nextcloud.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] The Users tab loads the real user account list from the backend.",
+    "id": "L3.users.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "users list loads",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.users.desktop --on vm --reach onion --net tor\n./dash run L3.users.desktop --on vm --reach onion --net chutney\n./dash run L3.users.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.users.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.users.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.users.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.users.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] Walk the main tabs (Providers → Services → Users → More) and back.",
+    "id": "L3.menus.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "navigate menus",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.menus.desktop --on vm --reach onion --net tor\n./dash run L3.menus.desktop --on vm --reach onion --net chutney\n./dash run L3.menus.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.menus.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.menus.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.menus.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.menus.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "desktop",
+    "cmd": "@flutter",
+    "desc": "[desktop] Disable a service via the Jobs panel and confirm the backend applies the mutation.",
+    "id": "L3.addremove.desktop",
+    "implemented": true,
+    "level": "L3",
+    "name": "add / remove service",
+    "networks": [
+     "tor",
+     "chutney",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# Drive the app against a RUNNING backend. Every arg is required: --on (setup = diagram Install+Network),\n# --reach [--name] (diagram Reach+Name) and --net (what the app speaks: tor | chutney | https).\n# VM on this computer (fresh VM first: ./dash vm-reset && ./dash run install.vm --on vm && ./dash vm-up):\n./dash run L3.addremove.desktop --on vm --reach onion --net tor\n./dash run L3.addremove.desktop --on vm --reach onion --net chutney\n./dash run L3.addremove.desktop --on vm --reach local --net https\n# a box (cable-0a cable-0b cable-0d cable-0c wifi-0a wifi-0d usb-0a usb-0d usb-0c), installed + reach applied first (the API token is asked hidden, or read with --keepass <FILE.kdbx> — never on the line):\n./dash run L3.addremove.desktop --on <SETUP> --reach onion --net tor --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.addremove.desktop --on <SETUP> --reach cloudflare --name buy --net https --ip <BOX_LAN_IP> --key <SSH_KEY>\n./dash run L3.addremove.desktop --on <SETUP> --reach ipv6 --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|v6|pf|v6pf>\n./dash run L3.addremove.desktop --on <SETUP> --reach portfwd --name <buy|duckdns> --net https --ip <BOX_LAN_IP> --key <SSH_KEY> --vpn <off|pf|v6pf>\n# (tailscale / cloudflare trycf: one-hostname tunnels, L3 not wired yet — ./dash app --domain <host> --apex)"
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] Open the Server details page and load real server information from the backend over the transport.",
+    "id": "L3.connect.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "connect to server",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] Open More→Devices and load the auth-gated API-token/device list — proving the token was accepted.",
+    "id": "L3.login.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "login / auth",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] The Services tab loads the list of services from the backend.",
+    "id": "L3.services.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "services list loads",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] Open the app, switch Providers→Services and back, then close — the recorded smoke flow.",
+    "id": "L3.providers.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "providers tab",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] Open the Nextcloud service detail from the app.",
+    "id": "L3.nextcloud.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "open Nextcloud",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] The Users tab loads the real user account list from the backend.",
+    "id": "L3.users.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "users list loads",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] Walk the main tabs (Providers → Services → Users → More) and back.",
+    "id": "L3.menus.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "navigate menus",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   },
+   {
+    "budget_s": 90,
+    "client": "android",
+    "cmd": "@todo",
+    "desc": "[android] Disable a service via the Jobs panel and confirm the backend applies the mutation.",
+    "id": "L3.addremove.android",
+    "implemented": false,
+    "level": "L3",
+    "name": "add / remove service",
+    "networks": [
+     "tor",
+     "https"
+    ],
+    "records_video": true,
+    "repo": "../Manager-Ubuntu-SelfPrivacy-Over-Tor",
+    "run": "# @todo — no automated test written for this flow yet."
+   }
+  ]
+ },
+ "commands": {
+  "here": [
+   {
+    "choices": null,
+    "default": false,
+    "dest": "long",
+    "flags": [
+     "--long"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "setup",
+    "flags": [
+     "--setup"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "fast",
+    "flags": [
+     "--fast"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "no_install",
+    "flags": [
+     "--no-install"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "no_publish",
+    "flags": [
+     "--no-publish"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   }
+  ],
+  "l3-baseline": [
+   {
+    "choices": [
+     "capture",
+     "show"
+    ],
+    "default": "capture",
+    "dest": "action",
+    "flags": [
+     "action"
+    ],
+    "nargs": "?",
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "on",
+    "flags": [
+     "--on"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "ip",
+    "flags": [
+     "--ip"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "key",
+    "flags": [
+     "--key"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "token",
+    "flags": [
+     "--token"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   }
+  ],
+  "publish": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "message",
+    "flags": [
+     "-m",
+     "--message"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   }
+  ],
+  "record": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "what",
+    "flags": [
+     "what"
+    ],
+    "nargs": "+",
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "keep_vm",
+    "flags": [
+     "--keep-vm"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": 0,
+    "dest": "wait_tor",
+    "flags": [
+     "--wait-tor"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   }
+  ],
+  "report": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "id",
+    "flags": [
+     "id"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": [
+     "fail",
+     "pass",
+     "skip",
+     "slow"
+    ],
+    "default": null,
+    "dest": "status",
+    "flags": [
+     "--status"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "duration",
+    "flags": [
+     "--duration"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": "",
+    "dest": "error",
+    "flags": [
+     "--error"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": "",
+    "dest": "config",
+    "flags": [
+     "--config"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "net",
+    "flags": [
+     "--net"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "on",
+    "flags": [
+     "--on"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "reach",
+    "flags": [
+     "--reach"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "name",
+    "flags": [
+     "--name"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "vpn",
+    "flags": [
+     "--vpn"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "env",
+    "flags": [
+     "--env"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "host",
+    "flags": [
+     "--host"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "ip",
+    "flags": [
+     "--ip"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "key",
+    "flags": [
+     "--key"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   }
+  ],
+  "rerecord": [
+   {
+    "choices": null,
+    "default": "chutney",
+    "dest": "net",
+    "flags": [
+     "--net"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "flows",
+    "flags": [
+     "--flows"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "long",
+    "flags": [
+     "--long"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "no_install",
+    "flags": [
+     "--no-install"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "keep_up",
+    "flags": [
+     "--keep-up"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "no_publish",
+    "flags": [
+     "--no-publish"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   }
+  ],
+  "vm-reset": [],
+  "vm-up": [],
+  "wrap": [
+   {
+    "choices": null,
+    "default": null,
+    "dest": "id",
+    "flags": [
+     "id"
+    ],
+    "nargs": null,
+    "required": true,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "config",
+    "flags": [
+     "--config"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "net",
+    "flags": [
+     "--net"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "on",
+    "flags": [
+     "--on"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "reach",
+    "flags": [
+     "--reach"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "name",
+    "flags": [
+     "--name"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "vpn",
+    "flags": [
+     "--vpn"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "record",
+    "flags": [
+     "--record"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "server_log",
+    "flags": [
+     "--server-log"
+    ],
+    "nargs": null,
+    "required": false,
+    "takes_value": true
+   },
+   {
+    "choices": null,
+    "default": null,
+    "dest": "cmd",
+    "flags": [
+     "cmd"
+    ],
+    "nargs": "...",
+    "required": false,
+    "takes_value": true
+   }
+  ]
+ },
+ "recordings": {
+  "domain": "example.org",
+  "notes": [
+   "Made up, and only this: the domain (example.org, or the placeholder selfprivacy.box where a route names the server), the USB stick (a file: lsblk's overview shows a made-up \"Generic Flash Disk\") and the server (a VirtualBox VM on this computer, at a fixed address of VirtualBox's own network). Every line and every picture is the program's own."
+  ],
+  "recordings": [
+   {
+    "group": "Install from a USB stick",
+    "id": "usb-https",
+    "kind": "install",
+    "line": "./dash run install --to-usb {stick} --domain {domain} --no-tor",
+    "notes": [
+     "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+     "The server is reachable on the home network only: no route from the internet was asked for (no --reach). At the end the line asks whether to set a real domain's DNS records now — answered n: example.org is not ours.",
+     "This is the install line of the Direct IPv6 and Port-forward routes (their names are set at the registrar or DuckDNS by hand; the line itself asks for no route). The Tailscale and Cloudflare-with-your-own-domain views play it too, as a stand-in: their own lines need an account at that company, and a recording never uses a real account."
+    ],
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "server": "server",
+      "you": "host"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "tor": [
+       "off"
+      ]
+     }
+    },
+    "title": "Install from a USB stick — https only (--no-tor)",
+    "with": [
+     "app-https"
+    ]
+   },
+   {
+    "flows": [
+     {
+      "flow": "connect",
+      "text": "The app starts and connects: Server — its storage, its usage, its information"
+     },
+     {
+      "flow": "tor",
+      "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
+     },
+     {
+      "flow": "login",
+      "text": "More ▸ Devices: the token is accepted"
+     },
+     {
+      "flow": "services",
+      "text": "Services: the list loads"
+     },
+     {
+      "flow": "nextcloud",
+      "text": "Services ▸ Nextcloud"
+     },
+     {
+      "flow": "menus",
+      "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+     }
+    ],
+    "group": "The app",
+    "id": "app-https",
+    "kind": "app",
+    "notes": [
+     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+     "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+     "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
+     "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+    ],
+    "server": "usb-https",
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "myphone": "app"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "tor": [
+       "off"
+      ]
+     }
+    },
+    "title": "The app on your computer, on the server just installed (https)",
+    "with": [
+     "usb-https"
+    ]
+   },
+   {
+    "group": "Install from a USB stick",
+    "id": "usb-tor",
+    "kind": "install",
+    "line": "./dash run install --to-usb {stick} --domain {domain}",
+    "needs": [
+     "tor"
+    ],
+    "notes": [
+     "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+     "The server's second way in, its onion address, is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. The onion address shown is the virtual server's, which no longer exists.",
+     "This is the install line of the Direct IPv6 and Port-forward routes with Tor left on (the default)."
+    ],
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "server": "server",
+      "you": "host"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "tor": [
+       "on"
+      ]
+     }
+    },
+    "title": "Install from a USB stick — https and Tor (the default)",
+    "with": [
+     "app-tor"
+    ]
+   },
+   {
+    "flows": [
+     {
+      "flow": "connect",
+      "text": "The app starts and connects: Server — its storage, its usage, its information"
+     },
+     {
+      "flow": "tor",
+      "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
+     },
+     {
+      "flow": "login",
+      "text": "More ▸ Devices: the token is accepted"
+     },
+     {
+      "flow": "services",
+      "text": "Services: the list loads"
+     },
+     {
+      "flow": "nextcloud",
+      "text": "Services ▸ Nextcloud"
+     },
+     {
+      "flow": "menus",
+      "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+     }
+    ],
+    "group": "The app",
+    "id": "app-tor",
+    "kind": "app",
+    "notes": [
+     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+     "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+     "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
+     "The app is built for the server's name (example.org), as anyone's is once the name is set up; Tor is its second way in, chosen in the app — the globe top right. In the tor flow it goes to the onion address the server told it through the Tor client on this computer (127.0.0.1:9050), and back to the internet at the end.",
+     "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+    ],
+    "server": "usb-tor",
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "myphone": "app"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "tor": [
+       "on"
+      ]
+     }
+    },
+    "title": "The app on your computer, on the server just installed (https; the server also has its onion address)",
+    "with": [
+     "usb-tor"
+    ]
+   },
+   {
+    "group": "Install from a USB stick",
+    "id": "usb-trycf-https",
+    "kind": "install",
+    "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf --no-tor",
+    "notes": [
+     "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+     "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. That name is Cloudflare's, given to the virtual server, which no longer exists."
+    ],
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "server": "server",
+      "you": "host"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "name": [
+       "trycf"
+      ],
+      "reach": [
+       "cloudflare"
+      ],
+      "tor": [
+       "off"
+      ]
+     }
+    },
+    "title": "Install from a USB stick — reachable from the internet through Cloudflare's free quick tunnel (--reach cloudflare --name trycf), https only (--no-tor)",
+    "with": [
+     "app-trycf"
+    ]
+   },
+   {
+    "flows": [
+     {
+      "flow": "connect",
+      "text": "The app starts and connects: Server — its storage, its usage, its information"
+     },
+     {
+      "flow": "tor",
+      "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
+     },
+     {
+      "flow": "login",
+      "text": "More ▸ Devices: the token is accepted"
+     },
+     {
+      "flow": "services",
+      "text": "Services: the list loads"
+     },
+     {
+      "flow": "nextcloud",
+      "text": "Services ▸ Nextcloud"
+     },
+     {
+      "flow": "menus",
+      "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+     }
+    ],
+    "group": "The app",
+    "id": "app-trycf",
+    "kind": "app",
+    "notes": [
+     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+     "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+     "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
+     "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+    ],
+    "server": "usb-trycf-https",
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "myphone": "app"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "name": [
+       "trycf"
+      ],
+      "reach": [
+       "cloudflare"
+      ],
+      "tor": [
+       "off"
+      ]
+     }
+    },
+    "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, from the internet (https only)",
+    "with": [
+     "usb-trycf-https"
+    ]
+   },
+   {
+    "group": "Install from a USB stick",
+    "id": "usb-trycf-tor",
+    "kind": "install",
+    "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach cloudflare --name trycf",
+    "needs": [
+     "tor"
+    ],
+    "notes": [
+     "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+     "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. Its onion address is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. Both names were the virtual server's, which no longer exists."
+    ],
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "server": "server",
+      "you": "host"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "name": [
+       "trycf"
+      ],
+      "reach": [
+       "cloudflare"
+      ],
+      "tor": [
+       "on"
+      ]
+     }
+    },
+    "title": "Install from a USB stick — reachable from the internet through Cloudflare's free quick tunnel (--reach cloudflare --name trycf), and Tor (the default)",
+    "with": [
+     "app-trycf-tor"
+    ]
+   },
+   {
+    "flows": [
+     {
+      "flow": "connect",
+      "text": "The app starts and connects: Server — its storage, its usage, its information"
+     },
+     {
+      "flow": "tor",
+      "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
+     },
+     {
+      "flow": "login",
+      "text": "More ▸ Devices: the token is accepted"
+     },
+     {
+      "flow": "services",
+      "text": "Services: the list loads"
+     },
+     {
+      "flow": "nextcloud",
+      "text": "Services ▸ Nextcloud"
+     },
+     {
+      "flow": "menus",
+      "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+     }
+    ],
+    "group": "The app",
+    "id": "app-trycf-tor",
+    "kind": "app",
+    "notes": [
+     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+     "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+     "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
+     "In the tor flow the app goes to the server's onion address — the one the server told it — through the Tor client on this computer (127.0.0.1:9050): this recording is made only where Tor gets into the Tor network.",
+     "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+    ],
+    "server": "usb-trycf-tor",
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "myphone": "app"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "name": [
+       "trycf"
+      ],
+      "reach": [
+       "cloudflare"
+      ],
+      "tor": [
+       "on"
+      ]
+     }
+    },
+    "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, and Tor as its second way in",
+    "with": [
+     "usb-trycf-tor"
+    ]
+   },
+   {
+    "group": "Install from a USB stick",
+    "id": "usb-onion",
+    "kind": "install",
+    "line": "./dash run install --to-usb {stick} --domain selfprivacy.box --reach onion",
+    "needs": [
+     "tor"
+    ],
+    "notes": [
+     "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
+     "No domain of yours: the server is built for the placeholder selfprivacy.box and its onion address is its name. The line's last step reaches it through Tor from this computer: this recording is made only where Tor gets into the Tor network. The onion address shown is the virtual server's, which no longer exists."
+    ],
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "server": "server",
+      "you": "host"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "reach": [
+       "onion"
+      ]
+     }
+    },
+    "title": "Install from a USB stick — Tor the only way in (--reach onion)",
+    "with": [
+     "app-onion"
+    ]
+   },
+   {
+    "flows": [
+     {
+      "flow": "connect",
+      "text": "The app starts and connects: Server — its storage, its usage, its information"
+     },
+     {
+      "flow": "tor",
+      "text": "Tor is this server's only way in: nothing top right (no second way), and Server ▸ Settings ▸ Onion service stays on"
+     },
+     {
+      "flow": "login",
+      "text": "More ▸ Devices: the token is accepted"
+     },
+     {
+      "flow": "services",
+      "text": "Services: the list loads"
+     },
+     {
+      "flow": "nextcloud",
+      "text": "Services ▸ Nextcloud"
+     },
+     {
+      "flow": "menus",
+      "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+     }
+    ],
+    "group": "The app",
+    "id": "app-onion",
+    "kind": "app",
+    "notes": [
+     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+     "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+     "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+     "The app is built for the server's onion address (as ./dash app names it at the end of the install) and speaks to it through the Tor client on this computer, 127.0.0.1:9050 — no forwarder: the onion address is reached only through Tor.",
+     "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
+    ],
+    "server": "usb-onion",
+    "show": {
+     "diagram": "setup-map",
+     "screens": {
+      "myphone": "app"
+     },
+     "when": {
+      "method": [
+       "usb"
+      ],
+      "reach": [
+       "onion"
+      ]
+     }
+    },
+    "title": "The app on your computer, on the Tor-only server just installed (through Tor, at its onion address)",
+    "with": [
+     "usb-onion"
+    ]
+   }
+  ],
+  "stick": {
+   "bytes": 15376318464,
+   "dev": "/dev/sda",
+   "model": "Flash Disk",
+   "path": "/media/demo/USB-STICK",
+   "vendor": "Generic"
+  }
+ },
+ "spec": "selfprivacy-tests/1"
+}
