@@ -53,6 +53,10 @@
      "text": "The app starts and connects: Server — its storage, its usage, its information"
     },
     {
+     "flow": "tor",
+     "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
+    },
+    {
      "flow": "login",
      "text": "More ▸ Devices: the token is accepted"
     },
@@ -139,6 +143,10 @@
      "text": "The app starts and connects: Server — its storage, its usage, its information"
     },
     {
+     "flow": "tor",
+     "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
+    },
+    {
      "flow": "login",
      "text": "More ▸ Devices: the token is accepted"
     },
@@ -177,6 +185,7 @@
     "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
     "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
     "example.org is in no DNS: for the app only, a forwarder on this computer takes its connections for that name to the virtual server, unread (tools/rec_forward.py). Its certificate is the server's own (no authority signs one for a made-up name): the build does not check it, for this one server.",
+    "The app is built for the server's name (example.org), as anyone's is once the name is set up; Tor is its second way in, chosen in the app — the globe top right. In the tor flow it goes to the onion address the server told it through the Tor client on this computer (127.0.0.1:9050), and back to the internet at the end.",
     "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
    ]
   },
@@ -218,13 +227,17 @@
   {
    "id": "app-trycf",
    "group": "The app",
-   "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, from the internet",
+   "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, from the internet (https only)",
    "kind": "app",
    "server": "usb-trycf-https",
    "flows": [
     {
      "flow": "connect",
      "text": "The app starts and connects: Server — its storage, its usage, its information"
+    },
+    {
+     "flow": "tor",
+     "text": "Server ▸ Settings ▸ Onion service (Tor): the switch is off on this server (--no-tor) — and nothing top right: it has one way in"
     },
     {
      "flow": "login",
@@ -257,6 +270,9 @@
      ],
      "name": [
       "trycf"
+     ],
+     "tor": [
+      "off"
      ]
     },
     "screens": {
@@ -267,7 +283,7 @@
     "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
     "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
     "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
-    "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare. No forwarder, no made-up name: the name is Cloudflare's.",
+    "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
     "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
    ]
   },
@@ -304,6 +320,73 @@
    "notes": [
     "Nothing is cut, edited or re-timed: both videos run at the recording's own speed (the player's speed is yours to choose).",
     "No account and no domain of yours: a quick tunnel needs neither. The server is built for the placeholder selfprivacy.box; once installed it dials out to Cloudflare and gets a random public name under trycloudflare.com (a new one at every restart), which the line then proves from the internet. Its onion address is checked through Tor on this computer: this recording is made only where Tor gets into the Tor network. Both names were the virtual server's, which no longer exists."
+   ],
+   "with": [
+    "app-trycf-tor"
+   ]
+  },
+  {
+   "id": "app-trycf-tor",
+   "group": "The app",
+   "title": "The app on your computer, on the server just installed — at its trycloudflare.com name, and Tor as its second way in",
+   "kind": "app",
+   "server": "usb-trycf-tor",
+   "flows": [
+    {
+     "flow": "connect",
+     "text": "The app starts and connects: Server — its storage, its usage, its information"
+    },
+    {
+     "flow": "tor",
+     "text": "Top right, the globe: the app is on the server's name; Internet or Tor (its onion address, learnt from the server) — Tor chosen: a lock, Nextcloud's onion link, the server over Tor, Server ▸ Settings ▸ Onion service (switching it off asks first: Cancel); back to Internet"
+    },
+    {
+     "flow": "login",
+     "text": "More ▸ Devices: the token is accepted"
+    },
+    {
+     "flow": "services",
+     "text": "Services: the list loads"
+    },
+    {
+     "flow": "nextcloud",
+     "text": "Services ▸ Nextcloud"
+    },
+    {
+     "flow": "menus",
+     "text": "Through the menus: Services, Users (nobody yet), More, Providers"
+    }
+   ],
+   "with": [
+    "usb-trycf-tor"
+   ],
+   "show": {
+    "diagram": "setup-map",
+    "when": {
+     "method": [
+      "usb"
+     ],
+     "reach": [
+      "cloudflare"
+     ],
+     "name": [
+      "trycf"
+     ],
+     "tor": [
+      "on"
+     ]
+    },
+    "screens": {
+     "myphone": "app"
+    }
+   },
+   "notes": [
+    "The real app (a debug build for this one server, as ./dash app makes it), used by the project's own integration tests — dev-dashboard/flutter/<flow>_flow_test.dart: each starts the app, taps through one part of it and waits for the server's real answer.",
+    "Each flow is shown from the moment the app's window is on the screen until it closes. The minutes in between — the next flow being built, no window open — are left out; within a flow nothing is cut or re-timed. While it is filmed a flow waits 1.5 s on each screen it has a check for (SHOT_HOLD_MS): it would go on the moment the check holds, too fast to watch.",
+    "A server just installed has no user yet (Users says: Nobody here). The users flow waits for an account that only the test VM is seeded with: it is not part of this recording.",
+    "The app is built for the quick tunnel's name (as ./dash app names it at the end of the install: the API is at that one name, --apex) and reaches the virtual server the way anyone would — over the internet, through Cloudflare, with Cloudflare's own certificate; the name is Cloudflare's, nothing is made up. Only its address is looked up differently: at trycloudflare.com's own nameservers, and for the app only a forwarder on this computer takes its connections for that one name to the address they give, unread (tools/rec_forward.py) — right after a quick tunnel is made, a public resolver that asked too early keeps its \"no such name\" for minutes.",
+    "In the tor flow the app goes to the server's onion address — the one the server told it — through the Tor client on this computer (127.0.0.1:9050): this recording is made only where Tor gets into the Tor network.",
+    "The mouse pointer is drawn afterwards (FR198): the flows tap through Flutter's test framework, which moves no mouse on the filmed screen, so each flow prints where and when it presses and the white arrow in its yellow ring is drawn there — it glides to the next place it is used, the ring flashes at each click and stays filled while the button is held. Nothing else in the picture is changed."
    ]
   },
   {
@@ -348,6 +431,10 @@
     {
      "flow": "connect",
      "text": "The app starts and connects: Server — its storage, its usage, its information"
+    },
+    {
+     "flow": "tor",
+     "text": "Tor is this server's only way in: nothing top right (no second way), and Server ▸ Settings ▸ Onion service stays on"
     },
     {
      "flow": "login",

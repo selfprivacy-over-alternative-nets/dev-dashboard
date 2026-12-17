@@ -221,12 +221,17 @@ screen, against that same server (`tools/rec_forward.py` names the made-up domai
   listening on 127.0.0.1:9050 while `./dash record` runs (`tor_here` looks only there; this computer's own Tor is masked).
 - A new recording: an entry in `scenarios.json` (`line`, `answers` for questions only that line asks, `show`), then
   `python3 tools/test_recordings.py` (the scenarios are checked against the diagram's toggles) and `./dash record <id>`.
-- **The nine recordings (req 219, 2026-12-16):** `usb-https` / `usb-tor` (the plain line, `--no-tor` or not: the Direct IPv6 and
+- **The ten recordings (req 219, 2026-12-16; req 227):** `usb-https` / `usb-tor` (the plain line, `--no-tor` or not: the Direct IPv6 and
   Port-forward routes' line; the Tailscale and Cloudflare-with-a-bought-domain views play `usb-https` as a stand-in — their own lines
   need an account), `usb-onion` (`--reach onion`), `usb-trycf-https` / `usb-trycf-tor` (`--reach cloudflare --name trycf`: no account, no
-  domain), and the app on each (`app-https`, `app-tor`, `app-trycf`, `app-onion`). An app is built for the address the install line named
-  at its end (`record.py app_address`: the quick tunnel's name `--apex`, an onion through Tor; the forwarder only for the made-up
-  example.org). `needs: ["tor"]` recordings are left out while Tor does not get into the Tor network here (it stays at "Bootstrapped 5%"
+  domain), and the app on each (`app-https`, `app-tor`, `app-trycf`, `app-trycf-tor`, `app-onion`). The server's ways in come from its
+  line (`tor_ways`: `only` = `--reach onion`, `off` = `--no-tor`, else `both`); an app is built for the server's NAME — the name the line
+  named at its end (`app_address`: the quick tunnel's, `--apex`) or the made-up example.org through the forwarder — and for the onion
+  address only where Tor is the one way in (`app_target`: a line without a route ends with the app over Tor, but the phone must show the
+  name — verify item 30). The quick tunnel's name is asked at its own nameservers (`wait_name`, `tools/dns_wire.py`) and given to the
+  app through the forwarder (`no_proxy` keeps `.onion` out of it). Every app recording has the `tor` flow second
+  (`flutter/tor_flow_test.dart`, `TOR_WAYS` from the recorder): the globe top right, Tor chosen and back, Server ▸ Settings ▸ Onion
+  service — the one switch it touches is answered Cancel; with `both` it needs Tor here (`app_over_tor`). `needs: ["tor"]` recordings are left out while Tor does not get into the Tor network here (it stays at "Bootstrapped 5%"
   on this network at times — `tor_here()` looks before each `./dash record`).
 - **Every `./dash run` records its own screen (req 221):** `TermCast` in dash writes an asciicast of what the run showed, `rec_render.py
   term` draws it, and the record's `artifacts` carry `cli_cast` / `cli_gif` / `cli_mp4` / `cli_poster` (`testresults/media/<run id>.cli*`,

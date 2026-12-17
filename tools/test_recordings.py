@@ -250,6 +250,8 @@ def test_record(tmp):
     flows = sorted(glob.glob(os.path.join(REPO, "flutter", "*_flow_test.dart")))
     held = [f for f in flows if "Platform.environment['SHOT_HOLD_MS']" in open(f).read() and "if (shotHoldMs > 0) {" in open(f).read()]
     check(flows and held == flows, "every flow waits on a screen it has a check for when it is filmed (SHOT_HOLD_MS), and only then (%d of %d)" % (len(held), len(flows)))
+    drawn = [f for f in flows if "Platform.environment['SP_REC_POINTER'] == '1'" in open(f).read() and "pointerRouter.addGlobalRoute" in open(f).read()]
+    check(drawn == flows, "every flow prints its pointer events when filmed (SP_REC_POINTER, FR198) (%d of %d)" % (len(drawn), len(flows)))
     check(sc["domain"] == "example.org", "the domain every recording uses is example.org")
     # the address the line named for the app, read from the recorded terminal (the app of a route's recording is built for THAT)
     cast = os.path.join(tmp, "app-address.cast")
@@ -267,6 +269,31 @@ def test_record(tmp):
     with open(cast, "w") as f:
         f.write('{"version": 2}\n' + json.dumps([1.0, "o", "the line stopped before its end\r\n"]) + "\n")
     check(record.app_address(cast) == {}, "app_address: nothing named = {}")
+    # verify item 30: the server's ways in, from its install line, and the address the app is built for
+    ways = {r["id"]: record.tor_ways(sc, r) for r in sc["recordings"]}
+    check(ways.get("usb-https") == ways.get("app-https") == "off" and ways.get("app-tor") == "both" and ways.get("app-trycf") == "off"
+          and ways.get("app-trycf-tor") == "both" and ways.get("app-onion") == "only", "tor_ways: read from the server's line (%s)" % ways)
+    onion = "b" * 56 + ".onion"
+    got = [record.app_target("both", {"app": {"domain": onion, "apex": False, "onion": True}}, "example.org"),
+           record.app_target("only", {"app": {"domain": onion, "apex": False, "onion": True}}, "selfprivacy.box"),
+           record.app_target("both", {"app": {"domain": "cold-pine-1234.trycloudflare.com", "apex": True, "onion": False}}, "selfprivacy.box"),
+           record.app_target("off", {}, "example.org")]
+    check(got == [("example.org", False, False), (onion, False, True), ("cold-pine-1234.trycloudflare.com", True, False), ("example.org", False, False)],
+          "app_target: a server with a name AND Tor — the app on the name, never the onion the line named; the onion only where Tor is "
+          "the one way in; a route's name as the line named it (%s)" % got)
+    flows = {r["id"]: [f["flow"] for f in r.get("flows", [])] for r in sc["recordings"] if r.get("kind") == "app"}
+    check(flows and all("tor" in f for f in flows.values()), "every app recording shows the second way in as the app has it — the tor flow (%s)" % flows)
+    # wait_name: the zone's own nameservers, three good looks IN A ROW; a "no such name" between starts the count again
+    answers = iter([["104.16.0.1"], [], ["104.16.0.1"], ["104.16.0.1"], ["104.16.0.1"], ["104.16.0.9"]])
+    seen = []
+    got = record.wait_name("cold-pine-1234.trycloudflare.com", every=0, look=lambda h: seen.append(h) or next(answers))
+    check(got == ["104.16.0.1"] and len(seen) == 5 and set(seen) == {"cold-pine-1234.trycloudflare.com"},
+          "wait_name: the addresses once the name was named three times in a row (%s after %d looks)" % (got, len(seen)))
+    check(record.wait_name("x.trycloudflare.com", every=0, most=0, look=lambda h: []) is None, "wait_name: never named = None")
+    tor_flow = open(os.path.join(REPO, "flutter", "tor_flow_test.dart")).read()
+    check(all(w in tor_flow for w in ("'routeChoice'", "'routeTor'", "'routeInternet'", "Platform.environment['TOR_WAYS']", "'Switch Tor off?'",
+                                       "find.text('Cancel')")) and "find.text('Switch off')" not in tor_flow,
+          "the tor flow presses the globe, both ways, and answers Cancel — never Switch off: nothing changes on the server")
 
     # lsblk: only the overview is made up
     rw = os.path.join(tmp, "rw")
@@ -354,18 +381,21 @@ def test_record(tmp):
         check(calls == [] and len(waits) == 2 and waits[0] == waits[1] and abs(waits[0] - t0 - 7200) < 60,
               "--wait-tor 2: both wait for the same moment, two hours after the start (%s)" % waits)
         del two["recordings"][0]["needs"], two["recordings"][2]["needs"]
-        # the app on a server the line named by its onion address needs Tor too; left out, its server does not stay on
-        work_orig = record.WORK
-        record.WORK = os.path.join(tmp, "work")
-        os.makedirs(os.path.join(record.WORK, "run", "s1"))
-        with open(os.path.join(record.WORK, "run", "s1", "server.json"), "w") as f:
-            json.dump({"ok": True, "app": {"domain": "a" * 56 + ".onion"}}, f)
-        check(record.app_over_tor(two["recordings"][1]) and not record.app_over_tor(two["recordings"][0]), "app_over_tor: the app on an onion-only server")
+        # the app on a server whose one way in is Tor needs Tor too, and so does the `tor` flow on a server with both ways (Tor is
+        # chosen in the app there); left out, its server does not stay on
+        s1, a1 = two["recordings"][0], two["recordings"][1]
+        need = []
+        for line, flows in (("x --reach onion", []), ("x --no-tor", [{"flow": "tor"}]), ("x", [{"flow": "tor"}]), ("x", [{"flow": "connect"}])):
+            s1["line"], a1["flows"] = line, flows
+            need.append(record.app_over_tor(two, a1))
+        check(need == [True, False, True, False] and not record.app_over_tor(two, s1),
+              "app_over_tor: Tor only — yes; no Tor — no; both ways — only with the tor flow; an install — no (%s)" % need)
+        s1["line"], a1["flows"] = "x --reach onion", []
         looks = iter([False])
         record.tor_here = lambda: next(looks)
         calls.clear()
         rc = record.main(["s1", "a1"])
-        record.WORK = work_orig
+        s1["line"] = "x"
         check(rc == 0 and calls == [("install", "s1", True), ("remove", "s1")],
               "Tor kept out after the onion server's line: its app is left out, not failed, and the server is removed (%s)" % calls)
         # a KVM guest (another chat's NixOS VM test): waited for, not a failure; free = two looks in a row without one

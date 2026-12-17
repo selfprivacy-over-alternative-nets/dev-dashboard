@@ -363,21 +363,59 @@ def app_address(cast):
     return {"domain": dom, "apex": last.group(2) == "--apex", "onion": dom.endswith(".onion")}
 
 
-def wait_name(host, need=3, every=10, most=900):
-    """A route's name (the quick tunnel's) resolves here `need` looks in a row before the app is started on it: right after the
-    tunnel is made its name comes and goes at the public resolvers for minutes (2026-12-16: app-trycf's flows met an NXDOMAIN)."""
-    import socket
+def at_its_nameservers(host):
+    """A route's name (the quick tunnel's) as the nameservers of its own zone answer it — trycloudflare.com's, which are
+    Cloudflare's —, asked from the root down with no resolver in between (tools/dns_wire.py): its IPv4 addresses; [] while they
+    say no such name or cannot be asked."""
+    sys.path.insert(0, HERE)
+    import dns_wire
+    dns = dns_wire.Dns()
+    try:
+        zone = dns_wire.find_zone(dns, host)
+    except dns_wire.CannotCheck:
+        return []
+    for server in zone["servers"]:
+        r = dns.ask(server, host, "A")
+        if r is not None and r.aa:
+            return sorted(r.data("A"))
+    return []
+
+
+def wait_name(host, need=3, every=10, most=900, look=at_its_nameservers):
+    """The addresses of a route's name (the quick tunnel's) once its zone's own nameservers named it `need` looks in a row; None when
+    they did not within `most` seconds. Asked THERE, not at this computer's resolver: right after the tunnel is made a public resolver
+    that asked too early keeps its "no such name" for minutes, and the name came and went for the app (2026-12-16: app-trycf's flows met
+    an NXDOMAIN after three good looks here). The app is then given these addresses for that one name (record_app: the forwarder)."""
     end, row = time.time() + most, 0
-    while time.time() < end:
-        try:
-            socket.getaddrinfo(host, 443)
-            row += 1
-            if row >= need:
-                return True
-        except OSError:
-            row = 0
+    while True:
+        got = look(host)
+        row = row + 1 if got else 0
+        if row >= need:
+            return got
+        if time.time() >= end:
+            return None
         time.sleep(every)
-    return False
+
+
+def tor_ways(sc, r):
+    """The server's ways in, read from its install line (an app recording: its server's): "only" — Tor is its one way in
+    (--reach onion) —, "off" (--no-tor), else "both": a name AND an onion address. With both, the app is on the name and Tor is the
+    second way, chosen in the app — the globe top right (verify item 30; the `tor` flow shows it, TOR_WAYS)."""
+    line = find(sc, r["server"] if r.get("kind") == "app" else r["id"]).get("line", "")
+    return "only" if "--reach onion" in line else "off" if "--no-tor" in line else "both"
+
+
+def app_target(ways, info, dom):
+    """(the address the app is built for, --apex, an onion) for the app on a server whose install wrote `info` (server.json).
+    The name the line named for the app (a route's: the quick tunnel's) — or the made-up domain, when the line named only the onion
+    address: a line without a route ends with the app over Tor (the only way that works before the name is set up), but a server
+    with a name AND Tor is reached at its name, and Tor is chosen in the app (verify item 30: the recording showed the onion as the
+    server's name). The onion address only on a server whose one way in is Tor."""
+    app_at = info.get("app") or {}
+    if app_at.get("onion") and ways != "only":
+        app_at = {}
+    at = app_at.get("domain") or dom
+    return at, bool(app_at.get("apex")), at.endswith(".onion")
 
 
 def remove_server(rid):
@@ -392,16 +430,13 @@ def remove_server(rid):
         pass
 
 
-def app_over_tor(r):
-    """An app's recording on a server the install line named by its onion address only (--reach onion): the app reaches it only
-    through Tor, so it needs Tor here as an install line that checks the onion does (read from the server's server.json)."""
+def app_over_tor(sc, r):
+    """An app's recording that goes through Tor here, so it needs Tor here as an install line that checks the onion does: on a server
+    whose one way in is Tor (--reach onion), and on one with both ways when it has the `tor` flow (Tor is chosen in the app there)."""
     if r.get("kind") != "app":
         return False
-    try:
-        with open(os.path.join(WORK, "run", r["server"], "server.json")) as f:
-            return ((json.load(f).get("app") or {}).get("domain") or "").endswith(".onion")
-    except (OSError, ValueError):
-        return False
+    ways = tor_ways(sc, r)
+    return ways == "only" or (ways == "both" and any(fl["flow"] == "tor" for fl in r.get("flows", [])))
 
 
 # ── one recording of the app, on a recording's server ─────────────────────────────────────────────────────────────────────────
@@ -480,20 +515,24 @@ def record_app(sc, r, a):
         raise SystemExit("the server's API token could not be read over SSH (%s)" % (p.stderr.strip() or "nothing came back"))
     # the address the app is built for: the one the install line named at its end (app_address) — the made-up domain, or the name a
     # route gave the server (the quick tunnel's, at the name itself: --apex; the onion address: through Tor, as ./dash app builds it)
-    app_at = info.get("app") or {}
-    at = app_at.get("domain") or dom
-    onion = at.endswith(".onion")
+    ways = tor_ways(sc, r)
+    at, apex, onion = app_target(ways, info, dom)
     made_up = not onion and (at == sc["domain"] or at.endswith("." + sc["domain"]))   # in no DNS: the forwarder names it for the app
-    if onion and not tor_here():
-        raise SystemExit("the app reaches an onion address only through Tor, and Tor on this computer (127.0.0.1:9050) does not get into the Tor network now")
-    defines = {"ONION_DOMAIN": at, "API_TOKEN": token} if onion else {"HTTPS_DOMAIN": at, "API_TOKEN": token, **({"HTTPS_APEX": "1"} if app_at.get("apex") else {})}
-    talks_to = "https://%s" % (at if onion or app_at.get("apex") else "api." + at)
+    if app_over_tor(sc, r) and not tor_here():
+        raise SystemExit("the app goes %s through Tor, and Tor on this computer (127.0.0.1:9050) does not get into the Tor network now"
+                         % ("to the onion address" if onion else "to the server's onion address in its `tor` flow"))
+    defines = {"ONION_DOMAIN": at, "API_TOKEN": token} if onion else {"HTTPS_DOMAIN": at, "API_TOKEN": token, **({"HTTPS_APEX": "1"} if apex else {})}
+    talks_to = "https://%s" % (at if onion or apex else "api." + at)
     say("   the app is built for %s%s" % (talks_to, " — through Tor" if onion else " — the way anyone reaches it" if not made_up else " (a made-up name: a forwarder on this computer takes it to the virtual server)"))
+    say("   the server's ways in: %s" % {"only": "Tor only", "off": "its name only (no Tor)", "both": "its name, and Tor — chosen in the app (top right)"}[ways])
+    pin, under = None, ("%s=%s" % (dom, ip)) if made_up else None
     if not onion and not made_up:
         host = talks_to.split("://", 1)[1]
-        say("   waiting until %s resolves here three times in a row (a new tunnel's name comes and goes at first) …" % host)
-        if not wait_name(host):
-            raise SystemExit("%s did not resolve here three times in a row within 15 minutes — the app would not reach it" % host)
+        say("   asking %s at its own nameservers until they name it three times in a row (a new tunnel's name comes and goes at the public resolvers) …" % host)
+        pin = wait_name(host)
+        if not pin:
+            raise SystemExit("%s was not named by its own nameservers three times in a row within 15 minutes — the tunnel is not there" % host)
+        under = "%s=%s" % (host, pin[0])   # for the app only: that one name to the address its zone gives, whatever a resolver here says
     defs = os.path.join(rw, "app-defines.json")   # (the values the app is built with: a file only this user reads, as ./dash app does)
     with open(os.open(defs, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(defines, f)
@@ -507,6 +546,8 @@ def record_app(sc, r, a):
     os.makedirs(tmp)
     # The made-up domain is in no DNS. For the app only (https_proxy in front of its command), a forwarder on 127.0.0.1 takes a
     # connection asked for <domain> or a name under it to the virtual server; the bytes pass as they are (tools/rec_forward.py).
+    # A quick tunnel's name: to the address its own nameservers gave (pin). Never an onion address (no_proxy): the app dials that
+    # through Tor's SOCKS port itself, and a proxy in between would get a CONNECT inside the TLS it already opened.
     fwd_port, fwd_log = os.path.join(rw, "forward.port"), os.path.join(rw, "forward.log")
     inner = ["set -u", "export FLUTTER_SUPPRESS_ANALYTICS=true", "flutter config --enable-linux-desktop >/dev/null 2>&1",
              # the committed app with its committed packages; then the flows, which need the SDK's integration_test (as dash's L3 run adds it)
@@ -518,7 +559,7 @@ def record_app(sc, r, a):
     for fl in flows:
         inner += ["echo \"@@flow %s start $(date +%%s.%%N)\"" % fl["flow"],
                   "%sflutter test integration_test/%s_flow_test.dart -d linux --dart-define-from-file=%s; rc=$?"
-                  % ("https_proxy=\"http://127.0.0.1:$(cat %s)\" no_proxy=127.0.0.1,localhost " % shq(fwd_port) if made_up else "", fl["flow"], shq(defs)),
+                  % ("https_proxy=\"http://127.0.0.1:$(cat %s)\" no_proxy=127.0.0.1,localhost,.onion " % shq(fwd_port) if under else "", fl["flow"], shq(defs)),
                   "echo \"@@flow %s end $(date +%%s.%%N) exit $rc\"" % fl["flow"]]
     script = os.path.join(rw, "flows.sh")
     with open(script, "w") as f:
@@ -531,12 +572,13 @@ def record_app(sc, r, a):
     # SHOT_HOLD_MS: a flow's screens worth a picture stay that long (the flows' own `shot`); a flow is as fast as its checks otherwise
     env = dict(os.environ, DISPLAY=disp, GDK_BACKEND="x11", LIBGL_ALWAYS_SOFTWARE="1", FRAME_POLICY_LIVE="1", TMPDIR=tmp,
                XDG_DATA_HOME=os.path.join(rw, "xdg"), SHOT_HOLD_MS=str(int(r.get("hold_ms", 1500))),
-               SP_REC_POINTER="1")   # FR198: the flows print where and when they press; the pointer is drawn from that
+               SP_REC_POINTER="1",   # FR198: the flows print where and when they press; the pointer is drawn from that
+               TOR_WAYS=ways)        # verify item 30: the `tor` flow shows what the app has for this server's ways in
     env.pop("WAYLAND_DISPLAY", None)
     say("   the app's screen: Xvfb %s (%s), filmed; the flows: %s" % (disp, APP_SIZE, ", ".join(fl["flow"] for fl in flows)))
     say("   (it can be followed: tail -f %s — the first flow builds the app: minutes)" % log)
-    fwd = subprocess.Popen([sys.executable, os.path.join(HERE, "rec_forward.py"), "--under", "%s=%s" % (dom, ip), "--port-file", fwd_port, "--log", fwd_log],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if made_up else None
+    fwd = subprocess.Popen([sys.executable, os.path.join(HERE, "rec_forward.py"), "--under", under, "--port-file", fwd_port, "--log", fwd_log],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if under else None
     xvfb = subprocess.Popen(["Xvfb", disp, "-screen", "0", APP_SIZE + "x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ff = None
     t0 = time.time()
@@ -547,8 +589,8 @@ def record_app(sc, r, a):
                                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p", "-g", "24", cap],
                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with open(log, "w") as lf:
-            if made_up and (not os.path.isfile(fwd_port) or fwd.poll() is not None):
-                raise SystemExit("the forwarder that names %s for the app did not start (tools/rec_forward.py)" % dom)
+            if under and (not os.path.isfile(fwd_port) or fwd.poll() is not None):
+                raise SystemExit("the forwarder that names %s for the app did not start (tools/rec_forward.py)" % under.split("=")[0])
             rc = capped(["timeout", str(int(r.get("timeout", 3600))), "nix", "develop", ".#linux", "-c", "bash", script], mem=r.get("memory", "8G"),
                         stdout=lf, stderr=subprocess.STDOUT, env=env, cwd=app).returncode
         time.sleep(1)
@@ -582,13 +624,13 @@ def record_app(sc, r, a):
         marks.setdefault(m.group(1), {}).update(end=float(m.group(2)), exit=int(m.group(3)))
     say("   the flows ended after %d min (exit %d): %s" % ((time.time() - t0) / 60, rc, "  ".join(
         "%s %s" % (fl["flow"], "✓" if marks.get(fl["flow"], {}).get("exit") == 0 else "✗") for fl in flows)))
-    if made_up:
+    if under:
         try:
             with open(fwd_log) as f:
                 went = f.read().count("to the named server")
         except OSError:
             went = 0
-        say("   the app made %d connection(s) to the virtual server" % went)
+        say("   the app made %d connection(s) to %s" % (went, "the virtual server" if made_up else "the address %s's nameservers gave" % under.split("=")[0]))
     parts, chapters, t, gone = [], [], 0.0, []
     for fl in flows:
         mk = marks.get(fl["flow"], {})
@@ -829,7 +871,7 @@ def main(argv=None):
         # app-tor made, then Tor kept out from 23:03 — app-onion failed and usb-trycf-tor began with a Tor that got nowhere).
         if r.get("kind") == "app" and r.get("server") in left:
             left[r["id"]] = "its server's recording (%s) was left out" % r["server"]
-        elif "tor" in r.get("needs", []) or app_over_tor(r):
+        elif "tor" in r.get("needs", []) or app_over_tor(sc, r):
             tor = tor_here()
             if not tor and time.time() < tor_until:
                 tor = wait_for_tor(tor_until)

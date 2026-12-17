@@ -2715,9 +2715,11 @@
      `rec_vm.sh` keeps NetworkManager off the host-only network while it records (`guard_net`).
    - **Not built** (asked 2026-12-12 as optional): *C* — *how one can make an account for a Nextcloud user, and then another account for
      a phone so you can share an open source movie* (*would be nice but is not required for now*); *D* — *how the flutter app is built
-     and launched and android app is built and installed* (*Optionally*) — the app's video leaves the build minutes out. Nor does the
-     app's recording show what our fork changed in the app (the Tor switch, a service's onion checkbox): its flows are the project's
-     connect, login, services, nextcloud and menus.
+     and launched and android app is built and installed* (*Optionally*) — the app's video leaves the build minutes out.
+   - **Changed since (2026-12-17, req 227):** the app's recordings show what our fork changed in the app — the `tor` flow, after
+     `connect`: the globe top right and its sheet, Tor chosen and back, Server ▸ Settings ▸ *Onion service (Tor)* —; on a server with a
+     name and Tor the app is built for the name, not the onion address the line ends with; `app-trycf-tor` added (ten recordings);
+     the quick tunnel's name is asked at its own nameservers and given to the app through the forwarder.
 
 220. **An install line with `--keepass` also saves the install's SSH key and what you typed during the run.** (Asked 2026-12-15,
      after "Does it also save the tailscale api key …?": *yes save the ssh key and typed tokens in keepass.*) Until now the one way
@@ -2809,3 +2811,39 @@
      `flutter pub get`; Manager ff78664) — ours is newer than upstream's (3.35.7).
    - **Nothing goes upstream:** the app's `upstream` remote has no push address (`NO_PUSH_TO_UPSTREAM_the_users_rule`); the prepared
      `upstream-pr/*` branches live on our GitHub only.
+
+227. **The app's recordings show what this fork changed — the second way in, as the app has it — and the app is on the server's name;
+   the quick tunnel's recording no longer depends on a resolver here.** (Asked 2026-12-17, verify items 29 and 30.)
+   - **Asked:** of *"Now: only `app-https` exists. `app-trycf` failed because the quick tunnel's name stopped resolving"*: *"Can you fix
+     this?"*; of *"Now: the project's generic flows (connect, login, services, nextcloud, menus), not our Tor switch or onion
+     checkbox"*: *"Yes that is essential that click to the top right etc. Also it looked like the default tailscale/https gif on the
+     flutter app in the phone displayed an onion adress instead of a normal domain name by default, that should be https normal domain
+     even if tor is alternative, and only onion if user clicked world icon in top right and selected onion, or if the setup uses only
+     tor."*
+   - **Why the phone showed an onion address:** `app-tor` (the phone's video in every view with Tor on — Tailscale's too, until its own
+     exists) was built for the onion address, because the install line without a route ends with *Build & run the app … over Tor*: the
+     only way in that works before the name is set up. The app itself starts on the internet (`ForkRoutes`: Tor only once chosen).
+     **Now** (`record.py` `tor_ways`, `app_target`): the server's ways in are read from its install line — `only` (`--reach onion`),
+     `off` (`--no-tor`), else `both` —, and on a server with both the app is built for the server's NAME (the made-up example.org through
+     the forwarder, or the name the route gave: the quick tunnel's); the onion address only where Tor is the one way in.
+   - **The `tor` flow** (`flutter/tor_flow_test.dart`), second in every app recording, right after `connect`; `TOR_WAYS` is set by
+     the recorder. *both*: the globe top right once the app has learnt the onion address from the server (hovered: *This server is
+     reached over the internet*), its sheet (*Reach this server over*: Internet `api.<name>` · Tor `<onion>`, *Tor is running on this
+     device*), Tor chosen → the lock; over Tor: Services ▸ Nextcloud shows its own onion link, the server's details load, Server ▸
+     Settings ▸ *Onion service (Tor)* is on with its address; switching it off asks first (*Switch Tor off?*) and is answered **Cancel**
+     — nothing is changed on the server —; back to Internet (the choice is kept, so the flows after it go over the internet). *only*: no
+     globe (there is no second way), the switch on and *Tor is this server's only way in: it stays on.* *off*: no globe, the switch there
+     and off. An app recording whose `tor` flow goes over Tor needs Tor here as its server's line does (`app_over_tor`).
+   - **A new recording, `app-trycf-tor`** (the app on `usb-trycf-tor`'s server): the quick tunnel with Tor on is a view of its own, and its
+     phone showed the https-only one. `app-trycf` is now for Tor off only.
+   - **The quick tunnel's name** (`wait_name`): asked at its own zone's nameservers (trycloudflare.com's, Cloudflare's — from the root
+     down, `tools/dns_wire.py`), three answers in a row, and the app is given the address they name for that one name through the
+     forwarder (`tools/rec_forward.py`; `no_proxy` keeps every `.onion` out of it — the app dials those through Tor itself, and a proxy
+     in between would get a CONNECT inside the TLS it already opened). Before, it waited for this computer's resolver: three good looks
+     and then an NXDOMAIN in the middle of the flows (2026-12-16) — a public resolver that asked before the tunnel was made keeps its
+     *no such name* for minutes. The bytes still go to Cloudflare's edge with Cloudflare's certificate, as anyone's do.
+   - **Tor here** (item 28): this network drops every packet from most of Tor's relays at times (2026-12-17 00:55: 7 of 8 directory
+     authorities unanswered — TCP and ping — while other sites answer; open 22:01–23:03 the evening before). `./dash record … --wait-tor
+     HOURS` waits for it; nothing in the code can make the virtual server's own Tor (which publishes its onion address) get past it.
+   - Tests: `python3 tools/test_recordings.py` (the ways from each line, the app's address, the wait for the name, every app recording
+     with the `tor` flow, every flow with the pointer route). The flows themselves only for real: `./dash record <server> <app>`.
