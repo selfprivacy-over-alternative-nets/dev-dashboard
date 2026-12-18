@@ -151,7 +151,10 @@ environment): the token accepted, an admin's, valid 2 h more · MagicDNS and HTT
 file as text (comments kept, saved only with `If-Match`; a narrower Funnel rule is never widened) · on an install a machine left from
 an earlier one deleted ONLY after your yes (`SP_TS_DELETE_OLD=yes|no` without a terminal). Then `ts_api.py mint` makes the server's
 one-time pre-approved key (6 h), which replaces the token in the run's env; the step after the install hands it to the server over SSH
-(stdin → a root-only file → `tailscale up --auth-key=file:` → removed), and `ts_drop_minted` withdraws it when the run ends. The token
+(stdin → a root-only file → `tailscale up --auth-key=file:` → removed), and `ts_drop_minted` withdraws it when the run ends. On an
+install line (req 235, the installer's requirements.md) it is the server's key-maker instead (`ts_api.py client`: an OAuth client for
+`tag:selfprivacy` only — the policy gets that tag's owners and Funnel line, not your machines' Funnel line); the server keeps it, so a
+service switched on later in the app gets its machine by itself; one no server took is deleted at exit (`ts_taken`). The token
 never leaves this computer. Any ✗ = nothing written. The USB line is `… --domain selfprivacy.box --reach tailscale`
 (`PLACEHOLDER_DOMAIN`: the route names the server).
 **The server's backups to Backblaze B2 (req 205):** `--backup backblaze` on a USB install line (last step), or `./dash run
