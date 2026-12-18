@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SelfPrivacy — what is what</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* next_steps2 §2.C: one page for SelfPrivacy's maintainers — upstream unchanged, the three small changes, what stays ours */
+    main.what { max-width: 980px; margin: 0 auto; padding: 18px 22px 60px; line-height: 1.55; }
+    main.what h2 { font-size: 17px; margin: 30px 0 8px; color: var(--fg); }
+    main.what p, main.what li { color: var(--fg); }
+    main.what .lead { font-size: 15px; }
+    main.what table { width: 100%; border-collapse: collapse; margin: 10px 0; table-layout: auto; min-width: 0; }
+    main.what th, main.what td { border: 1px solid var(--border); padding: 7px 9px; vertical-align: top; text-align: left; }
+    main.what th { background: var(--panel2); font-weight: 600; }
+    main.what td.n, main.what th.n { text-align: right; white-space: nowrap; }
+    main.what table.pieces td:nth-child(2) { width: 40%; }
+    main.what td { word-break: normal; overflow-wrap: anywhere; }
+    main.what small, main.what .dim { color: var(--dim); }
+    main.what code { background: var(--panel2); padding: 0 4px; border-radius: 3px; }
+    main.what .ok { color: var(--green); } main.what .no { color: var(--amber); }
+    main.what .box { border: 1px solid var(--border); background: var(--panel); border-radius: 6px; padding: 10px 14px; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a class="navicon" href="flow.html" title="Flow diagrams" style="font-size:16px;padding:0 6px;color:var(--dim);text-decoration:none;">▦</a>
+    <h1><span class="dot">●</span> SelfPrivacy&nbsp;·&nbsp;what is what</h1>
+    <span class="spacer"></span>
+    <a href="index.html">test matrix</a>
+  </div>
+  <main class="what">
+    <p class="lead">This project reaches a SelfPrivacy server in other ways than a public IP address: through a Cloudflare tunnel,
+      Tailscale or Tor. Almost all of it is <b>tooling of our own</b>. Upstream SelfPrivacy is used as it is, apart from
+      <b>one proposed feature</b>, "an onion link for a service". That feature is three small changes, one per repository. They
+      are not proposed yet: the maintainers are asked first.</p>
+
+    <h2>1. Upstream SelfPrivacy, unchanged</h2>
+    <p>A server installed by our USB stick runs SelfPrivacy's own server configuration: its template flake, its
+      <code>userdata.json</code> and its modules. The app and the API are SelfPrivacy's too.</p>
+    <table>
+      <tr><th>Repository (upstream)</th><th>What it is</th><th>Our fork</th></tr>
+      <tr><td><a href="https://git.selfprivacy.org/SelfPrivacy/selfprivacy-nixos-config">selfprivacy-nixos-config</a></td>
+        <td>the server's NixOS configuration</td>
+        <td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy-nixos-config">fork</a>, branch <code>flakes</code></td></tr>
+      <tr><td><a href="https://git.selfprivacy.org/SelfPrivacy/selfprivacy-rest-api">selfprivacy-rest-api</a></td>
+        <td>the API on the server (GraphQL)</td>
+        <td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy-api">fork</a>, branch <code>main</code></td></tr>
+      <tr><td><a href="https://git.selfprivacy.org/SelfPrivacy/selfprivacy.org.app">selfprivacy.org.app</a></td>
+        <td>the app (Flutter)</td>
+        <td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy.org.app">fork</a>, branch <code>main</code></td></tr>
+    </table>
+
+    <h2>2. The one feature we would propose: an onion link for a service</h2>
+    <div class="box">
+      <ul>
+        <li><b>Off by default.</b> A server without Tor looks and behaves as it does today. <code>userdata.json</code> gets one optional
+          key, <code>"tor": {"enable": …}</code>, which a server without the module ignores.</li>
+        <li><b>One switch</b> in Server ▸ Settings, "Onion service (Tor)", under "Enable SSH". It works like the SSH switch: a job,
+          then a rebuild.</li>
+        <li><b>Per service, one boolean setting</b> (for Nextcloud: <code>onion</code>). The generic service settings page shows it,
+          so it needs no app code. Each service that opts in gets an onion address of its own.</li>
+        <li><b>The server is never a Tor client.</b> It has no SOCKS port, relay or exit, and none of its own traffic (updates,
+          mail) goes through Tor. It only answers at its onion addresses.</li>
+      </ul>
+    </div>
+    <table class="pieces">
+      <tr><th>Repository</th><th>The change</th><th class="n">Code</th><th class="n">Tests</th><th>In our fork</th></tr>
+      <tr><td>selfprivacy-nixos-config</td>
+        <td><code>tor/tor.nix</code>: the option <code>selfprivacy.tor.enable</code> and an onion address per service
+          (<code>services.tor.relay.onionServices</code>); Nextcloud's <code>onion</code> option</td>
+        <td class="n">~230 lines</td><td class="n">~310 lines<br><small>2 NixOS VM tests</small></td>
+        <td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy-nixos-config/commit/2726c72">2726c72</a></td></tr>
+      <tr><td>selfprivacy-rest-api</td>
+        <td><code>actions/tor.py</code> (modelled on <code>actions/ssh.py</code>), <code>system.settings.tor</code>,
+          <code>changeTorSettings</code>, <code>Service.onionUrl</code></td>
+        <td class="n">~140 lines<br><small>+ message catalogues</small></td><td class="n">175 lines<br><small>like test_ssh.py</small></td>
+        <td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy-api/commit/19be1573">19be1573</a></td></tr>
+      <tr><td>selfprivacy.org.app</td>
+        <td>the switch and its job; every string in the translations</td>
+        <td class="n">~450 lines<br><small>+ generated GraphQL</small></td><td class="n">~380 lines</td>
+        <td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy.org.app/commit/79d10fc5">79d10fc5</a> (part)</td></tr>
+    </table>
+    <p class="dim">These sizes are measured in our forks (2026-12-18). The branches for a pull request are not cut yet. Later, and
+      separately, the app itself could connect over Tor (SOCKS, and a choice between "Internet" and "Tor"). That part is about 600
+      lines, plus 300 lines of tests.</p>
+
+    <h3 style="font-size:15px;margin:18px 0 6px;">Upstream's own CI checks, run on our forks</h3>
+    <p class="dim">Run here on 2026-12-18, on the forks' current heads (which also carry our own changes), with the commands in
+      upstream's <code>.forgejo/workflows</code>. SonarQube needs upstream's token and was not run.</p>
+    <table>
+      <tr><th>Repository</th><th>Check</th><th>Result</th></tr>
+      <tr><td rowspan="3">selfprivacy-nixos-config<br><small>flakes @ 765a120</small></td>
+        <td><code>fmt-check</code>, <code>system-eval</code> (x86_64 built), aarch64 evaluation</td><td class="ok">pass</td></tr>
+      <tr><td>VM tests: <code>first-boot-legacy-unix-user</code>, <code>first-boot-no-legacy-unix-user</code>,
+        <code>first-boot-with-all-modules</code>, <code>mail</code></td><td class="ok">pass</td></tr>
+      <tr><td>the new VM tests: <code>tor</code>, <code>first-boot-tor</code></td><td class="ok">pass</td></tr>
+      <tr><td rowspan="2">selfprivacy-rest-api<br><small>main @ 6795d47b</small></td>
+        <td>Bandit, <code>black --check</code>, <code>i18n-integrity</code></td><td class="ok">pass</td></tr>
+      <tr><td>the whole Python test suite in its NixOS VM (<code>checks.default</code>)</td><td class="ok">pass</td></tr>
+      <tr><td rowspan="3">selfprivacy.org.app<br><small>main @ b3ddba3b</small></td>
+        <td><code>generate-widgetbook</code> leaves the tree unchanged; the new widgets' unit, widget and golden tests</td><td class="ok">pass</td></tr>
+      <tr><td><code>flutter test</code>: 2689 pass, 351 golden images differ: 61 widgets, 60 of them in files the fork never
+        changed</td><td class="no">fails here</td></tr>
+      <tr><td><code>flutter analyze --no-fatal-infos</code>: one warning, in a file the fork never changed</td><td class="no">fails here</td></tr>
+    </table>
+    <p class="dim">Why the app fails here: our fork builds with Flutter 3.44, and upstream pins Flutter 3.35. Upstream's golden
+      images were made with 3.35, and 3.44's analyzer has a newer rule. A pull request for the app will therefore be made and
+      tested on upstream's Flutter, without our toolchain changes.</p>
+
+    <h2>3. Ours: never proposed upstream</h2>
+    <table>
+      <tr><th>Repository</th><th>What it is</th></tr>
+      <tr><td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy-installer">selfprivacy-installer</a></td>
+        <td>the installer that is typed on a laptop: <code>./selfprivacy install --to-usb … --domain …</code> writes a USB stick,
+          and the stick installs the server by itself. It also sets up the routes (Cloudflare tunnel, Tailscale, Tor, Direct
+          IPv6, port forwarding), builds the app and keeps the credentials in KeePass.</td></tr>
+      <tr><td><a href="https://github.com/selfprivacy-over-alternative-nets/selfprivacy-tests">selfprivacy-tests</a></td>
+        <td>the integration tests and the recordings</td></tr>
+      <tr><td><a href="https://github.com/selfprivacy-over-alternative-nets/dev-dashboard">dev-dashboard</a></td>
+        <td>this site: the <a href="flow.html">setup diagrams</a>, the <a href="index.html">test matrix</a> and the
+          <a href="recordings.html">recordings</a></td></tr>
+    </table>
+    <p class="dim">The forks also carry changes that stay ours, for example a newer Flutter for our builds and the API answering
+      a server without a DNS provider. None of them is part of the proposal above.</p>
+  </main>
+</body>
+</html>
