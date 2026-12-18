@@ -1183,6 +1183,17 @@
     "nargs": 0,
     "required": false,
     "takes_value": false
+   },
+   {
+    "choices": null,
+    "default": false,
+    "dest": "desktop",
+    "flags": [
+     "--desktop"
+    ],
+    "nargs": 0,
+    "required": false,
+    "takes_value": false
    }
   ],
   "find-target": [
