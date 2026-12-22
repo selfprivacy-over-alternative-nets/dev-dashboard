@@ -619,7 +619,7 @@
       "prompt": "DuckDNS token (36 characters, hidden): ",
       "stick": true,
       "what": "your DuckDNS token",
-      "why": "Your DuckDNS token: with it the server keeps <name>.duckdns.org's AAAA record pointed at its IPv6 address, every 5 minutes, by itself (its selfprivacy-duckdns service). It is not used up, and it can change every name of your DuckDNS account: on a USB install the stick carries it to the server (req 193: every credential on the stick; the installer wipes it off the stick once the server has it, and only root reads it there); after another install it goes to the server over SSH — never on a command line (duckdns.org ▸ log in ▸ the token at the top of the page: 8-4-4-4-12 hex digits)."
+      "why": "Your DuckDNS token: with it the server keeps <name>.duckdns.org's AAAA record pointed at its IPv6 address, every 5 minutes, by itself (its selfprivacy-duckdns service), and gets its certificate from Let's Encrypt, proving the name at DuckDNS with it (DNS-01, req 242). It is not used up, and it can change every name of your DuckDNS account: on a USB install the stick carries it to the server (req 193: every credential on the stick; the installer wipes it off the stick once the server has it, and only root reads it there); after another install it goes to the server over SSH — never on a command line (duckdns.org ▸ log in ▸ the token at the top of the page: 8-4-4-4-12 hex digits)."
      }
     ],
     "backend": "native",
@@ -629,7 +629,7 @@
     "cmd": ": \"${DUCKDNS_TOKEN:?selfprivacy asks the DuckDNS token (hidden, or from your KeePass database)}\"; bash tools/add-cloudflare.sh --key \"${KEY:?--key <SSH_KEY> is required}\" --ip \"${IP:?--ip <BOX_LAN_IP> is required}\" --setup \"${SP_SETUP:?selfprivacy sets SP_SETUP from --on}\" --method ipv6 --domain-kind free --domain-source duckdns --domain \"${DOMAIN:?--env DOMAIN=<NAME>.duckdns.org is required}\"",
     "cmd_template": "./selfprivacy run reach.ipv6-duckdns --on {setup} --ip <BOX_LAN_IP> --key <SSH_KEY> --env DOMAIN=<NAME>.duckdns.org",
     "cwd": ".",
-    "desc": "Checks the box has a public IPv6 and that <name>.duckdns.org's AAAA record points at it, kept so every 5 minutes by the server's own updater (selfprivacy-duckdns: on a USB install the stick carried the token, req 193; after another install the step puts it on the server over SSH). Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
+    "desc": "Checks the box has a public IPv6, that <name>.duckdns.org's AAAA record points at it, kept so every 5 minutes by the server's own updater (selfprivacy-duckdns: on a USB install the stick carried the token, req 193), and that the server got its certificate from Let's Encrypt by DNS-01 at DuckDNS with the same token (req 242) — then looks at https://api.<name>.duckdns.org from this computer like a friend would (it needs IPv6 too). After another install the token goes to the server over SSH, on its input, into the same file. Runs tools/add-cloudflare.sh against an installed box over SSH (the VM's reach is fixed by the harness, so the VM column is not wired).",
     "diagram": "flow.html#setup-map;reach=ipv6;name=duckdns",
     "id": "reach.ipv6-duckdns",
     "image_needs": [
