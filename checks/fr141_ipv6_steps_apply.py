@@ -112,23 +112,25 @@ SHARE2 = [{"get": "domain"}, {"run": ["e_share", "e_sharevm"]}, {"who": "jazz", 
 FRIEND_CAP1 = {   # the VM views: one friend
     "duckdns": "Your friend opens the link to watch a movie from your server. The phone gets your server's IPv6 address from DuckDNS. Over IPv4 it is "
                "refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your server "
-               "through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this request is "
-               "still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
+               "through the opening in your fire wall: no company in between. Today (req 242) the request arrives: the web server listens on IPv6 too; the "
+               "certificate comes from Let's Encrypt by itself — the server proves its name at DuckDNS with the token the stick carried —, and the "
+               "updater sends the server's lasting address and comes back after a restart. Not yet tried with a real DuckDNS name.",
     "buy": "Your friend opens the link to watch a movie from your server. The phone gets your server's IPv6 address from the registrar's phonebook. Over "
            "IPv4 it is refused: the router has no port-forward, so an IPv4-only friend can't open the link. Over IPv6 it goes straight to your "
-           "server through the opening in your fire wall: no company in between. Gaps today: the web server listens on IPv4 only, so this request "
-           "is still refused; no automatic certificate; the installer prints only the bare domain's record."}
+           "server through the opening in your fire wall: no company in between. Gaps today: no automatic certificate for a bought domain (its DNS "
+           "provider's token is not on the stick yet); the installer prints only the bare domain's record."}
 FRIEND_CAP = {   # FR148: the friend's call is the story's last step; the route's gaps today close its caption (FR149 / FR150: the two friends)
     "duckdns": "Your two friends open the link at the same time, to watch a movie from your server; both phones ask DuckDNS. The phone on IPv6 gets your "
                "server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. The other "
                "phone has IPv4 only. Over IPv4 DuckDNS has at most your router's address (the server sends only its IPv6 one), and the router "
-               "refuses: no port-forward, so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the IPv6 "
-               "request is still refused; no automatic certificate; the updater may send a temporary address and is lost on reboot.",
+               "refuses: no port-forward, so that friend can't open the link. Today (req 242) the IPv6 request arrives: the web server listens on IPv6 "
+               "too; the certificate comes from Let's Encrypt by itself — the server proves its name at DuckDNS with the token the stick carried —, "
+               "and the updater sends the server's lasting address and comes back after a restart. Not yet tried with a real DuckDNS name.",
     "buy": "Your two friends open the link at the same time, to watch a movie from your server; both phones ask the registrar's phonebook. The phone on "
            "IPv6 gets your server's IPv6 address and goes straight to your server, through the opening in your fire wall: no company in between. "
            "The other phone has IPv4 only, and the phonebook holds only the IPv6 records you wrote: no IPv4 address (one for your router "
-           "wouldn't help: no port-forward), so that friend can't open the link. Gaps today: the web server listens on IPv4 only, so even the "
-           "IPv6 request is still refused; no automatic certificate; the installer prints only the bare domain's record."}
+           "wouldn't help: no port-forward), so that friend can't open the link. Gaps today: no automatic certificate for a bought domain (its DNS "
+           "provider's token is not on the stick yet); the installer prints only the bare domain's record."}
 steps = []
 W = lambda nm, s: {"reach": ["ipv6"], "name": [nm], "scenario": [s]}
 S = lambda nm, s, i, **k: steps.append({"id": f"v6{'d' if nm == 'duckdns' else 'b'}{s}{i}", "showWhen": W(nm, {"": "first", "r": "reinstall", "s": "restore"}[s]), **k})

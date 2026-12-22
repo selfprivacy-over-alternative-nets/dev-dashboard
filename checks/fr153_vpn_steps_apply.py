@@ -287,8 +287,9 @@ TUNNEL_CAP = {
              "IPv4 AND an IPv6 of its own, all ports open: visitors come in over either, through the tunnel, so your router needs nothing "
              "at all and it works behind CGNAT. Gap today: no dash step sets this up."),
 }
-GAPS = {"duckdns": "Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate.",
-        "buy": "Gaps today: the web server listens on IPv4 only, so even these requests are still refused; no automatic certificate."}
+GAPS = {"duckdns": "Today (req 242) these requests arrive: the web server listens on IPv6 too, and the certificate comes from Let's Encrypt by itself "
+                   "(the server proves its name at DuckDNS with the token the stick carried). Not yet tried with a real DuckDNS name.",
+        "buy": "Gaps today: no automatic certificate for a bought domain (its DNS provider's token is not on the stick yet)."}
 
 
 def friends_cap(role, nm, pname=None):
