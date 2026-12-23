@@ -87,27 +87,34 @@
       lines, plus 300 lines of tests.</p>
 
     <h3 style="font-size:15px;margin:18px 0 6px;">Upstream's own CI checks, run on our forks</h3>
-    <p class="dim">Run here on 2026-12-18, on the forks' current heads (which also carry our own changes), with the commands in
-      upstream's <code>.forgejo/workflows</code>. SonarQube needs upstream's token and was not run.</p>
+    <p class="dim">Run here on 2026-12-23, on each fork's merge of upstream's newest commits (the branch
+      <code>overnight/upstream-merge</code>, which also carries our own changes), with the commands in upstream's
+      <code>.forgejo/workflows</code>. SonarQube needs upstream's token and was not run. The first run, of 2026-12-18 on the forks'
+      heads of then, had the same results but for the numbers noted.</p>
     <table>
       <tr><th>Repository</th><th>Check</th><th>Result</th></tr>
-      <tr><td rowspan="3">selfprivacy-nixos-config<br><small>flakes @ 765a120</small></td>
-        <td><code>fmt-check</code>, <code>system-eval</code> (x86_64 built), aarch64 evaluation</td><td class="ok">pass</td></tr>
+      <tr><td rowspan="3">selfprivacy-nixos-config<br><small>upstream's <code>flakes</code> + 5 commits merged (the SUID fix 0a573bc,
+        Nextcloud 35, Kanidm 1.12, two nixpkgs bumps) @ c23efde</small></td>
+        <td><code>fmt-check</code>, aarch64 evaluation; <code>system-eval</code> for x86_64 evaluated only (its full build from
+          source filled this computer's disk on 2026-12-18)</td><td class="ok">pass</td></tr>
       <tr><td>VM tests: <code>first-boot-legacy-unix-user</code>, <code>first-boot-no-legacy-unix-user</code>,
-        <code>first-boot-with-all-modules</code>, <code>mail</code></td><td class="ok">pass</td></tr>
-      <tr><td>the new VM tests: <code>tor</code>, <code>first-boot-tor</code></td><td class="ok">pass</td></tr>
-      <tr><td rowspan="2">selfprivacy-rest-api<br><small>main @ 6795d47b</small></td>
+        <code>mail</code> (<code>first-boot-with-all-modules</code> not run: the disk)</td><td class="ok">pass</td></tr>
+      <tr><td>the new VM tests: <code>tor</code>, <code>first-boot-tor</code>, <code>tor-way</code> (the bridges ladder of
+        2026-12-23)</td><td class="ok">pass</td></tr>
+      <tr><td rowspan="2">selfprivacy-rest-api<br><small>upstream's newest (362d24e3) merged @ 6321d368</small></td>
         <td>Bandit, <code>black --check</code>, <code>i18n-integrity</code></td><td class="ok">pass</td></tr>
-      <tr><td>the whole Python test suite in its NixOS VM (<code>checks.default</code>)</td><td class="ok">pass</td></tr>
-      <tr><td rowspan="3">selfprivacy.org.app<br><small>main @ b3ddba3b</small></td>
-        <td><code>generate-widgetbook</code> leaves the tree unchanged; the new widgets' unit, widget and golden tests</td><td class="ok">pass</td></tr>
-      <tr><td><code>flutter test</code>: 2689 pass, 351 golden images differ: 61 widgets, 60 of them in files the fork never
-        changed</td><td class="no">fails here</td></tr>
-      <tr><td><code>flutter analyze --no-fatal-infos</code>: one warning, in a file the fork never changed</td><td class="no">fails here</td></tr>
+      <tr><td>the whole Python test suite in its NixOS VM (<code>checks.default</code>, 545 s)</td><td class="ok">pass</td></tr>
+      <tr><td rowspan="4">selfprivacy.org.app<br><small>upstream's 22 newest commits (the provider-token rework) merged @ e5bdd8b5</small></td>
+        <td><code>generate-widgetbook</code> leaves the tree unchanged; the fork's own widgets' unit, widget and golden tests</td><td class="ok">pass</td></tr>
+      <tr><td><code>flutter test</code>: 2807 pass, 357 golden images differ in 59 widgets, none of them in a file the fork changed
+        (10 of the 357 are the rework's two new widgets); on 2026-12-18: 351 in 61</td><td class="no">fails here</td></tr>
+      <tr><td><code>flutter test</code>: 4 widgetbook behaviour tests fail on a check that Flutter 3.44 added and 3.35 lacks (a
+        <code>ListTile</code> inside a <code>ColoredBox</code>, in one of upstream's new use cases); new since the rework</td><td class="no">fails here</td></tr>
+      <tr><td><code>flutter analyze --no-fatal-infos</code>: the same one warning as on 2026-12-18, in a file the fork never changed</td><td class="no">fails here</td></tr>
     </table>
     <p class="dim">Why the app fails here: our fork builds with Flutter 3.44, and upstream pins Flutter 3.35. Upstream's golden
-      images were made with 3.35, and 3.44's analyzer has a newer rule. A pull request for the app will therefore be made and
-      tested on upstream's Flutter, without our toolchain changes.</p>
+      images were made with 3.35, and 3.44's analyzer and framework have newer rules. A pull request for the app will therefore be
+      made and tested on upstream's Flutter, without our toolchain changes.</p>
 
     <h2>3. Ours: never proposed upstream</h2>
     <table>
